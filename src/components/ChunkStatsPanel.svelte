@@ -2,6 +2,7 @@
   import { chunkState } from '../stores/chunkState';
   import { computeChunkStats, type ChunkStats } from '../lib/chunk-stats';
   import { generateChunkSummary, type ChunkSummary } from '../lib/chunk-summary';
+  import { t as tr } from '../lib/i18n';
 
   let stats = $state<ChunkStats | null>(null);
   let summary = $state<ChunkSummary | null>(null);
@@ -58,16 +59,16 @@
   }
 </script>
 
-<div class="stats-panel" role="region" aria-label="Chunk statistics">
+<div class="stats-panel" role="region" aria-label={$tr('chunk.chunkStatistics')}>
   {#if !stats}
     <div class="empty-state">
       <span class="empty-icon" aria-hidden="true">◌</span>
-      <span>No chunks yet — import a file and click Generate.</span>
+      <span>{$tr('chunk.noChunksYetHint')}</span>
     </div>
   {:else}
     {@const s = stats}
     {#if summary}
-      <div class="summary-card summary-{summary.status}" role="region" aria-label="Chunk summary">
+      <div class="summary-card summary-{summary.status}" role="region" aria-label={$tr('chunk.chunkSummary')}>
         <div class="summary-header">
           <span class="summary-icon" aria-hidden="true">
             {#if summary.status === 'err'}
@@ -94,30 +95,30 @@
       <!-- Overview -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Chunks</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('chunk.chunksLabel')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('chunk.statusPrefix')} ok"></span>
         </div>
         <div class="card-big">{s.totalChunks.toLocaleString()}</div>
         <div class="card-detail">
-          <span>{s.totalTokens.toLocaleString()} total tokens</span>
-          <span>{s.totalChars.toLocaleString()} total chars</span>
+          <span>{s.totalTokens.toLocaleString()} {$tr('chunk.totalTokens')}</span>
+          <span>{s.totalChars.toLocaleString()} {$tr('chunk.totalChars')}</span>
         </div>
       </div>
 
       <!-- Token Length Distribution -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Token Lengths</span>
-          <span class="dot dot-{tokenSizeStatus(s)}" aria-label="Status: {tokenSizeStatus(s)}"></span>
+          <span class="card-label">{$tr('chunk.tokenLengths')}</span>
+          <span class="dot dot-{tokenSizeStatus(s)}" aria-label="{$tr('chunk.statusPrefix')} {tokenSizeStatus(s)}"></span>
         </div>
         <div class="card-big">{s.tokenLengths.median.toLocaleString()}<span class="big-suffix">p50</span></div>
         <div class="card-detail">
-          <span>min {s.tokenLengths.min} · max {s.tokenLengths.max}</span>
-          <span>mean {s.tokenLengths.mean} · p95 {s.tokenLengths.p95}</span>
+          <span>{$tr('chunk.min')} {s.tokenLengths.min} · {$tr('chunk.max')} {s.tokenLengths.max}</span>
+          <span>{$tr('chunk.mean')} {s.tokenLengths.mean} · p95 {s.tokenLengths.p95}</span>
           {#if s.tokenLengths.median < 64}
-            <span class="flag-warn">very small chunks — may hurt embedding quality</span>
+            <span class="flag-warn">{$tr('chunk.verySmallChunksWarning')}</span>
           {:else if s.tokenLengths.median > 2048}
-            <span class="flag-warn">very large chunks — may exceed model context</span>
+            <span class="flag-warn">{$tr('chunk.veryLargeChunksWarning')}</span>
           {/if}
         </div>
       </div>
@@ -125,18 +126,18 @@
       <!-- Size Variance -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Size Consistency</span>
-          <span class="dot dot-{varianceStatus(s)}" aria-label="Status: {varianceStatus(s)}"></span>
+          <span class="card-label">{$tr('chunk.sizeConsistency')}</span>
+          <span class="dot dot-{varianceStatus(s)}" aria-label="{$tr('chunk.statusPrefix')} {varianceStatus(s)}"></span>
         </div>
         <div class="card-big">{(s.sizeVariance.cv * 100).toFixed(0)}<span class="big-suffix">% CV</span></div>
         <div class="card-detail">
-          <span>stdev {s.sizeVariance.stdev} tokens</span>
+          <span>stdev {s.sizeVariance.stdev} {$tr('chunk.tokensWord')}</span>
           {#if s.sizeVariance.cv > 0.7}
-            <span class="flag-err">very inconsistent — some chunks much larger than others</span>
+            <span class="flag-err">{$tr('chunk.veryInconsistentWarning')}</span>
           {:else if s.sizeVariance.cv > 0.4}
-            <span class="flag-warn">somewhat uneven</span>
+            <span class="flag-warn">{$tr('chunk.somewhatUneven')}</span>
           {:else}
-            <span class="ok-text">chunks are consistent</span>
+            <span class="ok-text">{$tr('chunk.chunksAreConsistent')}</span>
           {/if}
         </div>
       </div>
@@ -144,16 +145,16 @@
       <!-- Density -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Density</span>
-          <span class="dot dot-{densityStatus(s)}" aria-label="Status: {densityStatus(s)}"></span>
+          <span class="card-label">{$tr('chunk.density')}</span>
+          <span class="dot dot-{densityStatus(s)}" aria-label="{$tr('chunk.statusPrefix')} {densityStatus(s)}"></span>
         </div>
-        <div class="card-big">{s.density.mean.toFixed(2)}<span class="big-suffix">avg</span></div>
+        <div class="card-big">{s.density.mean.toFixed(2)}<span class="big-suffix">{$tr('chunk.avg')}</span></div>
         <div class="card-detail">
-          <span>range {s.density.min.toFixed(2)} — {s.density.max.toFixed(2)}</span>
+          <span>{$tr('chunk.range')} {s.density.min.toFixed(2)} — {s.density.max.toFixed(2)}</span>
           {#if s.lowDensityCount > 0}
-            <span class="flag-warn">{s.lowDensityCount} low-density chunk{s.lowDensityCount === 1 ? '' : 's'} (&lt; 0.3) — sparse content</span>
+            <span class="flag-warn">{s.lowDensityCount} {$tr('chunk.lowDensityChunk')}{s.lowDensityCount === 1 ? '' : 's'} (&lt; 0.3) — {$tr('chunk.sparseContent')}</span>
           {:else}
-            <span class="ok-text">all chunks information-rich</span>
+            <span class="ok-text">{$tr('chunk.allChunksInfoRich')}</span>
           {/if}
         </div>
       </div>
@@ -161,16 +162,16 @@
       <!-- Overlap -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Overlap Waste</span>
-          <span class="dot dot-{overlapStatus(s)}" aria-label="Status: {overlapStatus(s)}"></span>
+          <span class="card-label">{$tr('chunk.overlapWaste')}</span>
+          <span class="dot dot-{overlapStatus(s)}" aria-label="{$tr('chunk.statusPrefix')} {overlapStatus(s)}"></span>
         </div>
         <div class="card-big">{(s.overlap.overlapPct * 100).toFixed(1)}<span class="big-suffix">%</span></div>
         <div class="card-detail">
-          <span>≈ {s.overlap.tokenOverlap.toLocaleString()} duplicated tokens</span>
+          <span>≈ {s.overlap.tokenOverlap.toLocaleString()} {$tr('chunk.duplicatedTokens')}</span>
           {#if s.overlap.overlapPct > 0.4}
-            <span class="flag-warn">high overlap — you'll pay to embed the same text multiple times</span>
+            <span class="flag-warn">{$tr('chunk.highOverlapWarning')}</span>
           {:else}
-            <span class="dim">overlap helps retrieval context — this is intentional</span>
+            <span class="dim">{$tr('chunk.overlapHelpsRetrieval')}</span>
           {/if}
         </div>
       </div>
@@ -178,16 +179,16 @@
       <!-- Coverage -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Coverage</span>
-          <span class="dot dot-{coverageStatus(s)}" aria-label="Status: {coverageStatus(s)}"></span>
+          <span class="card-label">{$tr('chunk.coverage')}</span>
+          <span class="dot dot-{coverageStatus(s)}" aria-label="{$tr('chunk.statusPrefix')} {coverageStatus(s)}"></span>
         </div>
-        <div class="card-big">{(s.coverage.coveragePct * 100).toFixed(1)}<span class="big-suffix">% of source</span></div>
+        <div class="card-big">{(s.coverage.coveragePct * 100).toFixed(1)}<span class="big-suffix">{$tr('chunk.pctOfSource')}</span></div>
         <div class="card-detail">
-          <span>{s.coverage.coveredLength.toLocaleString()} / {s.coverage.sourceLength.toLocaleString()} chars</span>
+          <span>{s.coverage.coveredLength.toLocaleString()} / {s.coverage.sourceLength.toLocaleString()} {$tr('chunk.chars')}</span>
           {#if s.coverage.gapCount > 0}
-            <span class="flag-warn">{s.coverage.gapCount} gap{s.coverage.gapCount === 1 ? '' : 's'} — source text not in any chunk</span>
+            <span class="flag-warn">{s.coverage.gapCount} {$tr('chunk.gapWord')}{s.coverage.gapCount === 1 ? '' : 's'} — {$tr('chunk.sourceTextNotInChunk')}</span>
           {:else}
-            <span class="ok-text">no gaps — full source covered</span>
+            <span class="ok-text">{$tr('chunk.noGapsFullCoverage')}</span>
           {/if}
         </div>
       </div>
@@ -195,15 +196,15 @@
       <!-- Image vs Text Chunks -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Composition</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('chunk.composition')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('chunk.statusPrefix')} ok"></span>
         </div>
-        <div class="card-big">{s.textChunks}<span class="big-suffix">text</span></div>
+        <div class="card-big">{s.textChunks}<span class="big-suffix">{$tr('chunk.textSuffix')}</span></div>
         <div class="card-detail">
           {#if s.imageChunks > 0}
-            <span>+ {s.imageChunks} image chunk{s.imageChunks === 1 ? '' : 's'}</span>
+            <span>+ {s.imageChunks} {$tr('chunk.imageChunkWord')}{s.imageChunks === 1 ? '' : 's'}</span>
           {:else}
-            <span class="dim">no image chunks</span>
+            <span class="dim">{$tr('chunk.noImageChunks')}</span>
           {/if}
         </div>
       </div>
@@ -211,14 +212,14 @@
       <!-- Keywords -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Topic Breadth</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('chunk.topicBreadth')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('chunk.statusPrefix')} ok"></span>
         </div>
-        <div class="card-big">{s.keywords.uniqueCount.toLocaleString()}<span class="big-suffix">unique kw</span></div>
+        <div class="card-big">{s.keywords.uniqueCount.toLocaleString()}<span class="big-suffix">{$tr('chunk.uniqueKw')}</span></div>
         <div class="card-detail">
-          <span>{s.keywords.totalKeywords} keyword instances across chunks</span>
+          <span>{s.keywords.totalKeywords} {$tr('chunk.keywordInstances')}</span>
           {#if s.keywords.topKeywords.length > 0}
-            <span class="dim">top: {s.keywords.topKeywords.slice(0, 5).map(k => `${k.keyword} (${k.count})`).join(' · ')}</span>
+            <span class="dim">{$tr('chunk.topLabel')} {s.keywords.topKeywords.slice(0, 5).map(k => `${k.keyword} (${k.count})`).join(' · ')}</span>
           {/if}
         </div>
       </div>

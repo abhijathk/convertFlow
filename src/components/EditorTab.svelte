@@ -19,6 +19,7 @@
   import presetsData from '../data/presets.json';
   import CsvTableView from './CsvTableView.svelte';
   import EditorFormatBar from './EditorFormatBar.svelte';
+  import { t as tr } from '../lib/i18n';
 
   // Monaco — lazy loaded
   let monaco: typeof import('monaco-editor') | null = $state(null);
@@ -209,10 +210,10 @@
         }]);
         mainEditor!.focus();
         pasteToastMsg = '';
-        showToast(`✓ expanded to JSONL (${arr.length} items)`, () => mainEditor!.setValue(before));
+        showToast(`✓ ${$tr('ed.expandedTo')} JSONL (${arr.length} ${$tr('ed.items')})`, () => mainEditor!.setValue(before));
       };
       pendingPasteExpand = expand;
-      pasteToastMsg = `Pasted JSON array (${arr.length} items). Expand to JSONL?`;
+      pasteToastMsg = `${$tr('ed.pastedJsonArray')} (${arr.length} ${$tr('ed.items')}). ${$tr('ed.expandToJsonlQ')}`;
       if (pasteToastTimer) clearTimeout(pasteToastTimer);
       pasteToastTimer = setTimeout(() => { pasteToastMsg = ''; pendingPasteExpand = null; }, 6000);
     });
@@ -494,14 +495,14 @@
 
   async function openFromFile(file: File) {
     if (!isSupported(file.name, { enableImages: false })) {
-      showToast(`✗ ${file.name}: unsupported format`);
+      showToast(`✗ ${file.name}: ${$tr('ed.unsupportedFormat')}`);
       return;
     }
-    parseStatus = `loading ${file.name}…`;
+    parseStatus = `${$tr('ed.loading')} ${file.name}…`;
     try {
       const text = await parseFile(file, { onProgress: (msg) => { parseStatus = msg; } });
       openFile(file.name, text);
-      showToast(`✓ opened ${file.name}`);
+      showToast(`✓ ${$tr('ed.opened')} ${file.name}`);
     } catch (e) {
       showToast(`✗ ${file.name}: ${String(e)}`);
     } finally {
@@ -521,7 +522,10 @@
 
   function attemptCloseFile(id: string) {
     const file = $editorState.openFiles.find(f => f.id === id);
-    if (file && file.dirty && file.content.trim().length > 0) {
+    // Confirm before closing any document that has content — editor content is
+    // not persisted unless downloaded/sent, so closing always risks data loss.
+    // Empty untitled scratch files close without a prompt.
+    if (file && file.content.trim().length > 0) {
       confirmingClose = id;
     } else {
       doCloseFile(id);
@@ -548,13 +552,13 @@
     actionMenuOpen = false;
   }
 
-  function actionSort() { applyTransform(t => sortLines(t), 'sorted lines'); }
+  function actionSort() { applyTransform(t => sortLines(t), $tr('ed.sortedLines')); }
   function actionDedupe() {
     if (!activeFile || !mainEditor) return;
     const before = activeFile.content;
     const { result, removed } = dedupeLines(before, { trim: true });
     mainEditor.setValue(result);
-    showToast(`✓ removed ${removed} duplicates`, () => mainEditor!.setValue(before));
+    showToast(`✓ ${$tr('ed.removed')} ${removed} ${$tr('ed.duplicates')}`, () => mainEditor!.setValue(before));
     actionMenuOpen = false;
   }
   function actionTrim() {
@@ -562,7 +566,7 @@
     const before = activeFile.content;
     const { result, trimmed } = trimTrailingWhitespace(before);
     mainEditor.setValue(result);
-    showToast(`✓ trimmed ${trimmed} lines`, () => mainEditor!.setValue(before));
+    showToast(`✓ ${$tr('ed.trimmed')} ${trimmed} ${$tr('ed.lines')}`, () => mainEditor!.setValue(before));
     actionMenuOpen = false;
   }
   function actionNormalize() {
@@ -570,11 +574,11 @@
     const before = activeFile.content;
     const { result, replaced } = normalizeUnicode(before);
     mainEditor.setValue(result);
-    showToast(`✓ normalized ${replaced} chars`, () => mainEditor!.setValue(before));
+    showToast(`✓ ${$tr('ed.normalized')} ${replaced} ${$tr('ed.chars')}`, () => mainEditor!.setValue(before));
     actionMenuOpen = false;
   }
-  function actionUpper() { applyTransform(t => convertCase(t, 'upper'), 'UPPERCASE'); }
-  function actionLower() { applyTransform(t => convertCase(t, 'lower'), 'lowercase'); }
+  function actionUpper() { applyTransform(t => convertCase(t, 'upper'), $tr('ed.uppercase')); }
+  function actionLower() { applyTransform(t => convertCase(t, 'lower'), $tr('ed.lowercase')); }
 
   function actionConvertTo(fmt: ExportFormat) {
     if (!activeFile || !mainEditor) return;
@@ -582,9 +586,9 @@
     try {
       const out = buildExportContent(before, fmt, $convertState.formatSettings);
       mainEditor.setValue(out);
-      showToast(`✓ converted to ${fmt}`, () => mainEditor!.setValue(before));
+      showToast(`✓ ${$tr('ed.convertedTo')} ${fmt}`, () => mainEditor!.setValue(before));
     } catch (e) {
-      showToast(`✗ convert failed: ${String(e)}`);
+      showToast(`✗ ${$tr('ed.convertFailed')}: ${String(e)}`);
     }
     actionMenuOpen = false;
   }
@@ -605,10 +609,10 @@
     if (!activeFile) return;
     if (tab === 'convert') {
       sendToConvert(activeFile.content);
-      showToast(`✓ sent to Convert`);
+      showToast(`✓ ${$tr('ed.sentTo')} ${$tr('ed.convertTab')}`);
     } else {
       sendToChunk(activeFile.content);
-      showToast(`✓ sent to Chunk`);
+      showToast(`✓ ${$tr('ed.sentTo')} ${$tr('ed.chunkTab')}`);
     }
   }
 
@@ -620,7 +624,7 @@
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`✓ downloaded ${filename}`);
+    showToast(`✓ ${$tr('ed.downloaded')} ${filename}`);
   }
 
   function downloadSourceFile() {
@@ -643,7 +647,7 @@
     const content = fmt === 'csv'
       ? csvPreviewContent
       : (previewEditor?.getValue() ?? '');
-    if (!content.trim()) { showToast('nothing to save — right panel is empty'); return; }
+    if (!content.trim()) { showToast($tr('ed.nothingToSave')); return; }
     triggerDownload(content, filename);
   }
 
@@ -887,25 +891,25 @@
   <!-- Toolbar -->
   <div class="editor-toolbar">
     <div class="toolbar-left">
-      <span class="toolbar-label">editor</span>
+      <span class="toolbar-label">{$tr('ed.toolbarLabel')}</span>
       {#if activeFile && activeFormatBadge}
         <span class="format-badge">{activeFormatBadge}</span>
       {/if}
-      <button class="tb-btn" onclick={() => fileInputRef?.click()}>open ↑</button>
-      <button class="tb-btn" onclick={newFile}>new +</button>
+      <button class="tb-btn" onclick={() => fileInputRef?.click()}>{$tr('ed.open')} ↑</button>
+      <button class="tb-btn" onclick={newFile}>{$tr('ed.new')} +</button>
     </div>
     <div class="toolbar-right">
       <!-- Undo / Redo / Read-only -->
-      <button class="tb-btn" onclick={editorUndo} disabled={!mainEditor} title="Undo (⌘Z)">↩ undo</button>
-      <button class="tb-btn" onclick={editorRedo} disabled={!mainEditor} title="Redo (⌘⇧Z)">↪ redo</button>
+      <button class="tb-btn" onclick={editorUndo} disabled={!mainEditor} title={`${$tr('ed.undoTitle')} (⌘Z)`}>↩ {$tr('ed.undo')}</button>
+      <button class="tb-btn" onclick={editorRedo} disabled={!mainEditor} title={`${$tr('ed.redoTitle')} (⌘⇧Z)`}>↪ {$tr('ed.redo')}</button>
       <button
         class="tb-btn tb-readonly"
         class:locked={activeFile?.readOnly}
         class:unlocked={activeFile && !activeFile?.readOnly}
         onclick={toggleReadOnly}
         disabled={!activeFile}
-        title={activeFile?.readOnly ? 'Locked — click to unlock' : 'Unlocked — click to lock'}
-        aria-label={activeFile?.readOnly ? 'Locked — click to unlock' : 'Unlocked — click to lock'}
+        title={activeFile?.readOnly ? $tr('ed.lockedHint') : $tr('ed.unlockedHint')}
+        aria-label={activeFile?.readOnly ? $tr('ed.lockedHint') : $tr('ed.unlockedHint')}
       >
         {#if activeFile?.readOnly}
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -920,69 +924,69 @@
         {/if}
       </button>
       <div class="save-wrap" style="position:relative">
-        <button class="tb-btn" disabled={!activeFile} onclick={() => saveMenuOpen = !saveMenuOpen} title="Save file">↓ save ▾</button>
+        <button class="tb-btn" disabled={!activeFile} onclick={() => saveMenuOpen = !saveMenuOpen} title={$tr('ed.saveFileTitle')}>↓ {$tr('ed.save')} ▾</button>
         {#if saveMenuOpen && activeFile}
           <div class="save-menu" role="menu">
-            <button class="save-menu-item" role="menuitem" onclick={downloadSourceFile}>source file</button>
-            <button class="save-menu-item" role="menuitem" onclick={downloadGeneratedFile} disabled={!$editorState.splitPaneOpen}>generated file</button>
+            <button class="save-menu-item" role="menuitem" onclick={downloadSourceFile}>{$tr('ed.sourceFile')}</button>
+            <button class="save-menu-item" role="menuitem" onclick={downloadGeneratedFile} disabled={!$editorState.splitPaneOpen}>{$tr('ed.generatedFile')}</button>
           </div>
           <div class="save-backdrop" onclick={() => saveMenuOpen = false} aria-hidden="true"></div>
         {/if}
       </div>
       <!-- Split pane toggle + orientation -->
       <button class="tb-btn" class:active={$editorState.splitPaneOpen} onclick={toggleSplitPane}>
-        split {$editorState.splitPaneOpen ? '✓' : ''}
+        {$tr('ed.split')} {$editorState.splitPaneOpen ? '✓' : ''}
       </button>
       {#if $editorState.splitPaneOpen}
         <select
           class="format-select"
           value={$editorState.splitPaneFormat}
           onchange={(e) => setSplitPaneFormat(e.currentTarget.value as any)}
-          aria-label="Preview format"
+          aria-label={$tr('ed.previewFormat')}
         >
           {#each availableSplitFormats as fmt (fmt.value)}
             <option value={fmt.value}>{fmt.label}</option>
           {/each}
         </select>
         {#if $editorState.splitPaneFormat !== 'csv'}
-          <button class="tb-btn" class:active={diffMode} onclick={() => (diffMode = !diffMode)} title="Toggle diff view">diff {diffMode ? '✓' : ''}</button>
+          <button class="tb-btn" class:active={diffMode} onclick={() => (diffMode = !diffMode)} title={$tr('ed.toggleDiffView')}>{$tr('ed.diff')} {diffMode ? '✓' : ''}</button>
         {/if}
       {/if}
       <!-- Token gutter toggle (Task 4) -->
       {#if activeFileExt === 'jsonl'}
-        <button class="tb-btn" class:active={showTokenGutter} onclick={() => { showTokenGutter = !showTokenGutter; try { localStorage.setItem(TOKEN_GUTTER_KEY, String(showTokenGutter)); } catch {} }} title="Toggle per-line token counts">tokens</button>
+        <button class="tb-btn" class:active={showTokenGutter} onclick={() => { showTokenGutter = !showTokenGutter; try { localStorage.setItem(TOKEN_GUTTER_KEY, String(showTokenGutter)); } catch {} }} title={$tr('ed.tokenCountsTitle')}>{$tr('ed.tokens')}</button>
       {/if}
       <!-- Action menu -->
       <div class="dropdown-wrap">
         <button class="tb-btn" onclick={() => (actionMenuOpen = !actionMenuOpen)} disabled={!activeFile}>
-          actions ▾
+          {$tr('ed.actions')} ▾
         </button>
         {#if actionMenuOpen}
           <div class="dropdown-menu">
-            <div class="dropdown-section">text</div>
-            <button class="dropdown-item" onclick={actionSort}>sort lines</button>
-            <button class="dropdown-item" onclick={actionDedupe}>dedupe</button>
-            <button class="dropdown-item" onclick={actionTrim}>trim trailing whitespace</button>
-            <button class="dropdown-item" onclick={actionNormalize}>normalize unicode</button>
-            <button class="dropdown-item" onclick={actionUpper}>UPPERCASE</button>
-            <button class="dropdown-item" onclick={actionLower}>lowercase</button>
-            <div class="dropdown-section">convert</div>
-            <button class="dropdown-item" onclick={() => actionConvertTo('json')}>convert to JSON</button>
-            <button class="dropdown-item" onclick={() => actionConvertTo('csv')}>convert to CSV</button>
-            <button class="dropdown-item" onclick={() => actionConvertTo('md')}>convert to Markdown</button>
-            <button class="dropdown-item" onclick={() => actionConvertTo('txt')}>convert to plain text</button>
-            <button class="dropdown-item" onclick={() => actionConvertTo('alpaca')}>convert to Alpaca</button>
-            <button class="dropdown-item" onclick={() => actionConvertTo('sharegpt')}>convert to ShareGPT</button>
-            <div class="dropdown-section">lint</div>
-            <button class="dropdown-item" onclick={actionLint}>open linter ↓</button>
-            <div class="dropdown-section">send to</div>
-            <button class="dropdown-item" onclick={() => sendTo('convert')}>↗ Convert</button>
-            <button class="dropdown-item" onclick={() => sendTo('chunk')}>↗ Chunk</button>
-            <button class="dropdown-item" onclick={sendToUtilities}>↗ Utilities</button>
+            <div class="dropdown-section">{$tr('ed.sectionText')}</div>
+            <button class="dropdown-item" onclick={actionSort}>{$tr('ed.sortLines')}</button>
+            <button class="dropdown-item" onclick={actionDedupe}>{$tr('ed.dedupe')}</button>
+            <button class="dropdown-item" onclick={actionTrim}>{$tr('ed.trimTrailingWhitespace')}</button>
+            <button class="dropdown-item" onclick={actionNormalize}>{$tr('ed.normalizeUnicode')}</button>
+            <button class="dropdown-item" onclick={actionUpper}>{$tr('ed.uppercase')}</button>
+            <button class="dropdown-item" onclick={actionLower}>{$tr('ed.lowercase')}</button>
+            <div class="dropdown-section">{$tr('ed.sectionConvert')}</div>
+            <button class="dropdown-item" onclick={() => actionConvertTo('json')}>{$tr('ed.convertTo')} JSON</button>
+            <button class="dropdown-item" onclick={() => actionConvertTo('csv')}>{$tr('ed.convertTo')} CSV</button>
+            <button class="dropdown-item" onclick={() => actionConvertTo('md')}>{$tr('ed.convertTo')} Markdown</button>
+            <button class="dropdown-item" onclick={() => actionConvertTo('txt')}>{$tr('ed.convertTo')} {$tr('ed.plainText')}</button>
+            <button class="dropdown-item" onclick={() => actionConvertTo('alpaca')}>{$tr('ed.convertTo')} Alpaca</button>
+            <button class="dropdown-item" onclick={() => actionConvertTo('sharegpt')}>{$tr('ed.convertTo')} ShareGPT</button>
+            <div class="dropdown-section">{$tr('ed.sectionLint')}</div>
+            <button class="dropdown-item" onclick={actionLint}>{$tr('ed.openLinter')} ↓</button>
+            <div class="dropdown-section">{$tr('ed.sectionSendTo')}</div>
+            <button class="dropdown-item" onclick={() => sendTo('convert')}>↗ {$tr('ed.convertTab')}</button>
+            <button class="dropdown-item" onclick={() => sendTo('chunk')}>↗ {$tr('ed.chunkTab')}</button>
+            <button class="dropdown-item" onclick={sendToUtilities}>↗ {$tr('ed.utilitiesTab')}</button>
             {#if $editorSelection?.text}
-              <div class="dropdown-section">send selection to</div>
-              <button class="dropdown-item" onclick={() => { sendToConvert($editorSelection!.text); showToast('✓ sent selection to Convert'); actionMenuOpen = false; }}>↗ Convert (selection)</button>
-              <button class="dropdown-item" onclick={() => { sendToChunk($editorSelection!.text); showToast('✓ sent selection to Chunk'); actionMenuOpen = false; }}>↗ Chunk (selection)</button>
+              <div class="dropdown-section">{$tr('ed.sectionSendSelectionTo')}</div>
+              <button class="dropdown-item" onclick={() => { sendToConvert($editorSelection!.text); showToast(`✓ ${$tr('ed.sentSelectionTo')} ${$tr('ed.convertTab')}`); actionMenuOpen = false; }}>↗ {$tr('ed.convertTab')} ({$tr('ed.selection')})</button>
+              <button class="dropdown-item" onclick={() => { sendToChunk($editorSelection!.text); showToast(`✓ ${$tr('ed.sentSelectionTo')} ${$tr('ed.chunkTab')}`); actionMenuOpen = false; }}>↗ {$tr('ed.chunkTab')} ({$tr('ed.selection')})</button>
             {/if}
           </div>
         {/if}
@@ -1001,7 +1005,7 @@
 
   <!-- File tabs -->
   {#if !isEmpty}
-    <div class="file-tabs" role="tablist" aria-label="Open files">
+    <div class="file-tabs" role="tablist" aria-label={$tr('ed.openFilesLabel')}>
       {#each $editorState.openFiles as f (f.id)}
         <div
           class="file-tab"
@@ -1012,12 +1016,12 @@
           onclick={() => selectFile(f.id)}
           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') selectFile(f.id); }}
         >
-          {#if f.dirty}<span class="dirty-dot" aria-label="unsaved">●</span>{/if}
+          {#if f.dirty}<span class="dirty-dot" aria-label={$tr('ed.unsaved')}>●</span>{/if}
           <span class="file-name">{f.name}</span>
           <button
             class="close-btn"
             onclick={(e) => { e.stopPropagation(); attemptCloseFile(f.id); }}
-            aria-label={`Close ${f.name}`}
+            aria-label={`${$tr('ed.close')} ${f.name}`}
           >×</button>
         </div>
       {/each}
@@ -1029,9 +1033,9 @@
     {#if isEmpty}
       <div class="empty-state">
         <div class="empty-card">
-          <p class="empty-headline">drop a file here, or press the <button class="link-btn" onclick={() => fileInputRef?.click()}>open ↑</button> button</p>
+          <p class="empty-headline">{$tr('ed.dropFileHerePrompt')} <button class="link-btn" onclick={() => fileInputRef?.click()}>{$tr('ed.open')} ↑</button> {$tr('ed.buttonWord')}</p>
           <p class="empty-formats">.txt .md .json .jsonl .csv .docx .pdf .xlsx .png .jpg</p>
-          <p class="empty-or">or <button class="link-btn" onclick={newFile}>create a new file</button></p>
+          <p class="empty-or">{$tr('ed.or')} <button class="link-btn" onclick={newFile}>{$tr('ed.createNewFile')}</button></p>
         </div>
       </div>
     {:else}
@@ -1067,7 +1071,7 @@
 
     {#if dragOver}
       <div class="drop-overlay" aria-hidden="true">
-        <span>drop file here</span>
+        <span>{$tr('ed.dropFile')}</span>
       </div>
     {/if}
 
@@ -1084,13 +1088,13 @@
       aria-expanded={$editorState.bottomPanelOpen}
       aria-controls="bottom-panel-content"
     >
-      {$editorState.bottomPanelOpen ? '▾' : '▸'} {$editorState.bottomPanelTab.toUpperCase()}
+      {$editorState.bottomPanelOpen ? '▾' : '▸'} {($editorState.bottomPanelTab === 'find' ? $tr('ed.find') : $tr('ed.linter')).toUpperCase()}
     </button>
     {#if $editorState.bottomPanelOpen}
       <div class="panel-tabs">
-        <button class:active={$editorState.bottomPanelTab === 'find'} onclick={() => setBottomPanelTab('find')}>Find</button>
+        <button class:active={$editorState.bottomPanelTab === 'find'} onclick={() => setBottomPanelTab('find')}>{$tr('ed.find')}</button>
         <button class:active={$editorState.bottomPanelTab === 'linter'} onclick={() => setBottomPanelTab('linter')}>
-          Linter{#if lintProblems.length > 0}&nbsp;<span class="badge">{lintProblems.length}</span>{/if}
+          {$tr('ed.linter')}{#if lintProblems.length > 0}&nbsp;<span class="badge">{lintProblems.length}</span>{/if}
         </button>
       </div>
       <div class="panel-content" id="bottom-panel-content">
@@ -1100,31 +1104,31 @@
             <input
               class="find-input"
               type="text"
-              placeholder="Search…"
+              placeholder={$tr('ed.search')}
               bind:value={findSearch}
-              aria-label="Search term"
+              aria-label={$tr('ed.searchTermLabel')}
             />
             <input
               class="find-input"
               type="text"
-              placeholder="Replace…"
+              placeholder={$tr('ed.replacePlaceholder')}
               bind:value={findReplace}
-              aria-label="Replace term"
+              aria-label={$tr('ed.replaceTermLabel')}
             />
-            <label class="find-toggle" title="Match case">
+            <label class="find-toggle" title={$tr('ed.matchCase')}>
               <input type="checkbox" bind:checked={findMatchCase} /> Aa
             </label>
-            <label class="find-toggle" title="Use regex">
+            <label class="find-toggle" title={$tr('ed.useRegex')}>
               <input type="checkbox" bind:checked={findUseRegex} /> .*
             </label>
             {#if findMatches.length > 0}
-              <button class="tb-btn" onclick={() => { if (findMatches[0]) doReplaceOne(findMatches[0]); }}>replace</button>
-              <button class="tb-btn" onclick={() => { const id = $editorState.activeFileId; if (id) doReplaceAllInFile(id); }}>replace in file</button>
-              <button class="tb-btn" onclick={doReplaceAll}>replace all</button>
+              <button class="tb-btn" onclick={() => { if (findMatches[0]) doReplaceOne(findMatches[0]); }}>{$tr('ed.replace')}</button>
+              <button class="tb-btn" onclick={() => { const id = $editorState.activeFileId; if (id) doReplaceAllInFile(id); }}>{$tr('ed.replaceInFile')}</button>
+              <button class="tb-btn" onclick={doReplaceAll}>{$tr('ed.replaceAll')}</button>
             {/if}
             {#if findSearch.trim()}
-              <span class="find-count" title={findTruncated ? 'Results capped at 500 per file' : ''}>
-                {findTruncated ? `${findMatches.length}+ matches (capped)` : `${findMatches.length} match${findMatches.length === 1 ? '' : 'es'}`}
+              <span class="find-count" title={findTruncated ? $tr('ed.resultsCapped') : ''}>
+                {findTruncated ? `${findMatches.length}+ ${$tr('ed.matchesCapped')}` : `${findMatches.length} ${findMatches.length === 1 ? $tr('ed.match') : $tr('ed.matches')}`}
               </span>
             {/if}
           </div>
@@ -1140,14 +1144,14 @@
               {/each}
             </div>
           {:else if findSearch.trim()}
-            <p class="panel-hint">No matches.</p>
+            <p class="panel-hint">{$tr('ed.noMatches')}</p>
           {/if}
         {:else}
           <!-- Task 2: Live Linter -->
           {#if !['jsonl', 'json', 'csv'].includes(activeFileExt)}
-            <p class="panel-hint">Linter supports .jsonl, .json, and .csv files.</p>
+            <p class="panel-hint">{$tr('ed.linterSupports')}</p>
           {:else if lintProblems.length === 0}
-            <p class="panel-hint">No problems found.</p>
+            <p class="panel-hint">{$tr('ed.noProblemsFound')}</p>
           {:else}
             <div class="lint-results">
               {#each lintProblems as prob (prob.line + ':' + prob.code + ':' + prob.field)}
@@ -1162,7 +1166,7 @@
                   }}
                   disabled={prob.line === 0}
                 >
-                  <span class="lint-loc">{prob.line > 0 ? `line ${prob.line}` : 'dataset'}</span>
+                  <span class="lint-loc">{prob.line > 0 ? `${$tr('ed.line')} ${prob.line}` : $tr('ed.dataset')}</span>
                   <span class="lint-msg">{prob.message}</span>
                   {#if prob.suggestion}<span class="lint-hint">{prob.suggestion}</span>{/if}
                 </button>
@@ -1187,11 +1191,11 @@
 {#if confirmingClose}
   <div class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
     <div class="confirm-box">
-      <p class="confirm-title" id="confirm-dialog-title">Discard unsaved changes to <span class="confirm-accent">{$editorState.openFiles.find(f => f.id === confirmingClose)?.name ?? ''}</span>?</p>
-      <p class="confirm-sub">This file has not been saved. Closing will lose your edits.</p>
+      <p class="confirm-title" id="confirm-dialog-title">{$tr('ed.close')} <span class="confirm-accent">{$editorState.openFiles.find(f => f.id === confirmingClose)?.name ?? ''}</span>?</p>
+      <p class="confirm-sub">{$tr('ed.closeConfirmBody')}</p>
       <div class="confirm-actions">
-        <button class="confirm-btn confirm-clear" onclick={() => doCloseFile(confirmingClose!)}>discard</button>
-        <button class="confirm-btn" onclick={() => (confirmingClose = null)}>cancel</button>
+        <button class="confirm-btn confirm-clear" onclick={() => doCloseFile(confirmingClose!)}>{$tr('ed.closeDiscard')}</button>
+        <button class="confirm-btn" onclick={() => (confirmingClose = null)}>{$tr('ed.cancel')}</button>
       </div>
     </div>
   </div>
@@ -1200,7 +1204,7 @@
 {#if pasteToastMsg}
   <div class="toast toast-action-wrap" role="status" aria-live="polite">
     {pasteToastMsg}
-    <button class="toast-action" onclick={() => { if (pendingPasteExpand) { pendingPasteExpand(); pendingPasteExpand = null; } }}>expand</button>
+    <button class="toast-action" onclick={() => { if (pendingPasteExpand) { pendingPasteExpand(); pendingPasteExpand = null; } }}>{$tr('ed.expand')}</button>
   </div>
 {/if}
 
@@ -1208,7 +1212,7 @@
   {#if toastMsg.undo}
     <div class="toast toast-action-wrap" role="status" aria-live="polite">
       {toastMsg.message}
-      <button class="toast-action" onclick={() => { toastMsg!.undo!(); toastMsg = null; if (toastTimer) clearTimeout(toastTimer); }}>undo</button>
+      <button class="toast-action" onclick={() => { toastMsg!.undo!(); toastMsg = null; if (toastTimer) clearTimeout(toastTimer); }}>{$tr('ed.undo')}</button>
     </div>
   {:else}
     <div class="toast" role="status" aria-live="polite">{toastMsg.message}</div>

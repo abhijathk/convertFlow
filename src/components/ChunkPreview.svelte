@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ChunkMeta } from '../stores/chunkState';
+  import { t as tr } from '../lib/i18n';
 
   type ChunkExportFormat = 'jsonl' | 'json' | 'csv';
 
@@ -216,9 +217,9 @@
   }
 
   function promptLine(c: ChunkMeta, fmt: ChunkExportFormat): string {
-    if (fmt === 'jsonl') return `chunks.jsonl  — line ${c.chunk_index + 1}`;
+    if (fmt === 'jsonl') return `chunks.jsonl  — ${$tr('chunk.lineWord')} ${c.chunk_index + 1}`;
     if (fmt === 'json')  return `chunks.json  — array[${c.chunk_index}]`;
-    return `chunks.csv  — row ${c.chunk_index + 2}`; // +2: 1-indexed + header row
+    return `chunks.csv  — ${$tr('chunk.rowWord')} ${c.chunk_index + 2}`; // +2: 1-indexed + header row
   }
 
   // Split highlighted output into lines for line-number gutter
@@ -233,44 +234,44 @@
 <div class="chunk-preview-panel">
   {#if chunk === undefined}
     <div class="empty">
-      <span class="empty-hint">select a chunk to preview</span>
+      <span class="empty-hint">{$tr('chunk.selectChunkToPreview')}</span>
     </div>
   {:else}
     <div class="preview-toolbar">
       <span class="chunk-id">{chunk.chunk_id}</span>
       <div class="nav-actions">
         <span class="fmt-badge">{exportFormat}</span>
-        <button class="nav-btn" onclick={onprev} disabled={selectedIndex === 0} title="Previous chunk">‹</button>
+        <button class="nav-btn" onclick={onprev} disabled={selectedIndex === 0} title={$tr('chunk.previousChunk')}>‹</button>
         <span class="nav-pos">{(selectedIndex ?? 0) + 1} / {total}</span>
-        <button class="nav-btn" onclick={onnext} disabled={selectedIndex === total - 1} title="Next chunk">›</button>
+        <button class="nav-btn" onclick={onnext} disabled={selectedIndex === total - 1} title={$tr('chunk.nextChunk')}>›</button>
       </div>
     </div>
 
     <div class="stats-bar">
-      <span class="stat"><span class="stat-val">{chunk.approx_tokens}</span> tokens</span>
+      <span class="stat"><span class="stat-val">{chunk.approx_tokens}</span> {$tr('chunk.tokensWord')}</span>
       <span class="sep" aria-hidden="true">·</span>
-      <span class="stat"><span class="stat-val">{chunk.char_count}</span> chars</span>
+      <span class="stat"><span class="stat-val">{chunk.char_count}</span> {$tr('chunk.chars')}</span>
       <span class="sep" aria-hidden="true">·</span>
-      <span class="stat"><span class="stat-val">{chunk.word_count}</span> words</span>
+      <span class="stat"><span class="stat-val">{chunk.word_count}</span> {$tr('chunk.wordsWord')}</span>
       <span class="sep" aria-hidden="true">·</span>
-      <span class="stat" title="Density score: {chunk.density_score.toFixed(2)} — unique/meaningful term richness. ▁=sparse (repetitive) ▅=dense (information-rich)">density <span class="stat-val">{densityGlyph(chunk.density_score)}</span></span>
+      <span class="stat" title="{$tr('chunk.densityScore')}: {chunk.density_score.toFixed(2)} — {$tr('chunk.densityHintLong')}">{$tr('chunk.densityLower')} <span class="stat-val">{densityGlyph(chunk.density_score)}</span></span>
       {#if hasAnyOverlap}
         <span class="sep" aria-hidden="true">·</span>
-        <button class="overlap-toggle" onclick={toggleOverlap} title={showOverlap ? 'Hide overlap highlights' : 'Show overlap highlights'}>
-          overlap {showOverlap ? 'on' : 'off'}
+        <button class="overlap-toggle" onclick={toggleOverlap} title={showOverlap ? $tr('chunk.hideOverlapHighlights') : $tr('chunk.showOverlapHighlights')}>
+          {$tr('chunk.overlapLower')} {showOverlap ? $tr('chunk.on') : $tr('chunk.off')}
         </button>
       {/if}
     </div>
 
     {#if hasAnyOverlap && showOverlap}
-      <div class="overlap-view" aria-label="Chunk text with overlap highlights">
+      <div class="overlap-view" aria-label={$tr('chunk.textWithOverlapHighlights')}>
         <div class="overlap-text">{#each overlapSegments as seg}<span
           class="seg-{seg.kind}"
           style={seg.kind === 'prev' ? 'background:rgba(59,130,246,0.18);' : seg.kind === 'next' ? 'background:rgba(249,115,22,0.18);' : seg.kind === 'both' ? 'background:rgba(139,92,246,0.22);' : ''}
         >{seg.text}</span>{/each}</div>
         <div class="overlap-legend" aria-hidden="true">
-          <span class="legend-swatch" style="background:rgba(59,130,246,0.35);"></span><span class="legend-label">overlap with previous</span>
-          <span class="legend-swatch" style="background:rgba(249,115,22,0.35);"></span><span class="legend-label">overlap with next</span>
+          <span class="legend-swatch" style="background:rgba(59,130,246,0.35);"></span><span class="legend-label">{$tr('chunk.overlapWithPrevious')}</span>
+          <span class="legend-swatch" style="background:rgba(249,115,22,0.35);"></span><span class="legend-label">{$tr('chunk.overlapWithNext')}</span>
         </div>
       </div>
     {/if}
@@ -280,7 +281,7 @@
         <img
           class="chunk-image"
           src={chunk.image_data}
-          alt={chunk.image_filename ?? 'Chunk image'}
+          alt={chunk.image_filename ?? $tr('chunk.chunkImage')}
           loading="lazy"
         />
         {#if chunk.image_filename}

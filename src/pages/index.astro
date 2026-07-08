@@ -50,6 +50,13 @@ import '../styles/globals.css';
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="icon" href="/favicon.ico" />
 
+  <!-- PWA: installable + offline app shell -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="convertFlow" />
+
   <!-- JSON-LD: WebApplication -->
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
@@ -140,17 +147,37 @@ import '../styles/globals.css';
   })} />
 
   <script is:inline>
+    // Pre-paint boot: apply theme + accessibility attributes before first
+    // render so there is no flash of wrong theme / font size / contrast.
     (function() {
-      const t = localStorage.getItem('dataprep-theme');
-      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+      try {
+        var el = document.documentElement;
+        var s = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
+        var legacy = localStorage.getItem('dataprep-theme');
+        var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
+          : (legacy === 'light' || legacy === 'dark') ? legacy
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        el.setAttribute('data-theme', mode);
+        if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
+        if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
+        if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');
+        // Locale + text direction (default UK English) before first paint.
+        var loc = s.locale || 'en-GB';
+        el.setAttribute('lang', loc);
+        el.setAttribute('dir', loc === 'ar' ? 'rtl' : 'ltr');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
     })();
   </script>
 </head>
 <body>
   <div id="app">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <TopBar client:load />
     <TabStrip client:load />
 
+    <main id="main-content">
     <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel" data-tab="convert">
       <ConvertTab client:load />
     </div>
@@ -163,9 +190,10 @@ import '../styles/globals.css';
       <EditorTab client:load />
     </div>
 
-    <div id="panel-utilities" role="tabpanel" class="tab-panel" data-tab="utilities" hidden>
+    <div id="panel-utilities" role="tabpanel" aria-labelledby="tab-utilities" class="tab-panel" data-tab="utilities" hidden>
       <UtilitiesTab client:load />
     </div>
+    </main>
 
     <SupportPanel client:load />
     <StatusBar client:load />
@@ -181,6 +209,33 @@ import '../styles/globals.css';
     // Wire Tauri-only behaviour (no-op in browser).
     wireDesktopExitConfirm();
 
+    // PWA service worker — register only in a real browser production build.
+    // Skipped in dev (avoids caching HMR assets) and in the Tauri desktop
+    // shell (which serves via a custom protocol and manages its own assets).
+    const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    if (import.meta.env.PROD && !isTauri && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          // Pull the latest sw.js on load so a returning visitor picks up a new
+          // release instead of being pinned to a stale cached bundle.
+          reg.update().catch(() => {});
+          // When a new worker finishes installing, let it take over immediately
+          // (it purges old caches on activate + clients.claim). No forced reload
+          // — that would discard unsaved in-browser data; fresh assets are
+          // served network-first on the next navigation.
+          reg.addEventListener('updatefound', () => {
+            const sw = reg.installing;
+            if (!sw) return;
+            sw.addEventListener('statechange', () => {
+              if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                reg.waiting?.postMessage('skipWaiting');
+              }
+            });
+          });
+        }).catch(() => { /* offline support is best-effort */ });
+      });
+    }
+
     // Sync tab panel visibility with active tab
     shellState.subscribe((state) => {
       const panels = document.querySelectorAll<HTMLElement>('.tab-panel');
@@ -189,11 +244,8 @@ import '../styles/globals.css';
       });
     });
 
-    // Rehydrate theme from localStorage on mount
-    const stored = localStorage.getItem('dataprep-theme');
-    const theme = stored === 'light' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-    shellState.update((s) => ({ ...s, theme }));
+    // Theme is applied by stores/shellState at module load (themeMode setting,
+    // legacy dataprep-theme key migration, and syntax-palette sync included).
 
     // Restore Editor share fragment
     const payload = decodeShareFragment(location.hash);
@@ -201,6 +253,16 @@ import '../styles/globals.css';
       openFile(payload.name, payload.content);
       setTab('editor');
     }
+
+    // A file dropped outside a drop zone must never navigate the page away
+    // (that would silently discard the whole in-browser dataset). Zones that
+    // do handle drops run first during bubbling; this is only the backstop.
+    window.addEventListener('dragover', (e) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault();
+    });
 
     // Global keyboard shortcuts (⌘ on Mac, Ctrl on Windows/Linux)
     document.addEventListener('keydown', (e) => {
@@ -247,7 +309,7 @@ import '../styles/globals.css';
     <p>Most fine-tuning data prep tools require signup, upload your data to their servers, or only support OpenAI. convertFlow is the only tool that bundles JSONL conversion, RAG chunking, multi-provider validation, schema migration, and 17 utilities — all running 100% in your browser with zero data ever leaving your machine.</p>
 
     <h2>Open the Tool</h2>
-    <p>Use the four tabs above: Convert for fine-tuning data, Chunk for RAG documents, Editor for hand-editing JSONL, Utilities for token counting, validation, and other tools. Press ⌘K / Ctrl+K to open the command palette. <a href="/help">Read the full guide</a> or <a href="/about">learn more</a>.</p>
+    <p>Use the four tabs above: Convert for fine-tuning data, Chunk for RAG documents, Editor for hand-editing JSONL, Utilities for token counting, validation, and other tools. Press ⌘K / Ctrl+K to open the command palette. <a href="/help" tabindex="-1">Read the full guide</a> or <a href="/about" tabindex="-1">learn more</a>.</p>
   </div>
 </body>
 </html>
@@ -271,6 +333,15 @@ import '../styles/globals.css';
     height: 100dvh;
     overflow: hidden;
     background: var(--bg);
+  }
+  /* The <main> landmark wraps the tab panels for accessibility (2.4.1);
+     it must pass the flex chain through so panels still fill the viewport. */
+  #main-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
   .tab-panel {
     display: flex;

@@ -147,8 +147,8 @@
   .message { color: var(--ink); flex: 1; }
   .fix-hint {
     font-size: 11px;
+    /* Full-opacity accent: 60% opacity dropped it to ~3.7:1 (WCAG 1.4.3 fail) */
     color: var(--accent);
-    opacity: 0.6;
     white-space: nowrap;
   }
   .action-btn {

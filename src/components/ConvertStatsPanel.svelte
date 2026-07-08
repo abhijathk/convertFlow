@@ -4,6 +4,7 @@
   import { setTab } from '../stores/shellState';
   import { computeDatasetStats, type DatasetStats } from '../lib/dataset-stats';
   import { generateDatasetSummary, type DatasetSummary } from '../lib/dataset-summary';
+  import { t as tr, translate } from '../lib/i18n';
   import presetsJson from '../data/presets.json';
 
   type Preset = typeof presetsJson[number];
@@ -104,15 +105,15 @@
     if (s.roles.total === 0) return '';
     const userCount = s.roles.counts['user'] ?? 0;
     const assistantCount = s.roles.counts['assistant'] ?? 0;
-    if (!s.roles.hasSystem) return 'no system turns';
-    if (userCount > 0 && assistantCount > userCount * 3) return `assistant ${(assistantCount / userCount).toFixed(1)}× user`;
+    if (!s.roles.hasSystem) return translate('cv.noSystemTurns');
+    if (userCount > 0 && assistantCount > userCount * 3) return `${translate('cv.assistant')} ${(assistantCount / userCount).toFixed(1)}× ${translate('cv.user')}`;
     for (const [role, count] of Object.entries(s.roles.counts)) {
       const pct = count / s.roles.total;
-      if (pct > 0.70) return `${role} ${(pct * 100).toFixed(0)}% (skewed)`;
-      if (pct < 0.05) return `${role} only ${(pct * 100).toFixed(1)}%`;
+      if (pct > 0.70) return `${role} ${(pct * 100).toFixed(0)}% (${translate('cv.skewed')})`;
+      if (pct < 0.05) return `${role} ${translate('cv.only')} ${(pct * 100).toFixed(1)}%`;
     }
-    if (userCount > 0 && assistantCount > userCount * 1.5) return `assistant ${(assistantCount / userCount).toFixed(1)}× user`;
-    return 'balanced';
+    if (userCount > 0 && assistantCount > userCount * 1.5) return `${translate('cv.assistant')} ${(assistantCount / userCount).toFixed(1)}× ${translate('cv.user')}`;
+    return translate('cv.balanced');
   }
 
   function contentStatus(s: DatasetStats): Status {
@@ -121,10 +122,10 @@
   }
 
   function langLabel(hint: DatasetStats['languageHint']): string {
-    if (hint === 'mostly-ascii') return 'Mostly English';
-    if (hint === 'mostly-non-ascii') return 'Mostly non-ASCII';
-    if (hint === 'cjk') return 'Mostly CJK';
-    return 'Mixed';
+    if (hint === 'mostly-ascii') return translate('cv.mostlyEnglish');
+    if (hint === 'mostly-non-ascii') return translate('cv.mostlyNonAscii');
+    if (hint === 'cjk') return translate('cv.mostlyCjk');
+    return translate('cv.mixed');
   }
 
   function bucketLabel(key: string): string {
@@ -392,14 +393,14 @@
   }
 </script>
 
-<div class="stats-panel" role="region" aria-label="Dataset statistics">
+<div class="stats-panel" role="region" aria-label={$tr('cv.datasetStatsAria')}>
   {#if stats}
     <div class="export-toolbar">
       <select
         class="export-format-select"
         bind:value={exportFormat}
-        aria-label="Report format"
-        title="Report format"
+        aria-label={$tr('cv.reportFormat')}
+        title={$tr('cv.reportFormat')}
       >
         <option value="md">Markdown</option>
         <option value="csv">CSV</option>
@@ -407,20 +408,20 @@
       <button
         class="export-report-btn"
         onclick={downloadReport}
-        title="Download validation report"
-        aria-label="Export validation report"
-      >export report ↓</button>
+        title={$tr('cv.downloadReport')}
+        aria-label={$tr('cv.exportReportAria')}
+      >{$tr('cv.exportReportBtn')} ↓</button>
     </div>
   {/if}
   {#if !stats}
     <div class="empty-state">
       <span class="empty-icon" aria-hidden="true">◌</span>
-      <span>No data — paste JSONL content into the editor.</span>
+      <span>{$tr('cv.noDataStats')}</span>
     </div>
   {:else}
     {@const s = stats}
     {#if summary}
-      <div class="summary-card summary-{summary.status}" role="region" aria-label="Dataset summary">
+      <div class="summary-card summary-{summary.status}" role="region" aria-label={$tr('cv.datasetSummaryAria')}>
         <div class="summary-header">
           <span class="summary-icon" aria-hidden="true">
             {#if summary.status === 'err'}
@@ -447,17 +448,17 @@
       <!-- Records Overview -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Records</span>
-          <span class="dot dot-{invalidStatus(s)}" aria-label="Status: {invalidStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.records')}</span>
+          <span class="dot dot-{invalidStatus(s)}" aria-label="{$tr('cv.status')}: {invalidStatus(s)}"></span>
         </div>
         <div class="card-big">{s.recordCount.toLocaleString()}</div>
         <div class="card-detail">
-          <span>{s.emptyCount} empty lines</span>
+          <span>{s.emptyCount} {$tr('cv.emptyLines')}</span>
           {#if s.invalidCount > 0}
-            <span class="flag-err">{s.invalidCount} invalid ({pct(s.invalidCount, s.recordCount + s.invalidCount)})</span>
-            <button class="jump-btn" onclick={() => { const lines = $convertState.editorContent.split('\n'); for (let i = 0; i < lines.length; i++) { if (!lines[i].trim()) continue; try { JSON.parse(lines[i]); } catch { jumpToLine(i + 1); break; } } }}>jump to first</button>
+            <span class="flag-err">{s.invalidCount} {$tr('cv.invalid')} ({pct(s.invalidCount, s.recordCount + s.invalidCount)})</span>
+            <button class="jump-btn" onclick={() => { const lines = $convertState.editorContent.split('\n'); for (let i = 0; i < lines.length; i++) { if (!lines[i].trim()) continue; try { JSON.parse(lines[i]); } catch { jumpToLine(i + 1); break; } } }}>{$tr('cv.jumpToFirst')}</button>
           {:else}
-            <span class="ok-text">all parseable</span>
+            <span class="ok-text">{$tr('cv.allParseable')}</span>
           {/if}
         </div>
       </div>
@@ -465,22 +466,22 @@
       <!-- Token Budget -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Token Budget</span>
-          <span class="dot dot-{overBudgetStatus(s)}" aria-label="Status: {overBudgetStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.tokenBudget')}</span>
+          <span class="dot dot-{overBudgetStatus(s)}" aria-label="{$tr('cv.status')}: {overBudgetStatus(s)}"></span>
         </div>
         <div class="card-big">
           {s.recordCount > 0 ? pct(s.recordCount - s.overBudget.count, s.recordCount) : '—'}
-          <span class="big-suffix">fit</span>
+          <span class="big-suffix">{$tr('cv.fit')}</span>
         </div>
         <div class="card-detail">
-          <span>limit: {s.overBudget.limit.toLocaleString()} tok</span>
+          <span>{$tr('cv.limit')} {s.overBudget.limit.toLocaleString()} tok</span>
           {#if s.overBudget.count > 0}
-            <span class="flag-err">{s.overBudget.count} over-budget</span>
+            <span class="flag-err">{s.overBudget.count} {$tr('cv.overBudget')}</span>
             {#if s.overBudget.firstLine !== null}
-              <button class="jump-btn" onclick={() => jumpToLine(s.overBudget.firstLine!)}>jump to first</button>
+              <button class="jump-btn" onclick={() => jumpToLine(s.overBudget.firstLine!)}>{$tr('cv.jumpToFirst')}</button>
             {/if}
           {:else}
-            <span class="ok-text">none over limit</span>
+            <span class="ok-text">{$tr('cv.noneOverLimit')}</span>
           {/if}
         </div>
       </div>
@@ -488,8 +489,8 @@
       <!-- Token Lengths -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Token Lengths</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.tokenLengths')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         <div class="card-big">{s.tokenLengths.median.toLocaleString()}<span class="big-suffix">p50</span></div>
         <div class="card-detail">
@@ -501,15 +502,15 @@
       <!-- Duplicates -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Duplicates</span>
-          <span class="dot dot-{duplicateStatus(s)}" aria-label="Status: {duplicateStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.duplicates')}</span>
+          <span class="dot dot-{duplicateStatus(s)}" aria-label="{$tr('cv.status')}: {duplicateStatus(s)}"></span>
         </div>
         <div class="card-big">
           {s.duplicates.exact}
-          <span class="big-suffix">exact</span>
+          <span class="big-suffix">{$tr('cv.exact')}</span>
         </div>
         <div class="card-detail">
-          <span>{s.duplicates.normalized} near-dupes (trim+lower)</span>
+          <span>{s.duplicates.normalized} {$tr('cv.nearDupes')}</span>
           {#if s.duplicates.samples.length > 0}
             <div class="dup-samples">
               {#each s.duplicates.samples as d}
@@ -527,12 +528,12 @@
       <!-- Message Count Distribution -->
       <div class="card card-wide">
         <div class="card-header">
-          <span class="card-label">Message Count Distribution</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.messageCountDist')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         {#if s.messageCounts.buckets}
           {@const mx = maxBucket(s.messageCounts.buckets)}
-          <div class="bar-chart" role="img" aria-label="Message count distribution bar chart">
+          <div class="bar-chart" role="img" aria-label={$tr('cv.messageCountChartAria')}>
             {#each BUCKET_KEYS as key}
               {@const val = s.messageCounts.buckets[key] ?? 0}
               <div class="bar-row">
@@ -545,18 +546,18 @@
             {/each}
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no messages[] field found</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noMessagesFieldFound')}</span></div>
         {/if}
       </div>
 
       <!-- Role Frequency -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Role Frequency</span>
-          <span class="dot dot-{roleStatus(s)}" aria-label="Status: {roleStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.roleFrequency')}</span>
+          <span class="dot dot-{roleStatus(s)}" aria-label="{$tr('cv.status')}: {roleStatus(s)}"></span>
         </div>
         {#if s.roles.total > 0}
-          <div class="card-big">{Object.keys(s.roles.counts).length}<span class="big-suffix">roles</span></div>
+          <div class="card-big">{Object.keys(s.roles.counts).length}<span class="big-suffix">{$tr('cv.roles')}</span></div>
           <div class="card-detail">
             {#each Object.entries(s.roles.counts).sort((a, b) => b[1] - a[1]) as [role, count]}
               <div class="role-row">
@@ -570,113 +571,113 @@
             {/if}
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no messages[] field</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noMessagesField')}</span></div>
         {/if}
       </div>
 
       <!-- Content Stats -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Content</span>
-          <span class="dot dot-{contentStatus(s)}" aria-label="Status: {contentStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.content')}</span>
+          <span class="dot dot-{contentStatus(s)}" aria-label="{$tr('cv.status')}: {contentStatus(s)}"></span>
         </div>
-        <div class="card-big">{s.content.avgChars.toLocaleString()}<span class="big-suffix">avg chars</span></div>
+        <div class="card-big">{s.content.avgChars.toLocaleString()}<span class="big-suffix">{$tr('cv.avgChars')}</span></div>
         <div class="card-detail">
           {#if s.content.emptyContentCount > 0}
-            <span class="flag-warn">{s.content.emptyContentCount} empty content</span>
+            <span class="flag-warn">{s.content.emptyContentCount} {$tr('cv.emptyContent')}</span>
           {:else}
-            <span class="ok-text">no empty content</span>
+            <span class="ok-text">{$tr('cv.noEmptyContent')}</span>
           {/if}
-          <span>{s.content.veryShort} very short (&lt;10 ch)</span>
-          <span>{s.content.veryLong} very long (&gt;4k ch)</span>
+          <span>{s.content.veryShort} {$tr('cv.veryShort')} (&lt;10 ch)</span>
+          <span>{s.content.veryLong} {$tr('cv.veryLong')} (&gt;4k ch)</span>
         </div>
       </div>
 
       <!-- Language Hint -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Language (approx)</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.languageApprox')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         <div class="card-big lang-label">{langLabel(s.languageHint)}</div>
         <div class="card-detail">
-          <span class="dim">sampled 50 records · heuristic only</span>
+          <span class="dim">{$tr('cv.sampledHeuristic')}</span>
         </div>
       </div>
 
       <!-- Cost Estimate (active preset) -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Training Cost</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.trainingCost')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         {#if costEstimate(s, activePreset)}
           {@const ce = costEstimate(s, activePreset)}
           {#if ce}
-            <div class="card-big">${ce.cost.toFixed(2)}<span class="big-suffix">est.</span></div>
+            <div class="card-big">${ce.cost.toFixed(2)}<span class="big-suffix">{$tr('cv.est')}</span></div>
             <div class="card-detail">
-              <span>≈ {(s.tokenLengths.mean * s.recordCount).toLocaleString()} total tokens</span>
-              <span class="dim">@ ${ce.perMTokens}/M training tokens</span>
+              <span>≈ {(s.tokenLengths.mean * s.recordCount).toLocaleString()} {$tr('cv.totalTokens')}</span>
+              <span class="dim">@ ${ce.perMTokens}/M {$tr('cv.trainingTokens')}</span>
             </div>
           {/if}
         {:else}
-          <div class="card-detail"><span class="dim">preset pricing not set</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.presetPricingNotSet')}</span></div>
         {/if}
       </div>
 
       <!-- Assistant Length -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Assistant Length</span>
-          <span class="dot dot-{assistantLengthStatus(s)}" aria-label="Status: {assistantLengthStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.assistantLength')}</span>
+          <span class="dot dot-{assistantLengthStatus(s)}" aria-label="{$tr('cv.status')}: {assistantLengthStatus(s)}"></span>
         </div>
         {#if s.assistantLength.count > 0}
           <div class="card-big">{s.assistantLength.median.toLocaleString()}<span class="big-suffix">chars p50</span></div>
           <div class="card-detail">
             <span>min {s.assistantLength.min} · p95 {s.assistantLength.p95} · max {s.assistantLength.max}</span>
-            <span class="dim">across {s.assistantLength.count} assistant messages</span>
+            <span class="dim">{$tr('cv.across')} {s.assistantLength.count} {$tr('cv.assistantMessages')}</span>
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no assistant turns</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noAssistantTurns')}</span></div>
         {/if}
       </div>
 
       <!-- System Prompt Diversity -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">System Prompts</span>
-          <span class="dot dot-{systemPromptStatus(s)}" aria-label="Status: {systemPromptStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.systemPrompts')}</span>
+          <span class="dot dot-{systemPromptStatus(s)}" aria-label="{$tr('cv.status')}: {systemPromptStatus(s)}"></span>
         </div>
         {#if s.systemPrompt.totalWithSystem > 0}
-          <div class="card-big">{s.systemPrompt.uniqueCount}<span class="big-suffix">unique</span></div>
+          <div class="card-big">{s.systemPrompt.uniqueCount}<span class="big-suffix">{$tr('cv.unique')}</span></div>
           <div class="card-detail">
             {#if s.systemPrompt.dominantText}
-              <span title={s.systemPrompt.dominantText}>most: {Math.round(s.systemPrompt.dominantPct * 100)}% "{s.systemPrompt.dominantText.length > 60 ? s.systemPrompt.dominantText.slice(0, 60) + '…' : s.systemPrompt.dominantText}"</span>
+              <span title={s.systemPrompt.dominantText}>{$tr('cv.most')} {Math.round(s.systemPrompt.dominantPct * 100)}% "{s.systemPrompt.dominantText.length > 60 ? s.systemPrompt.dominantText.slice(0, 60) + '…' : s.systemPrompt.dominantText}"</span>
             {/if}
             {#if s.systemPrompt.dominantPct > 0.95 && s.recordCount > 5}
-              <span class="flag-warn">single shared prompt — intentional?</span>
+              <span class="flag-warn">{$tr('cv.singleSharedPrompt')}</span>
             {/if}
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no system turns</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noSystemTurns')}</span></div>
         {/if}
       </div>
 
       <!-- Refusal Phrases -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Refusals</span>
-          <span class="dot dot-{refusalStatus(s)}" aria-label="Status: {refusalStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.refusals')}</span>
+          <span class="dot dot-{refusalStatus(s)}" aria-label="{$tr('cv.status')}: {refusalStatus(s)}"></span>
         </div>
-        <div class="card-big">{s.refusal.count}<span class="big-suffix">flagged</span></div>
+        <div class="card-big">{s.refusal.count}<span class="big-suffix">{$tr('cv.flagged')}</span></div>
         <div class="card-detail">
           {#if s.refusal.count === 0}
-            <span class="ok-text">no refusal phrases</span>
+            <span class="ok-text">{$tr('cv.noRefusalPhrases')}</span>
           {:else}
             <span class={refusalStatus(s) === 'err' ? 'flag-err' : 'flag-warn'}>
-              {(s.refusal.pctOfAssistant * 100).toFixed(1)}% of assistant turns
+              {(s.refusal.pctOfAssistant * 100).toFixed(1)}% {$tr('cv.ofAssistantTurns')}
             </span>
-            <span class="dim">e.g. "I cannot help", "I'm sorry but", "As an AI…"</span>
+            <span class="dim">{$tr('cv.refusalExamples')}</span>
           {/if}
         </div>
       </div>
@@ -684,21 +685,21 @@
       <!-- Quality Flags (combined row) -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Quality Flags</span>
-          <span class="dot dot-{qualityFlagsStatus(s)}" aria-label="Status: {qualityFlagsStatus(s)}"></span>
+          <span class="card-label">{$tr('cv.qualityFlags')}</span>
+          <span class="dot dot-{qualityFlagsStatus(s)}" aria-label="{$tr('cv.status')}: {qualityFlagsStatus(s)}"></span>
         </div>
         <div class="card-detail">
           {#if s.qualityFlags.controlChars + s.qualityFlags.htmlEscapes + s.qualityFlags.promptInjection === 0}
-            <span class="ok-text">no quality issues detected</span>
+            <span class="ok-text">{$tr('cv.noQualityIssues')}</span>
           {:else}
             {#if s.qualityFlags.controlChars > 0}
-              <span class="flag-err">{s.qualityFlags.controlChars} record{s.qualityFlags.controlChars === 1 ? '' : 's'} with control chars</span>
+              <span class="flag-err">{s.qualityFlags.controlChars} {$tr('cv.record')}{s.qualityFlags.controlChars === 1 ? '' : 's'} {$tr('cv.withControlChars')}</span>
             {/if}
             {#if s.qualityFlags.htmlEscapes > 0}
-              <span class="flag-warn">{s.qualityFlags.htmlEscapes} with HTML escapes (e.g. &amp;amp;)</span>
+              <span class="flag-warn">{s.qualityFlags.htmlEscapes} {$tr('cv.withHtmlEscapes')}</span>
             {/if}
             {#if s.qualityFlags.promptInjection > 0}
-              <span class="flag-err">{s.qualityFlags.promptInjection} prompt-injection pattern{s.qualityFlags.promptInjection === 1 ? '' : 's'}</span>
+              <span class="flag-err">{s.qualityFlags.promptInjection} {$tr('cv.promptInjectionPattern')}{s.qualityFlags.promptInjection === 1 ? '' : 's'}</span>
             {/if}
           {/if}
         </div>
@@ -707,25 +708,25 @@
       <!-- Sentiment (assistant only, lexicon estimate) -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Tone (est.)</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.tone')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         {#if s.assistantLength.count > 0}
-          <div class="card-big">{Math.round((s.sentiment.positive / Math.max(1, s.sentiment.positive + s.sentiment.neutral + s.sentiment.negative)) * 100)}<span class="big-suffix">% positive</span></div>
+          <div class="card-big">{Math.round((s.sentiment.positive / Math.max(1, s.sentiment.positive + s.sentiment.neutral + s.sentiment.negative)) * 100)}<span class="big-suffix">% {$tr('cv.positive')}</span></div>
           <div class="card-detail">
             <span>+ {s.sentiment.positive} · ◦ {s.sentiment.neutral} · − {s.sentiment.negative}</span>
-            <span class="dim">crude lexicon estimate — assistant only</span>
+            <span class="dim">{$tr('cv.crudeLexicon')}</span>
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no assistant turns</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noAssistantTurns')}</span></div>
         {/if}
       </div>
 
       <!-- Top n-grams -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Top Words (assistant)</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.topWords')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         {#if s.topNgrams.unigrams.length > 0}
           <div class="card-detail">
@@ -735,37 +736,37 @@
               {/each}
             </div>
             {#if s.topNgrams.bigrams.length > 0}
-              <span class="dim">top bigrams: {s.topNgrams.bigrams.slice(0, 3).map(b => `"${b.phrase}" (${b.count})`).join(' · ')}</span>
+              <span class="dim">{$tr('cv.topBigrams')} {s.topNgrams.bigrams.slice(0, 3).map(b => `"${b.phrase}" (${b.count})`).join(' · ')}</span>
             {/if}
           </div>
         {:else}
-          <div class="card-detail"><span class="dim">no assistant content</span></div>
+          <div class="card-detail"><span class="dim">{$tr('cv.noAssistantContent')}</span></div>
         {/if}
       </div>
 
       <!-- Training Time Estimate -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Training Time (est.)</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.trainingTime')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
         <div class="card-big">{s.trainingTimeEstimate.minutes}<span class="big-suffix">min</span></div>
         <div class="card-detail">
           <span class="dim">{s.trainingTimeEstimate.basis}</span>
-          <span class="dim">heavily provider-dependent — for ballpark only</span>
+          <span class="dim">{$tr('cv.providerDependent')}</span>
         </div>
       </div>
 
       <!-- Vocabulary Richness -->
       <div class="card">
         <div class="card-header">
-          <span class="card-label">Vocabulary</span>
-          <span class="dot dot-ok" aria-label="Status: ok"></span>
+          <span class="card-label">{$tr('cv.vocabulary')}</span>
+          <span class="dot dot-ok" aria-label="{$tr('cv.status')}: ok"></span>
         </div>
-        <div class="card-big">{(s.vocabRichness.typeTokenRatio * 100).toFixed(1)}<span class="big-suffix">% unique</span></div>
+        <div class="card-big">{(s.vocabRichness.typeTokenRatio * 100).toFixed(1)}<span class="big-suffix">% {$tr('cv.unique')}</span></div>
         <div class="card-detail">
-          <span>{s.vocabRichness.uniqueTokens.toLocaleString()} unique / {s.vocabRichness.totalTokens.toLocaleString()} total</span>
-          <span class="dim">higher = more topic breadth, lower = repetitive</span>
+          <span>{s.vocabRichness.uniqueTokens.toLocaleString()} {$tr('cv.unique')} / {s.vocabRichness.totalTokens.toLocaleString()} {$tr('cv.total')}</span>
+          <span class="dim">{$tr('cv.vocabHint')}</span>
         </div>
       </div>
 
@@ -774,22 +775,22 @@
     <!-- Quality Distribution (DEITA scoring) -->
     {#if stats}
       {@const rowCount = $convertState.editorContent.split('\n').filter(l => l.trim()).length}
-      <div class="quality-section" role="region" aria-label="Quality distribution">
+      <div class="quality-section" role="region" aria-label={$tr('cv.qualityDistributionAria')}>
         <div class="quality-header">
-          <span class="card-label">Quality Distribution (DEITA)</span>
+          <span class="card-label">{$tr('cv.qualityDistribution')}</span>
           <div class="quality-actions">
             {#if deitaRunning}
-              <button class="cancel-btn" onclick={cancelDeita}>Cancel</button>
+              <button class="cancel-btn" onclick={cancelDeita}>{$tr('cv.cancelBtn')}</button>
             {:else if rowCount > DEITA_ROW_LIMIT}
-              <span class="deita-limit-note">{rowCount.toLocaleString()} rows — large dataset</span>
-              <button class="run-quality-btn" onclick={() => runDeita(true)}>Run on full dataset</button>
+              <span class="deita-limit-note">{rowCount.toLocaleString()} {$tr('cv.rowsLargeDataset')}</span>
+              <button class="run-quality-btn" onclick={() => runDeita(true)}>{$tr('cv.runOnFullDataset')}</button>
             {:else}
               <button class="run-quality-btn" onclick={() => runDeita(false)}>
-                {deitaScores ? 'Recompute' : 'Compute scores'}
+                {deitaScores ? $tr('cv.recompute') : $tr('cv.computeScores')}
               </button>
             {/if}
             {#if deitaScores}
-              <button class="filter-btn" onclick={openFilterDialog}>Filter to top N</button>
+              <button class="filter-btn" onclick={openFilterDialog}>{$tr('cv.filterToTopN')}</button>
             {/if}
           </div>
         </div>
@@ -805,7 +806,7 @@
             <span class="deita-prog-label">
               {deitaProgress.total > 0
                 ? ((deitaProgress.done / deitaProgress.total) * 100).toFixed(0)
-                : 0}% — computing complexity, quality, diversity…
+                : 0}% — {$tr('cv.computingScores')}
             </span>
           </div>
         {/if}
@@ -819,28 +820,28 @@
           {@const histMax = Math.max(1, ...hist)}
           {@const avgCombined = deitaScores.reduce((a, b) => a + b.combined, 0) / deitaScores.length}
           <div class="deita-stats-row">
-            <div class="deita-stat"><span class="deita-stat-val">{(avgCombined * 100).toFixed(1)}%</span><span class="deita-stat-lbl">avg score</span></div>
-            <div class="deita-stat"><span class="deita-stat-val">{deitaScores.filter(s => s.combined >= 0.5).length}</span><span class="deita-stat-lbl">high quality (&ge;50%)</span></div>
-            <div class="deita-stat"><span class="deita-stat-val">{deitaScores.length}</span><span class="deita-stat-lbl">scored</span></div>
+            <div class="deita-stat"><span class="deita-stat-val">{(avgCombined * 100).toFixed(1)}%</span><span class="deita-stat-lbl">{$tr('cv.avgScore')}</span></div>
+            <div class="deita-stat"><span class="deita-stat-val">{deitaScores.filter(s => s.combined >= 0.5).length}</span><span class="deita-stat-lbl">{$tr('cv.highQuality')}</span></div>
+            <div class="deita-stat"><span class="deita-stat-val">{deitaScores.length}</span><span class="deita-stat-lbl">{$tr('cv.scored')}</span></div>
           </div>
-          <div class="deita-histogram" role="img" aria-label="Combined quality score histogram">
+          <div class="deita-histogram" role="img" aria-label={$tr('cv.histogramAria')}>
             {#each hist as count, i}
               <div class="hist-col">
                 <div
                   class="hist-bar"
                   style="height:{histMax > 0 ? (count / histMax) * 60 : 0}px; opacity:{0.4 + (i / HISTOGRAM_BUCKETS) * 0.6}"
-                  title="{(i * 10)}–{(i + 1) * 10}%: {count} rows"
+                  title="{(i * 10)}–{(i + 1) * 10}%: {count} {$tr('cv.rows')}"
                 ></div>
                 <span class="hist-label">{i * 10}%</span>
               </div>
             {/each}
           </div>
-          <span class="deita-sub-note">Complexity × quality × diversity · higher = better training value</span>
+          <span class="deita-sub-note">{$tr('cv.deitaSubNote')}</span>
         {:else if !deitaRunning}
           <p class="deita-idle">
             {rowCount > DEITA_ROW_LIMIT
-              ? `Dataset has ${rowCount.toLocaleString()} rows — click "Run on full dataset" to score (may take a minute).`
-              : 'Click "Compute scores" to run DEITA-style quality scoring.'}
+              ? `${$tr('cv.datasetHasRowsPrefix')} ${rowCount.toLocaleString()} ${$tr('cv.datasetHasRowsSuffix')}`
+              : $tr('cv.clickComputeScores')}
           </p>
         {/if}
       </div>
@@ -852,14 +853,13 @@
 <!-- Filter-to-top-N dialog -->
 {#if filterDialogOpen}
   <div class="dialog-backdrop" role="presentation" onclick={closeFilterDialog}></div>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Filter to top N rows">
-    <h3 class="dialog-title">Filter to top N by quality</h3>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label={$tr('cv.filterToTopNRowsAria')}>
+    <h3 class="dialog-title">{$tr('cv.filterToTopNByQuality')}</h3>
     <p class="dialog-body">
-      Keep the <strong>{filterN}</strong> highest-scoring rows and discard the rest.
-      This will overwrite the current editor content. This action cannot be undone.
+      {$tr('cv.keepTopNPrefix')} <strong>{filterN}</strong> {$tr('cv.keepTopNSuffix')}
     </p>
     <div class="dialog-input-row">
-      <label class="field-label" for="filter-n" style="margin-bottom:0">Keep top N rows</label>
+      <label class="field-label" for="filter-n" style="margin-bottom:0">{$tr('cv.keepTopNRows')}</label>
       <input
         id="filter-n"
         type="number"
@@ -871,16 +871,16 @@
     </div>
     {#if !filterConfirming}
       <div class="dialog-btns">
-        <button class="dialog-cancel-btn" onclick={closeFilterDialog}>Cancel</button>
-        <button class="dialog-confirm-btn" onclick={() => (filterConfirming = true)}>Continue</button>
+        <button class="dialog-cancel-btn" onclick={closeFilterDialog}>{$tr('cv.cancelBtn')}</button>
+        <button class="dialog-confirm-btn" onclick={() => (filterConfirming = true)}>{$tr('cv.continue')}</button>
       </div>
     {:else}
       <div class="dialog-confirm-warning" role="alert">
-        This will permanently remove {((deitaScores?.length ?? 0) - filterN).toLocaleString()} rows from the editor.
+        {$tr('cv.permanentlyRemovePrefix')} {((deitaScores?.length ?? 0) - filterN).toLocaleString()} {$tr('cv.permanentlyRemoveSuffix')}
       </div>
       <div class="dialog-btns">
-        <button class="dialog-cancel-btn" onclick={() => (filterConfirming = false)}>Go back</button>
-        <button class="dialog-destructive-btn" onclick={applyTopNFilter}>Delete and filter</button>
+        <button class="dialog-cancel-btn" onclick={() => (filterConfirming = false)}>{$tr('cv.goBack')}</button>
+        <button class="dialog-destructive-btn" onclick={applyTopNFilter}>{$tr('cv.deleteAndFilter')}</button>
       </div>
     {/if}
   </div>

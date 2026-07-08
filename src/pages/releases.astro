@@ -1,0 +1,115 @@
+---
+import DocLayout from '../layouts/DocLayout.astro';
+---
+
+<DocLayout
+  title="Release notes — convertFlow"
+  description="What changed in each version of convertFlow — features, fixes, and model updates, newest first."
+  publishDate="2026-07-08"
+  readMinutes={4}
+  breadcrumb={[
+    { label: 'convertFlow', href: '/' },
+    { label: 'help', href: '/help' },
+    { label: 'releases' },
+  ]}
+  toc={[
+    { id: 'v0-2-0', label: 'v0.2.0 — Phase 2' },
+    { id: 'v0-1-5', label: 'v0.1.5' },
+    { id: 'v0-1-1', label: 'v0.1.1' },
+    { id: 'v0-1-0', label: 'v0.1.0' },
+  ]}
+>
+
+<p>Every release of convertFlow, newest first. The app is 100% in-browser — updates ship the moment they land at <a href="/">convertflow.live</a>; the desktop build follows on the <a href="/download">download page</a>.</p>
+
+<!-- ───────────────────────── v0.2.0 ───────────────────────── -->
+<h2 id="v0-2-0">v0.2.0 — Phase 2 <span class="rel-date">· July 8, 2026</span></h2>
+
+<p>The largest release since launch: nine new utilities, a chat-transcript viewer, full workspace portability, offline install, a top-to-bottom accessibility pass, a UI polish round, and a refreshed model catalog.</p>
+
+<h3>New utilities</h3>
+<ul>
+  <li><strong>VRAM Estimator</strong> — GPU memory to run or fine-tune a model: weights, KV cache, and LoRA / QLoRA / full-fine-tune tiers, with a "will it fit?" grid across common cards.</li>
+  <li><strong>Dataset Diff</strong> — compare two JSONL datasets and see added, removed, and modified examples (formatting-only differences are ignored).</li>
+  <li><strong>Chat Template Previewer</strong> — render messages into the exact prompt string for ChatML, Llama 3, Mistral, Gemma, and Alpaca, with control tokens highlighted.</li>
+  <li><strong>API Request Builder</strong> — compose an OpenAI/Anthropic chat request and copy ready-to-run curl, Python, and TypeScript, with a token + cost estimate. The API key is never embedded.</li>
+  <li><strong>Embedding Similarity</strong> — an in-browser cosine-similarity matrix across your texts (MiniLM) with near-duplicate detection.</li>
+  <li><strong>JSON Schema Inferencer</strong> — infer a JSON Schema from JSONL/JSON: types, required keys, enums, and nested shapes.</li>
+  <li><strong>Context-Window Packer</strong> — pack short examples into max-token sequences to cut padding waste in training.</li>
+  <li><strong>OpenAI Batch API Wrapper</strong> — wrap chat JSONL into Batch API request lines for chat/completions, responses, or embeddings.</li>
+  <li><strong>Eval-Set Labeler</strong> — step through examples with keyboard accept/reject and notes, then export the curated subset and a review report.</li>
+</ul>
+
+<h3>Convert, workspace &amp; platform</h3>
+<ul>
+  <li><strong>Conversation viewer</strong> — a "view" toggle on the Convert tab renders each dataset example as a chat transcript with per-turn token counts and keyboard navigation.</li>
+  <li><strong>Workspace export / import</strong> — save your entire workspace (dataset, chunks, editor files, settings) to one portable JSON file and restore it on another machine. The HF Hub token is never included.</li>
+  <li><strong>Installable &amp; offline (PWA)</strong> — install convertFlow to your home screen or dock; the app shell works offline after the first visit.</li>
+  <li><strong>As-is dataset import</strong> — dropping or importing an existing <code>.jsonl</code>/<code>.json</code> dataset now brings it in verbatim instead of re-chunking it through a template.</li>
+  <li><strong>Drag-and-drop onto the Convert editor</strong>, with a guard so a stray file drop can never navigate the page away and lose your work.</li>
+</ul>
+
+<h3>Accessibility (WCAG 2 · POUR)</h3>
+<ul>
+  <li>New <strong>Accessibility</strong> settings section: <strong>UI text size</strong> (small / default / large), <strong>high-contrast mode</strong>, and <strong>reduce motion</strong> (on top of the OS preference).</li>
+  <li><strong>Skip-to-content link</strong>, a proper <code>&lt;main&gt;</code> landmark, and the WAI-ARIA tabs pattern (arrow-key navigation) on the main tab strip.</li>
+  <li>Contrast fixes throughout both themes so text and controls meet AA, plus a fix for the editor's syntax palette occasionally mismatching the theme.</li>
+</ul>
+
+<h3>UI polish</h3>
+<ul>
+  <li>Collapsible Convert prep panel (one-line summary), a helpful Editor empty state, and a compact single-line support bar — together reclaiming vertical space for the editor.</li>
+  <li>Consistent three-tier button hierarchy and grouped toolbar actions.</li>
+</ul>
+
+<h3>Model catalog refresh</h3>
+<ul>
+  <li><strong>Added:</strong> Claude Fable 5, Opus 4.8, Sonnet 5; OpenAI GPT-5.5 &amp; GPT-5.1; Gemini 3.1 Pro &amp; 3.5 Flash; Grok 4.3 &amp; 4; DeepSeek V4 Pro &amp; Flash; Kimi K2.6 &amp; K2.7-Code.</li>
+  <li><strong>Removed discontinued models:</strong> Claude 3-series (3.7/3.5 Sonnet, 3.5 Haiku, 3 Opus, 3 Haiku), Gemini 1.5/2.0, OpenAI o1, Mistral Large 2, Grok 2.</li>
+  <li>Corrected Anthropic inference pricing across the cost calculator.</li>
+</ul>
+
+<!-- ───────────────────────── v0.1.5 ───────────────────────── -->
+<h2 id="v0-1-5">v0.1.5 <span class="rel-date">· May 14, 2026</span></h2>
+
+<p>Thirteen research-grounded features (LIMA, DEITA, SemDeDup, Late Chunking, RAGAS, Self-Instruct, Magpie, Confident Learning, IFEval).</p>
+
+<h3>RAG / chunking</h3>
+<ul>
+  <li>Embedding-based <strong>semantic chunking</strong> (MiniLM via transformers.js) and opt-in <strong>late chunking</strong> for cross-chunk context.</li>
+  <li><strong>Retrieval-quality preview</strong> — query the chunk list and see top-5 by cosine similarity.</li>
+  <li>Source metadata on every chunk (source, page, section) and <strong>bulk folder import</strong>.</li>
+</ul>
+
+<h3>Dataset prep</h3>
+<ul>
+  <li>Stratified train/val/test split with 13-gram leakage check.</li>
+  <li><strong>Contamination check</strong> against MMLU, GSM8K, HellaSwag, HumanEval, IFEval, ARC signatures.</li>
+  <li>DEITA-style quality scoring with "filter to top N", plus validation report export.</li>
+  <li>Multi-tokenizer comparison, NER-based PII detection, and Magpie synthetic-data generation via a local LLM.</li>
+</ul>
+
+<!-- ───────────────────────── v0.1.1 ───────────────────────── -->
+<h2 id="v0-1-1">v0.1.1 <span class="rel-date">· May 2026</span></h2>
+
+<p>Desktop-app polish and fixes.</p>
+<ul>
+  <li>Fixed blank Convert/Chunk editors in the desktop app (CSP now allows Tauri's internal protocol for Monaco workers and IPC).</li>
+  <li>Support button and in-app update check work in the desktop window; theme reliably defaults to dark on first launch.</li>
+  <li>New Support section in Settings; cleaner desktop top bar.</li>
+</ul>
+
+<!-- ───────────────────────── v0.1.0 ───────────────────────── -->
+<h2 id="v0-1-0">v0.1.0 <span class="rel-date">· May 2026</span></h2>
+
+<p>First public desktop build — the same in-browser app wrapped in a native window that runs fully offline. Privacy-first: dataset prep, chunking, embeddings, and PII redaction all run locally. Windows, macOS, and Linux installers on the <a href="/download">download page</a>.</p>
+
+<style>
+  .rel-date {
+    font-size: 0.7em;
+    font-weight: 400;
+    color: var(--muted, #8a8375);
+  }
+</style>
+
+</DocLayout>

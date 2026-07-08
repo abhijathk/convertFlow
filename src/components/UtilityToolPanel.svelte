@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { UtilityMeta } from '../lib/utilities/registry';
+  import { t as tr } from '../lib/i18n';
   import { utilitiesState, setToolPrefilled } from '../stores/utilitiesState';
   import { getActiveFile } from '../stores/editorState';
   import { openFile as editorOpenFile } from '../stores/editorState';
@@ -25,6 +26,15 @@
   import JsonlRepairView from './utilities/JsonlRepairView.svelte';
   import ContaminationCheckView from './utilities/ContaminationCheckView.svelte';
   import TokenizerInspectorView from './utilities/TokenizerInspectorView.svelte';
+  import VramEstimatorView from './utilities/VramEstimatorView.svelte';
+  import DatasetDiffView from './utilities/DatasetDiffView.svelte';
+  import ChatTemplateView from './utilities/ChatTemplateView.svelte';
+  import ApiRequestBuilderView from './utilities/ApiRequestBuilderView.svelte';
+  import EmbeddingSimilarityView from './utilities/EmbeddingSimilarityView.svelte';
+  import SchemaInferencerView from './utilities/SchemaInferencerView.svelte';
+  import ContextPackerView from './utilities/ContextPackerView.svelte';
+  import BatchApiView from './utilities/BatchApiView.svelte';
+  import EvalLabelerView from './utilities/EvalLabelerView.svelte';
 
   interface Props {
     meta: UtilityMeta;
@@ -33,6 +43,20 @@
   let { meta }: Props = $props();
 
   let toolState = $derived($utilitiesState[meta.id] ?? { primaryInput: '', autoPrefilled: false, prefillSourceFileId: null, prefillTruncated: false });
+
+  // Tool name/description are authored in English in the registry; a
+  // translation keyed by tool id is used when present, otherwise the
+  // registry text (English) is shown.
+  let displayName = $derived.by(() => {
+    const key = 'util.' + meta.id + '.name';
+    const v = $tr(key);
+    return v === key ? meta.name : v;
+  });
+  let displayDesc = $derived.by(() => {
+    const key = 'util.' + meta.id + '.desc';
+    const v = $tr(key);
+    return v === key ? meta.description : v;
+  });
 
   function loadFullFile() {
     const file = getActiveFile();
@@ -56,14 +80,14 @@
 
 <div class="tool-panel">
   <div class="tool-header">
-    <h2 class="tool-title">{meta.name}</h2>
-    <p class="tool-desc">{meta.description}</p>
+    <h2 class="tool-title">{displayName}</h2>
+    <p class="tool-desc">{displayDesc}</p>
   </div>
 
   {#if toolState.prefillTruncated}
     <div class="truncation-strip" role="alert">
-      File too large to auto-load — showing first 100KB.
-      <button class="load-full-btn" onclick={loadFullFile}>Load full file</button>
+      {$tr('util.truncatedNotice')}
+      <button class="load-full-btn" onclick={loadFullFile}>{$tr('util.loadFullFile')}</button>
     </div>
   {/if}
 
@@ -107,6 +131,24 @@
     <ContaminationCheckView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
   {:else if meta.id === 'tokenizer-inspector'}
     <TokenizerInspectorView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'vram-estimator'}
+    <VramEstimatorView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'dataset-diff'}
+    <DatasetDiffView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'chat-template'}
+    <ChatTemplateView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'api-request-builder'}
+    <ApiRequestBuilderView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'embedding-similarity'}
+    <EmbeddingSimilarityView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'schema-inferencer'}
+    <SchemaInferencerView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'context-packer'}
+    <ContextPackerView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'batch-api'}
+    <BatchApiView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
+  {:else if meta.id === 'eval-labeler'}
+    <EvalLabelerView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
   {/if}
 </div>
 

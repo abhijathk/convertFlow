@@ -4,6 +4,7 @@
   import type { ImportTemplate } from '../lib/convert-import';
   import PrepLockButton from './PrepLockButton.svelte';
   import { appSettings } from '../stores/appSettings';
+  import { t as tr } from '../lib/i18n';
 
   let advancedOn = $derived($appSettings.advancedFeaturesEnabled);
   let hasContent = $derived($convertState.lineCount > 0);
@@ -212,15 +213,50 @@
 
   function addPromptRow() { dialogPrompts = [...dialogPrompts, '']; }
   function removePromptRow(i: number) { dialogPrompts = dialogPrompts.filter((_, j) => j !== i); }
+
+  // ── Collapse: one-line summary keeps ~160px of editor space (persisted) ──
+  const COLLAPSE_KEY = 'dataprep:prep-collapsed';
+  let collapsed = $state(typeof localStorage !== 'undefined' && localStorage.getItem(COLLAPSE_KEY) === '1');
+  $effect(() => {
+    if (typeof localStorage !== 'undefined') {
+      try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); } catch { /* ignore */ }
+    }
+  });
+
+  let promptSnippet = $derived(
+    multiPromptEnabled
+      ? `${multiPrompts.length} prompts (${multiPromptMode === 'round-robin' ? 'RR' : 'random'})`
+      : systemPrompt.length > 42 ? systemPrompt.slice(0, 42) + '…' : systemPrompt
+  );
+  let summary = $derived([
+    showTemplates ? currentDef.label : null,
+    showChunkSize ? `${chunkSize}t chunks` : null,
+    showTemplates ? `"${promptSnippet}"` : null,
+  ].filter(Boolean).join(' · '));
 </script>
 
 {#if visible}
-  <div class="jsonl-prep-panel">
+  <div class="jsonl-prep-panel" class:is-collapsed={collapsed}>
+    <div class="prep-header">
+      <button
+        class="prep-toggle"
+        onclick={() => (collapsed = !collapsed)}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expand prep settings' : 'Collapse prep settings to one line'}
+      >
+        <span class="chev" aria-hidden="true">{collapsed ? '▸' : '▾'}</span> {$tr('prep.prep')}
+      </button>
+      {#if collapsed}
+        <span class="prep-summary" title={summary}>{summary}</span>
+        <PrepLockButton />
+      {/if}
+    </div>
 
+    {#if !collapsed}
     {#if showTemplates}
       <!-- Template picker -->
       <div class="prep-row options-row">
-        <span class="row-label">Template:</span>
+        <span class="row-label">{$tr('prep.template')}:</span>
         <div class="template-buttons">
           {#each templateIds as id}
             <button
@@ -230,7 +266,7 @@
               onclick={() => { if (!prepLocked) pickTemplate(id); }}
               disabled={prepLocked}
               title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : templateDefs[id].description}
-            >{templateDefs[id].label}</button>
+            >{id === 'qa' ? $tr('prep.qa') : id === 'context-answer' ? $tr('prep.contextAnswer') : $tr('prep.instruction')}</button>
           {/each}
         </div>
         <span class="template-desc">{currentDef.description}</span>
@@ -239,7 +275,7 @@
 
       <!-- Output preview -->
       <div class="prep-row preview-row">
-        <span class="row-label">Output:</span>
+        <span class="row-label">{$tr('prep.output')}:</span>
         <code class="preview-code">{currentDef.preview}</code>
       </div>
 
@@ -247,7 +283,7 @@
            Wraps to multiple lines on narrow screens. -->
       <div class="prep-row combined-row">
         <div class="prompt-cluster">
-          <span class="row-label">System prompt:</span>
+          <span class="row-label">{$tr('prep.systemPrompt')}:</span>
           <input
             type="text"
             class="prompt-input"
@@ -287,7 +323,7 @@
 
         {#if showChunkSize}
           <div class="chunk-cluster">
-            <span class="row-label">Chunk size:</span>
+            <span class="row-label">{$tr('prep.chunkSize')}:</span>
             <input
               type="range"
               min="128"
@@ -308,7 +344,7 @@
     {:else if showChunkSize}
       <!-- Non-JSONL formats (alpaca/sharegpt) still need chunk size on its own row -->
       <div class="prep-row controls-row">
-        <span class="row-label">Chunk size:</span>
+        <span class="row-label">{$tr('prep.chunkSize')}:</span>
         <input
           type="range"
           min="128"
@@ -325,6 +361,7 @@
         <span class="chunk-val">{chunkSize}t</span>
         <PrepLockButton />
       </div>
+    {/if}
     {/if}
 
   </div>
@@ -453,6 +490,45 @@
     gap: 6px;
     flex-shrink: 0;
     font-size: 12px;
+  }
+  :global(.jsonl-prep-panel.is-collapsed) {
+    padding: 3px 16px;
+    gap: 0;
+  }
+
+  /* Collapse header: chevron toggle + one-line summary when collapsed */
+  :global(.jsonl-prep-panel .prep-header) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 20px;
+  }
+  :global(.jsonl-prep-panel .prep-toggle) {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  :global(.jsonl-prep-panel .prep-toggle:hover) { color: var(--ink); }
+  :global(.jsonl-prep-panel .prep-toggle .chev) { color: var(--accent); font-size: 9px; }
+  :global(.jsonl-prep-panel .prep-summary) {
+    color: var(--ink-dim);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
   }
 
   :global(.jsonl-prep-panel .prep-row) {

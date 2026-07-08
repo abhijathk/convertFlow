@@ -4,9 +4,12 @@
   import { isDesktop } from '../lib/tauri-runtime';
 
   let visible = $derived($appSettings.showSupportPanel);
+  let compact = $derived($appSettings.supportPanelCompact);
 
-  function dismiss() {
-    appSettings.update(s => ({ ...s, showSupportPanel: false }));
+  // The support bar is hidden entirely from Settings → Appearance → "Show
+  // support panel"; the in-bar control only collapses it to one line.
+  function toggleCompact() {
+    appSettings.update(s => ({ ...s, supportPanelCompact: !s.supportPanelCompact }));
   }
 
   const desktop = isDesktop();
@@ -28,7 +31,22 @@
 </script>
 
 {#if visible}
-  <aside class="support-panel" role="complementary" aria-label="Support convertFlow">
+  <aside class="support-panel" class:compact role="complementary" aria-label="Support convertFlow">
+    {#if compact}
+      <!-- Slim single-line mode: sponsor stays visible as a text link;
+           reclaims ~50px of vertical space for the editor. -->
+      <span class="compact-title">Free, no signup, no tracking.</span>
+      <span class="compact-dot" aria-hidden="true">·</span>
+      <span class="ad-label" aria-hidden="true">sponsored</span>
+      <a
+        class="compact-sponsor"
+        href="https://retroarcadegames.games/"
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        onclick={handleBannerClick}
+      >RETRO-BOX — 24 free arcade games ↗</a>
+      <span class="compact-spacer" aria-hidden="true"></span>
+    {:else}
     <div class="support-section coffee">
       <span class="support-icon" aria-hidden="true">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -119,7 +137,8 @@
       </a>
 
     </div>
-    <button class="support-dismiss" onclick={dismiss} title="Hide this panel (re-enable in Settings)" aria-label="Dismiss support panel">×</button>
+    {/if}
+    <button class="support-min" onclick={toggleCompact} title={compact ? 'Expand support panel' : 'Collapse to one line'} aria-label={compact ? 'Expand support panel' : 'Collapse support panel to one line'} aria-expanded={!compact}>{compact ? '+' : '−'}</button>
   </aside>
 {/if}
 
@@ -234,14 +253,14 @@
   .retro-banner-light .retro-brand { color: #2a2010; }
   .retro-brand :global(span) { /* the "BOX" half */ }
   .retro-banner-dark .retro-brand :global(span) { color: #c8962a; }
-  .retro-banner-light .retro-brand :global(span) { color: #c87820; }
+  .retro-banner-light .retro-brand :global(span) { color: #8a5410; }
   .retro-sub {
     font-size: 7px;
     letter-spacing: 0.08em;
     margin-top: 4px;
   }
-  .retro-banner-dark .retro-sub { color: #444; }
-  .retro-banner-light .retro-sub { color: #8a7848; }
+  .retro-banner-dark .retro-sub { color: #9a9a9a; }
+  .retro-banner-light .retro-sub { color: #5e4e20; }
 
   /* Game icons */
   .retro-icons {
@@ -269,8 +288,8 @@
     letter-spacing: 0.06em;
     font-weight: 700;
   }
-  .retro-banner-dark .retro-ic-lbl { color: #444; }
-  .retro-banner-light .retro-ic-lbl { color: #8a7848; }
+  .retro-banner-dark .retro-ic-lbl { color: #9a9a9a; }
+  .retro-banner-light .retro-ic-lbl { color: #5e4e20; }
 
   /* Pixel-art SVG fills swap per theme */
   .retro-banner-dark :global(.retro-fill-1) { fill: #c8962a; }
@@ -306,15 +325,15 @@
     font-style: normal;
   }
   .retro-banner-dark .retro-tag1 :global(em) { color: #c8962a; }
-  .retro-banner-light .retro-tag1 :global(em) { color: #c87820; }
+  .retro-banner-light .retro-tag1 :global(em) { color: #8a5410; }
   .retro-tag2 {
     font-size: 7px;
     letter-spacing: 0.04em;
     margin-top: 3px;
     white-space: nowrap;
   }
-  .retro-banner-dark .retro-tag2 { color: #444; }
-  .retro-banner-light .retro-tag2 { color: #7a6838; }
+  .retro-banner-dark .retro-tag2 { color: #9a9a9a; }
+  .retro-banner-light .retro-tag2 { color: #5e4e20; }
 
   /* PLAY NOW CTA */
   .retro-cta {
@@ -361,18 +380,38 @@
     color: #e8dfc8;
   }
 
-  .support-dismiss {
+  .support-panel.compact {
+    padding: 3px 16px;
+    gap: 8px;
+    font-size: 11px;
+    min-height: 26px;
+  }
+  .compact-title { color: var(--ink-dim); white-space: nowrap; }
+  .compact-dot { color: var(--muted); }
+  .compact-sponsor {
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .compact-sponsor:hover { text-decoration: underline; }
+  .compact-spacer { flex: 1; }
+
+  .support-min {
     background: none;
     border: none;
     color: var(--muted);
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1;
     cursor: pointer;
-    padding: 4px 8px;
+    padding: 4px 6px;
     border-radius: 3px;
     flex-shrink: 0;
   }
-  .support-dismiss:hover { color: var(--ink); background: var(--bg); }
+  .support-min:hover { color: var(--ink); background: var(--border); }
+
 
   /* On narrow desktops, drop the 600px banner but keep the
      "sponsored" badge so the slot is still recognisable. */

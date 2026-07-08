@@ -7,6 +7,7 @@
   import { chunkState } from '../stores/chunkState';
   import { encodeConvertShare, encodeEditorShare, encodeChunkShare } from '../lib/share-url';
   import { isDesktop } from '../lib/tauri-runtime';
+  import { t as tr } from '../lib/i18n';
 
   const TOUR_KEY = 'dataprep:tour-seen';
 
@@ -97,7 +98,7 @@
       <input
         type="text"
         class="cmd-input-field"
-        placeholder="type a command…"
+        placeholder={$tr('top.commandPlaceholder')}
         value={$paletteQuery}
         oninput={(e) => paletteQuery.set(e.currentTarget.value)}
         onfocus={() => openPalette()}
@@ -120,17 +121,17 @@
       aria-label="Copy share link for current tab"
       class:share-ok={!!shareFeedback}
       title="Share current state as a URL"
-    >{shareFeedback ? shareFeedback : 'share'}</button>
+    >{shareFeedback ? shareFeedback : $tr('top.share')}</button>
     <span class="sep" aria-hidden="true">·</span>
-    <button onclick={startTour} aria-label="Start guided tour">tour ?</button>
+    <button onclick={startTour} aria-label="Start guided tour">{$tr('top.tour')} ?</button>
     {#if !desktop}
       <span class="sep" aria-hidden="true">·</span>
       <a href="/download" target="_blank" rel="noopener noreferrer" aria-label="Download desktop app for Windows / macOS / Linux" class="download-link">
-        ↓ download
+        ↓ {$tr('top.download')}
       </a>
       <span class="sep" aria-hidden="true">·</span>
       <a href="/help" target="_blank" rel="noopener noreferrer" aria-label="Help and documentation">
-        help <kbd>?</kbd>
+        {$tr('top.help')} <kbd>?</kbd>
       </a>
     {/if}
     <span class="sep" aria-hidden="true">·</span>
@@ -140,7 +141,7 @@
         <path d="M11 7h1.5a1.5 1.5 0 0 1 0 3H11"/>
         <path d="M5 2v2M7 2v2M9 2v2"/>
       </svg>
-      <span>support</span>
+      <span>{$tr('top.support')}</span>
     </button>
   </nav>
 </header>

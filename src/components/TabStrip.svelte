@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { shellState, setTab, convertStatsOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
+  import { shellState, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
   import { convertState } from '../stores/convertState';
   import { chunkState } from '../stores/chunkState';
   import { isMac, shortcut } from '../lib/platform';
+  import { t as tr, translate, LOCALES } from '../lib/i18n';
   import { appSettings, setSyntaxTheme, updateAppSetting, clearAllStoredData, clearHfHubToken } from '../stores/appSettings';
   import { THEMES } from '../lib/monaco-theme';
   import presetsJson from '../data/presets.json';
@@ -20,6 +21,59 @@
   let settingsOpen = $state(false);
   let confirmingClear = $state(false);
 
+  // ── Workspace export / import ─────────────────────────────────────────────
+  let workspaceMsg = $state('');
+  let workspaceFileInput: HTMLInputElement | undefined = $state();
+  let confirmingImport = $state<{ json: string; name: string } | null>(null);
+
+  function exportWorkspace() {
+    import('../lib/workspace').then(({ exportWorkspaceJson }) => {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const json = exportWorkspaceJson(now.toISOString());
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `convertflow-workspace_${stamp}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      workspaceMsg = translate('set.workspaceExported');
+    });
+  }
+
+  function pickWorkspaceFile() {
+    workspaceMsg = '';
+    if (workspaceFileInput) { workspaceFileInput.value = ''; workspaceFileInput.click(); }
+  }
+
+  async function onWorkspaceFile(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const { parseWorkspace } = await import('../lib/workspace');
+      parseWorkspace(text); // validate before asking to confirm
+      confirmingImport = { json: text, name: file.name };
+    } catch (err) {
+      workspaceMsg = `${translate('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+
+  async function confirmImportWorkspace() {
+    if (!confirmingImport) return;
+    const { importWorkspaceJson } = await import('../lib/workspace');
+    try {
+      importWorkspaceJson(confirmingImport.json);
+      confirmingImport = null;
+      settingsOpen = false;
+      location.reload();
+    } catch (err) {
+      workspaceMsg = `${translate('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`;
+      confirmingImport = null;
+    }
+  }
+
   // ── Desktop detection ─────────────────────────────────────────────────────
   let isDesktop = $derived(typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window);
 
@@ -34,7 +88,7 @@
   }
 
   // ── About / update check ──────────────────────────────────────────────────
-  const APP_VERSION = '0.1.5'; // keep in sync with src-tauri/tauri.conf.json and package.json
+  const APP_VERSION = '0.2.0'; // keep in sync with src-tauri/tauri.conf.json and package.json
   let updateStatus = $state<'idle' | 'checking' | 'uptodate' | 'available' | 'error'>('idle');
   let latestVersion = $state<string | null>(null);
 
@@ -82,6 +136,30 @@
     if (e.key === 'Escape') settingsOpen = false;
   }
 
+  // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'utilities';
+  const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
+    { key: 'convert',   label: 'Convert',   kbd: () => k1 },
+    { key: 'chunk',     label: 'Chunk',     kbd: () => k2 },
+    { key: 'editor',    label: 'Editor',    kbd: () => k3 },
+    { key: 'utilities', label: 'Utilities', kbd: () => k4 },
+  ];
+
+  function handleTablistArrows(e: KeyboardEvent) {
+    const keys: TabKey[] = TAB_DEFS.map(t => t.key);
+    const idx = keys.indexOf(activeTab as TabKey);
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % keys.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + keys.length) % keys.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = keys.length - 1;
+    if (nextIdx === -1) return;
+    e.preventDefault();
+    setTab(keys[nextIdx]);
+    // Move focus to the newly active tab (roving tabindex).
+    queueMicrotask(() => document.getElementById(`tab-${keys[nextIdx]}`)?.focus());
+  }
+
   function handleOutsideClick(e: MouseEvent) {
     if (settingsOpen) {
       const el = (e.target as Element).closest('.settings-wrap');
@@ -90,15 +168,18 @@
   }
 
   // ── Settings popover nav rail ────────────────────────────────────────────
-  type SectionKey = 'appearance' | 'syntax' | 'editor' | 'convert' | 'chunk' | 'desktop' | 'advanced' | 'privacy' | 'about' | 'support';
+  type SectionKey = 'appearance' | 'language' | 'syntax' | 'editor' | 'convert' | 'chunk' | 'desktop' | 'advanced' | 'accessibility' | 'workspace' | 'privacy' | 'about' | 'support';
   const SETTINGS_SECTIONS: { key: SectionKey; label: string; desktopOnly?: boolean }[] = [
     { key: 'appearance', label: 'Appearance' },
+    { key: 'language',   label: 'Language' },
     { key: 'syntax',     label: 'Syntax' },
     { key: 'editor',     label: 'Editor' },
     { key: 'convert',    label: 'Convert' },
     { key: 'chunk',      label: 'Chunk' },
     { key: 'desktop',    label: 'Desktop', desktopOnly: true },
     { key: 'advanced',   label: 'Advanced' },
+    { key: 'accessibility', label: 'Accessibility' },
+    { key: 'workspace',  label: 'Workspace' },
     { key: 'privacy',    label: 'Privacy' },
     { key: 'about',      label: 'About' },
     { key: 'support',    label: 'Support' },
@@ -113,47 +194,25 @@
 
 <svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
 
-<div class="tabstrip" role="tablist" aria-label="convertFlow tabs">
-  <button
-    role="tab"
-    aria-selected={activeTab === 'convert'}
-    aria-controls="panel-convert"
-    id="tab-convert"
-    class:active={activeTab === 'convert'}
-    onclick={() => setTab('convert')}
-  >
-    Convert <kbd>{k1}</kbd>
-  </button>
-  <button
-    role="tab"
-    aria-selected={activeTab === 'chunk'}
-    aria-controls="panel-chunk"
-    id="tab-chunk"
-    class:active={activeTab === 'chunk'}
-    onclick={() => setTab('chunk')}
-  >
-    Chunk <kbd>{k2}</kbd>
-  </button>
-  <button
-    role="tab"
-    aria-selected={activeTab === 'editor'}
-    aria-controls="panel-editor"
-    id="tab-editor"
-    class:active={activeTab === 'editor'}
-    onclick={() => setTab('editor')}
-  >
-    Editor <kbd>{k3}</kbd>
-  </button>
-  <button
-    role="tab"
-    aria-selected={activeTab === 'utilities'}
-    aria-controls="panel-utilities"
-    id="tab-utilities"
-    class:active={activeTab === 'utilities'}
-    onclick={() => setTab('utilities')}
-  >
-    Utilities <kbd>{k4}</kbd>
-  </button>
+<div class="tabstrip">
+  <!-- role="tablist" wraps ONLY the tabs (WCAG 1.3.1 / 4.1.2 — a tablist may
+       not contain non-tab children). Roving tabindex + arrow keys per the
+       WAI-ARIA tabs pattern; the action buttons stay ordinary tab stops. -->
+  <div class="tabs-group" role="tablist" aria-label={$tr('set.tabsAriaLabel')} onkeydown={handleTablistArrows}>
+    {#each TAB_DEFS as td (td.key)}
+      <button
+        role="tab"
+        aria-selected={activeTab === td.key}
+        aria-controls="panel-{td.key}"
+        id="tab-{td.key}"
+        tabindex={activeTab === td.key ? 0 : -1}
+        class:active={activeTab === td.key}
+        onclick={() => setTab(td.key)}
+      >
+        {$tr('tab.' + td.key)} <kbd>{td.kbd()}</kbd>
+      </button>
+    {/each}
+  </div>
 
   <div class="spacer"></div>
 
@@ -163,23 +222,30 @@
       class:active={$chunkStatsOpen}
       onclick={() => chunkStatsOpen.update(v => !v)}
       disabled={$chunkState.chunks.length === 0}
-      title="Chunk health stats"
-    >stats</button>
+      title={$tr('set.chunkHealthStats')}
+    >{$tr('convert.stats')}</button>
   {/if}
 
   {#if activeTab === 'convert'}
     <button
       class="convert-action-btn"
-      class:active={$convertStatsOpen}
-      onclick={() => convertStatsOpen.update(v => !v)}
+      class:active={$convertViewerOpen}
+      onclick={() => { convertViewerOpen.update(v => !v); convertStatsOpen.set(false); }}
       disabled={!$convertState.editorContent?.trim()}
-      title="Dataset health stats"
-    >stats</button>
+      title={$tr('set.viewChatTranscripts')}
+    >{$tr('convert.view')}</button>
+    <button
+      class="convert-action-btn"
+      class:active={$convertStatsOpen}
+      onclick={() => { convertStatsOpen.update(v => !v); convertViewerOpen.set(false); }}
+      disabled={!$convertState.editorContent?.trim()}
+      title={$tr('set.datasetHealthStats')}
+    >{$tr('convert.stats')}</button>
     <button
       class="convert-action-btn"
       onclick={() => convertHfDialogOpen.set(true)}
       disabled={!$convertState.editorContent?.trim()}
-      title="Push dataset to Hugging Face Hub"
+      title={$tr('set.pushToHfHub')}
     >↑ HF Hub</button>
   {/if}
 
@@ -189,8 +255,8 @@
       class="settings-btn"
       class:open={settingsOpen}
       onclick={(e) => { e.stopPropagation(); settingsOpen = !settingsOpen; }}
-      title="Settings"
-      aria-label="Settings"
+      title={$tr('set.settingsTitle')}
+      aria-label={$tr('set.settingsTitle')}
       aria-expanded={settingsOpen}
     >
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -200,8 +266,8 @@
     </button>
 
     {#if settingsOpen}
-      <div class="settings-popover" role="dialog" aria-label="Settings">
-        <aside class="settings-nav" aria-label="Settings sections">
+      <div class="settings-popover" role="dialog" aria-label={$tr('set.settingsTitle')}>
+        <aside class="settings-nav" aria-label={$tr('set.settingsSections')}>
           {#each SETTINGS_SECTIONS as s}
             {#if !s.desktopOnly || isDesktop}
               <button
@@ -209,34 +275,61 @@
                 class:active={activeSection === s.key}
                 onclick={() => scrollToSettingsSection(s.key)}
                 aria-controls="settings-section-{s.key}"
-              >{s.label}</button>
+              >{$tr('settings.' + s.key)}</button>
             {/if}
           {/each}
         </aside>
         <div class="settings-content">
         <div class="settings-section" id="settings-section-appearance">
-          <span class="settings-label">appearance</span>
+          <span class="settings-label">{$tr('settings.appearance')}</span>
           <div class="setting-row">
-            <span>Theme</span>
+            <span>{$tr('set.theme')}</span>
             <div class="theme-mode-group">
               {#each (['auto','light','dark'] as const) as mode}
                 <button
                   class="theme-mode-btn"
                   class:active={$appSettings.themeMode === mode}
                   onclick={() => updateAppSetting('themeMode', mode)}
-                  title={mode === 'auto' ? 'Follow OS preference' : `Force ${mode} mode`}
+                  title={mode === 'auto' ? $tr('set.followOsPref') : `${$tr('set.forceModePrefix')} ${mode} ${$tr('set.forceModeSuffix')}`}
                 >{mode}</button>
               {/each}
             </div>
           </div>
           <label class="setting-row">
-            <span>Show support panel</span>
+            <span>{$tr('set.showSupport')}</span>
             <input type="checkbox" checked={$appSettings.showSupportPanel} onchange={(e) => updateAppSetting('showSupportPanel', e.currentTarget.checked)} />
           </label>
         </div>
 
+        <div class="settings-section" id="settings-section-language">
+          <span class="settings-label">{$tr('settings.language')}</span>
+          <label class="setting-row">
+            <span>{$tr('lang.ui')}</span>
+            <select
+              class="select-input"
+              value={$appSettings.locale}
+              onchange={(e) => updateAppSetting('locale', e.currentTarget.value as typeof $appSettings.locale)}
+              aria-label={$tr('lang.ui')}
+            >
+              {#each LOCALES as l (l.code)}
+                <option value={l.code}>{l.label}</option>
+              {/each}
+            </select>
+          </label>
+          <div class="setting-row stacked">
+            <span class="setting-row-sub">{$tr('lang.note')}</span>
+          </div>
+          <label class="setting-row">
+            <span>{$tr('lang.translateContent')}</span>
+            <input type="checkbox" checked={$appSettings.translateContent} onchange={(e) => updateAppSetting('translateContent', e.currentTarget.checked)} />
+          </label>
+          <div class="setting-row stacked">
+            <span class="setting-row-sub">{$tr('lang.translateContentHint')}</span>
+          </div>
+        </div>
+
         <div class="settings-section" id="settings-section-syntax">
-          <span class="settings-label">syntax theme</span>
+          <span class="settings-label">{$tr('set.syntaxTheme')}</span>
           <div class="theme-list">
             {#each visibleThemes as t (t.id)}
               <button
@@ -252,18 +345,18 @@
         </div>
 
         <div class="settings-section" id="settings-section-editor">
-          <span class="settings-label">editor</span>
+          <span class="settings-label">{$tr('settings.editor')}</span>
           <label class="setting-row">
-            <span>Word wrap</span>
+            <span>{$tr('set.wordWrap')}</span>
             <input type="checkbox" checked={$appSettings.editorWordWrap} onchange={(e) => updateAppSetting('editorWordWrap', e.currentTarget.checked)} />
           </label>
           <label class="setting-row">
-            <span>Minimap</span>
+            <span>{$tr('set.minimap')}</span>
             <input type="checkbox" checked={$appSettings.editorMinimap} onchange={(e) => updateAppSetting('editorMinimap', e.currentTarget.checked)} />
           </label>
           <div class="setting-row stacked">
             <div class="setting-row-header">
-              <span>Font size</span>
+              <span>{$tr('set.fontSize')}</span>
               <input
                 type="number"
                 min="10"
@@ -279,9 +372,9 @@
         </div>
 
         <div class="settings-section" id="settings-section-convert">
-          <span class="settings-label">convert</span>
+          <span class="settings-label">{$tr('settings.convert')}</span>
           <label class="setting-row">
-            <span>Sample threshold (rows)</span>
+            <span>{$tr('set.sampleThreshold')}</span>
             <input
               type="number"
               min="50"
@@ -293,13 +386,13 @@
             />
           </label>
           <div class="setting-row stacked">
-            <span>Default preset</span>
+            <span>{$tr('set.defaultPreset')}</span>
             <div class="two-selects">
               <select
                 class="select-input"
                 value={defaultProvider}
                 onchange={(e) => onDefaultProviderChange(e.currentTarget.value)}
-                aria-label="Provider"
+                aria-label={$tr('set.provider')}
               >
                 {#each presetProviders as p (p)}
                   <option value={p}>{p}</option>
@@ -309,7 +402,7 @@
                 class="select-input"
                 value={$appSettings.defaultPresetId}
                 onchange={(e) => updateAppSetting('defaultPresetId', e.currentTarget.value)}
-                aria-label="Model"
+                aria-label={$tr('set.model')}
               >
                 {#each modelsForDefaultProvider as p (p.id)}
                   <option value={p.id}>{p.name}</option>
@@ -319,7 +412,7 @@
           </div>
 
           <div class="setting-row stacked">
-            <span>OpenAI API key <span class="key-hint">(for fine-tune push)</span></span>
+            <span>{$tr('set.openaiApiKey')} <span class="key-hint">({$tr('set.fineTunePushHint')})</span></span>
             <input
               type="password"
               class="key-input"
@@ -330,7 +423,7 @@
             />
           </div>
           <div class="setting-row stacked">
-            <span>Anthropic API key <span class="key-hint">(for fine-tune push)</span></span>
+            <span>{$tr('set.anthropicApiKey')} <span class="key-hint">({$tr('set.fineTunePushHint')})</span></span>
             <input
               type="password"
               class="key-input"
@@ -343,78 +436,77 @@
         </div>
 
         <div class="settings-section" id="settings-section-chunk">
-          <span class="settings-label">chunk</span>
+          <span class="settings-label">{$tr('settings.chunk')}</span>
           <label class="setting-row">
-            <span>Images by default</span>
+            <span>{$tr('set.imagesByDefault')}</span>
             <input type="checkbox" checked={$appSettings.chunkEnableImagesDefault} onchange={(e) => updateAppSetting('chunkEnableImagesDefault', e.currentTarget.checked)} />
           </label>
           <label class="setting-row">
-            <span>OCR by default</span>
+            <span>{$tr('set.ocrByDefault')}</span>
             <input type="checkbox" checked={$appSettings.chunkEnableOcrDefault} onchange={(e) => updateAppSetting('chunkEnableOcrDefault', e.currentTarget.checked)} />
           </label>
         </div>
 
         {#if isDesktop}
           <div class="settings-section" id="settings-section-desktop">
-            <span class="settings-label">desktop</span>
+            <span class="settings-label">{$tr('settings.desktop')}</span>
             <label class="setting-row">
-              <span>Start minimized</span>
+              <span>{$tr('set.startMinimized')}</span>
               <input type="checkbox" checked={$appSettings.desktopStartMinimized} onchange={(e) => updateAppSetting('desktopStartMinimized', e.currentTarget.checked)} />
             </label>
             <label class="setting-row">
-              <span>Minimize to system tray</span>
+              <span>{$tr('set.minimizeToTray')}</span>
               <input type="checkbox" checked={$appSettings.desktopMinimizeToTray} onchange={(e) => updateAppSetting('desktopMinimizeToTray', e.currentTarget.checked)} />
             </label>
             <label class="setting-row">
-              <span>Remember window size</span>
+              <span>{$tr('set.rememberWindowSize')}</span>
               <input type="checkbox" checked={$appSettings.desktopRememberWindowSize} onchange={(e) => updateAppSetting('desktopRememberWindowSize', e.currentTarget.checked)} />
             </label>
             <label class="setting-row">
-              <span>Auto-check for updates</span>
+              <span>{$tr('set.autoCheckUpdates')}</span>
               <input type="checkbox" checked={$appSettings.desktopAutoUpdate} onchange={(e) => updateAppSetting('desktopAutoUpdate', e.currentTarget.checked)} />
             </label>
             <label class="setting-row">
-              <span>Confirm before exit</span>
+              <span>{$tr('set.confirmBeforeExit')}</span>
               <input type="checkbox" checked={$appSettings.desktopConfirmExit} onchange={(e) => updateAppSetting('desktopConfirmExit', e.currentTarget.checked)} />
             </label>
           </div>
         {/if}
 
         <div class="settings-section" id="settings-section-advanced">
-          <span class="settings-label">advanced</span>
+          <span class="settings-label">{$tr('settings.advanced')}</span>
           <label class="setting-row">
-            <span>Advanced features</span>
+            <span>{$tr('set.advancedFeatures')}</span>
             <input type="checkbox" checked={$appSettings.advancedFeaturesEnabled} onchange={(e) => updateAppSetting('advancedFeaturesEnabled', e.currentTarget.checked)} />
           </label>
           <div class="setting-row stacked">
             <span class="setting-row-sub">
-              Enables multi-prompt mode, lock controls (preset + prep settings), and lock confirmation modals.
-              Most users don't need this.
+              {$tr('set.advancedFeaturesHint')}
             </span>
           </div>
 
           {#if $appSettings.advancedFeaturesEnabled}
             <label class="setting-row">
-              <span>Skip lock confirmations</span>
+              <span>{$tr('set.skipLockConfirm')}</span>
               <input type="checkbox" checked={$appSettings.skipLockConfirmation} onchange={(e) => updateAppSetting('skipLockConfirmation', e.currentTarget.checked)} />
             </label>
             <label class="setting-row">
-              <span>Preset auto-lock (seconds)</span>
+              <span>{$tr('set.presetAutoLock')}</span>
               <input type="number" min="0" max="600" step="5" value={$appSettings.presetAutoLockSeconds} onchange={(e) => updateAppSetting('presetAutoLockSeconds', Math.max(0, Number(e.currentTarget.value) || 0))} class="number-input" />
             </label>
             <label class="setting-row">
-              <span>Prep auto-lock (seconds)</span>
+              <span>{$tr('set.prepAutoLock')}</span>
               <input type="number" min="0" max="600" step="5" value={$appSettings.prepAutoLockSeconds} onchange={(e) => updateAppSetting('prepAutoLockSeconds', Math.max(0, Number(e.currentTarget.value) || 0))} class="number-input" />
             </label>
             <label class="setting-row">
-              <span>Multi-prompt default mode</span>
+              <span>{$tr('set.multiPromptMode')}</span>
               <select class="select-input" value={$appSettings.defaultMultiPromptMode} onchange={(e) => updateAppSetting('defaultMultiPromptMode', e.currentTarget.value as 'round-robin' | 'random')}>
                 <option value="round-robin">round-robin</option>
                 <option value="random">random</option>
               </select>
             </label>
             <div class="setting-row stacked">
-              <span>Local LLM endpoint <span class="key-hint">(Ollama / LM Studio)</span></span>
+              <span>{$tr('set.localLlmEndpoint')} <span class="key-hint">(Ollama / LM Studio)</span></span>
               <input
                 type="text"
                 class="key-input"
@@ -425,7 +517,7 @@
               />
             </div>
             <div class="setting-row stacked">
-              <span>Local LLM model</span>
+              <span>{$tr('set.localLlmModel')}</span>
               <input
                 type="text"
                 class="key-input"
@@ -438,78 +530,146 @@
           {/if}
         </div>
 
-        <div class="settings-section" id="settings-section-privacy">
-          <span class="settings-label">privacy</span>
+        <div class="settings-section" id="settings-section-accessibility">
+          <span class="settings-label">{$tr('settings.accessibility')}</span>
           <label class="setting-row">
-            <span>Anonymous telemetry</span>
+            <span>{$tr('set.uiTextSize')}</span>
+            <select
+              class="select-input"
+              value={$appSettings.a11yFontScale}
+              onchange={(e) => updateAppSetting('a11yFontScale', e.currentTarget.value as 'sm' | 'md' | 'lg')}
+              aria-label={$tr('set.uiTextSize')}
+            >
+              <option value="sm">{$tr('set.fontScaleSmall')}</option>
+              <option value="md">{$tr('set.fontScaleDefault')}</option>
+              <option value="lg">{$tr('set.fontScaleLarge')}</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>{$tr('set.highContrast')}</span>
+            <input type="checkbox" checked={$appSettings.a11yHighContrast} onchange={(e) => updateAppSetting('a11yHighContrast', e.currentTarget.checked)} />
+          </label>
+          <div class="setting-row stacked">
+            <span class="setting-row-sub">{$tr('set.highContrastHint')}</span>
+          </div>
+          <label class="setting-row">
+            <span>{$tr('set.reduceMotion')}</span>
+            <input type="checkbox" checked={$appSettings.a11yReduceMotion} onchange={(e) => updateAppSetting('a11yReduceMotion', e.currentTarget.checked)} />
+          </label>
+          <div class="setting-row stacked">
+            <span class="setting-row-sub">
+              {$tr('set.reduceMotionHint')}
+            </span>
+          </div>
+        </div>
+
+        <div class="settings-section" id="settings-section-workspace">
+          <span class="settings-label">{$tr('settings.workspace')}</span>
+          <div class="setting-row stacked">
+            <span class="setting-row-sub">
+              {$tr('set.workspaceHint')}
+            </span>
+          </div>
+          <button class="settings-action" onclick={exportWorkspace}>{$tr('set.exportWs')}</button>
+          <button class="settings-action" onclick={pickWorkspaceFile}>{$tr('set.importWs')}</button>
+          <input
+            bind:this={workspaceFileInput}
+            type="file"
+            accept=".json,application/json"
+            style="display:none"
+            onchange={onWorkspaceFile}
+          />
+          {#if workspaceMsg}<span class="workspace-msg">{workspaceMsg}</span>{/if}
+        </div>
+
+        <div class="settings-section" id="settings-section-privacy">
+          <span class="settings-label">{$tr('settings.privacy')}</span>
+          <label class="setting-row">
+            <span>{$tr('set.telemetry')}</span>
             <input type="checkbox" checked={$appSettings.telemetryEnabled} onchange={(e) => updateAppSetting('telemetryEnabled', e.currentTarget.checked)} />
           </label>
-          <button class="settings-action" onclick={() => { clearHfHubToken(); settingsOpen = false; }}>Clear HF Hub token</button>
-          <button class="settings-action danger" onclick={() => (confirmingClear = true)}>Clear all stored data…</button>
+          <button class="settings-action" onclick={() => { clearHfHubToken(); settingsOpen = false; }}>{$tr('set.clearHfToken')}</button>
+          <button class="settings-action danger" onclick={() => (confirmingClear = true)}>{$tr('set.clearAll')}</button>
         </div>
 
         <div class="settings-section" id="settings-section-about">
-          <span class="settings-label">about</span>
+          <span class="settings-label">{$tr('settings.about')}</span>
           <div class="setting-row">
-            <span>Version</span>
+            <span>{$tr('set.version')}</span>
             <span class="version-label">v{APP_VERSION}</span>
           </div>
-          <div class="setting-row">
-            <span>Check for updates</span>
-            <button class="settings-action" onclick={checkForUpdates} disabled={updateStatus === 'checking'}>
-              {#if updateStatus === 'checking'}checking…
-              {:else if updateStatus === 'uptodate'}✓ up to date
-              {:else if updateStatus === 'available'}↑ v{latestVersion} available
-              {:else if updateStatus === 'error'}× check failed
-              {:else}check now
-              {/if}
-            </button>
-          </div>
-          {#if updateStatus === 'available' && latestVersion}
-            <div class="setting-row stacked">
-              <a class="update-link" href="https://convertflow.live#download" target="_blank" rel="noopener noreferrer">
-                Download v{latestVersion} →
-              </a>
+          <!-- Update check is desktop-only — the web app updates itself on reload. -->
+          {#if isDesktop}
+            <div class="setting-row">
+              <span>{$tr('set.checkUpdates')}</span>
+              <button class="settings-action" onclick={checkForUpdates} disabled={updateStatus === 'checking'}>
+                {#if updateStatus === 'checking'}{$tr('set.checking')}
+                {:else if updateStatus === 'uptodate'}✓ {$tr('set.upToDate')}
+                {:else if updateStatus === 'available'}↑ v{latestVersion} {$tr('set.available')}
+                {:else if updateStatus === 'error'}× {$tr('set.checkFailed')}
+                {:else}{$tr('set.checkNow')}
+                {/if}
+              </button>
             </div>
+            {#if updateStatus === 'available' && latestVersion}
+              <div class="setting-row stacked">
+                <a class="update-link" href="https://convertflow.live#download" target="_blank" rel="noopener noreferrer">
+                  {$tr('set.downloadUpdate')} v{latestVersion} →
+                </a>
+              </div>
+            {/if}
           {/if}
           <div class="setting-row stacked">
             <a class="about-link" href="https://convertflow.live" target="_blank" rel="noopener noreferrer">convertflow.live</a>
-            <a class="about-link" href="https://convertflow.live/help" target="_blank" rel="noopener noreferrer">documentation</a>
-            <a class="about-link" href="https://convertflow.live/about" target="_blank" rel="noopener noreferrer">about</a>
+            <a class="about-link" href="https://convertflow.live/help" target="_blank" rel="noopener noreferrer">{$tr('set.documentation')}</a>
+            <a class="about-link" href="https://convertflow.live/about" target="_blank" rel="noopener noreferrer">{$tr('set.aboutLink')}</a>
           </div>
         </div>
 
         <div class="settings-section" id="settings-section-support">
-          <span class="settings-label">support</span>
+          <span class="settings-label">{$tr('settings.support')}</span>
           <div class="setting-row stacked">
-            <a class="about-link" href="mailto:support@quakkainfo.com?subject=Sponsor a feature">Sponsor a feature →</a>
-            <a class="about-link" href="mailto:support@quakkainfo.com?subject=Bug report">Report a bug →</a>
-            <button class="about-link-btn" onclick={() => openExternal('https://convertflow.live/support')}>Visit support page →</button>
+            <a class="about-link" href="mailto:support@quakkainfo.com?subject=Sponsor a feature">{$tr('set.sponsorFeature')} →</a>
+            <a class="about-link" href="mailto:support@quakkainfo.com?subject=Bug report">{$tr('set.reportBug')} →</a>
+            <button class="about-link-btn" onclick={() => openExternal('https://convertflow.live/support')}>{$tr('set.visitSupportPage')} →</button>
           </div>
         </div>
         </div>
         <!-- Pinned: always visible regardless of which section is in view -->
         <footer class="settings-footer">
-          <button class="settings-coffee-btn" onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title="Support convertFlow — opens Buy Me a Coffee">
+          <button class="settings-coffee-btn" onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title={$tr('set.coffeeTitle')}>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Z"/>
               <path d="M11 7h1.5a1.5 1.5 0 0 1 0 3H11"/>
               <path d="M5 2v2M7 2v2M9 2v2"/>
             </svg>
-            <span>Buy me a coffee</span>
+            <span>{$tr('set.coffee')}</span>
           </button>
         </footer>
       </div>
     {/if}
 
     {#if confirmingClear}
-      <div class="confirm-overlay" role="dialog" aria-modal="true" aria-label="Confirm clear">
+      <div class="confirm-overlay" role="dialog" aria-modal="true" aria-label={$tr('set.confirmClearLabel')}>
         <div class="confirm-box">
-          <p class="confirm-title">Clear ALL local data?</p>
-          <p class="confirm-sub">All open files, datasets, chunks, presets, settings, and tokens will be removed. This cannot be undone. The page will reload.</p>
+          <p class="confirm-title">{$tr('set.clearAllTitle')}</p>
+          <p class="confirm-sub">{$tr('set.clearAllSub')}</p>
           <div class="confirm-actions">
-            <button class="confirm-btn danger" onclick={confirmClearAll}>clear everything</button>
-            <button class="confirm-btn" onclick={() => (confirmingClear = false)}>cancel</button>
+            <button class="confirm-btn danger" onclick={confirmClearAll}>{$tr('set.clearEverything')}</button>
+            <button class="confirm-btn" onclick={() => (confirmingClear = false)}>{$tr('set.cancel')}</button>
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    {#if confirmingImport}
+      <div class="confirm-overlay" role="dialog" aria-modal="true" aria-label={$tr('set.confirmImportLabel')}>
+        <div class="confirm-box">
+          <p class="confirm-title">{$tr('set.importWsTitle')}</p>
+          <p class="confirm-sub">{$tr('set.importWsSubPrefix')} <strong>{confirmingImport.name}</strong> {$tr('set.importWsSubSuffix')}</p>
+          <div class="confirm-actions">
+            <button class="confirm-btn danger" onclick={confirmImportWorkspace}>{$tr('set.replaceImport')}</button>
+            <button class="confirm-btn" onclick={() => (confirmingImport = null)}>{$tr('set.cancel')}</button>
           </div>
         </div>
       </div>
@@ -528,6 +688,10 @@
     gap: 0;
     flex-shrink: 0;
     position: relative;
+  }
+  .tabs-group {
+    display: flex;
+    align-items: stretch;
   }
   button[role="tab"] {
     background: none;
@@ -553,10 +717,9 @@
   kbd {
     font-family: inherit;
     font-size: 11px;
+    /* Full-opacity accent — 0.7 opacity dropped these below 4.5:1 (WCAG 1.4.3) */
     color: var(--accent);
-    opacity: 0.7;
   }
-  button[role="tab"].active kbd { opacity: 1; }
 
   @media (max-width: 600px) {
     button[role="tab"] kbd { display: none; }
@@ -611,7 +774,9 @@
   .settings-popover {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
+    /* Logical inset so the popover anchors to the correct edge in both LTR and
+       RTL (Arabic) instead of overflowing off-screen. */
+    inset-inline-end: 0;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
@@ -680,19 +845,21 @@
     justify-content: center;
     gap: 6px;
     width: 100%;
-    background: none;
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    color: var(--accent);
+    /* Filled accent CTA with guaranteed-contrast text (accent-ink), so the
+       label is always readable rather than accent-on-accent. */
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: var(--accent-ink);
     border-radius: 3px;
     padding: 6px 12px;
     font-family: inherit;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: background 0.1s;
+    transition: opacity 0.1s;
   }
   .settings-coffee-btn:hover {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    opacity: 0.88;
   }
 
   @media (max-width: 600px) {
@@ -793,6 +960,11 @@
   .font-preview .tk-key { color: var(--accent); }
   .font-preview .tk-str { color: var(--ok); }
 
+  .workspace-msg {
+    font-size: 11px;
+    color: var(--ink-dim);
+    padding: 2px 12px;
+  }
   .settings-action {
     background: none;
     border: none;

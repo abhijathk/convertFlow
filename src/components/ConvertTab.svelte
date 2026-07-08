@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { convertState, type DatasetFile, type ExportFormat } from '../stores/convertState';
-  import { shellState, openPalette, clearPaletteAction, consumePendingConvertSource, setTab, convertStatsOpen, convertHfDialogOpen, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
+  import { shellState, openPalette, clearPaletteAction, consumePendingConvertSource, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
   import { openFile as openInEditorTab, openFileWithSplitPane, splitPaneInitialPreview, openFile, pendingJump } from '../stores/editorState';
   import { isMac } from '../lib/platform';
   import { analytics } from '../lib/analytics';
+  import { t as tr } from '../lib/i18n';
   import EditorIsland from './EditorIsland.svelte';
   import ConvertToolbar from './ConvertToolbar.svelte';
   import ConvertProblemsPanel from './ConvertProblemsPanel.svelte';
@@ -16,6 +17,7 @@
   import PushFinetuneDialog from './PushFinetuneDialog.svelte';
   import MagpieGenerateDialog from './MagpieGenerateDialog.svelte';
   import ConvertStatsPanel from './ConvertStatsPanel.svelte';
+  import ConversationViewer from './ConversationViewer.svelte';
   import { validateJsonl } from '../lib/validate';
   import { approximateTokens } from '../lib/tokenize';
   import { calculateTrainingCost } from '../lib/pricing';
@@ -30,14 +32,44 @@
     asChunks as libAsChunks,
   } from '../lib/format-convert';
   import { convertPrepState } from '../stores/convertPrepState';
+  import { fileToConversationalJsonl, fileToConversationalJsonlMulti, datasetJsonlFromFile } from '../lib/convert-import';
   import { get } from 'svelte/store';
 
   let editorRef: EditorIsland | undefined = $state();
   let validateTimer: ReturnType<typeof setTimeout> | undefined;
   let tokenizeWorker: Worker | undefined;
   let copyFeedback = $state('');
+  let translating = $state(false);
+  let translateProgress = $state(0);
+  let translateError = $state('');
+
+  // Opt-in content translation (Settings → Language). Translates the editor's
+  // current text into the selected locale with a local model, then updates the
+  // displayed content. Guarded by appSettings.translateContent in the toolbar.
+  async function translateEditorContent() {
+    const text = $convertState.editorContent;
+    if (!text.trim() || translating) return;
+    translating = true;
+    translateProgress = 0;
+    translateError = '';
+    try {
+      const { translateText } = await import('../lib/translate');
+      const translated = await translateText(text, $appSettings.locale, (pct) => { translateProgress = pct; });
+      suppressNextChange = true;
+      editorRef?.setValue(translated);
+      handleEditorChange(translated);
+    } catch (e) {
+      translateError = e instanceof Error ? e.message : String(e);
+      console.error('[translate]', e);
+    } finally {
+      translating = false;
+      translateProgress = 0;
+    }
+  }
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let showImportPanel = $state(false);
+  let pendingImportFiles = $state<File[] | null>(null);
+  let isDraggingFile = $state(false);
   let suppressNextChange = false;
   let selectedDatasetFileId = $state<string | undefined>(undefined);
   let pendingFormat = $state<ExportFormat | null>(null);
@@ -46,6 +78,7 @@
   let filenameDialog = $state<{ type: 'combined' | 'zip'; ext: string; blob: Blob } | null>(null);
   let showHfDialog = $derived($convertHfDialogOpen);
   let statsOpen = $derived($convertStatsOpen);
+  let viewerOpen = $derived($convertViewerOpen);
   let filenameInput = $state('');
   let pendingPreset = $state<string | null>(null);
   let pendingPresetErrorDelta = $state(0);
@@ -368,7 +401,6 @@
   });
 
   async function regenerateAllFromOriginals(_newPresetId: string): Promise<{ regenerated: number; skipped: number }> {
-    const { fileToConversationalJsonl, fileToConversationalJsonlMulti } = await import('../lib/convert-import');
     const files = $convertState.datasetFiles;
 
     let regenerated = 0;
@@ -755,6 +787,49 @@
       .catch(() => {});
   }
 
+  // ── Drag-and-drop onto the Convert editor ─────────────────────────────────
+  // The editor placeholder promises "drop a JSONL file". JSONL/JSON files that
+  // are already datasets import as-is; everything else opens the import panel
+  // pre-loaded so it goes through the chunk + template pipeline.
+
+  function isFileDrag(e: DragEvent): boolean {
+    return Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  }
+
+  function handleBodyDragOver(e: DragEvent) {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    isDraggingFile = true;
+  }
+
+  function handleBodyDragLeave(e: DragEvent) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) isDraggingFile = false;
+  }
+
+  async function handleBodyDrop(e: DragEvent) {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    isDraggingFile = false;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    const rest: File[] = [];
+    for (const file of files) {
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+      if (ext === 'jsonl' || ext === 'json') {
+        const text = await file.text();
+        const asIs = datasetJsonlFromFile(file.name, text);
+        // No rawSource — a preset switch must never re-chunk real training data.
+        if (asIs) { addToDataset(file.name, asIs); continue; }
+      }
+      rest.push(file);
+    }
+    if (rest.length) {
+      pendingImportFiles = rest;
+      showImportPanel = true;
+    }
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     const mod = isMac() ? e.metaKey : e.ctrlKey;
     if (mod && e.key === 'Enter') {
@@ -841,7 +916,15 @@
   onhfpush={() => convertHfDialogOpen.set(true)}
   onstatstoggle={() => convertStatsOpen.update(v => !v)}
   statsOpen={statsOpen}
+  showTranslate={$appSettings.translateContent && $convertState.editorContent.trim().length > 0}
+  translating={translating}
+  translateProgress={translateProgress}
+  ontranslate={translateEditorContent}
 />
+
+{#if translateError}
+  <div class="translate-error" role="alert">{$tr('cv.translateFailed')} {translateError}</div>
+{/if}
 
 <ConvertJsonlPrep />
 
@@ -849,32 +932,59 @@
   <ConvertImportPanel
     exportFormat={$convertState.exportFormat}
     existingNames={$convertState.datasetFiles.map(f => f.name)}
-    ongenerate={(results) => { for (const r of results) addToDataset(r.filename, r.jsonl, r.rawSource, r.template, r.systemPrompt, r.chunkSize, r.prompts, r.promptMode, r.promptSeed); showImportPanel = false; }}
-    onclose={() => (showImportPanel = false)}
+    initialFiles={pendingImportFiles}
+    ongenerate={(results) => { for (const r of results) addToDataset(r.filename, r.jsonl, r.rawSource, r.template, r.systemPrompt, r.chunkSize, r.prompts, r.promptMode, r.promptSeed); showImportPanel = false; pendingImportFiles = null; }}
+    onclose={() => { showImportPanel = false; pendingImportFiles = null; }}
   />
 {/if}
 
 {#if isSampled()}
   <div class="sample-banner">
-    <span class="sample-info">Sampled: first {SAMPLE_HEAD} + last {SAMPLE_TAIL} of {$convertState.datasetFiles.find(f => f.id === selectedDatasetFileId)?.lineCount ?? 0} records.</span>
-    <button class="sample-btn" onclick={clearSample}>show all</button>
-    <button class="sample-btn" onclick={editFullInEditor}>edit full</button>
+    <span class="sample-info">{$tr('cv.sampledPrefix')} {SAMPLE_HEAD} {$tr('cv.sampledMid')} {SAMPLE_TAIL} {$tr('cv.sampledOf')} {$convertState.datasetFiles.find(f => f.id === selectedDatasetFileId)?.lineCount ?? 0} {$tr('cv.sampledRecords')}</span>
+    <button class="sample-btn" onclick={clearSample}>{$tr('cv.showAll')}</button>
+    <button class="sample-btn" onclick={editFullInEditor}>{$tr('cv.editFull')}</button>
   </div>
 {/if}
 
-<div class="convert-body">
-  <div class="editor-area" class:hidden={statsOpen}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="convert-body"
+  class:drop-target={isDraggingFile}
+  ondragover={handleBodyDragOver}
+  ondragleave={handleBodyDragLeave}
+  ondrop={handleBodyDrop}
+>
+  <div class="editor-area" class:hidden={statsOpen || viewerOpen}>
     <EditorIsland
       bind:this={editorRef}
       mode="jsonl"
-      placeholder="// drop a JSONL file or import → · hand-edit in Editor tab ({isMac() ? '⌘3' : 'Ctrl+3'})"
-      ariaLabel="JSONL dataset viewer (read-only)"
+      placeholder=""
+      ariaLabel={`JSONL ${$tr('cv.datasetViewerReadonly')}`}
       editable={false}
       onchange={handleEditorChange}
     />
+    {#if !$convertState.editorContent.trim() && $convertState.datasetFiles.length === 0}
+      <!-- Zero state: quiet guidance instead of a black void. pointer-events
+           pass through around the card so file drops still hit the editor. -->
+      <div class="empty-state" aria-hidden="false">
+        <div class="empty-card">
+          <p class="empty-title">// {$tr('cv.noDataset')}</p>
+          <p class="empty-hint">{$tr('cv.dropHint')} <strong>{$tr('cv.importAction')} ↓</strong>{$tr('cv.dropHintTail')} ({isMac() ? '⌘3' : 'Ctrl+3'})</p>
+          <div class="empty-examples">
+            <span class="empty-label">{$tr('cv.tryExample')}</span>
+            <button class="empty-example-btn" onclick={() => loadExample('chat-support')}>{$tr('cv.exChatSupport')}</button>
+            <button class="empty-example-btn" onclick={() => loadExample('classifier')}>{$tr('cv.exClassifier')}</button>
+            <button class="empty-example-btn" onclick={() => loadExample('code-review')}>{$tr('cv.exCodeReview')}</button>
+          </div>
+          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–4' : 'Ctrl+1–4'}</kbd> {$tr('cv.switchTabs')}</p>
+        </div>
+      </div>
+    {/if}
   </div>
   {#if statsOpen}
     <ConvertStatsPanel />
+  {:else if viewerOpen}
+    <ConversationViewer />
   {/if}
   {#if $convertState.datasetFiles.length > 0 && !statsOpen}
     <ConvertDatasetPanel
@@ -907,39 +1017,39 @@
 
 
 {#if pendingFormat}
-  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label="Switch format">
+  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label={$tr('cv.switchFormatAria')}>
     <div class="format-switch-box">
-      <p class="switch-title">Switch to <span class="switch-fmt">{pendingFormat.toUpperCase()}</span>?</p>
-      <p class="switch-sub">Clear the editor to switch formats.</p>
+      <p class="switch-title">{$tr('cv.switchFormatTitle')} <span class="switch-fmt">{pendingFormat.toUpperCase()}</span>?</p>
+      <p class="switch-sub">{$tr('cv.switchFormatBody')}</p>
       <div class="switch-actions">
-        <button class="switch-btn switch-clear" onclick={confirmClearAndSwitch}>clear + switch</button>
-        <button class="switch-btn switch-cancel" onclick={() => (pendingFormat = null)}>cancel</button>
+        <button class="switch-btn switch-clear" onclick={confirmClearAndSwitch}>{$tr('cv.clearAndSwitch')}</button>
+        <button class="switch-btn switch-cancel" onclick={() => (pendingFormat = null)}>{$tr('cv.cancel')}</button>
       </div>
     </div>
   </div>
 {/if}
 
 {#if confirmingClearDataset}
-  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label="Clear dataset">
+  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label={$tr('cv.clearDatasetAria')}>
     <div class="format-switch-box">
-      <p class="switch-title">Clear all <span class="switch-fmt">{$convertState.datasetFiles.length}</span> file{$convertState.datasetFiles.length === 1 ? '' : 's'}?</p>
-      <p class="switch-sub">This will empty the dataset and editor. Cannot be undone.</p>
+      <p class="switch-title">{$tr('cv.clearAllFilesTitle')} <span class="switch-fmt">{$convertState.datasetFiles.length}</span> {$convertState.datasetFiles.length === 1 ? $tr('cv.file') : $tr('cv.files')}?</p>
+      <p class="switch-sub">{$tr('cv.clearDatasetBody')}</p>
       <div class="switch-actions">
-        <button class="switch-btn switch-clear" onclick={confirmClearDataset}>clear all</button>
-        <button class="switch-btn switch-cancel" onclick={() => (confirmingClearDataset = false)}>cancel</button>
+        <button class="switch-btn switch-clear" onclick={confirmClearDataset}>{$tr('cv.clearAll')}</button>
+        <button class="switch-btn switch-cancel" onclick={() => (confirmingClearDataset = false)}>{$tr('cv.cancel')}</button>
       </div>
     </div>
   </div>
 {/if}
 
 {#if pendingRemoveFileId}
-  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label="Remove file">
+  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label={$tr('cv.removeFileAria')}>
     <div class="format-switch-box">
-      <p class="switch-title">Remove <span class="switch-fmt">{pendingRemoveFileName}</span>?</p>
-      <p class="switch-sub">Removes this file from the dataset. Re-import to restore.</p>
+      <p class="switch-title">{$tr('cv.removeFileTitle')} <span class="switch-fmt">{pendingRemoveFileName}</span>?</p>
+      <p class="switch-sub">{$tr('cv.removeFileBody')}</p>
       <div class="switch-actions">
-        <button class="switch-btn switch-clear" onclick={confirmRemoveFile}>remove</button>
-        <button class="switch-btn switch-cancel" onclick={() => (pendingRemoveFileId = null)}>cancel</button>
+        <button class="switch-btn switch-clear" onclick={confirmRemoveFile}>{$tr('cv.remove')}</button>
+        <button class="switch-btn switch-cancel" onclick={() => (pendingRemoveFileId = null)}>{$tr('cv.cancel')}</button>
       </div>
     </div>
   </div>
@@ -948,29 +1058,29 @@
 {#if pendingPreset}
   <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-labelledby="preset-switch-title">
     <div class="format-switch-box">
-      <p class="switch-title" id="preset-switch-title">Regenerate output with <span class="switch-fmt">{getPreset(pendingPreset).name}</span>?</p>
+      <p class="switch-title" id="preset-switch-title">{$tr('cv.regenerateTitle')} <span class="switch-fmt">{getPreset(pendingPreset).name}</span>?</p>
       <p class="switch-sub">
-        Switching the LLM model will <strong>regenerate the output</strong> against the new preset's rules.
+        {$tr('cv.switchModelPrefix')} <strong>{$tr('cv.switchModelStrong')}</strong> {$tr('cv.switchModelSuffix')}
         {#if pendingPresetErrorDelta > 0}
-          This new preset would produce <strong>{pendingPresetErrorDelta}</strong> additional validation error{pendingPresetErrorDelta === 1 ? '' : 's'}.
+          {$tr('cv.newPresetMoreErrorsPrefix')} <strong>{pendingPresetErrorDelta}</strong> {$tr('cv.additionalValidationError')}{pendingPresetErrorDelta === 1 ? '' : 's'}.
         {:else if pendingPresetErrorDelta < 0}
-          This new preset would resolve <strong>{-pendingPresetErrorDelta}</strong> existing validation error{pendingPresetErrorDelta === -1 ? '' : 's'}.
+          {$tr('cv.newPresetFewerErrorsPrefix')} <strong>{-pendingPresetErrorDelta}</strong> {$tr('cv.existingValidationError')}{pendingPresetErrorDelta === -1 ? '' : 's'}.
         {/if}
-        Choose <em>cancel</em> to revert to the previous provider and model.
+        {$tr('cv.switchModelRevertPrefix')} <em>{$tr('cv.cancel')}</em> {$tr('cv.switchModelRevertSuffix')}
       </p>
       <div class="switch-actions">
-        <button class="switch-btn switch-clear" onclick={confirmPresetSwitch}>yes, regenerate</button>
-        <button class="switch-btn switch-cancel" onclick={cancelPresetSwitch}>cancel</button>
+        <button class="switch-btn switch-clear" onclick={confirmPresetSwitch}>{$tr('cv.yesRegenerate')}</button>
+        <button class="switch-btn switch-cancel" onclick={cancelPresetSwitch}>{$tr('cv.cancel')}</button>
       </div>
     </div>
   </div>
 {/if}
 
 {#if filenameDialog}
-  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label="Save file">
+  <div class="format-switch-overlay" role="dialog" aria-modal="true" aria-label={$tr('cv.saveFileAria')}>
     <div class="format-switch-box">
-      <p class="switch-title">Save <span class="switch-fmt">{filenameDialog.type === 'zip' ? 'zip' : 'combined'}</span> file</p>
-      <p class="switch-sub">Enter a filename (extension added automatically)</p>
+      <p class="switch-title">{$tr('cv.saveFilePrefix')} <span class="switch-fmt">{filenameDialog.type === 'zip' ? 'zip' : 'combined'}</span> {$tr('cv.saveFileSuffix')}</p>
+      <p class="switch-sub">{$tr('cv.enterFilename')}</p>
       <input
         class="filename-input"
         type="text"
@@ -981,15 +1091,15 @@
       />
       <p class="filename-preview">{(filenameInput.trim() || 'dataset') + '.' + filenameDialog.ext}</p>
       <div class="switch-actions">
-        <button class="switch-btn switch-ok" onclick={confirmFilenameDownload}>download ↓</button>
-        <button class="switch-btn switch-cancel" onclick={() => { filenameDialog = null; filenameInput = ''; }}>cancel</button>
+        <button class="switch-btn switch-ok" onclick={confirmFilenameDownload}>{$tr('cv.download')} ↓</button>
+        <button class="switch-btn switch-cancel" onclick={() => { filenameDialog = null; filenameInput = ''; }}>{$tr('cv.cancel')}</button>
       </div>
     </div>
   </div>
 {/if}
 
 {#if copyFeedback}
-  <div class="copy-toast" role="status" aria-live="polite">✓ {copyFeedback}</div>
+  <div class="copy-toast" role="status" aria-live="polite">✓ {$tr('cv.copied')}</div>
 {/if}
 
 {#if showHfDialog}
@@ -1026,10 +1136,90 @@
     min-height: 0;
   }
 
+  .convert-body.drop-target {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+  }
+
+  .translate-error {
+    background: color-mix(in srgb, var(--err) 12%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
+    color: var(--ink);
+    font-size: 12px;
+    padding: 6px 16px;
+    flex-shrink: 0;
+  }
+
   .editor-area {
     flex: 1;
     overflow: hidden;
     min-height: 0;
+    position: relative;
+  }
+
+  /* Zero state — centered, non-interactive backdrop; card takes clicks */
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    padding: 24px;
+  }
+  .empty-card {
+    pointer-events: auto;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 22px 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 480px;
+    text-align: center;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+  }
+  .empty-title {
+    margin: 0;
+    font-size: 13px;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .empty-hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+  }
+  .empty-hint strong { color: var(--accent); }
+  .empty-examples {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .empty-label { font-size: 11px; color: var(--muted); }
+  .empty-example-btn {
+    background: none;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 3px;
+    padding: 3px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--accent);
+  }
+  .empty-example-btn:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
+  .empty-kbd { margin: 0; font-size: 11px; color: var(--muted); }
+  .empty-kbd kbd {
+    font-family: inherit;
+    font-size: 10px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--ink-dim);
+    background: var(--surface);
   }
 
   .editor-area.hidden {

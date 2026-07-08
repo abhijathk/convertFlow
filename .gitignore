@@ -31,3 +31,6 @@ src-tauri/target/
 src-tauri/gen/
 src-tauri/Cargo.lock
 
+
+# wrangler local cache/state
+.wrangler/

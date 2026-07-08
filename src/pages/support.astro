@@ -113,27 +113,29 @@ import DocLayout from '../layouts/DocLayout.astro';
     margin: 16px 0 24px;
     flex-wrap: wrap;
   }
-  /* DocLayout sets .doc-main :global(a) { color: var(--accent) } which
-     beats .cta-primary on specificity. Bumping with a.cta-primary so the
-     button text is readable on the accent fill. */
-  a.cta-primary {
+  /* DocLayout sets `.doc-main :global(a) { color: var(--accent) }`, which is
+     EQUAL specificity to `a.cta-primary` — so which wins depends on source
+     order (fragile: the label rendered accent-on-accent, invisible until the
+     hover rule changed it). The `.cta-row` ancestor raises specificity so the
+     accent-ink text reliably wins in every build. */
+  .cta-row a.cta-primary {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 10px 22px;
     background: var(--accent);
-    color: var(--bg);
+    color: var(--accent-ink);
     border-radius: 4px;
     font-weight: 600;
     text-decoration: none;
     font-size: 14px;
     transition: opacity 0.1s, transform 0.08s;
   }
-  a.cta-primary:hover {
+  .cta-row a.cta-primary:hover {
     opacity: 0.92;
     transform: translateY(-1px);
     text-decoration: none;
-    color: var(--bg);
+    color: var(--accent-ink);
   }
   .cta-aside {
     font-size: 12px;

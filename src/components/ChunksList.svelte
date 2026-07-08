@@ -1,6 +1,7 @@
 <script lang="ts">
   import { chunkState } from '../stores/chunkState';
   import ChunkLoader from './ChunkLoader.svelte';
+  import { t as tr } from '../lib/i18n';
 
   type ChunkExportFormat = 'jsonl' | 'json' | 'csv';
 
@@ -75,7 +76,7 @@
     const text = buildOutput();
     navigator.clipboard.writeText(text).then(() => {
       if (copyTimer) clearTimeout(copyTimer);
-      copyFeedback = 'copied';
+      copyFeedback = $tr('chunk.copied');
       copyTimer = setTimeout(() => (copyFeedback = ''), 2000);
     });
   }
@@ -92,11 +93,11 @@
   }
 </script>
 
-<div class="chunks-list" role="list" aria-label="Chunked document segments">
+<div class="chunks-list" role="list" aria-label={$tr('chunk.chunkedDocSegments')}>
   {#if parseStatus === 'idle' && chunks.length === 0}
     <div class="empty" role="status">
       <div class="drop-zone">
-        <span class="hint">upload a document to see chunks</span>
+        <span class="hint">{$tr('chunk.uploadToSeeChunks')}</span>
       </div>
     </div>
 
@@ -105,27 +106,27 @@
 
   {:else if parseStatus === 'error'}
     <div class="parse-error" role="alert">
-      <span class="glyph" aria-label="Error">×</span>
-      <span>{parseError ?? 'Parse failed'}</span>
+      <span class="glyph" aria-label={$tr('chunk.errorLabel')}>×</span>
+      <span>{parseError ?? $tr('chunk.parseFailed')}</span>
     </div>
 
   {:else}
     <div class="export-bar">
       <span class="export-label">
-        {chunks.length} chunks
+        {chunks.length} {$tr('chunk.chunksWord')}
         {#if exportFormat === 'jsonl'}
-          <span class="fmt-note" title="One JSON object per line — streamable, appendable">· {chunks.length} lines</span>
+          <span class="fmt-note" title={$tr('chunk.jsonlNoteHint')}>· {chunks.length} {$tr('chunk.linesWord')}</span>
         {:else if exportFormat === 'json'}
-          <span class="fmt-note" title="Single JSON array — must be parsed as a whole">· 1 array</span>
+          <span class="fmt-note" title={$tr('chunk.jsonNoteHint')}>· 1 {$tr('chunk.arrayWord')}</span>
         {:else}
-          <span class="fmt-note">· {chunks.length + 1} rows</span>
+          <span class="fmt-note">· {chunks.length + 1} {$tr('chunk.rowsWord')}</span>
         {/if}
       </span>
       <div class="export-actions">
         <button onclick={copyOutput}>
-          {copyFeedback ? '✓ copied' : 'copy'}
+          {copyFeedback ? `✓ ${$tr('chunk.copied')}` : $tr('chunk.copy')}
         </button>
-        <button onclick={downloadOutput}>download ↑</button>
+        <button onclick={downloadOutput}>{$tr('chunk.download')} ↑</button>
       </div>
     </div>
 
@@ -135,7 +136,7 @@
         class:selected={selectedIndex === i}
         role="button"
         tabindex="0"
-        aria-label="Chunk {i + 1} of {chunks.length}"
+        aria-label="{$tr('chunk.chunkOf')} {i + 1} {$tr('chunk.ofWord')} {chunks.length}"
         aria-selected={selectedIndex === i}
         onclick={() => onselect(i)}
         onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onselect(i); } }}
@@ -145,19 +146,19 @@
           <span class="sep" aria-hidden="true">·</span>
           <span class="tokens tabular">{chunk.approx_tokens}t</span>
           <span class="sep" aria-hidden="true">·</span>
-          <span class="density" title="Density score: {chunk.density_score.toFixed(2)} — measures unique/meaningful term richness. ▁=sparse ▅=dense" aria-label="Density {densityGlyph(chunk.density_score)}">
+          <span class="density" title="{$tr('chunk.densityScore')}: {chunk.density_score.toFixed(2)} — {$tr('chunk.densityHint')}" aria-label="{$tr('chunk.density')} {densityGlyph(chunk.density_score)}">
             {densityGlyph(chunk.density_score)}
           </span>
         </div>
         {#if chunk.keywords.length > 0 && maxKeywords > 0}
-          <div class="keywords" aria-label="Keywords">
+          <div class="keywords" aria-label={$tr('chunk.keywordsLabel')}>
             {#each chunk.keywords.slice(0, maxKeywords) as kw}
               <span class="keyword-pill">{kw}</span>
             {/each}
           </div>
         {/if}
         <div class="chunk-preview">
-          {#if chunk.image_data}<span class="image-indicator" aria-label="Image chunk" title={chunk.image_filename}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="6" cy="7" r="1"/><path d="M2 11l3-3 3 3 2-2 3 3"/></svg></span>{/if}{chunk.content.slice(0, 140)}{chunk.content.length > 140 ? '…' : ''}
+          {#if chunk.image_data}<span class="image-indicator" aria-label={$tr('chunk.imageChunk')} title={chunk.image_filename}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="6" cy="7" r="1"/><path d="M2 11l3-3 3 3 2-2 3 3"/></svg></span>{/if}{chunk.content.slice(0, 140)}{chunk.content.length > 140 ? '…' : ''}
         </div>
       </div>
     {/each}

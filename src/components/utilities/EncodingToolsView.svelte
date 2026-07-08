@@ -162,7 +162,7 @@
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
-    color: #fff;
+    color: var(--accent-ink);
     transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }

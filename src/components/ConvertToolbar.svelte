@@ -5,6 +5,7 @@
   import { setToolInput, selectedUtilityId } from '../stores/utilitiesState';
   import { setTab, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
   import { appSettings } from '../stores/appSettings';
+  import { t as tr } from '../lib/i18n';
 
   function openInUtilities() {
     const content = $convertState.editorContent ?? '';
@@ -31,9 +32,14 @@
     onhfpush?: () => void;
     onstatstoggle?: () => void;
     statsOpen?: boolean;
+    // Content translation (opt-in via Settings → Language). Only shown when enabled.
+    showTranslate?: boolean;
+    translating?: boolean;
+    translateProgress?: number;
+    ontranslate?: () => void;
   }
 
-  let { oncopy, ondownload, ondownloadzip, onopeneditor, datasetFileCount = 0, onpresetchange, copyFeedback = '', onimporttoggle, onformatchange, onhfpush, onstatstoggle, statsOpen = false }: Props = $props();
+  let { oncopy, ondownload, ondownloadzip, onopeneditor, datasetFileCount = 0, onpresetchange, copyFeedback = '', onimporttoggle, onformatchange, onhfpush, onstatstoggle, statsOpen = false, showTranslate = false, translating = false, translateProgress = 0, ontranslate }: Props = $props();
 
   // Push dropdown state
   let pushMenuOpen = $state(false);
@@ -238,16 +244,29 @@
     {/each}
   </div>
 
+  <!-- Button hierarchy: filled = primary entry action, outlined = secondary
+       actions, ghost = tertiary navigation. Thin separators split the groups:
+       get-data-in | synthesize/push | get-data-out. -->
   <div class="actions">
-    <button class="import-btn" onclick={onimporttoggle} title="Import files — single, multiple, or a folder">import ↓</button>
-    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Editor tab (⌘3)">↗ Editor</button>
-    <button onclick={openInUtilities} disabled={!$convertState.editorContent?.trim()} class="utilities-btn" title="Analyze content in Utilities tab">↗ Utilities</button>
+    <button class="import-btn" onclick={onimporttoggle} title="Import files — single, multiple, or a folder">{$tr('toolbar.import')} ↓</button>
+    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Editor tab (⌘3)">↗ {$tr('tab.editor')}</button>
+    <button onclick={openInUtilities} disabled={!$convertState.editorContent?.trim()} class="utilities-btn" title="Analyze content in Utilities tab">↗ {$tr('tab.utilities')}</button>
+    <span class="group-sep" aria-hidden="true"></span>
     <!-- Generate: Magpie local-LLM synthesis -->
     <button
       class="generate-btn"
       onclick={() => magpieDialogOpen.set(true)}
       title="Generate synthetic data with local LLM (Magpie)"
-    >Generate</button>
+    >{$tr('toolbar.generate')}</button>
+    {#if showTranslate}
+      <button class="generate-btn" onclick={ontranslate} disabled={translating} title="Translate editor content into the selected language (local model, downloaded on first use)">
+        {#if translating}
+          {$tr('action.translating')}{translateProgress > 0 && translateProgress < 100 ? ` ${translateProgress}%` : ''}
+        {:else}
+          {$tr('action.translate')}
+        {/if}
+      </button>
+    {/if}
     <!-- Push dropdown: HF Hub / OpenAI / Anthropic -->
     <div class="push-wrap" bind:this={pushMenuEl}>
       <button
@@ -257,34 +276,35 @@
         title="Push dataset to a fine-tune API"
         aria-haspopup="true"
         aria-expanded={pushMenuOpen}
-      >Push ↑</button>
+      >{$tr('toolbar.push')} ↑</button>
       {#if pushMenuOpen}
         <div class="push-menu" role="menu">
           <button class="push-menu-item" role="menuitem" onclick={() => { onhfpush?.(); closePushMenu(); }}>
-            HF Hub
+            {$tr('push.hfHub')}
           </button>
           <button class="push-menu-item" role="menuitem" onclick={() => { pushFinetuneProvider.set('openai'); closePushMenu(); }}>
-            OpenAI fine-tune
+            {$tr('push.openai')}
           </button>
           <button class="push-menu-item" role="menuitem" onclick={() => { pushFinetuneProvider.set('anthropic'); closePushMenu(); }}>
-            Anthropic fine-tune
+            {$tr('push.anthropic')}
           </button>
         </div>
       {/if}
     </div>
+    <span class="group-sep" aria-hidden="true"></span>
     {#if !isBinary}
       <button
         onclick={oncopy}
         disabled={!hasContent}
         class:ok={!!copyFeedback}
         title="Copy to clipboard"
-      >{copyFeedback ? '✓ copied' : 'copy'}</button>
+      >{copyFeedback ? '✓ ' + $tr('toolbar.copied') : $tr('toolbar.copy')}</button>
     {/if}
     {#if datasetFileCount > 1}
-      <button onclick={ondownload} disabled={!hasContent} title="Download combined file">combined ↑</button>
-      <button onclick={ondownloadzip} disabled={!hasContent} title="Download individual files as zip">zip ↑</button>
+      <button onclick={ondownload} disabled={!hasContent} title="Download combined file">{$tr('toolbar.combined')} ↑</button>
+      <button onclick={ondownloadzip} disabled={!hasContent} title="Download individual files as zip">{$tr('toolbar.zip')} ↑</button>
     {:else}
-      <button onclick={ondownload} disabled={!hasContent} title="Download file">download ↑</button>
+      <button onclick={ondownload} disabled={!hasContent} title="Download file">{$tr('toolbar.download')} ↑</button>
     {/if}
   </div>
 </div>
@@ -355,62 +375,62 @@
     {/if}
 
   {:else if fmt === 'json'}
-    <span class="info-text dim">indent:</span>
+    <span class="info-text dim">{$tr('fmt.indent')}</span>
     <select class="setting-select" value={settings.json.indent} onchange={e => updateSetting('json', 'indent', Number(e.currentTarget.value))}>
-      <option value={2}>2 spaces</option>
-      <option value={4}>4 spaces</option>
-      <option value={0}>minified</option>
+      <option value={2}>{$tr('fmt.spaces2')}</option>
+      <option value={4}>{$tr('fmt.spaces4')}</option>
+      <option value={0}>{$tr('fmt.minified')}</option>
     </select>
 
   {:else if fmt === 'csv'}
     <select class="setting-select" value={settings.csv.delimiter} onchange={e => updateSetting('csv', 'delimiter', e.currentTarget.value)}>
-      <option value=",">comma</option>
-      <option value={'\t'}>tab</option>
-      <option value="|">pipe</option>
-      <option value=";">semicolon</option>
+      <option value=",">{$tr('fmt.comma')}</option>
+      <option value={'\t'}>{$tr('fmt.tab')}</option>
+      <option value="|">{$tr('fmt.pipe')}</option>
+      <option value=";">{$tr('fmt.semicolon')}</option>
     </select>
     <span class="info-sep">·</span>
     <label class="inline-toggle">
       <input type="checkbox" checked={settings.csv.header} onchange={e => updateSetting('csv', 'header', e.currentTarget.checked)} />
-      <span>header row</span>
+      <span>{$tr('fmt.headerRow')}</span>
     </label>
 
   {:else if fmt === 'tsv'}
     <select class="setting-select" value={settings.tsv.delimiter} onchange={e => updateSetting('tsv', 'delimiter', e.currentTarget.value)}>
-      <option value={'\t'}>tab</option>
-      <option value=",">comma</option>
-      <option value="|">pipe</option>
-      <option value=";">semicolon</option>
+      <option value={'\t'}>{$tr('fmt.tab')}</option>
+      <option value=",">{$tr('fmt.comma')}</option>
+      <option value="|">{$tr('fmt.pipe')}</option>
+      <option value=";">{$tr('fmt.semicolon')}</option>
     </select>
     <span class="info-sep">·</span>
     <label class="inline-toggle">
       <input type="checkbox" checked={settings.tsv.header} onchange={e => updateSetting('tsv', 'header', e.currentTarget.checked)} />
-      <span>header row</span>
+      <span>{$tr('fmt.headerRow')}</span>
     </label>
 
   {:else if fmt === 'parquet'}
-    <span class="info-text dim">compression:</span>
+    <span class="info-text dim">{$tr('fmt.compression')}</span>
     <select class="setting-select" value={settings.parquet.compression} onchange={e => updateSetting('parquet', 'compression', e.currentTarget.value)}>
       <option value="snappy">snappy</option>
       <option value="gzip">gzip</option>
-      <option value="uncompressed">none</option>
+      <option value="uncompressed">{$tr('fmt.none')}</option>
     </select>
     <span class="info-sep">·</span>
-    <span class="info-text dim">HuggingFace compatible</span>
+    <span class="info-text dim">{$tr('fmt.hfCompatible')}</span>
 
   {:else if fmt === 'md'}
     <select class="setting-select" value={settings.md.headingLevel} onchange={e => updateSetting('md', 'headingLevel', Number(e.currentTarget.value))}>
-      <option value={2}>## heading</option>
-      <option value={3}>### heading</option>
+      <option value={2}>## {$tr('fmt.heading')}</option>
+      <option value={3}>### {$tr('fmt.heading')}</option>
     </select>
     <span class="info-sep">·</span>
     <select class="setting-select" value={settings.md.separator} onchange={e => updateSetting('md', 'separator', e.currentTarget.value)}>
-      <option value="---">--- separator</option>
-      <option value="===">=== separator</option>
+      <option value="---">--- {$tr('fmt.separator')}</option>
+      <option value="===">=== {$tr('fmt.separator')}</option>
     </select>
 
   {:else if fmt === 'txt'}
-    <span class="info-text dim">role prefix:</span>
+    <span class="info-text dim">{$tr('fmt.rolePrefix')}</span>
     <select class="setting-select" value={settings.txt.rolePrefix} onchange={e => updateSetting('txt', 'rolePrefix', e.currentTarget.value)}>
       <option value="bracket">[ROLE]</option>
       <option value="colon">Role:</option>
@@ -418,19 +438,19 @@
     </select>
 
   {:else if fmt === 'alpaca'}
-    <span class="info-text dim">system:</span>
+    <span class="info-text dim">{$tr('fmt.system')}</span>
     <select class="setting-select" value={settings.alpaca.systemAs} onchange={e => updateSetting('alpaca', 'systemAs', e.currentTarget.value)}>
-      <option value="input">as input</option>
-      <option value="ignore">ignore</option>
+      <option value="input">{$tr('fmt.asInput')}</option>
+      <option value="ignore">{$tr('fmt.ignore')}</option>
     </select>
     <span class="info-sep">·</span>
     <label class="inline-toggle">
       <input type="checkbox" checked={settings.alpaca.splitMultiTurn} onchange={e => updateSetting('alpaca', 'splitMultiTurn', e.currentTarget.checked)} />
-      <span>split multi-turn</span>
+      <span>{$tr('fmt.splitMultiTurn')}</span>
     </label>
 
   {:else if fmt === 'sharegpt'}
-    <span class="info-text dim">roles:</span>
+    <span class="info-text dim">{$tr('fmt.roles')}</span>
     <select
       class="setting-select"
       value={`${settings.sharegpt.roleHuman}+${settings.sharegpt.roleAssistant}`}
@@ -446,7 +466,7 @@
     <span class="info-sep">·</span>
     <label class="inline-toggle">
       <input type="checkbox" checked={settings.sharegpt.includeSystem} onchange={e => updateSetting('sharegpt', 'includeSystem', e.currentTarget.checked)} />
-      <span>system turns</span>
+      <span>{$tr('fmt.systemTurns')}</span>
     </label>
   {/if}
 </div>
@@ -454,7 +474,7 @@
 <!-- Row 3: JSONL conversation settings (role rename, filter, system prompt) -->
 {#if fmt === 'jsonl'}
 <div class="toolbar-row toolbar-jsonl-settings">
-  <span class="info-text dim">user →</span>
+  <span class="info-text dim">{$tr('jsonl.user')} →</span>
   <input
     class="role-input"
     class:input-locked={prepLocked}
@@ -467,7 +487,7 @@
     oninput={e => updateSetting('jsonl', 'roleUser', e.currentTarget.value || 'user')}
   />
   <span class="info-sep">·</span>
-  <span class="info-text dim">assistant →</span>
+  <span class="info-text dim">{$tr('jsonl.assistant')} →</span>
   <input
     class="role-input"
     class:input-locked={prepLocked}
@@ -482,16 +502,16 @@
   <span class="info-sep">·</span>
   <label class="inline-toggle" class:toggle-locked={prepLocked}>
     <input type="checkbox" checked={settings.jsonl.filterIncomplete} disabled={prepLocked} onchange={e => updateSetting('jsonl', 'filterIncomplete', e.currentTarget.checked)} />
-    <span>filter incomplete</span>
+    <span>{$tr('jsonl.filterIncomplete')}</span>
   </label>
   <span class="info-sep">·</span>
-  <span class="info-text dim">sys:</span>
+  <span class="info-text dim">{$tr('jsonl.sys')}</span>
   <input
     class="sys-input"
     class:input-locked={prepLocked}
     type="text"
     value={settings.jsonl.systemPrompt}
-    placeholder="inject into examples without a system message"
+    placeholder={$tr('jsonl.sysPlaceholder')}
     aria-label="Default system prompt"
     disabled={prepLocked}
     title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
@@ -503,14 +523,11 @@
 {#if confirmingUnlock}
   <div class="unlock-overlay" role="dialog" aria-modal="true" aria-labelledby="unlock-dialog-title">
     <div class="unlock-box">
-      <p class="unlock-title" id="unlock-dialog-title">Unlock LLM provider and model?</p>
-      <p class="unlock-sub">
-        This will let you change the provider or model. Your current output stays untouched — you'll get
-        a separate confirmation if you actually pick a different model.
-      </p>
+      <p class="unlock-title" id="unlock-dialog-title">{$tr('unlock.title')}</p>
+      <p class="unlock-sub">{$tr('unlock.sub')}</p>
       <div class="unlock-actions">
-        <button class="unlock-btn unlock-danger" onclick={confirmUnlock}>unlock</button>
-        <button class="unlock-btn" onclick={cancelUnlock}>cancel</button>
+        <button class="unlock-btn unlock-danger" onclick={confirmUnlock}>{$tr('unlock.unlock')}</button>
+        <button class="unlock-btn" onclick={cancelUnlock}>{$tr('unlock.cancel')}</button>
       </div>
     </div>
   </div>
@@ -534,7 +551,9 @@
     justify-content: space-between;
     padding-right: 16px;
     position: relative;
-    z-index: 10;
+    /* Above the row-2 info zone (z-index 20) so the Push dropdown, which opens
+       downward from this row, isn't painted behind row 2. */
+    z-index: 30;
   }
 
   .format-tabs {
@@ -575,9 +594,10 @@
     padding: 4px 0;
   }
 
+  /* Tier 2 — secondary actions: accent-tinted outline (default). */
   .actions button {
     background: none;
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
     border-radius: 2px;
     padding: 2px 8px;
     cursor: pointer;
@@ -586,21 +606,45 @@
     color: var(--accent);
   }
 
-  .actions button:hover:not(:disabled) { background: var(--border); }
+  .actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
   .actions button:disabled { opacity: 0.35; cursor: default; }
-  /* Import is the primary entry-point — slightly larger than peers. */
+
+  /* Tier 1 — primary entry point: filled accent. */
   .actions button.import-btn {
     font-size: 13px;
     padding: 3px 10px;
-    font-weight: 500;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
   }
+  .actions button.import-btn:hover:not(:disabled) { opacity: 0.85; background: var(--accent); }
+
+  /* Tier 3 — ghost navigation (borderless, dim until hover). */
+  .actions button.editor-btn,
+  .actions button.utilities-btn {
+    border-color: transparent;
+    color: var(--ink-dim);
+  }
+  .actions button.editor-btn:hover:not(:disabled),
+  .actions button.utilities-btn:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--border);
+    border-color: transparent;
+  }
+
   .actions button.ok { color: var(--ok); border-color: var(--ok); }
-  .actions button.editor-btn { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-  .actions button.editor-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .actions button.hf-btn { color: var(--syntax-key); border-color: color-mix(in srgb, var(--syntax-key) 40%, transparent); }
   .actions button.hf-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--syntax-key) 10%, transparent); }
-  .actions button.utilities-btn { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-  .actions button.utilities-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  /* Thin divider between action groups (in | synth/push | out). */
+  .group-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--border);
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
   .actions button.stats-btn { color: var(--syntax-key); border-color: color-mix(in srgb, var(--syntax-key) 40%, transparent); }
   .actions button.stats-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--syntax-key) 10%, transparent); }
   .actions button.stats-btn.active { background: color-mix(in srgb, var(--syntax-key) 18%, transparent); color: var(--syntax-key); border-color: var(--syntax-key); }
@@ -935,15 +979,15 @@
   }
   .push-btn {
     background: none;
-    border: 1px solid color-mix(in srgb, var(--syntax-key) 40%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
     border-radius: 2px;
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;
     font-size: 12px;
-    color: var(--syntax-key);
+    color: var(--accent);
   }
-  .push-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--syntax-key) 10%, transparent); border-color: var(--syntax-key); }
+  .push-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
   .push-btn:disabled { opacity: 0.35; cursor: default; }
   .push-menu {
     position: absolute;
@@ -973,13 +1017,13 @@
   /* ── Generate button ────────────────────────────────────────────────────── */
   .generate-btn {
     background: none;
-    border: 1px solid color-mix(in srgb, var(--ok, #22c55e) 40%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
     border-radius: 2px;
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;
     font-size: 12px;
-    color: var(--ok, #22c55e);
+    color: var(--accent);
   }
-  .generate-btn:hover { background: color-mix(in srgb, var(--ok, #22c55e) 10%, transparent); border-color: var(--ok, #22c55e); }
+  .generate-btn:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
 </style>

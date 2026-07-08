@@ -3,6 +3,7 @@
   import { convertState } from '../stores/convertState';
   import { chunkState } from '../stores/chunkState';
   import { shortcut } from '../lib/platform';
+  import { t as tr } from '../lib/i18n';
   import embeddersJson from '../data/embedders.json';
 
   let kEnter = $state('⌘↵');
@@ -34,16 +35,16 @@
   {#if tab === 'convert'}
     <div class="left">
       {#if cs.lineCount > 0}
-        <span>{cs.lineCount} lines</span>
+        <span>{cs.lineCount} {$tr('status.lines')}</span>
         {#if cs.errors.length > 0}
           <span class="sep">·</span>
-          <span class="err-count">{cs.errors.length} error{cs.errors.length === 1 ? '' : 's'}</span>
+          <span class="err-count">{cs.errors.length} {cs.errors.length === 1 ? $tr('status.error') : $tr('status.errors')}</span>
         {:else}
           <span class="sep">·</span>
-          <span class="ok-count">✓ no errors</span>
+          <span class="ok-count">✓ {$tr('status.noErrors')}</span>
         {/if}
       {:else}
-        <span class="dim">— lines</span>
+        <span class="dim">— {$tr('status.lines')}</span>
       {/if}
     </div>
     <div class="right" aria-live="polite">

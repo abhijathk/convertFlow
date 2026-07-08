@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { t as tr, translate } from '../../lib/i18n';
+
   interface Props {
     accept: string;
     onload: (content: string, filename: string, truncated: boolean) => void;
@@ -10,7 +12,9 @@
     maxBytes?: number;
   }
 
-  let { accept, onload, label = '↑ Upload file', maxBytes = 100_000 }: Props = $props();
+  let { accept, onload, label: labelProp, maxBytes = 100_000 }: Props = $props();
+
+  let label = $derived(labelProp ?? $tr('util.uploadFile'));
 
   let fileInput = $state<HTMLInputElement | null>(null);
   let feedback = $state('');
@@ -29,9 +33,9 @@
       const text = await file.text();
       const truncated = text.length > maxBytes;
       onload(truncated ? text.slice(0, maxBytes) : text, file.name, truncated);
-      showFeedback(`Loaded ${file.name}`);
+      showFeedback(`${translate('util.loaded')} ${file.name}`);
     } catch {
-      showFeedback('Could not read file');
+      showFeedback(translate('util.couldNotReadFile'));
     }
     if (fileInput) fileInput.value = '';
   }

@@ -50,15 +50,6 @@
     }
   }
 
-  function handleRowKeydown(e: KeyboardEvent, id: string) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      selectedIds = new Set([id]);
-      anchorId = id;
-      onselect(id);
-    }
-  }
-
   // ── Drag-reorder ──────────────────────────────────────────────────────────
   let draggingId = $state<string | null>(null);
   let dragOverId = $state<string | null>(null);
@@ -113,19 +104,19 @@
   <div class="file-list">
     {#each files as file (file.id)}
       {@const isDropTarget = dragOverId === file.id}
+      <!-- The row itself is a mouse convenience surface only. The accessible
+           selection control is the file-name button inside — a row with a
+           widget role may not contain other focusable controls (axe:
+           nested-interactive), and aria-selected isn't valid on role=button. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
       <div
         class="file-row"
         class:selected={selectedId === file.id}
         class:multi={selectedIds.has(file.id)}
         class:drag-over-before={isDropTarget && dragPosition === 'before'}
         class:drag-over-after={isDropTarget && dragPosition === 'after'}
-        role="button"
-        tabindex="0"
-        aria-label="Select {file.name}"
-        aria-selected={selectedId === file.id}
         draggable={handleMousedownId === file.id}
         onclick={(e) => handleRowClick(e, file.id)}
-        onkeydown={(e) => handleRowKeydown(e, file.id)}
         ondragstart={(e) => onRowDragstart(e, file.id)}
         ondragover={(e) => onRowDragover(e, file.id)}
         ondragleave={onRowDragleave}
@@ -139,7 +130,12 @@
             onmousedown={() => onHandleMousedown(file.id)}
             onmouseup={() => { if (handleMousedownId === file.id && !draggingId) handleMousedownId = null; }}
           >⠿</span>
-          <span class="file-name" title={file.name}>{file.name}</span>
+          <button
+            class="file-name"
+            title={file.name}
+            aria-pressed={selectedId === file.id}
+            onclick={(e) => { e.stopPropagation(); handleRowClick(e, file.id); }}
+          >{file.name}</button>
         </div>
         <div class="file-row-bottom">
           <select
@@ -306,6 +302,13 @@
   .file-row:hover .drag-handle { opacity: 1; }
 
   .file-name {
+    /* Button reset — looks identical to the old span, stays keyboard-reachable */
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
     flex: 1;
     color: var(--ink-dim);
     overflow: hidden;

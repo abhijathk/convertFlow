@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t as tr } from '../../lib/i18n';
+
   interface Props {
     text: string;
     showSendToEditor?: boolean;
@@ -21,28 +23,28 @@
     sendToChunk,
   }: Props = $props();
 
-  let copyFeedback = $state('');
+  let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   function copy() {
     navigator.clipboard.writeText(text).then(() => {
       if (copyTimer) clearTimeout(copyTimer);
-      copyFeedback = 'copied';
-      copyTimer = setTimeout(() => (copyFeedback = ''), 2000);
+      copied = true;
+      copyTimer = setTimeout(() => (copied = false), 2000);
     });
   }
 </script>
 
 <div class="result-actions">
-  <button class="action-btn" onclick={copy}>{copyFeedback || 'Copy'}</button>
+  <button class="action-btn" onclick={copy}>{copied ? $tr('util.copied') : $tr('util.copy')}</button>
   {#if showSendToEditor && sendToEditor}
-    <button class="action-btn" onclick={() => sendToEditor!(editorFileName, text)}>Send to Editor</button>
+    <button class="action-btn" onclick={() => sendToEditor!(editorFileName, text)}>{$tr('util.sendToEditor')}</button>
   {/if}
   {#if showSendToConvert && sendToConvert}
-    <button class="action-btn" onclick={() => sendToConvert!(text)}>Send to Convert</button>
+    <button class="action-btn" onclick={() => sendToConvert!(text)}>{$tr('util.sendToConvert')}</button>
   {/if}
   {#if showSendToChunk && sendToChunk}
-    <button class="action-btn" onclick={() => sendToChunk!(text)}>Send to Chunk</button>
+    <button class="action-btn" onclick={() => sendToChunk!(text)}>{$tr('util.sendToChunk')}</button>
   {/if}
 </div>
 

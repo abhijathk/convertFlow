@@ -1,6 +1,6 @@
 <script lang="ts">
   import { get } from 'svelte/store';
-  import { fileToConversationalJsonl, fileToConversationalJsonlMulti } from '../lib/convert-import';
+  import { fileToConversationalJsonl, fileToConversationalJsonlMulti, datasetJsonlFromFile } from '../lib/convert-import';
   import { chunkText } from '../lib/chunk';
   import type { ImportTemplate } from '../lib/convert-import';
   import type { ExportFormat } from '../stores/convertState';
@@ -23,9 +23,22 @@
       promptSeed?: number;
     }>) => void;
     onclose: () => void;
+    // Files handed off from a drag-and-drop elsewhere in the Convert tab —
+    // loaded automatically when the panel opens.
+    initialFiles?: File[] | null;
   }
 
-  let { exportFormat, existingNames = [], ongenerate, onclose }: Props = $props();
+  let { exportFormat, existingNames = [], ongenerate, onclose, initialFiles = null }: Props = $props();
+
+  // Load handed-off files on mount AND when a new drop happens while the
+  // panel is already open (prop identity changes per drop).
+  let lastInitialFiles: File[] | null = null;
+  $effect(() => {
+    if (initialFiles?.length && initialFiles !== lastInitialFiles) {
+      lastInitialFiles = initialFiles;
+      loadFiles(initialFiles);
+    }
+  });
 
   // ── Per-format configuration ──────────────────────────────────────────────
 
@@ -47,7 +60,9 @@
   let isProcessing = $state(false);
   let processingMsg = $state('');
   let errorMsg = $state('');
-  let loadedFiles: { name: string; text: string }[] = $state([]);
+  // asIs: non-null when the file is already a JSONL/JSON dataset and must be
+  // imported verbatim instead of chunked + wrapped in a template.
+  let loadedFiles: { name: string; text: string; asIs: string | null }[] = $state([]);
   let fileInput: HTMLInputElement | undefined = $state();
   let folderInput: HTMLInputElement | undefined = $state();
 
@@ -187,7 +202,7 @@
         : `reading ${file.name}…`;
       try {
         const text = await extractText(file);
-        loadedFiles = [...loadedFiles, { name: file.name, text }];
+        loadedFiles = [...loadedFiles, { name: file.name, text, asIs: datasetJsonlFromFile(file.name, text) }];
       } catch (err) {
         errorMsg = `Could not read ${file.name}: ${String(err)}`;
       }
@@ -217,6 +232,12 @@
     }> = [];
 
     for (const f of loadedFiles) {
+      // Already-formatted dataset — import verbatim. No rawSource: a preset
+      // switch must never re-chunk real training data through a template.
+      if (f.asIs) {
+        results.push({ jsonl: f.asIs, filename: f.name, rawSource: '' });
+        continue;
+      }
       try {
         const output = buildOutput(f.text);
         if (output.trim()) results.push({
@@ -291,11 +312,17 @@
       {:else if loadedFiles.length === 1}
         <span class="drop-hint file-loaded">
           <span class="file-name">{loadedFiles[0].name}</span>
+          {#if loadedFiles[0].asIs}
+            <span class="file-change">· already a dataset — imports as-is</span>
+          {/if}
           <span class="file-change">· click to change</span>
         </span>
       {:else if loadedFiles.length > 1}
         <span class="drop-hint file-loaded">
           <span class="file-name">{loadedFiles.length} files loaded</span>
+          {#if loadedFiles.some(f => f.asIs)}
+            <span class="file-change">· {loadedFiles.filter(f => f.asIs).length} already dataset{loadedFiles.filter(f => f.asIs).length === 1 ? '' : 's'} — import as-is</span>
+          {/if}
           <span class="file-change">· click to change</span>
         </span>
       {:else}
@@ -308,7 +335,7 @@
       onclick={generate}
       disabled={isProcessing || !loadedFiles.length}
       title={loadedFiles.length ? 'Generate from loaded files' : 'Load files first'}
-    >{loadedFiles.length ? 'Generate →' : 'load files first'}</button>
+    >{!loadedFiles.length ? 'load files first' : loadedFiles.every(f => f.asIs) ? 'Import →' : 'Generate →'}</button>
   </div>
 
   <input bind:this={fileInput} type="file" multiple accept={acceptString} style="display:none" onchange={handleFileSelect} />

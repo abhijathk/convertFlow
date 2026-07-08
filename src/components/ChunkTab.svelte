@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { chunkState } from '../stores/chunkState';
+  import { t as tr } from '../lib/i18n';
   import { analytics } from '../lib/analytics';
   import { isMac } from '../lib/platform';
   import { encodeChunkShare, decodeShareFragment } from '../lib/share-url';
@@ -302,7 +303,7 @@
     const skipped = files.length - supported.length;
 
     if (supported.length === 0) {
-      batchToast = `Skipped ${skipped} unsupported file${skipped !== 1 ? 's' : ''}.`;
+      batchToast = `${$tr('chunk.skipped')} ${skipped} ${$tr('chunk.unsupportedFile')}${skipped !== 1 ? 's' : ''}.`;
       if (batchToastTimer) clearTimeout(batchToastTimer);
       batchToastTimer = setTimeout(() => (batchToast = ''), 4000);
       return;
@@ -336,7 +337,7 @@
     for (let fi = 0; fi < supported.length; fi++) {
       const file = supported[fi];
       const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-      batchStatus = `Processing ${fi + 1}/${supported.length}: ${file.name}…`;
+      batchStatus = `${$tr('chunk.processing')} ${fi + 1}/${supported.length}: ${file.name}…`;
 
       try {
         const source_type = extToSourceType(ext);
@@ -376,14 +377,14 @@
             const dataUrl = await new Promise<string>((res, rej) => {
               const reader = new FileReader();
               reader.onload = () => res(reader.result as string);
-              reader.onerror = () => rej(new Error('Failed to read image'));
+              reader.onerror = () => rej(new Error($tr('chunk.failedReadImage')));
               reader.readAsDataURL(file);
             });
             const { data: { text: ocrText } } = await tWorker.recognize(dataUrl);
             await tWorker.terminate();
-            text = ocrText.trim() || `[Image: ${file.name}]`;
+            text = ocrText.trim() || `[${$tr('chunk.image')}: ${file.name}]`;
           } else {
-            text = `[Image: ${file.name}]`;
+            text = `[${$tr('chunk.image')}: ${file.name}]`;
           }
         }
 
@@ -444,7 +445,7 @@
       ...s,
       chunks: finalChunks,
       parseStatus: finalChunks.length > 0 ? 'done' : 'error',
-      parseError: finalChunks.length === 0 ? 'No text found in any file.' : null,
+      parseError: finalChunks.length === 0 ? $tr('chunk.noTextFoundAny') : null,
       parseProgress: 0,
       sourceText: '',
       sourceCharCount: finalChunks.reduce((sum, c) => sum + c.char_count, 0),
@@ -453,9 +454,9 @@
 
     if (finalChunks.length > 0) selectedChunkIndex = 0;
 
-    let toastParts = [`Imported ${importedCount} file${importedCount !== 1 ? 's' : ''}`];
+    let toastParts = [`${$tr('chunk.imported')} ${importedCount} ${$tr('chunk.file')}${importedCount !== 1 ? 's' : ''}`];
     const totalSkipped = skipped + failedCount;
-    if (totalSkipped > 0) toastParts.push(`skipped ${totalSkipped} unsupported`);
+    if (totalSkipped > 0) toastParts.push(`${$tr('chunk.skippedLc')} ${totalSkipped} ${$tr('chunk.unsupported')}`);
     batchToast = toastParts.join(', ') + '.';
     if (batchToastTimer) clearTimeout(batchToastTimer);
     batchToastTimer = setTimeout(() => (batchToast = ''), 5000);
@@ -682,7 +683,7 @@
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(new Error('Failed to read image'));
+          reader.onerror = () => reject(new Error($tr('chunk.failedReadImage')));
           reader.readAsDataURL(file);
         });
 
@@ -726,7 +727,7 @@
         chunkState.update(s => ({
           ...s,
           parseStatus: 'error',
-          parseError: `${ext.toUpperCase()} not yet supported — paste text directly.`,
+          parseError: `${ext.toUpperCase()} ${$tr('chunk.notYetSupported')}`,
         }));
         return;
       }
@@ -738,7 +739,7 @@
         chunkState.update(s => ({
           ...s,
           parseStatus: 'error',
-          parseError: 'No text found in file. Check the file has readable content.',
+          parseError: $tr('chunk.noTextFound'),
         }));
         return;
       }
@@ -756,7 +757,7 @@
       chunkState.update(s => ({
         ...s,
         parseStatus: 'error',
-        parseError: `Could not read file: ${String(err)}`,
+        parseError: `${$tr('chunk.couldNotReadFile')} ${String(err)}`,
       }));
     }
   }
@@ -849,7 +850,7 @@
     const url = `${location.origin}${location.pathname}#t=chunk&s=${encoded}`;
     navigator.clipboard.writeText(url).then(() => {
       if (copyTimer) clearTimeout(copyTimer);
-      copyFeedback = 'copied';
+      copyFeedback = $tr('chunk.copied');
       copyTimer = setTimeout(() => (copyFeedback = ''), 2000);
       analytics.shareCopied();
     });
@@ -944,20 +945,20 @@
         <button
           class="collapse-btn"
           onclick={() => (editorCollapsed = false)}
-          title="Expand source"
-          aria-label="Expand source panel"
+          title={$tr('chunk.expandSource')}
+          aria-label={$tr('chunk.expandSourcePanel')}
         >›</button>
       {:else}
         <div class="toolbar-actions">
           <label class="format-label">
-            <span class="format-label-text">Export as:</span>
+            <span class="format-label-text">{$tr('chunk.exportAs')}</span>
             <select
               class="format-select"
               value={exportFormat}
               onchange={(e) => (exportFormat = e.currentTarget.value as ChunkExportFormat)}
               disabled={$chunkState.chunks.length > 0}
-              title={$chunkState.chunks.length > 0 ? 'Format locked — clear editor to change' : 'Output format for generated chunks'}
-              aria-label="Output format"
+              title={$chunkState.chunks.length > 0 ? $tr('chunk.formatLocked') : $tr('chunk.outputFormatHint')}
+              aria-label={$tr('chunk.outputFormat')}
             >
               <option value="jsonl">JSONL</option>
               <option value="json">JSON</option>
@@ -965,14 +966,14 @@
             </select>
           </label>
           {#if $chunkState.chunks.length > 0 || $chunkState.parseStatus !== 'idle'}
-            <button class="clear-btn" onclick={clearAll} title="Clear editor and chunks">clear ×</button>
+            <button class="clear-btn" onclick={clearAll} title={$tr('chunk.clearEditorAndChunks')}>{$tr('chunk.clear')} ×</button>
           {/if}
-          <button class="generate-btn" onclick={generate} disabled={!hasContent}>generate →</button>
+          <button class="generate-btn" onclick={generate} disabled={!hasContent}>{$tr('chunk.generate')} →</button>
           <button
             class="collapse-btn"
             onclick={() => (editorCollapsed = true)}
-            title="Collapse source"
-            aria-label="Collapse source panel"
+            title={$tr('chunk.collapseSource')}
+            aria-label={$tr('chunk.collapseSourcePanel')}
           >‹</button>
         </div>
       {/if}
@@ -982,20 +983,20 @@
         <EditorIsland
           bind:this={editorRef}
           mode="markdown"
-          placeholder="// drop a file or import ↓ · hand-edit in Editor tab (⌘3)"
-          ariaLabel="Source document viewer (read-only)"
+          placeholder={`// ${$tr('chunk.dropOrImport')} ↓ · ${$tr('chunk.handEditHint')} (⌘3)`}
+          ariaLabel={$tr('chunk.sourceDocViewer')}
           editable={false}
           onchange={handleEditorChange}
         />
         {#if isImageSource && sourceImageData}
           <div class="source-format-overlay source-image-overlay">
-            <img class="source-image" src={sourceImageData} alt={sourceImageFilename || 'Source image'} loading="lazy" />
+            <img class="source-image" src={sourceImageData} alt={sourceImageFilename || $tr('chunk.sourceImage')} loading="lazy" />
             {#if sourceImageFilename}
               <span class="source-image-caption">{sourceImageFilename}</span>
             {/if}
             {#if hasContent && $chunkState.sourceText && !$chunkState.sourceText.startsWith('[Image:')}
               <details class="source-ocr-text">
-                <summary>OCR text ({$chunkState.sourceText.length} chars)</summary>
+                <summary>{$tr('chunk.ocrText')} ({$chunkState.sourceText.length} {$tr('chunk.chars')})</summary>
                 <pre>{$chunkState.sourceText}</pre>
               </details>
             {/if}
@@ -1006,14 +1007,14 @@
           </div>
         {:else if isPdfSource && hasContent}
           <div class="source-format-banner">
-            <span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M4 1h5l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Z"/><path d="M9 1v3h3"/><line x1="5.5" y1="7.5" x2="10.5" y2="7.5"/><line x1="5.5" y1="9.5" x2="10.5" y2="9.5"/><line x1="5.5" y1="11.5" x2="8.5" y2="11.5"/></svg>{$chunkState.docMetadata?.format?.toUpperCase()} — text extracted ({$chunkState.sourceCharCount.toLocaleString()} chars)</span>
+            <span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M4 1h5l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Z"/><path d="M9 1v3h3"/><line x1="5.5" y1="7.5" x2="10.5" y2="7.5"/><line x1="5.5" y1="9.5" x2="10.5" y2="9.5"/><line x1="5.5" y1="11.5" x2="8.5" y2="11.5"/></svg>{$chunkState.docMetadata?.format?.toUpperCase()} — {$tr('chunk.textExtracted')} ({$chunkState.sourceCharCount.toLocaleString()} {$tr('chunk.chars')})</span>
           </div>
         {/if}
         <ChunkBoundaryOverlay containerEl={editorWrapEl} onresetToAuto={generate} />
       </div>
       {#if isDragging}
         <div class="drop-overlay" aria-hidden="true">
-          <span>drop file here</span>
+          <span>{$tr('chunk.dropFileHere')}</span>
         </div>
       {/if}
     {/if}
@@ -1033,19 +1034,19 @@
       />
     </div>
     {#if $chunkState.chunks.length > 0}
-      <div class="retrieval-test" aria-label="Retrieval test">
+      <div class="retrieval-test" aria-label={$tr('chunk.retrievalTest')}>
         <input
           type="text"
           class="retrieval-input"
-          placeholder="test retrieval — type a question…"
+          placeholder={$tr('chunk.testRetrievalPlaceholder')}
           bind:value={retrievalQuery}
           oninput={onRetrievalInput}
           onkeydown={(e) => { if (e.key === 'Enter') runRetrieval(); }}
         />
         {#if retrievalStatus === 'embedding'}
-          <div class="retrieval-status">computing chunk embeddings…</div>
+          <div class="retrieval-status">{$tr('chunk.computingEmbeddings')}</div>
         {:else if retrievalStatus === 'querying'}
-          <div class="retrieval-status">searching…</div>
+          <div class="retrieval-status">{$tr('chunk.searching')}</div>
         {:else if retrievalStatus === 'error'}
           <div class="retrieval-status retrieval-err">{retrievalError}</div>
         {:else if retrievalStatus === 'ready' && retrievalResults.length > 0}
@@ -1071,7 +1072,7 @@
     <div class="sponsor-strip">
       <!-- affiliate slot: replace href and label below -->
       <a href="#" target="_blank" rel="noopener noreferrer sponsored" class="sponsor-link">
-        sponsored
+        {$tr('chunk.sponsored')}
       </a>
     </div>
     <ChunkPreview
@@ -1096,13 +1097,13 @@
 {/if}
 
 {#if confirmingClear}
-  <div class="confirm-overlay" role="dialog" aria-modal="true" aria-label="Clear editor and chunks">
+  <div class="confirm-overlay" role="dialog" aria-modal="true" aria-label={$tr('chunk.clearEditorAndChunks')}>
     <div class="confirm-box">
-      <p class="confirm-title">Clear editor and <span class="confirm-accent">{$chunkState.chunks.length}</span> chunk{$chunkState.chunks.length === 1 ? '' : 's'}?</p>
-      <p class="confirm-sub">This will empty the source and remove generated chunks. Cannot be undone.</p>
+      <p class="confirm-title">{$tr('chunk.clearEditorAndPrefix')} <span class="confirm-accent">{$chunkState.chunks.length}</span> {$tr('chunk.chunkWord')}{$chunkState.chunks.length === 1 ? '' : 's'}?</p>
+      <p class="confirm-sub">{$tr('chunk.clearConfirmSub')}</p>
       <div class="confirm-actions">
-        <button class="confirm-btn confirm-clear" onclick={confirmClearAll}>clear</button>
-        <button class="confirm-btn confirm-cancel" onclick={() => (confirmingClear = false)}>cancel</button>
+        <button class="confirm-btn confirm-clear" onclick={confirmClearAll}>{$tr('chunk.clear')}</button>
+        <button class="confirm-btn confirm-cancel" onclick={() => (confirmingClear = false)}>{$tr('chunk.cancel')}</button>
       </div>
     </div>
   </div>
@@ -1185,6 +1186,11 @@
   }
   .list-scroll {
     flex: 1;
+    /* Must be a flex column so the child ChunksList (flex:1, overflow-y:auto)
+       gets a bounded height and actually scrolls — otherwise the list grows to
+       its content height and gets clipped (only the first few chunks showed). */
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     min-height: 0;
   }

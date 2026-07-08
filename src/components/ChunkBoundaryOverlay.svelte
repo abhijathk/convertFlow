@@ -1,6 +1,7 @@
 <script lang="ts">
   import { chunkState } from '../stores/chunkState';
   import { enrichChunks } from '../lib/rag-metadata';
+  import { t as tr } from '../lib/i18n';
 
   // The overlay sits on top of the editor-wrap div.
   // It measures its own height and maps char offsets → pixel Y positions
@@ -174,12 +175,12 @@
         class:is-dragging={draggingIndex === marker.index}
         style="top: {marker.y + (draggingIndex === marker.index ? dragCurrentY - dragStartY : 0)}px"
         onmousedown={(e) => onHandleMousedown(e, marker.index)}
-        title="Drag to move boundary · {marker.isManual ? 'manually set' : 'auto'}"
+        title="{$tr('chunk.dragToMoveBoundary')} · {marker.isManual ? $tr('chunk.manuallySet') : $tr('chunk.auto')}"
       >
         <div class="boundary-handle">
           <span class="handle-grip">⋮⋮</span>
           {#if marker.isManual}
-            <span class="manual-dot" aria-label="manually edited boundary"></span>
+            <span class="manual-dot" aria-label={$tr('chunk.manuallyEditedBoundary')}></span>
           {/if}
         </div>
       </div>
@@ -189,8 +190,8 @@
       <button
         class="reset-btn"
         onclick={resetToAuto}
-        title="Reset all boundaries to automatic chunking strategy"
-      >reset to auto</button>
+        title={$tr('chunk.resetBoundariesHint')}
+      >{$tr('chunk.resetToAuto')}</button>
     {/if}
   </div>
 {/if}

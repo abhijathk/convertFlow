@@ -81,14 +81,17 @@
   --spacing-12: 48px;
 }
 
-/* Design tokens — dark default */
+/* Design tokens — dark default.
+   --muted: >=4.5:1 on both --bg and --surface (WCAG 1.4.3 — it labels real UI).
+   --accent-ink: text color for accent-filled controls (buttons on --accent). */
 :root {
   --bg:           #0e1116;
   --surface:      #161a21;
   --ink:          #e6e1d7;
   --ink-dim:      #a8a296;
-  --muted:        #6b6558;
+  --muted:        #8a8375;
   --accent:       #e0a84e;
+  --accent-ink:   #0e1116;
   --ok:           #8ab56b;
   --err:          #e07575;
   --warn:         #d4a24a;
@@ -104,8 +107,9 @@
   --surface:      #ffffff;
   --ink:          #1a1d21;
   --ink-dim:      #57606a;
-  --muted:        #8a8a8a;
+  --muted:        #6e6a60;
   --accent:       #8c5408;
+  --accent-ink:   #ffffff;
   --ok:           #2e7d32;
   --err:          #b4261e;
   --warn:         #8a6d15;
@@ -115,6 +119,25 @@
   --syntax-punct: #57606a;
   --border:       #e2dfd5;
 }
+
+/* ── Accessibility: high-contrast mode (Perceivable) ──
+   Pushes dim/muted text toward full ink and hardens borders. */
+html[data-a11y-contrast="high"] {
+  --ink:      #ffffff;
+  --ink-dim:  #d6d2c8;
+  --muted:    #b3ada0;
+  --border:   #3a4150;
+}
+html[data-a11y-contrast="high"][data-theme="light"] {
+  --ink:      #000000;
+  --ink-dim:  #333a42;
+  --muted:    #4a463e;
+  --border:   #b9b5a8;
+}
+
+/* ── Accessibility: UI text scale (Perceivable, 1.4.4) ── */
+html[data-a11y-font="sm"] { font-size: 13px; }
+html[data-a11y-font="lg"] { font-size: 16px; }
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -150,12 +173,42 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-/* Reduced motion */
+/* Reduced motion (Operable) — honored from the OS preference AND from the
+   in-app accessibility toggle (html[data-a11y-motion="reduce"]). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+html[data-a11y-motion="reduce"] *,
+html[data-a11y-motion="reduce"] *::before,
+html[data-a11y-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ── Skip link (Operable, 2.4.1 Bypass Blocks) ──
+   First focusable element on the page; visible only while focused. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 200;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 4px;
+  text-decoration: none;
+  transition: top 0.1s;
+}
+.skip-link:focus-visible {
+  top: 12px;
 }
 
 /* ── Mobile layout ── */

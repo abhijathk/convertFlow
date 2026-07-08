@@ -401,7 +401,11 @@ const { title, description, publishDate, readMinutes, breadcrumb, toc } = Astro.
 
   .doc-main :global(li) { margin-bottom: 6px; }
 
-  .doc-main :global(a) { color: var(--accent); text-decoration: none; }
+  /* Prose links are accent-colored, but NOT button-like links (cta-*, *-btn,
+     *-cta) — forcing accent on those produced accent-text on an accent fill
+     (invisible until hover). Excluding them lets each button keep its own
+     readable text color regardless of source order. */
+  .doc-main :global(a:not([class*="cta"]):not([class*="btn"])) { color: var(--accent); text-decoration: none; }
   .doc-main :global(a:hover) { text-decoration: underline; }
 
   .doc-main :global(.callout) {

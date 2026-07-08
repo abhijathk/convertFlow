@@ -1,5 +1,6 @@
 <script lang="ts">
   import { editorSelection } from '../../stores/editorState';
+  import { t as tr, translate } from '../../lib/i18n';
 
   interface Props {
     onload: (content: string, filename: string, truncated: boolean) => void;
@@ -12,15 +13,15 @@
   let hasSelection = $derived(!!$editorSelection && $editorSelection.text.length > 0);
   let selectionPreview = $derived(
     $editorSelection?.text
-      ? `${$editorSelection.text.length.toLocaleString()} chars selected in Editor`
-      : 'No Editor selection'
+      ? `${$editorSelection.text.length.toLocaleString()} ${$tr('util.charsSelectedInEditor')}`
+      : $tr('util.noEditorSelection')
   );
 
   function useSelection() {
     const sel = $editorSelection;
     if (!sel || !sel.text) return;
     onload(sel.text, 'editor-selection.txt', false);
-    feedback = `Loaded ${sel.text.length} chars`;
+    feedback = `${translate('util.loaded')} ${sel.text.length} ${translate('util.chars')}`;
     if (feedbackTimer) clearTimeout(feedbackTimer);
     feedbackTimer = setTimeout(() => { feedback = ''; }, 2000);
   }
@@ -31,9 +32,9 @@
   onclick={useSelection}
   disabled={!hasSelection}
   title={selectionPreview}
-  aria-label="Use Editor selection as input"
+  aria-label={$tr('util.useEditorSelectionAriaLabel')}
 >
-  {feedback || '↳ Use Editor selection'}
+  {feedback || $tr('util.useEditorSelection')}
 </button>
 
 <style>

@@ -62,6 +62,56 @@ export function fileToConversationalJsonl(
     .join('\n');
 }
 
+// ── As-is dataset detection ──────────────────────────────────────────────
+// A file that is already line-delimited JSON (an existing training dataset)
+// must be imported verbatim — chunking it and wrapping it in a conversation
+// template would nest the JSON inside itself and destroy the examples.
+
+export function looksLikeJsonlDataset(text: string): boolean {
+  const lines = text.split('\n').filter(l => l.trim());
+  if (lines.length === 0) return false;
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+// .json files: a top-level array of records (or a single record) maps cleanly
+// onto JSONL — one line per record. Returns null when the shape doesn't fit.
+export function jsonToJsonl(text: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) return null;
+    if (!parsed.every(row => typeof row === 'object' && row !== null && !Array.isArray(row))) return null;
+    return parsed.map(row => JSON.stringify(row)).join('\n');
+  }
+  if (typeof parsed === 'object' && parsed !== null) return JSON.stringify(parsed);
+  return null;
+}
+
+// Returns the as-is JSONL content for a loaded file, or null when the file
+// isn't already a dataset and should go through chunk + template instead.
+export function datasetJsonlFromFile(name: string, text: string): string | null {
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'jsonl') {
+    return looksLikeJsonlDataset(text)
+      ? text.split('\n').filter(l => l.trim()).join('\n')
+      : null;
+  }
+  if (ext === 'json') return jsonToJsonl(text);
+  return null;
+}
+
 export function fileToConversationalJsonlMulti(
   text: string,
   template: ImportTemplate,

@@ -2,6 +2,7 @@
   import { chunkState } from '../stores/chunkState';
   import embeddersJson from '../data/embedders.json';
   import { formatEmbeddingCost, formatTokens } from '../lib/pricing';
+  import { t as tr } from '../lib/i18n';
 
   let dropdownOpen = $state(false);
   let dropdownEl: HTMLDivElement | undefined = $state();
@@ -10,7 +11,7 @@
   let totalTokens = $derived($chunkState.chunks.reduce((sum, c) => sum + c.approx_tokens, 0));
   let costLabel = $derived(
     totalTokens > 0
-      ? `Embedding cost ≈ ${formatEmbeddingCost(totalTokens, $chunkState.embedderId)} (${formatTokens(totalTokens)} tokens)`
+      ? `${$tr('chunk.embeddingCostApprox')} ${formatEmbeddingCost(totalTokens, $chunkState.embedderId)} (${formatTokens(totalTokens)} ${$tr('chunk.tokensWord')})`
       : null
   );
 
@@ -37,11 +38,11 @@
 
 <div class="embedder-bar">
   <div class="left" bind:this={dropdownEl}>
-    <span class="label">embedder:</span>
+    <span class="label">{$tr('chunk.embedderLabel')}</span>
     <button
       class="picker"
       class:open={dropdownOpen}
-      aria-label="Select embedder model"
+      aria-label={$tr('chunk.selectEmbedderModel')}
       aria-haspopup="listbox"
       aria-expanded={dropdownOpen}
       onclick={(e) => { e.stopPropagation(); dropdownOpen = !dropdownOpen; }}
@@ -52,7 +53,7 @@
     </button>
 
     {#if dropdownOpen}
-      <div class="dropdown" role="listbox" aria-label="Embedder models">
+      <div class="dropdown" role="listbox" aria-label={$tr('chunk.embedderModels')}>
         {#each providers as provider}
           <div class="provider-group">
             <span class="provider-label">{provider}</span>
@@ -66,7 +67,7 @@
               >
                 <span class="option-name">{e.name}</span>
                 <span class="option-price">
-                  {e.pricePerMTokens === 0 ? 'free' : `$${e.pricePerMTokens.toFixed(3)}/M`}
+                  {e.pricePerMTokens === 0 ? $tr('chunk.free') : `$${e.pricePerMTokens.toFixed(3)}/M`}
                 </span>
               </button>
             {/each}
@@ -80,7 +81,7 @@
     {#if costLabel}
       <span class="cost-estimate">{costLabel}</span>
     {:else if embedder?.pricePerMTokens === 0}
-      <span class="free">free (local)</span>
+      <span class="free">{$tr('chunk.freeLocal')}</span>
     {/if}
   </div>
 </div>

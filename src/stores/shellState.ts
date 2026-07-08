@@ -89,6 +89,18 @@ if (typeof window !== 'undefined' && window.matchMedia) {
   else if (mq.addListener) mq.addListener(onChange);
 }
 
+// One-time migration: the old boot path persisted an explicit theme under
+// THEME_KEY and force-applied it without syncing the syntax palette (dark UI
+// could end up with the light syntax colors — a WCAG contrast failure).
+// Adopt the legacy value as an explicit themeMode, then retire the key.
+if (typeof localStorage !== 'undefined') {
+  const legacy = localStorage.getItem(THEME_KEY);
+  if ((legacy === 'light' || legacy === 'dark') && get(appSettings).themeMode === 'auto') {
+    appSettings.update(s => ({ ...s, themeMode: legacy }));
+  }
+  if (legacy !== null) localStorage.removeItem(THEME_KEY);
+}
+
 // Apply the right theme on every appSettings.themeMode change.
 appSettings.subscribe(s => {
   if (s.themeMode === 'auto') applyTheme(readSystemTheme());
@@ -133,8 +145,8 @@ export function toggleTheme() {
   const current = settings.themeMode === 'auto' ? readSystemTheme() : settings.themeMode;
   const next: Theme = current === 'dark' ? 'light' : 'dark';
   appSettings.update(s => ({ ...s, themeMode: next }));
-  if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, next);
   // applyTheme is called by the appSettings subscriber, so no direct call here.
+  // themeMode persists via appSettings; the legacy THEME_KEY is retired.
 }
 
 // Re-apply the user's preference after rehydration in TopBar etc.
@@ -147,6 +159,7 @@ export const paletteQuery = _writable('');
 
 // Ephemeral UI toggles for Convert tab — controlled from TabStrip, consumed by ConvertTab.
 export const convertStatsOpen = _writable(false);
+export const convertViewerOpen = _writable(false);
 export const convertHfDialogOpen = _writable(false);
 
 // Ephemeral UI toggle for Chunk tab stats panel.

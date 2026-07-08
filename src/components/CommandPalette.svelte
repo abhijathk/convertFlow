@@ -139,10 +139,16 @@
     }
   }
 
-  function handleBackdropClick(e: MouseEvent) {
-    if ((e.target as HTMLElement).classList.contains('backdrop')) {
-      closePalette();
-    }
+  // The palette is a dropdown anchored to the command bar, not a true modal.
+  // Its backdrop is pointer-events:none (see CSS) so it never blocks the header
+  // or page beneath it. We dismiss on any click outside the palette/command bar
+  // via this window listener — the same click still reaches the element beneath
+  // (e.g. a header button fires AND the palette closes).
+  function handleOutsideClick(e: MouseEvent) {
+    if (!isOpen) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.palette') || t.closest('.cmd-input')) return;
+    closePalette();
   }
 
   function selectAction(action: { label: string; shortcut: string; handler: () => void }) {
@@ -151,13 +157,10 @@
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
 
 {#if isOpen}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="backdrop" onclick={handleBackdropClick} role="dialog" aria-modal="true" aria-label="Command palette" tabindex="-1">
+  <div class="backdrop">
     <div
       class="palette"
       style={anchorRect
@@ -199,9 +202,14 @@
     inset: 0;
     background: transparent;
     z-index: 100;
+    /* Never intercept clicks — this is a dropdown, not a modal. Clicks fall
+       through to the header/page beneath; handleOutsideClick dismisses it. */
+    pointer-events: none;
   }
   .palette {
     position: fixed;
+    /* Re-enable interaction for the dropdown itself (backdrop is none). */
+    pointer-events: auto;
     background: var(--surface);
     border: 1px solid var(--border);
     border-top: none;

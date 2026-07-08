@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { TOOLS } from '../lib/utilities/registry';
+  import { TOOLS, type UtilityMeta } from '../lib/utilities/registry';
   import { selectedUtilityId } from '../stores/utilitiesState';
+  import { t as tr } from '../lib/i18n';
   import UtilityToolPanel from './UtilityToolPanel.svelte';
 
   let selectedId = $state($selectedUtilityId);
@@ -18,6 +19,29 @@
   const categories = $derived([...new Set(filtered.map(t => t.category))]);
 
   let selectedMeta = $derived(TOOLS.find(t => t.id === selectedId) ?? TOOLS[0]);
+
+  // Tool names/descriptions are authored in English in the registry; a
+  // translation is used when present, otherwise the registry text is shown.
+  function toolLabel(tool: UtilityMeta): string {
+    const key = 'util.' + tool.id + '.name';
+    const v = $tr(key);
+    return v === key ? tool.name : v;
+  }
+
+  const CAT_LABEL_KEYS: Record<string, string> = {
+    llm: 'util.catLlm',
+    data: 'util.catData',
+    text: 'util.catText',
+    validation: 'util.catValidation',
+    encoding: 'util.catEncoding',
+    utility: 'util.catUtility',
+  };
+
+  function catLabel(cat: string): string {
+    const key = CAT_LABEL_KEYS[cat] ?? cat;
+    const v = $tr(key);
+    return v === key ? cat : v;
+  }
 </script>
 
 <div class="utilities-tab">
@@ -26,15 +50,15 @@
       <input
         type="search"
         class="search-input"
-        placeholder="Filter tools…"
+        placeholder={$tr('util.searchPlaceholder')}
         bind:value={search}
-        aria-label="Filter utility tools"
+        aria-label={$tr('util.searchAriaLabel')}
       />
     </div>
-    <nav class="tool-list" aria-label="Utility tools">
+    <nav class="tool-list" aria-label={$tr('util.navAriaLabel')}>
       {#each categories as cat (cat)}
         <div class="category-group">
-          <span class="category-label">{cat}</span>
+          <span class="category-label">{catLabel(cat)}</span>
           {#each filtered.filter(t => t.category === cat) as tool (tool.id)}
             <button
               class="tool-item"
@@ -42,13 +66,13 @@
               onclick={() => { selectedId = tool.id; }}
               aria-pressed={selectedId === tool.id}
             >
-              {tool.name}
+              {toolLabel(tool)}
             </button>
           {/each}
         </div>
       {/each}
       {#if filtered.length === 0}
-        <p class="no-results">No tools match.</p>
+        <p class="no-results">{$tr('util.noResults')}</p>
       {/if}
     </nav>
   </aside>

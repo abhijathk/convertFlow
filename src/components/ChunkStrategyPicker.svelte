@@ -1,6 +1,7 @@
 <script lang="ts">
   import { chunkState } from '../stores/chunkState';
   import type { ChunkStrategy } from '../stores/chunkState';
+  import { t as tr } from '../lib/i18n';
 
   interface Props {
     onImport?: () => void;
@@ -11,44 +12,44 @@
   }
   let { onImport, onFolder, onEditor, onUtilities, actionsDisabled = false }: Props = $props();
 
-  const strategies: { id: ChunkStrategy; label: string; badge?: string; description: string }[] = [
+  let strategies: { id: ChunkStrategy; label: string; badge?: string; description: string }[] = $derived([
     {
       id: 'semantic',
-      label: 'Semantic',
+      label: $tr('chunk.strategySemantic'),
       badge: 'beta',
-      description: 'Uses local bag-of-words similarity. For better semantic chunks, use an external embedding model. Groups sentences by topic similarity using Jaccard overlap. Best for mixed content.',
+      description: $tr('chunk.strategySemanticDesc'),
     },
     {
       id: 'fixed',
-      label: 'Fixed',
-      description: 'Splits at token count boundaries with word overlap bridge. Predictable, reproducible.',
+      label: $tr('chunk.strategyFixed'),
+      description: $tr('chunk.strategyFixedDesc'),
     },
     {
       id: 'paragraph',
-      label: 'Paragraph',
-      description: 'Splits on blank lines and headings. Best for structured markdown/docs.',
+      label: $tr('chunk.strategyParagraph'),
+      description: $tr('chunk.strategyParagraphDesc'),
     },
     {
       id: 'embedding',
-      label: 'Embedding',
+      label: $tr('chunk.strategyEmbedding'),
       badge: 'best',
-      description: 'Embedding-based semantic chunking. Splits at sentences where the topic shifts. Slowest, highest quality. Downloads ~23 MB model on first use.',
+      description: $tr('chunk.strategyEmbeddingDesc'),
     },
-  ];
+  ]);
 
-  const sizeHints: Record<ChunkStrategy, string> = {
-    semantic: 'Larger chunks (512-768) capture complete topics and semantic relationships.',
-    fixed: "Match to your model's context window. Smaller = more precise retrieval.",
-    paragraph: 'Maximum size to merge small paragraphs. Oversized paragraphs split automatically.',
-    embedding: 'Token budget per chunk. Embedding splits are also bounded by this limit.',
-  };
+  let sizeHints: Record<ChunkStrategy, string> = $derived({
+    semantic: $tr('chunk.sizeHintSemantic'),
+    fixed: $tr('chunk.sizeHintFixed'),
+    paragraph: $tr('chunk.sizeHintParagraph'),
+    embedding: $tr('chunk.sizeHintEmbedding'),
+  });
 
-  const overlapHints: Record<ChunkStrategy, string> = {
-    semantic: 'Higher overlap (80-120 tokens) preserves semantic context and topic continuity across chunks.',
-    fixed: 'Overlap bridges context across fixed chunk boundaries.',
-    paragraph: 'Paragraph strategy splits at natural boundaries — overlap is not applied.',
-    embedding: 'Embedding strategy splits at topic-shift boundaries — overlap is not applied.',
-  };
+  let overlapHints: Record<ChunkStrategy, string> = $derived({
+    semantic: $tr('chunk.overlapHintSemantic'),
+    fixed: $tr('chunk.overlapHintFixed'),
+    paragraph: $tr('chunk.overlapHintParagraph'),
+    embedding: $tr('chunk.overlapHintEmbedding'),
+  });
 
   let strategy = $derived($chunkState.strategy);
   let chunkSize = $derived($chunkState.chunkSize);
@@ -96,7 +97,7 @@
 
 <!-- Row 1: Strategy tabs -->
 <div class="strategy-picker">
-  <div class="strategy-tabs" role="radiogroup" aria-label="Chunking strategy">
+  <div class="strategy-tabs" role="radiogroup" aria-label={$tr('chunk.chunkingStrategy')}>
     {#each strategies as s}
       <button
         role="radio"
@@ -115,31 +116,31 @@
         <button
           class="strategy-action-btn import"
           onclick={onImport}
-          title="Import a file"
-        >import ↓</button>
+          title={$tr('chunk.importAFile')}
+        >{$tr('chunk.import')} ↓</button>
       {/if}
       {#if onFolder}
         <button
           class="strategy-action-btn"
           onclick={onFolder}
-          title="Import a folder of files"
-        >folder ↓</button>
+          title={$tr('chunk.importAFolder')}
+        >{$tr('chunk.folder')} ↓</button>
       {/if}
       {#if onEditor}
         <button
           class="strategy-action-btn"
           onclick={onEditor}
           disabled={actionsDisabled}
-          title="Edit source in Editor tab"
-        >↗ Editor</button>
+          title={$tr('chunk.editSourceInEditor')}
+        >↗ {$tr('chunk.editorTab')}</button>
       {/if}
       {#if onUtilities}
         <button
           class="strategy-action-btn"
           onclick={onUtilities}
           disabled={actionsDisabled}
-          title="Analyze source in Utilities tab"
-        >↗ Utilities</button>
+          title={$tr('chunk.analyzeSourceInUtilities')}
+        >↗ {$tr('chunk.utilitiesTab')}</button>
       {/if}
     </div>
   {/if}
@@ -149,7 +150,7 @@
 <div class="sliders-row">
   <div class="slider-col" class:full-width={strategy === 'paragraph'}>
     <div class="slider-header">
-      <span class="slider-label">Chunk Size</span>
+      <span class="slider-label">{$tr('chunk.chunkSize')}</span>
       <span class="slider-value">{chunkSize}t</span>
     </div>
     <input
@@ -159,7 +160,7 @@
       step="64"
       value={chunkSize}
       oninput={setChunkSize}
-      aria-label="Chunk size in tokens"
+      aria-label={$tr('chunk.chunkSizeTokens')}
       class="slider"
     />
     <p class="slider-hint">{sizeHints[strategy]}</p>
@@ -168,7 +169,7 @@
   {#if strategy !== 'paragraph'}
     <div class="slider-col">
       <div class="slider-header">
-        <span class="slider-label">Overlap</span>
+        <span class="slider-label">{$tr('chunk.overlap')}</span>
         <span class="slider-value">{chunkOverlap}t</span>
       </div>
       <input
@@ -178,7 +179,7 @@
         step="8"
         value={chunkOverlap}
         oninput={setChunkOverlap}
-        aria-label="Chunk overlap in tokens"
+        aria-label={$tr('chunk.chunkOverlapTokens')}
         class="slider"
       />
       <p class="slider-hint">{overlapHints[strategy]}</p>
@@ -188,24 +189,24 @@
 
 <!-- Row 3: Processing Options -->
 <div class="processing-row">
-  <span class="processing-label">Processing Options:</span>
+  <span class="processing-label">{$tr('chunk.processingOptions')}</span>
 
-  <label class="toggle-label" title="Accept image files (PNG, JPG, WEBP, GIF) and extract text via OCR">
+  <label class="toggle-label" title={$tr('chunk.acceptImageFilesHint')}>
     <input
       type="checkbox"
       checked={enableImages}
       onchange={toggleImages}
-      aria-label="Enable image file imports"
+      aria-label={$tr('chunk.enableImageImports')}
     />
-    <span class="toggle-name">Images</span>
+    <span class="toggle-name">{$tr('chunk.images')}</span>
   </label>
 
-  <label class="toggle-label" title="Run OCR on scanned PDF pages and embedded DOCX images">
+  <label class="toggle-label" title={$tr('chunk.runOcrHint')}>
     <input
       type="checkbox"
       checked={enableOcr}
       onchange={toggleOcr}
-      aria-label="Enable OCR for scanned documents"
+      aria-label={$tr('chunk.enableOcr')}
     />
     <span class="toggle-name">OCR</span>
   </label>
@@ -214,28 +215,28 @@
 
   <label
     class="toggle-label late-chunk-label"
-    title="Late chunking embeds the whole document first, then mean-pools token embeddings per chunk span — preserving cross-chunk context. Based on Günther et al., Jina AI, EMNLP 2024 (arxiv 2409.04701). Downloads ~23 MB model on first use."
+    title={$tr('chunk.lateChunkingHint')}
   >
     <input
       type="checkbox"
       checked={lateChunking}
       onchange={toggleLateChunking}
-      aria-label="Enable late chunking to preserve cross-chunk context in embeddings"
+      aria-label={$tr('chunk.enableLateChunking')}
     />
-    <span class="toggle-name">Late chunking</span>
+    <span class="toggle-name">{$tr('chunk.lateChunking')}</span>
     <a
       class="late-chunk-help"
       href="https://arxiv.org/abs/2409.04701"
       target="_blank"
       rel="noopener noreferrer"
-      title="Günther et al., Late Chunking, EMNLP 2024 — arxiv 2409.04701"
-      aria-label="Late chunking paper (opens in new tab)"
+      title={$tr('chunk.lateChunkingCitation')}
+      aria-label={$tr('chunk.lateChunkingPaperLink')}
       onclick={(e) => e.stopPropagation()}
     >?</a>
   </label>
 
   <span class="sep-dot" aria-hidden="true">·</span>
-  <span class="processing-label">Keywords:</span>
+  <span class="processing-label">{$tr('chunk.keywords')}</span>
   <input
     class="keywords-input"
     type="number"
@@ -243,8 +244,8 @@
     max="10"
     value={maxKeywords}
     onchange={setMaxKeywords}
-    aria-label="Max keywords per chunk (0 to hide)"
-    title="Max keywords shown per chunk (0 = hidden)"
+    aria-label={$tr('chunk.maxKeywordsHint')}
+    title={$tr('chunk.maxKeywordsShownHint')}
   />
 </div>
 

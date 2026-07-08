@@ -71,6 +71,9 @@
       EditorView.contentAttributes.of({
         'aria-label': ariaLabel,
         'aria-multiline': 'true',
+        // Read-only mode drops contenteditable, which would leave a scrollable
+        // region keyboard users can't reach (WCAG 2.1.1) — keep it focusable.
+        ...(editable ? {} : { tabindex: '0' }),
       }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
