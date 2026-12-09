@@ -1,13 +1,14 @@
 export type ToolAudience = 'consumer' | 'dev';
 
 export type ToolCategory =
-  | 'text' | 'data' | 'developer' | 'utilities' | 'security'
+  | 'llm' | 'dataprep' | 'text' | 'data' | 'developer' | 'utilities' | 'security'
   | 'business' | 'files' | 'design' | 'pdf' | 'images' | 'media' | 'social';
 
 export interface ToolOption {
   key: string;
   label: string;
-  type: 'select' | 'number' | 'text' | 'checkbox';
+  /** 'color' = one colour (picker + typed value); 'colors' = a list of colours. */
+  type: 'select' | 'number' | 'text' | 'checkbox' | 'color' | 'colors';
   default: string | number | boolean;
   choices?: { value: string; label: string }[];
   min?: number;
@@ -58,6 +59,10 @@ export interface ToolDef {
   /** Name of an interactive component in customViews.ts (timers, recorders…). */
   custom?: string;
   options?: ToolOption[];
+  /** The tool draws its own heading (title + description). */
+  ownHeader?: boolean;
+  /** The main input is a colour: show a colour picker beside it. */
+  colorInput?: boolean;
   /** Merged tools: per-mode overrides, keyed by the value of the `mode` option. */
   modes?: { value: string; label: string }[];
   inputByMode?: Record<string, 'text' | 'none' | 'two' | 'files'>;
@@ -83,6 +88,7 @@ export interface ToolDef {
 }
 
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {
+  llm: 'AI & LLM', dataprep: 'LLM Dataset Prep',
   text: 'Text', data: 'Data', developer: 'Developer', utilities: 'Utilities',
   security: 'Security', business: 'Business', files: 'Files', design: 'Design',
   pdf: 'PDF', images: 'Images', media: 'Media', social: 'Social',

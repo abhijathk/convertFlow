@@ -1,4 +1,4 @@
-import { consumer as c, sel, num, txt, chk, ToolError } from '../define';
+import { consumer as c, sel, num, txt, chk, ToolError, col } from '../define';
 import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import { parseColor, toHex } from '../color-core';
 import { combine, member } from '../combine';
@@ -17,7 +17,7 @@ async function qrOutput(payload: string, o: ToolOpts): Promise<ToolOutput> {
   try { if (typeof document !== 'undefined') { const url = await QR.toDataURL(payload, opts); files.push({ name: 'qr.png', blob: await (await fetch(url)).blob() }); } } catch { /* PNG needs a canvas */ }
   return { text: payload, html: svgImg(svg), files, stats: [['Characters', String([...payload].length)], ['Error correction', String(o.ecc)]] };
 }
-const qrOpts = [sel('ecc', 'Error correction', [['L', 'Low (7%)'], ['M', 'Medium (15%)'], ['Q', 'Quartile (25%)'], ['H', 'High (30%)']], 'M'), num('size', 'Size (px)', 320, 100, 1200), num('margin', 'Margin (modules)', 2, 0, 10), txt('fg', 'Foreground', '#000000'), txt('bg', 'Background', '#ffffff')];
+const qrOpts = [sel('ecc', 'Error correction', [['L', 'Low (7%)'], ['M', 'Medium (15%)'], ['Q', 'Quartile (25%)'], ['H', 'High (30%)']], 'M'), num('size', 'Size (px)', 320, 100, 1200), num('margin', 'Margin (modules)', 2, 0, 10), col('fg', 'Foreground', '#000000'), col('bg', 'Background', '#ffffff')];
 const wifiEsc = (s: string) => s.replace(/([\;,":])/g, '\\$1');
 const mkQr = (id: string, name: string, desc: string, extra: ToolDef['options'], build: (s: string, o: ToolOpts) => string, ex = ''): ToolDef =>
   c('utilities', { id, name, icon: 'qr', description: desc, live: true, example: ex, options: [...(extra ?? []), ...qrOpts], run: (s, o) => qrOutput(build(s, o), o) });
@@ -37,7 +37,7 @@ const qrScan = c('utilities', { id: 'qr-scanner', name: 'QR Scanner', icon: 'qr'
 } });
 
 // ── Barcodes ─────────────────────────────────────────────────────────────
-const bcOpts = [num('mw', 'Bar width (px)', 2, 1, 6), num('h', 'Height (px)', 90, 30, 300), chk('text', 'Show digits', true), txt('fg', 'Bars', '#000000'), txt('bg', 'Background', '#ffffff')];
+const bcOpts = [num('mw', 'Bar width (px)', 2, 1, 6), num('h', 'Height (px)', 90, 30, 300), chk('text', 'Show digits', true), col('fg', 'Bars', '#000000'), col('bg', 'Background', '#ffffff')];
 const bcOut = (modules: string, label: string, o: ToolOpts): ToolOutput => { const svg = barcodeSvg(modules, { text: label, moduleW: Number(o.mw), height: Number(o.h), fg: hexIn(o.fg), bg: hexIn(o.bg), quiet: 10, showText: !!o.text }); return { text: label, html: svgImg(svg), files: [{ name: 'barcode.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }], stats: [['Value', label], ['Modules', String(modules.length)]] }; };
 const bcTool = (id: string, name: string, desc: string, ex: string, fn: (s: string, o: ToolOpts) => [string, string], extra: ToolDef['options'] = []): ToolDef => c('utilities', { id, name, icon: 'hash', live: true, description: desc, example: ex, placeholder: ex, options: [...extra, ...bcOpts], run: (s, o) => { const [m, label] = fn(s.trim(), o); return bcOut(m, label, o); } });
 const barcode = bcTool('barcode-generator', 'Barcode Generator', 'Code 128, Code 39, EAN-13, EAN-8 and UPC-A barcodes (check digits calculated for you) as crisp SVG.', '4006381333931', (s, o) => { switch (o.kind) { case 'code39': return [code39(s), s.toUpperCase()]; case 'ean13': { const v = normalizeEan(s, 'ean13'); return [ean13(v), v]; } case 'ean8': { const v = normalizeEan(s, 'ean8'); return [ean8(v), v]; } case 'upca': { const v = normalizeEan(s, 'upca'); return [upca(v), v]; } default: return [code128(s), s]; } }, [sel('kind', 'Format', [['code128', 'Code 128 (any text)'], ['code39', 'Code 39'], ['ean13', 'EAN-13'], ['ean8', 'EAN-8'], ['upca', 'UPC-A']])]);

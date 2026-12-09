@@ -155,3 +155,50 @@ export const asDict = (o: unknown): PDFDict | undefined => (o instanceof PDFDict
 export const asArray = (o: unknown): PDFArray | undefined => (o instanceof PDFArray ? o : undefined);
 export const nameOf = (o: unknown): string | undefined => (o instanceof PDFName ? o.decodeText() : undefined);
 export const strOf = (o: unknown): string | undefined => (o && typeof (o as { decodeText?: unknown }).decodeText === 'function' ? (o as { decodeText: () => string }).decodeText() : undefined);
+
+// ── pdf.js helpers: positioned text, page rendering, embedded images ─────
+async function openPdfjs(f: Blob) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  try { if (typeof window !== 'undefined' && !pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).href; } catch { /* node */ }
+  const doc = await pdfjs.getDocument({ data: await readBytes(f), isEvalSupported: false, useSystemFonts: true }).promise.catch((e: Error) => { throw new ToolError(/password/i.test(e.message) ? 'This PDF is password-protected — remove the password first.' : 'Could not read this PDF: ' + e.message.slice(0, 100)); });
+  return { pdfjs, doc };
+}
+/** Text fragments with positions for every page (used for Markdown and table detection). */
+export async function extractItems(f: Blob): Promise<import('./pdf-convert').TextItem[][]> {
+  const { doc } = await openPdfjs(f), pages: import('./pdf-convert').TextItem[][] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const tc = await (await doc.getPage(i)).getTextContent();
+    pages.push((tc.items as { str: string; transform: number[]; width: number; height: number }[]).filter(t => typeof t.str === 'string').map(t => ({ str: t.str, x: t.transform[4], y: t.transform[5], w: t.width, size: Math.abs(t.transform[3]) || t.height || 10 })));
+  }
+  await doc.destroy(); return pages;
+}
+/** Render selected pages (1-based) to canvases at `scale` (1 = 72 dpi). */
+export async function renderPages(f: Blob, pick: (total: number) => number[], scale: number, each: (canvas: HTMLCanvasElement, page: number, total: number) => Promise<void>): Promise<number> {
+  const { doc } = await openPdfjs(f), idx = pick(doc.numPages); let n = 0;
+  for (const p of idx) {
+    const page = await doc.getPage(p), vp = page.getViewport({ scale }); if (vp.width * vp.height > 120e6) throw new ToolError('That resolution is too large for this page — lower the DPI.');
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: cv.getContext('2d')!, viewport: vp, background: 'rgb(255,255,255)' } as never).promise; await each(cv, p, doc.numPages); page.cleanup(); n++;
+  }
+  await doc.destroy(); return n;
+}
+/** Images embedded in the PDF (decoded to canvases), de-duplicated by object id. */
+export async function embeddedImages(f: Blob, minSize: number, each: (canvas: HTMLCanvasElement, page: number, index: number) => Promise<void>): Promise<number> {
+  const { pdfjs, doc } = await openPdfjs(f), seen = new Set<string>(); let n = 0; const OPS = pdfjs.OPS;
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p), ops = await page.getOperatorList();
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i]; if (fn !== OPS.paintImageXObject && fn !== OPS.paintInlineImageXObject) continue;
+      const a = ops.argsArray[i]; let obj: { width: number; height: number; data?: Uint8ClampedArray; kind?: number; bitmap?: ImageBitmap } | null = null;
+      if (fn === OPS.paintInlineImageXObject) obj = a[0]; else { const id = String(a[0]); if (seen.has(id)) continue; seen.add(id); obj = await new Promise(res => { const t = setTimeout(() => res(null), 4000); try { (id.startsWith('g_') ? page.commonObjs : page.objs).get(id, (o: never) => { clearTimeout(t); res(o); }); } catch { clearTimeout(t); res(null); } }); }
+      if (!obj || obj.width < minSize || obj.height < minSize) continue;
+      const cv = document.createElement('canvas'); cv.width = obj.width; cv.height = obj.height; const ctx = cv.getContext('2d')!;
+      if (obj.bitmap) ctx.drawImage(obj.bitmap, 0, 0);
+      else if (obj.data) { const px = obj.width * obj.height, d = ctx.createImageData(obj.width, obj.height), src = obj.data; if (obj.kind === 3 || src.length === px * 4) d.data.set(src.subarray(0, px * 4)); else if (obj.kind === 2 || src.length === px * 3) for (let k = 0, j = 0; k < px; k++, j += 3) { d.data[k * 4] = src[j]; d.data[k * 4 + 1] = src[j + 1]; d.data[k * 4 + 2] = src[j + 2]; d.data[k * 4 + 3] = 255; } else { const rowBytes = Math.ceil(obj.width / 8); for (let y = 0; y < obj.height; y++) for (let x = 0; x < obj.width; x++) { const v = (src[y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0, k = (y * obj.width + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = v; d.data[k + 3] = 255; } } ctx.putImageData(d, 0, 0); }
+      else continue;
+      await each(cv, p, ++n);
+    }
+    page.cleanup();
+  }
+  await doc.destroy(); return n;
+}

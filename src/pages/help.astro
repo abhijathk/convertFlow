@@ -4,7 +4,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 
 <DocLayout
   title="How to use convertFlow"
-  description="Complete guide — Convert, Chunk, Editor, and Utilities tabs. Format settings, file import, integrations, keyboard shortcuts, and settings."
+  description="Complete guide — Convert, Chunk, Editor, and Tools tabs. Format settings, file import, integrations, keyboard shortcuts, and settings."
   publishDate="2026-05-12"
   readMinutes={14}
   breadcrumb={[
@@ -33,7 +33,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { id: 'editor-linter',    label: 'Linter + Find',       depth: 2 },
     { id: 'editor-actions',   label: 'Actions + undo',      depth: 2 },
     { id: 'editor-readonly',  label: 'Read-only + paste',   depth: 2 },
-    { id: 'utilities-tab',    label: 'Utilities tab' },
+    { id: 'tools-tab',    label: 'Tools tab' },
     { id: 'utility-tools',    label: 'Tool inventory',      depth: 2 },
     { id: 'utility-pii',      label: 'PII Detector',        depth: 2 },
     { id: 'utility-schema',   label: 'Schema Migrator',     depth: 2 },
@@ -59,7 +59,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>Convert</strong> (<kbd>⌘1</kbd>) — turn conversation data into JSONL, JSON, CSV, TSV, Parquet, Markdown, plain text, Alpaca, or ShareGPT.</li>
   <li><strong>Chunk</strong> (<kbd>⌘2</kbd>) — split documents into embedding-ready chunks with metadata.</li>
   <li><strong>Editor</strong> (<kbd>⌘3</kbd>) — multi-file Monaco editor with split-pane preview, linter, cross-file find, token gutter.</li>
-  <li><strong>Utilities</strong> (<kbd>⌘4</kbd>) — 17 lightweight tools (token estimator, JSONL repair, validator, regex tester, dataset splitter, PII detector, schema migrator, …).</li>
+  <li><strong>Tools</strong> (<kbd>⌘4</kbd>) — 180+ in-browser tools: LLM and dataset tools (token estimator, JSONL repair, validator, dataset splitter, PII detector, schema migrator, …) plus text, data, PDF, image, audio/video, developer, security, design and everyday utilities. Everything runs on your device.</li>
 </ul>
 
 <div class="callout">
@@ -159,7 +159,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>download</strong> — single file download (or zip when multiple dataset files).</li>
   <li><strong>↑ HF Hub</strong> — opens a dialog to push the current dataset to a Hugging Face dataset repo. Requires a write token (paste once; optionally remember on this device — stored in localStorage). Creates the repo if it doesn't exist, then commits the file via the Commits API.</li>
   <li><strong>↗ Editor</strong> — opens the current dataset in the Editor tab.</li>
-  <li><strong>↗ Utilities</strong> — opens Utilities with content seeded into JSON Validator, Token Analyzer, Token Estimator, Duplicate Detector.</li>
+  <li><strong>↗ Tools</strong> — opens the tool (under AI &amp; LLM / LLM Dataset Prep) with content seeded into JSON Validator, Token Analyzer, Token Estimator, Duplicate Detector.</li>
 </ul>
 
 <h3 id="convert-sampling">Sampling for huge files</h3>
@@ -256,7 +256,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 
 <p><strong>Per-record token gutter</strong> — for <code>.jsonl</code> files, the <strong>tokens</strong> toggle in the toolbar shows the approximate token count at the end of every line. Re-computes 300ms after typing.</p>
 
-<h2 id="utilities-tab">Utilities tab</h2>
+<h2 id="tools-tab">Tools tab</h2>
 
 <p>Stateless helper tools that connect to Editor / Convert / Chunk. Each tool lazy-loads when first opened.</p>
 
@@ -266,7 +266,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <thead><tr><th>Category</th><th>Tool</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td rowspan="4">LLM</td><td>Token Estimator</td><td>Approximate tokens, chars, words, lines.</td></tr>
-    <tr><td>Cost Calculator</td><td>Input / cached / output cost for 46 models across 8 providers. Provider → model two-list picker.</td></tr>
+    <tr><td>Cost Calculator</td><td>Input / cached / output cost for 65 current models across 9 providers, with each model's price notes and the date prices were last checked. Provider → model two-list picker.</td></tr>
     <tr><td>Token-per-row Analyzer</td><td>Per-row token count with context-window warnings. Supports custom token limit. Click warnings to jump to the line in Editor.</td></tr>
     <tr><td>Embedding Budget Estimator</td><td>Total embedding cost across providers for your text.</td></tr>
     <tr><td rowspan="3">Data</td><td>JSON / JSONL Validator</td><td>Validate, pretty-print, minify. Errors include "↗ line N in Editor".</td></tr>
@@ -358,7 +358,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>↳ Use Editor selection</strong> — uses the currently-selected text in the Editor tab as input. Disabled when no selection.</li>
 </ul>
 
-<p><strong>Auto-prefill</strong>: opening the Utilities tab while a file is active in the Editor automatically seeds every eligible tool with that file's content (truncated to 100KB). Editing any field clears the auto-prefilled flag for that tool.</p>
+<p><strong>Auto-prefill</strong>: opening an LLM or dataset tool while a file is active in the Editor automatically seeds every eligible tool with that file's content (truncated to 100KB). Editing any field clears the auto-prefilled flag for that tool.</p>
 
 <h3 id="utility-sendto">Send-to actions + cross-utility flow</h3>
 
@@ -367,7 +367,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 <ul>
   <li><strong>Token Estimator → Cost Calculator</strong> — one-click hand-off; the input text carries over and Cost Calculator opens.</li>
   <li><strong>JSON Validator errors → Editor line</strong> — each error gets "↗ line N in Editor" when input was prefilled from a file.</li>
-  <li><strong>Reverse entries</strong> — Convert toolbar, Chunk strategy bar, and Editor actions menu each have a <strong>↗ Utilities</strong> button that seeds and opens Utilities with the most relevant tool selected.</li>
+  <li><strong>Reverse entries</strong> — Convert toolbar, Chunk strategy bar, and Editor actions menu each have a <strong>↗ Tools</strong> button that seeds and opens the matching tool with the most relevant tool selected.</li>
 </ul>
 
 <h2 id="command-palette">Command palette</h2>
@@ -388,7 +388,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 
 <h2 id="settings">Settings</h2>
 
-<p>The gear icon next to the Utilities tab opens a settings popover with four sections:</p>
+<p>The gear icon next to the Tools tab opens a settings popover with four sections:</p>
 
 <h3>Syntax theme</h3>
 <p>Monaco color theme — light/dark variants matching the global theme toggle.</p>
@@ -420,7 +420,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>Convert</strong> — preset + editor content (capped at 40k chars before compression).</li>
   <li><strong>Chunk</strong> — strategy + embedder + chunk size + overlap.</li>
   <li><strong>Editor</strong> — the active file's name and content.</li>
-  <li><strong>Utilities</strong> — just the tab.</li>
+  <li><strong>Tools</strong> — just the tab.</li>
 </ul>
 <p>Opening a share URL restores the encoded state automatically.</p>
 
@@ -434,7 +434,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     <tr><td><kbd>⌘1</kbd> / <kbd>Ctrl+1</kbd></td><td>Switch to Convert</td></tr>
     <tr><td><kbd>⌘2</kbd> / <kbd>Ctrl+2</kbd></td><td>Switch to Chunk</td></tr>
     <tr><td><kbd>⌘3</kbd> / <kbd>Ctrl+3</kbd></td><td>Switch to Editor</td></tr>
-    <tr><td><kbd>⌘4</kbd> / <kbd>Ctrl+4</kbd></td><td>Switch to Utilities</td></tr>
+    <tr><td><kbd>⌘4</kbd> / <kbd>Ctrl+4</kbd></td><td>Switch to Tools</td></tr>
     <tr><td><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></td><td>Open command palette</td></tr>
     <tr><td><kbd>⌘T</kbd> / <kbd>Ctrl+T</kbd></td><td>Toggle theme</td></tr>
     <tr><td><kbd>⌘⏎</kbd> / <kbd>Ctrl+⏎</kbd></td><td>Calculate exact tokens (Convert)</td></tr>

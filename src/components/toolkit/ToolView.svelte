@@ -4,6 +4,7 @@
   import { defaultOpts, runTool, runFileTool } from '../../lib/toolkit/run';
   import { CUSTOM_VIEWS } from './customViews';
   import ToolIcon from './ToolIcon.svelte';
+  import { parseColor, toHex } from '../../lib/toolkit/color-core';
 
   interface Props { def: ToolDef; variant: 'simple' | 'dev' }
   let { def, variant }: Props = $props();
@@ -138,17 +139,24 @@
     e.preventDefault();
     void f.text().then(t => { if (which === 1) input = t; else input2 = t; changed(); });
   }
+  // ── colour fields: a picker beside the typed value; either one can be used ──
+  const hexOf = (v: unknown): string => { try { const c = parseColor(String(v ?? '').split(/[\n,]/)[0]); return toHex(c); } catch { return '#000000'; } };
+  const isTransparent = (v: unknown) => /^transparent$/i.test(String(v ?? '').trim());
+  const colorTokens = (v: unknown): string[] => String(v ?? '').match(/(?:rgba?|hsla?)\([^)]*\)|#[0-9a-fA-F]{3,8}\b|[a-zA-Z]+/g) ?? [];
+  function setColorAt(key: string, i: number, hex: string) { const t = colorTokens(opts[key]); t[i] = hex; opts[key] = t.join(', '); changed(); }
+  function addColor(key: string) { opts[key] = [...colorTokens(opts[key]), '#7c9cff'].join(', '); changed(); }
+  function removeColor(key: string, i: number) { const t = colorTokens(opts[key]); t.splice(i, 1); opts[key] = t.join(', '); changed(); }
   function reset() { input = ''; input2 = ''; out = null; err = ''; changed(); }
 </script>
 
 <section class="tool {variant}">
-  <header>
+  {#if !def.ownHeader}<header>
     {#if variant === 'simple'}<ToolIcon name={def.icon} category={def.category} size={26} />{/if}
     <div>
       <h2>{def.name}</h2>
       <p>{def.description}</p>
     </div>
-  </header>
+  </header>{/if}
 
   {#if def.custom}
     {#await CUSTOM_VIEWS[def.custom]() then mod}
@@ -176,6 +184,7 @@
             · <label class="link">open file<input type="file" hidden onchange={e => pick(e, 1)} /></label>
             {#if sample}· <button class="link" onclick={() => { input = sample ?? ''; changed(); }}>sample</button>{/if}
             · <button class="link" onclick={reset}>clear</button></span></div>
+        {#if def.colorInput}<div class="colorrow in"><input type="color" class="swatch" aria-label="Pick a colour" value={hexOf(input)} oninput={e => { input = (e.currentTarget as HTMLInputElement).value; changed(); }} /><span class="hint">Pick a colour, or type a code (#3366ff, rgb(), hsl(), a name)</span></div>{/if}
         <textarea id="in-{def.id}" bind:value={input} oninput={changed} ondrop={e => drop(e, 1)} placeholder={phIn ?? 'Type or paste here, or drop a text file'} spellcheck="false"></textarea>
       </div>
       {#if inputKind === 'two'}
@@ -196,6 +205,14 @@
         {:else if o.type === 'select'}
           <label class="fld">{o.label}
             <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{ch.label}</option>{/each}</select></label>
+        {:else if o.type === 'color'}
+          <div class="fld"><span>{o.label}</span>
+            <span class="colorrow"><input type="color" class="swatch" class:none={isTransparent(opts[o.key])} aria-label="{o.label}: pick a colour" value={hexOf(opts[o.key])} oninput={e => { opts[o.key] = (e.currentTarget as HTMLInputElement).value; changed(); }} />
+              <input type="text" aria-label="{o.label}: colour code" spellcheck="false" bind:value={opts[o.key]} oninput={changed} /></span></div>
+        {:else if o.type === 'colors'}
+          <div class="fld wide"><span>{o.label}</span>
+            <span class="chips">{#each colorTokens(opts[o.key]) as tok, i (i + tok)}<span class="chip"><input type="color" class="swatch" aria-label="Colour {i + 1}" value={hexOf(tok)} oninput={e => setColorAt(o.key, i, (e.currentTarget as HTMLInputElement).value)} />{#if colorTokens(opts[o.key]).length > 1}<button class="x" aria-label="Remove colour {i + 1}" onclick={() => removeColor(o.key, i)}>×</button>{/if}</span>{/each}<button class="add" onclick={() => addColor(o.key)} aria-label="Add a colour">+ add</button></span>
+            <input type="text" aria-label="{o.label}: colour codes" spellcheck="false" bind:value={opts[o.key]} oninput={changed} /></div>
         {:else if o.type === 'number'}
           <label class="fld">{o.label}
             <input type="number" bind:value={opts[o.key]} min={o.min} max={o.max} step={o.step ?? 1} oninput={changed} /></label>
@@ -264,6 +281,10 @@
   .fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; max-width: 100%; }
   .fld select, .fld input[type=text] { max-width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
   .fld input[type=number] { width: 110px; }
+  .colorrow { display: flex; gap: 8px; align-items: center; } .colorrow.in { margin-bottom: 6px; } .colorrow input[type=text] { flex: 1; min-width: 0; font-family: var(--font-family-mono, ui-monospace, monospace); }
+  .swatch { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); cursor: pointer; flex: none; }
+  .swatch.none { background: repeating-conic-gradient(#8885 0 25%, transparent 0 50%) 0 / 10px 10px; } .hint { color: var(--muted); font-size: 12px; }
+  .fld.wide { flex: 1 1 100%; } .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .chip { position: relative; display: inline-flex; } .chip .x { position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; padding: 0; border-radius: 50%; line-height: 1; font-size: 11px; background: var(--surface); } .add { padding: 4px 10px; font-size: 12px; }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-dim); cursor: pointer; }
   .row { display: flex; gap: 8px; }
   button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }

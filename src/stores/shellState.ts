@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { appSettings, setSyntaxTheme } from './appSettings';
 
-export type Tab = 'convert' | 'chunk' | 'editor' | 'utilities' | 'tools';
+export type Tab = 'convert' | 'chunk' | 'editor' | 'tools';
 export type Theme = 'dark' | 'light';
 
 export interface PaletteAction {
@@ -26,7 +26,8 @@ function loadActiveTab(): Tab {
   if (typeof localStorage === 'undefined') return 'convert';
   try {
     const v = localStorage.getItem(TAB_KEY);
-    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'utilities' || v === 'tools') return v;
+    if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
+    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools') return v;
   } catch { /* ignore */ }
   return 'convert';
 }

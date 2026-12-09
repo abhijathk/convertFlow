@@ -154,7 +154,7 @@ const apiRequestBuilder: UtilityToolModule = {
   run(payload: UtilityPayload): UtilityResult {
     const opts = (payload.options ?? {}) as Partial<ApiRequestOptions>;
     const provider: Provider = opts.provider === 'anthropic' ? 'anthropic' : 'openai';
-    const model = (opts.model ?? (provider === 'anthropic' ? 'claude-sonnet-5' : 'gpt-5.1')).trim();
+    const model = (opts.model ?? (provider === 'anthropic' ? 'claude-sonnet-5-5' : 'gpt-6.2-sol')).trim();
     const system = opts.system ?? '';
     // The user message can also come from the shared primary input for convenience.
     const userMessage = (opts.userMessage ?? payload.input ?? '').toString();

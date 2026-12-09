@@ -32,11 +32,13 @@ export const ICONS: Record<string, string> = {
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.200 10.800 7.600-3.600M8.200 13.200l7.600 3.600"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>',
   globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.500 2.500 14.500 0 17M12 3.500c-2.500 2.500-2.500 14.500 0 17"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.300 7-3v-6"/>',
   shield: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>',
 };
 
 export const CATEGORY_ICON: Record<string, string> = {
-  text: 'lorem', data: 'table', developer: 'code', utilities: 'calc', security: 'shield', business: 'briefcase',
+  llm: 'spark', dataprep: 'db', text: 'lorem', data: 'table', developer: 'code', utilities: 'calc', security: 'shield', business: 'briefcase',
   files: 'file', design: 'palette', pdf: 'file', images: 'image', media: 'play', social: 'share',
 };
 

@@ -2,7 +2,8 @@
   import type { UtilityMeta } from '../../lib/utilities/registry';
   import { runUtility } from '../../lib/utilities/registry';
   import type { UtilityResult } from '../../lib/utilities/types';
-  import { utilitiesState, setToolInput, setToolPrefilled, selectedUtilityId } from '../../stores/utilitiesState';
+  import { utilitiesState, setToolInput, setToolPrefilled } from '../../stores/utilitiesState';
+  import { openTool } from '../../stores/toolkitState';
   import { getActiveFile } from '../../stores/editorState';
   import ResultActions from './ResultActions.svelte';
   import FileUploadButton, { TEXT_ACCEPT } from './FileUploadButton.svelte';
@@ -104,7 +105,7 @@
         </div>
       </div>
       <div class="result-actions-row">
-        <button class="secondary-btn" onclick={() => { setToolInput('cost-calculator', toolState.primaryInput); selectedUtilityId.set('cost-calculator'); }}>
+        <button class="secondary-btn" onclick={() => { setToolInput('cost-calculator', toolState.primaryInput); openTool('cost-calculator'); }}>
           Use in Cost Calculator →
         </button>
       </div>

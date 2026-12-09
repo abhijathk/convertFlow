@@ -16,6 +16,8 @@ const GROUP_LOADERS: Record<string, () => Promise<ToolDef[]>> = {
   codes: () => import('./defs/codes').then(m => m.codeTools),
   media: () => import('./defs/media').then(m => m.mediaTools),
   interactive: () => import('./defs/interactive').then(m => m.interactiveTools),
+  images: () => import('./defs/images').then(m => m.imageTools),
+  llm: () => import('./defs/llm').then(m => m.llmTools),
 };
 const cache = new Map<string, Promise<ToolDef[]>>();
 

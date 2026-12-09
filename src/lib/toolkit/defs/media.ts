@@ -1,10 +1,11 @@
-import { consumer as c, sel, num, txt, chk, fmt, ToolError } from '../define';
+import { consumer as c, sel, num, chk, fmt, ToolError, col } from '../define';
 import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import * as A from '../audio-core';
 import { human } from '../files-core';
 import { fileTool } from './security';
 import { parseColor, toHex } from '../color-core';
 import { combine, member } from '../combine';
+import { videoTool } from './video';
 
 const M = 'media' as const;
 type Pcm = A.Pcm;
@@ -31,7 +32,7 @@ const mono = edit('stereo-to-mono', 'Stereo to Mono', 'Mix all channels down to 
 const silence = at('remove-silence', 'Remove Silence', 'play', 'Cut out quiet gaps longer than a threshold.', (p, o, f) => { const r = A.removeSilence(p, Number(o.th), Number(o.min), Number(o.keep)); return wavOut(`${base(f)}-trimmed.wav`, r.pcm, 16, { stats: [['Before', A.duration(p).toFixed(2) + ' s'], ['After', A.duration(r.pcm).toFixed(2) + ' s'], ['Removed', ((r.removed / p.rate)).toFixed(2) + ' s']] }); }, [num('th', 'Silence below (dBFS)', -45, -80, -10), num('min', 'Only gaps longer than (s)', 0.4, 0.05, 10, 0.05), num('keep', 'Keep padding (s)', 0.08, 0, 1, 0.01)]);
 const joinerTool = fileTool('audio-joiner', 'Audio Joiner', 'play', 'Join several clips into one, in the order listed, with an optional gap.', async (files, o) => { const parts: Pcm[] = []; for (const f of files) parts.push(await A.decodeAudio(f)); return wavOut('joined.wav', A.join(parts, Number(o.gap))); }, { accept: AUDIO, multiple: true, minFiles: 2, options: [num('gap', 'Gap between clips (s)', 0, 0, 10, 0.1)] }, M);
 const inspector = at('audio-inspector', 'Audio Inspector', 'chart', 'Length, format, loudness, peak, clipping and silence of an audio file.', (p, _o, f) => { const pk = A.peak(p), r = A.rms(p), n = p.ch[0].length; let clip = 0, quiet = 0, dc = 0; for (const c of p.ch) for (const v of c) { if (Math.abs(v) >= 0.999) clip++; dc += v; } for (let i = 0; i < n; i++) { let m = 0; for (const c of p.ch) m = Math.max(m, Math.abs(c[i])); if (m < 0.003) quiet++; } const d = (x: number) => (Number.isFinite(x) ? x.toFixed(1) + ' dBFS' : '−∞'); return { text: `Crest factor ${(pk / (r || 1)).toFixed(1)}`, stats: [['File', f.name], ['Size', human(f.size)], ['Duration', A.duration(p).toFixed(2) + ' s'], ['Sample rate', p.rate + ' Hz'], ['Channels', String(p.ch.length)], ['Peak', d(A.db(pk))], ['RMS loudness', d(A.db(r))], ['Clipped samples', `${clip} (${((clip / (n * p.ch.length)) * 100).toFixed(3)}%)`], ['Near-silence', `${((quiet / n) * 100).toFixed(1)}%`], ['DC offset', (dc / (n * p.ch.length)).toFixed(5)]] }; });
-const waveform = at('audio-waveform', 'Audio Waveform', 'chart', 'Draw the waveform of an audio file.', (p, o) => { const svg = A.waveformSvg(p, 900, Number(o.h), toHex(parseColor(String(o.color)))); return { text: `${A.duration(p).toFixed(2)} s`, html: svg, files: [{ name: 'waveform.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }], stats: [['Duration', A.duration(p).toFixed(2) + ' s'], ['Peak', (A.db(A.peak(p))).toFixed(1) + ' dBFS']] }; }, [num('h', 'Height (px)', 160, 60, 400), txt('color', 'Colour', '#7c9cff')]);
+const waveform = at('audio-waveform', 'Audio Waveform', 'chart', 'Draw the waveform of an audio file.', (p, o) => { const svg = A.waveformSvg(p, 900, Number(o.h), toHex(parseColor(String(o.color)))); return { text: `${A.duration(p).toFixed(2)} s`, html: svg, files: [{ name: 'waveform.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }], stats: [['Duration', A.duration(p).toFixed(2) + ' s'], ['Peak', (A.db(A.peak(p))).toFixed(1) + ' dBFS']] }; }, [num('h', 'Height (px)', 160, 60, 400), col('color', 'Colour', '#7c9cff')]);
 const spectro = at('audio-spectrogram', 'Audio Spectrogram', 'chart', 'See how frequencies change over time (up to 12 kHz).', p => { const svg = A.spectrogramSvg(p); return { text: `${A.duration(p).toFixed(2)} s`, html: svg, files: [{ name: 'spectrogram.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }] }; });
 
 // ── Generators (WAV with built-in player) ────────────────────────────────
@@ -45,7 +46,7 @@ const dtmfGen = c(M, { id: 'dtmf-generator', name: 'DTMF Generator', icon: 'play
 
 const custom = (id: string, name: string, icon: string, description: string, key: string, cat: ToolDef['category'] = M): ToolDef => c(cat, { id, name, icon, description, input: 'none', custom: key, run: () => '' });
 const metronome = custom('metronome', 'Metronome', 'clock', 'Steady click with accent on beat one — adjustable BPM and time signature.', 'metronome', 'utilities');
-const recorder = custom('voice-recorder', 'Voice Recorder', 'play', 'Record from your microphone and save the audio. Nothing is uploaded.', 'recorder');
+const recorder = { ...custom('recorder', 'Recorder: Voice, Webcam & Screen', 'play', 'Record your voice, webcam or screen (with sound), or take a photo with your camera. Nothing is uploaded.', 'recorder'), keywords: ['voice recorder', 'audio recorder', 'screen recorder', 'webcam recorder', 'webcam photo', 'camera', 'record screen', 'selfie'] };
 
 const M0 = { category: M, audience: 'consumer' } as const;
 const editor = combine({ id: 'audio-editor', name: 'Audio Editor', description: 'Trim, change speed/tempo/pitch/volume, fade, normalise, reverse, mix to mono, remove silence or convert to WAV.', icon: 'play', keywords: ['audio trimmer', 'audio speed', 'audio pitch', 'volume', 'fade', 'normalize', 'reverse audio', 'remove silence', 'audio converter', 'stereo to mono'], accept: AUDIO, ...M0 }, [
@@ -53,4 +54,4 @@ const editor = combine({ id: 'audio-editor', name: 'Audio Editor', description: 
 const analyze = combine({ id: 'audio-inspector', name: 'Audio Inspector', description: 'Length, format, loudness, peak and clipping; draw the waveform or a spectrogram.', icon: 'chart', keywords: ['audio waveform', 'audio spectrogram', 'loudness', 'clipping'], accept: AUDIO, ...M0 }, [member('inspect', 'Stats', inspector), member('waveform', 'Waveform', waveform), member('spectrogram', 'Spectrogram', spectro)]);
 const soundGen = combine({ id: 'sound-generator', name: 'Sound Generator', description: 'Pure tones, white/pink/brown noise, binaural beats, frequency sweeps and phone (DTMF) tones — play or download as WAV.', icon: 'play', keywords: ['tone generator', 'noise generator', 'binaural beats', 'frequency sweep', 'dtmf'], modeLabel: 'Sound', ...M0 }, [member('tone', 'Tone', toneGen), member('noise', 'Noise', noiseGen), member('binaural', 'Binaural beats', binaural), member('sweep', 'Frequency sweep', sweepGen), member('dtmf', 'Phone keypad (DTMF)', dtmfGen)]);
 
-export const mediaTools: ToolDef[] = [editor, joinerTool, analyze, soundGen, metronome, recorder];
+export const mediaTools: ToolDef[] = [videoTool, editor, joinerTool, analyze, soundGen, metronome, recorder];

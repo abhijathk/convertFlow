@@ -27,6 +27,20 @@ export const MODEL_ARCHS: ModelArch[] = [
   { id: 'gemma-2-9b',     name: 'Gemma 2 9B',      paramsB: 9.24,  layers: 42,  kvHeads: 8,  headDim: 256 },
   { id: 'gemma-2-27b',    name: 'Gemma 2 27B',     paramsB: 27.2,  layers: 46,  kvHeads: 16, headDim: 128 },
   { id: 'phi-4',          name: 'Phi-4 14B',       paramsB: 14.7,  layers: 40,  kvHeads: 10, headDim: 128 },
+  // Newer open-weight models. Mixture-of-experts models list TOTAL parameters: every expert must sit in memory.
+  { id: 'qwen3-8b',          name: 'Qwen3 8B',                 paramsB: 8.2,   layers: 36, kvHeads: 8,  headDim: 128 },
+  { id: 'qwen3-14b',         name: 'Qwen3 14B',                paramsB: 14.8,  layers: 40, kvHeads: 8,  headDim: 128 },
+  { id: 'qwen3-32b',         name: 'Qwen3 32B',                paramsB: 32.8,  layers: 64, kvHeads: 8,  headDim: 128 },
+  { id: 'qwen3-30b-a3b',     name: 'Qwen3 30B-A3B (MoE)',      paramsB: 30.5,  layers: 48, kvHeads: 4,  headDim: 128 },
+  { id: 'qwen3-235b-a22b',   name: 'Qwen3 235B-A22B (MoE)',    paramsB: 235,   layers: 94, kvHeads: 4,  headDim: 128 },
+  { id: 'gemma-3-4b',        name: 'Gemma 3 4B',               paramsB: 4.3,   layers: 34, kvHeads: 4,  headDim: 256 },
+  { id: 'gemma-3-12b',       name: 'Gemma 3 12B',              paramsB: 12.2,  layers: 48, kvHeads: 8,  headDim: 256 },
+  { id: 'gemma-3-27b',       name: 'Gemma 3 27B',              paramsB: 27.4,  layers: 62, kvHeads: 16, headDim: 128 },
+  { id: 'mistral-small-3.1', name: 'Mistral Small 3.1 24B',    paramsB: 24,    layers: 40, kvHeads: 8,  headDim: 128 },
+  { id: 'llama-4-scout',     name: 'Llama 4 Scout (MoE)',      paramsB: 109,   layers: 48, kvHeads: 8,  headDim: 128 },
+  { id: 'llama-4-maverick',  name: 'Llama 4 Maverick (MoE)',   paramsB: 400,   layers: 48, kvHeads: 8,  headDim: 128 },
+  { id: 'gpt-oss-20b',       name: 'gpt-oss 20B (MoE)',        paramsB: 21,    layers: 24, kvHeads: 8,  headDim: 64  },
+  { id: 'gpt-oss-120b',      name: 'gpt-oss 120B (MoE)',       paramsB: 117,   layers: 36, kvHeads: 8,  headDim: 64  },
   { id: 'custom',         name: 'Custom (params only)', paramsB: 8, layers: 0,  kvHeads: 0,  headDim: 0   },
 ];
 
@@ -53,6 +67,10 @@ export const GPUS: { name: string; gb: number }[] = [
   { name: 'Mac unified 36GB',     gb: 36  },
   { name: 'Mac unified 64GB',     gb: 64  },
   { name: 'Mac unified 128GB',    gb: 128 },
+  { name: 'L40S 48GB',            gb: 48  },
+  { name: 'RTX PRO 6000 96GB',    gb: 96  },
+  { name: 'H200 141GB',           gb: 141 },
+  { name: 'B200 192GB',           gb: 192 },
 ];
 
 export interface VramOptions {

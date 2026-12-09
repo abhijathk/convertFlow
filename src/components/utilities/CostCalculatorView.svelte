@@ -3,7 +3,7 @@
   import { runUtility } from '../../lib/utilities/registry';
   import type { UtilityResult } from '../../lib/utilities/types';
   import { utilitiesState, setToolInput } from '../../stores/utilitiesState';
-  import { MODEL_PRICING } from '../../lib/utilities/tools/cost-calculator';
+  import { MODEL_PRICING, PRICING_VERIFIED, PRICING_SOURCES } from '../../lib/utilities/tools/cost-calculator';
   import type { CostResult } from '../../lib/utilities/tools/cost-calculator';
   import ResultActions from './ResultActions.svelte';
   import FileUploadButton, { TEXT_ACCEPT } from './FileUploadButton.svelte';
@@ -34,6 +34,7 @@
 
   let selectedProvider = $state(MODEL_PRICING[0].provider);
   let modelsForProvider = $derived(groupedModels[selectedProvider] ?? []);
+  const selectedInfo = $derived(MODEL_PRICING.find(m => m.id === selectedModel));
 
   function onProviderChange(provider: string) {
     selectedProvider = provider;
@@ -163,6 +164,11 @@
   </div>
 </div>
 
+<p class="price-note">
+  {#if selectedInfo?.note}<span>{selectedInfo.note}</span> {/if}Standard (non-batch) prices in USD per million tokens, checked {PRICING_VERIFIED} on
+  <a href={PRICING_SOURCES[selectedProvider]} target="_blank" rel="noopener noreferrer">{selectedProvider}’s pricing page</a>. Batch APIs are usually half price.
+</p>
+
 <div class="run-row">
   <button class="run-btn" onclick={run} disabled={running}>
     {running ? 'Calculating…' : 'Calculate Cost'}
@@ -210,6 +216,8 @@
 {/if}
 
 <style>
+  .price-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .price-note a { color: var(--ink-dim); }
   .field-label {
     display: block;
     font-size: 11px;

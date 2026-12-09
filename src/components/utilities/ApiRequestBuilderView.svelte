@@ -18,14 +18,14 @@
   let running = $state(false);
 
   let provider = $state<Provider>('openai');
-  let model = $state('gpt-5.1');
+  let model = $state('gpt-6.2-sol');
   let system = $state('You are a helpful assistant.');
   let userMessage = $state('');
   let temperature = $state(0.7);
   let maxTokens = $state(1024);
   let activeLang = $state<'curl' | 'python' | 'typescript'>('curl');
 
-  const DEFAULT_MODEL: Record<Provider, string> = { openai: 'gpt-5.1', anthropic: 'claude-sonnet-5' };
+  const DEFAULT_MODEL: Record<Provider, string> = { openai: 'gpt-6.2-sol', anthropic: 'claude-sonnet-5-5' };
 
   function onProviderChange() {
     model = DEFAULT_MODEL[provider];

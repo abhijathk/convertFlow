@@ -13,6 +13,8 @@ export const sel = (key: string, label: string, choices: [string, string][] | st
 export const num = (key: string, label: string, def: number, min?: number, max?: number, step?: number): ToolOption =>
   ({ key, label, type: 'number', default: def, min, max, step });
 export const txt = (key: string, label: string, def = ''): ToolOption => ({ key, label, type: 'text', default: def });
+export const col = (key: string, label: string, def = '#000000'): ToolOption => ({ key, label, type: 'color', default: def });
+export const cols = (key: string, label: string, def = '#7c9cff, #ec4899'): ToolOption => ({ key, label, type: 'colors', default: def });
 export const chk = (key: string, label: string, def = false): ToolOption => ({ key, label, type: 'checkbox', default: def });
 
 export const n = (v: unknown): number => Number(v);

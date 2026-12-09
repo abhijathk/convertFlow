@@ -35,8 +35,8 @@ export default defineConfig({
       // into the Node-only path.
       // Tool libraries are loaded lazily; pre-bundling them up front stops the dev server
       // from re-optimising (and reloading the page) the first time a tool needs one.
-      include: ['yaml', 'pdf-lib', '@cantoo/pdf-lib', 'qrcode', 'jsqr', 'jszip'],
-      exclude: ['pdfjs-dist', 'parquet-wasm', 'monaco-editor', '@huggingface/transformers', 'onnxruntime-node'],
+      include: ['yaml', 'pdf-lib', '@cantoo/pdf-lib', 'qrcode', 'jsqr', 'jszip', 'gifenc', 'gifuct-js'],
+      exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util', 'pdfjs-dist', 'parquet-wasm', 'monaco-editor', '@huggingface/transformers', 'onnxruntime-node'],
     },
     ssr: {
       // Don't try to externalize / evaluate transformers.js or its Node

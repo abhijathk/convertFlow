@@ -1,12 +1,12 @@
 [
   {
-    "id": "openai-gpt-5.1",
-    "name": "OpenAI GPT-5.1",
+    "id": "openai-gpt-6.2-astra",
+    "name": "OpenAI GPT-6.2 Astra",
     "provider": "openai",
-    "modelFamily": "gpt-5",
+    "modelFamily": "gpt-6",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -27,7 +27,235 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 25.0,
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 8.0,
+      "inferenceOutputPerMTokens": 40.0
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-6.2-sol",
+    "name": "OpenAI GPT-6.2 Sol",
+    "provider": "openai",
+    "modelFamily": "gpt-6",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 10.0
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-6.1-terra",
+    "name": "OpenAI GPT-6.1 Terra",
+    "provider": "openai",
+    "modelFamily": "gpt-6",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 1.0,
+      "inferenceOutputPerMTokens": 5.0
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-6-luna",
+    "name": "OpenAI GPT-6 Luna",
+    "provider": "openai",
+    "modelFamily": "gpt-6",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.1,
+      "inferenceOutputPerMTokens": 0.5
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-5.6-sol",
+    "name": "OpenAI GPT-5.6 Sol",
+    "provider": "openai",
+    "modelFamily": "gpt-5",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 5.0,
+      "inferenceOutputPerMTokens": 30.0
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-5.5",
+    "name": "OpenAI GPT-5.5",
+    "provider": "openai",
+    "modelFamily": "gpt-5",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 5.0,
+      "inferenceOutputPerMTokens": 30.0
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "o200k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
+    "id": "openai-gpt-5.1",
+    "name": "OpenAI GPT-5.1",
+    "provider": "openai",
+    "modelFamily": "gpt-5",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 1.25,
       "inferenceOutputPerMTokens": 10.0
     },
@@ -43,8 +271,8 @@
     "provider": "openai",
     "modelFamily": "gpt-5",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-05-12",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -65,7 +293,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 25.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 1.25,
       "inferenceOutputPerMTokens": 10.0
     },
@@ -81,8 +309,8 @@
     "provider": "openai",
     "modelFamily": "gpt-5",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-05-12",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -103,7 +331,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 6.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 0.25,
       "inferenceOutputPerMTokens": 2.0
     },
@@ -119,8 +347,8 @@
     "provider": "openai",
     "modelFamily": "gpt-5",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-05-12",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -141,7 +369,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 1.5,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 0.05,
       "inferenceOutputPerMTokens": 0.4
     },
@@ -153,12 +381,12 @@
   },
   {
     "id": "openai-gpt-4.1",
-    "name": "OpenAI GPT-4.1",
+    "name": "OpenAI GPT-4.1 — fine-tuning being wound down",
     "provider": "openai",
     "modelFamily": "gpt-4",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -191,12 +419,12 @@
   },
   {
     "id": "openai-gpt-4.1-mini",
-    "name": "OpenAI GPT-4.1 mini",
+    "name": "OpenAI GPT-4.1 mini — fine-tuning being wound down",
     "provider": "openai",
     "modelFamily": "gpt-4",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -217,7 +445,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 3.0,
+      "trainingPerMTokens": 5.0,
       "inferenceInputPerMTokens": 0.4,
       "inferenceOutputPerMTokens": 1.6
     },
@@ -228,13 +456,51 @@
     }
   },
   {
+    "id": "openai-gpt-4.1-nano",
+    "name": "OpenAI GPT-4.1 nano — fine-tuning being wound down",
+    "provider": "openai",
+    "modelFamily": "gpt-4",
+    "format": "chatml",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 1.5,
+      "inferenceInputPerMTokens": 0.1,
+      "inferenceOutputPerMTokens": 0.4
+    },
+    "tokenizer": {
+      "type": "tiktoken",
+      "encoding": "cl100k_base",
+      "bundle": "lazy"
+    }
+  },
+  {
     "id": "openai-gpt-4o",
-    "name": "OpenAI GPT-4o",
+    "name": "OpenAI GPT-4o — fine-tuning being wound down",
     "provider": "openai",
     "modelFamily": "gpt-4o",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -267,12 +533,12 @@
   },
   {
     "id": "openai-gpt-4o-mini",
-    "name": "OpenAI GPT-4o mini",
+    "name": "OpenAI GPT-4o mini — fine-tuning being wound down",
     "provider": "openai",
     "modelFamily": "gpt-4o",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -309,8 +575,8 @@
     "provider": "openai",
     "modelFamily": "o3",
     "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/reasoning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -330,7 +596,7 @@
       "firstMessageRole": "user"
     },
     "pricing": {
-      "trainingPerMTokens": 25.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 2.0,
       "inferenceOutputPerMTokens": 8.0
     },
@@ -341,50 +607,51 @@
     }
   },
   {
-    "id": "openai-o3-mini",
-    "name": "OpenAI o3-mini",
-    "provider": "openai",
-    "modelFamily": "o3",
-    "format": "chatml",
-    "sourceUrl": "https://platform.openai.com/docs/guides/reasoning",
-    "lastVerified": "2026-04-24",
+    "id": "claude-fable-5.2",
+    "name": "Claude Fable 5.2",
+    "provider": "anthropic",
+    "modelFamily": "claude-fable-5",
+    "format": "harmony",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
       ],
       "forbiddenFields": [],
       "messageRoles": [
+        "system",
         "user",
         "assistant"
       ],
       "minMessagesPerExample": 2,
       "maxMessagesPerExample": null,
       "maxTokensPerExample": 200000,
-      "maxExamples": 100000,
+      "maxExamples": 50000,
       "minExamples": 10,
       "specialTokens": [],
       "systemMessageRequired": false,
-      "firstMessageRole": "user"
+      "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 5.0,
-      "inferenceInputPerMTokens": 1.1,
-      "inferenceOutputPerMTokens": 4.4
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 8.0,
+      "inferenceOutputPerMTokens": 40.0
     },
     "tokenizer": {
-      "type": "tiktoken",
-      "encoding": "o200k_base",
-      "bundle": "lazy"
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
     }
   },
   {
-    "id": "claude-fable-5",
-    "name": "Claude Fable 5",
+    "id": "claude-fable-5.1",
+    "name": "Claude Fable 5.1",
     "provider": "anthropic",
-    "modelFamily": "claude-5",
+    "modelFamily": "claude-fable-5",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -416,13 +683,13 @@
     }
   },
   {
-    "id": "claude-opus-4.8",
-    "name": "Claude Opus 4.8",
+    "id": "claude-fable-5",
+    "name": "Claude Fable 5",
     "provider": "anthropic",
     "modelFamily": "claude-5",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -443,7 +710,83 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 50.0,
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 10.0,
+      "inferenceOutputPerMTokens": 50.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "claude-opus-5.5",
+    "name": "Claude Opus 5.5",
+    "provider": "anthropic",
+    "modelFamily": "claude-opus-5",
+    "format": "harmony",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 50000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 4.0,
+      "inferenceOutputPerMTokens": 20.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "claude-opus-5",
+    "name": "Claude Opus 5",
+    "provider": "anthropic",
+    "modelFamily": "claude-opus-5",
+    "format": "harmony",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 50000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 5.0,
       "inferenceOutputPerMTokens": 25.0
     },
@@ -454,13 +797,13 @@
     }
   },
   {
-    "id": "claude-sonnet-5",
-    "name": "Claude Sonnet 5",
+    "id": "claude-opus-4.8",
+    "name": "Claude Opus 4.8",
     "provider": "anthropic",
     "modelFamily": "claude-5",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -481,9 +824,9 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 15.0,
-      "inferenceInputPerMTokens": 3.0,
-      "inferenceOutputPerMTokens": 15.0
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 5.0,
+      "inferenceOutputPerMTokens": 25.0
     },
     "tokenizer": {
       "type": "approximate",
@@ -497,8 +840,8 @@
     "provider": "anthropic",
     "modelFamily": "claude-4",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -519,7 +862,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 50.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 5.0,
       "inferenceOutputPerMTokens": 25.0
     },
@@ -530,13 +873,13 @@
     }
   },
   {
-    "id": "claude-opus-4",
-    "name": "Claude Opus 4",
+    "id": "claude-sonnet-5.5",
+    "name": "Claude Sonnet 5.5",
     "provider": "anthropic",
-    "modelFamily": "claude-4",
+    "modelFamily": "claude-sonnet-5",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -557,9 +900,47 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 50.0,
-      "inferenceInputPerMTokens": 15.0,
-      "inferenceOutputPerMTokens": 75.0
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 10.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "claude-sonnet-5",
+    "name": "Claude Sonnet 5",
+    "provider": "anthropic",
+    "modelFamily": "claude-5",
+    "format": "harmony",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 200000,
+      "maxExamples": 50000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 10.0
     },
     "tokenizer": {
       "type": "approximate",
@@ -573,8 +954,8 @@
     "provider": "anthropic",
     "modelFamily": "claude-4",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -595,7 +976,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 15.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 3.0,
       "inferenceOutputPerMTokens": 15.0
     },
@@ -606,13 +987,13 @@
     }
   },
   {
-    "id": "claude-sonnet-4",
-    "name": "Claude Sonnet 4",
+    "id": "claude-haiku-5.5",
+    "name": "Claude Haiku 5.5",
     "provider": "anthropic",
-    "modelFamily": "claude-4",
+    "modelFamily": "claude-haiku-5",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -633,9 +1014,9 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 15.0,
-      "inferenceInputPerMTokens": 3.0,
-      "inferenceOutputPerMTokens": 15.0
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.1,
+      "inferenceOutputPerMTokens": 0.5
     },
     "tokenizer": {
       "type": "approximate",
@@ -649,8 +1030,8 @@
     "provider": "anthropic",
     "modelFamily": "claude-4",
     "format": "harmony",
-    "sourceUrl": "https://docs.anthropic.com/claude/docs/fine-tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -671,7 +1052,7 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 5.0,
+      "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 1.0,
       "inferenceOutputPerMTokens": 5.0
     },
@@ -955,6 +1336,120 @@
     }
   },
   {
+    "id": "mistral-large-4",
+    "name": "Mistral Large 4",
+    "provider": "mistral",
+    "modelFamily": "mistral",
+    "format": "chatml",
+    "sourceUrl": "https://docs.mistral.ai/inference/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 9.0,
+      "inferenceInputPerMTokens": 0.7,
+      "inferenceOutputPerMTokens": 2.1
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "mistral-small-4",
+    "name": "Mistral Small 4",
+    "provider": "mistral",
+    "modelFamily": "mistral",
+    "format": "chatml",
+    "sourceUrl": "https://docs.mistral.ai/inference/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 4.0,
+      "inferenceInputPerMTokens": 0.15,
+      "inferenceOutputPerMTokens": 0.6
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "magistral-medium",
+    "name": "Magistral Medium",
+    "provider": "mistral",
+    "modelFamily": "magistral",
+    "format": "chatml",
+    "sourceUrl": "https://docs.mistral.ai/inference/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 5.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
     "id": "mistral-large-3",
     "name": "Mistral Large 3",
     "provider": "mistral",
@@ -1145,13 +1640,13 @@
     }
   },
   {
-    "id": "gemini-3.1-pro",
-    "name": "Gemini 3.1 Pro",
+    "id": "gemini-4-carbon",
+    "name": "Google Gemini 4 Carbon",
     "provider": "google",
-    "modelFamily": "gemini-3",
+    "modelFamily": "gemini",
     "format": "chatml",
-    "sourceUrl": "https://cloud.google.com/vertex-ai/generative-ai/docs/models/tune-gemini-overview",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1172,9 +1667,161 @@
       "firstMessageRole": null
     },
     "pricing": {
-      "trainingPerMTokens": 10.0,
-      "inferenceInputPerMTokens": 2.0,
-      "inferenceOutputPerMTokens": 12.0
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 4.0,
+      "inferenceOutputPerMTokens": 20.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "gemini-4-neon",
+    "name": "Google Gemini 4 Neon",
+    "provider": "google",
+    "modelFamily": "gemini",
+    "format": "chatml",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "model"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 1000000,
+      "maxExamples": 1000000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 3.0,
+      "inferenceOutputPerMTokens": 15.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "gemini-4-hydrogen",
+    "name": "Google Gemini 4 Hydrogen",
+    "provider": "google",
+    "modelFamily": "gemini",
+    "format": "chatml",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "model"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 1000000,
+      "maxExamples": 1000000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 1.5,
+      "inferenceOutputPerMTokens": 7.5
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "gemini-3.8-flash",
+    "name": "Google Gemini 3.8 Flash",
+    "provider": "google",
+    "modelFamily": "gemini",
+    "format": "chatml",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "model"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 1000000,
+      "maxExamples": 1000000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.75,
+      "inferenceOutputPerMTokens": 3.75
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "gemini-3.6-flash",
+    "name": "Google Gemini 3.6 Flash",
+    "provider": "google",
+    "modelFamily": "gemini",
+    "format": "chatml",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "model"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 1000000,
+      "maxExamples": 1000000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.75,
+      "inferenceOutputPerMTokens": 3.75
     },
     "tokenizer": {
       "type": "approximate",
@@ -1184,12 +1831,12 @@
   },
   {
     "id": "gemini-3.5-flash",
-    "name": "Gemini 3.5 Flash",
+    "name": "Google Gemini 3.5 Flash-Lite",
     "provider": "google",
     "modelFamily": "gemini-3",
     "format": "chatml",
-    "sourceUrl": "https://cloud.google.com/vertex-ai/generative-ai/docs/models/tune-gemini-overview",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1213,6 +1860,44 @@
       "trainingPerMTokens": 5.0,
       "inferenceInputPerMTokens": 0.3,
       "inferenceOutputPerMTokens": 2.5
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "gemini-3.1-pro",
+    "name": "Gemini 3.1 Pro",
+    "provider": "google",
+    "modelFamily": "gemini-3",
+    "format": "chatml",
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "model"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 1000000,
+      "maxExamples": 1000000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 10.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 12.0
     },
     "tokenizer": {
       "type": "approximate",
@@ -1408,6 +2093,120 @@
     }
   },
   {
+    "id": "qwen3.5-plus",
+    "name": "Alibaba Qwen3.5 Plus",
+    "provider": "alibaba",
+    "modelFamily": "qwen3.5",
+    "format": "chatml",
+    "sourceUrl": "https://www.alibabacloud.com/help/en/model-studio/billing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.4,
+      "inferenceOutputPerMTokens": 2.4
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "qwen3.5-flash",
+    "name": "Alibaba Qwen3.5 Flash",
+    "provider": "alibaba",
+    "modelFamily": "qwen3.5",
+    "format": "chatml",
+    "sourceUrl": "https://www.alibabacloud.com/help/en/model-studio/billing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 0.1,
+      "inferenceOutputPerMTokens": 0.4
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "qwen3-max",
+    "name": "Alibaba Qwen3 Max",
+    "provider": "alibaba",
+    "modelFamily": "qwen3",
+    "format": "chatml",
+    "sourceUrl": "https://www.alibabacloud.com/help/en/model-studio/billing",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 128000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 1.5,
+      "inferenceOutputPerMTokens": 4.5
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
     "id": "qwen3",
     "name": "Qwen 3",
     "provider": "alibaba",
@@ -1565,8 +2364,8 @@
     "provider": "cohere",
     "modelFamily": "command-r",
     "format": "chatml",
-    "sourceUrl": "https://docs.cohere.com/docs/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://cohere.com/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1603,8 +2402,8 @@
     "provider": "cohere",
     "modelFamily": "command-r",
     "format": "chatml",
-    "sourceUrl": "https://docs.cohere.com/docs/fine-tuning",
-    "lastVerified": "2026-04-24",
+    "sourceUrl": "https://cohere.com/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1626,8 +2425,8 @@
     },
     "pricing": {
       "trainingPerMTokens": 3.0,
-      "inferenceInputPerMTokens": 0.15,
-      "inferenceOutputPerMTokens": 0.6
+      "inferenceInputPerMTokens": 0.5,
+      "inferenceOutputPerMTokens": 1.5
     },
     "tokenizer": {
       "type": "approximate",
@@ -1674,13 +2473,89 @@
     }
   },
   {
+    "id": "grok-4.7",
+    "name": "xAI Grok 4.7",
+    "provider": "xai",
+    "modelFamily": "grok",
+    "format": "chatml",
+    "sourceUrl": "https://docs.grok.com/docs/models",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 131072,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 6.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "grok-4.5",
+    "name": "xAI Grok 4.5",
+    "provider": "xai",
+    "modelFamily": "grok",
+    "format": "chatml",
+    "sourceUrl": "https://docs.grok.com/docs/models",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 131072,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 6.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
     "id": "grok-4.3",
     "name": "xAI Grok 4.3",
     "provider": "xai",
     "modelFamily": "grok",
     "format": "chatml",
-    "sourceUrl": "https://docs.x.ai/docs/models",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://docs.grok.com/docs/models",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1831,8 +2706,8 @@
     "provider": "deepseek",
     "modelFamily": "deepseek",
     "format": "chatml",
-    "sourceUrl": "https://api-docs.deepseek.com/guides/fine_tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1854,8 +2729,8 @@
     },
     "pricing": {
       "trainingPerMTokens": 0.0,
-      "inferenceInputPerMTokens": 0.55,
-      "inferenceOutputPerMTokens": 2.19
+      "inferenceInputPerMTokens": 1.32,
+      "inferenceOutputPerMTokens": 3.96
     },
     "tokenizer": {
       "type": "approximate",
@@ -1865,12 +2740,12 @@
   },
   {
     "id": "deepseek-v4-flash",
-    "name": "DeepSeek V4 Flash",
+    "name": "DeepSeek Flash (V4)",
     "provider": "deepseek",
     "modelFamily": "deepseek",
     "format": "chatml",
-    "sourceUrl": "https://api-docs.deepseek.com/guides/fine_tuning",
-    "lastVerified": "2026-07-08",
+    "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+    "lastVerified": "2026-12-09",
     "rules": {
       "requiredFields": [
         "messages"
@@ -1892,8 +2767,8 @@
     },
     "pricing": {
       "trainingPerMTokens": 0.0,
-      "inferenceInputPerMTokens": 0.27,
-      "inferenceOutputPerMTokens": 1.1
+      "inferenceInputPerMTokens": 0.3,
+      "inferenceOutputPerMTokens": 1.2
     },
     "tokenizer": {
       "type": "approximate",
@@ -2008,6 +2883,82 @@
       "trainingPerMTokens": 0.0,
       "inferenceInputPerMTokens": 0.27,
       "inferenceOutputPerMTokens": 1.1
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "kimi-k3",
+    "name": "Moonshot Kimi K3",
+    "provider": "moonshot",
+    "modelFamily": "kimi",
+    "format": "chatml",
+    "sourceUrl": "https://platform.kimi.ai/docs/pricing/chat-k3",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 256000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 3.0,
+      "inferenceOutputPerMTokens": 15.0
+    },
+    "tokenizer": {
+      "type": "approximate",
+      "encoding": null,
+      "bundle": "inline"
+    }
+  },
+  {
+    "id": "kimi-k3.1-pro",
+    "name": "Moonshot Kimi K3.1 Pro",
+    "provider": "moonshot",
+    "modelFamily": "kimi",
+    "format": "chatml",
+    "sourceUrl": "https://platform.kimi.ai/docs/pricing/chat-k3",
+    "lastVerified": "2026-12-09",
+    "rules": {
+      "requiredFields": [
+        "messages"
+      ],
+      "forbiddenFields": [],
+      "messageRoles": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "minMessagesPerExample": 2,
+      "maxMessagesPerExample": null,
+      "maxTokensPerExample": 256000,
+      "maxExamples": 100000,
+      "minExamples": 10,
+      "specialTokens": [],
+      "systemMessageRequired": false,
+      "firstMessageRole": null
+    },
+    "pricing": {
+      "trainingPerMTokens": 0.0,
+      "inferenceInputPerMTokens": 2.0,
+      "inferenceOutputPerMTokens": 10.0
     },
     "tokenizer": {
       "type": "approximate",

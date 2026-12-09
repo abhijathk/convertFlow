@@ -16,8 +16,7 @@
   let k2 = $state('⌘2');
   let k3 = $state('⌘3');
   let k4 = $state('⌘4');
-  let k5 = $state('⌘5');
-  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); });
+  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); });
 
   let settingsOpen = $state(false);
   let confirmingClear = $state(false);
@@ -133,19 +132,17 @@
     if (mod && e.key === '1') { e.preventDefault(); setTab('convert'); }
     if (mod && e.key === '2') { e.preventDefault(); setTab('chunk'); }
     if (mod && e.key === '3') { e.preventDefault(); setTab('editor'); }
-    if (mod && e.key === '4') { e.preventDefault(); setTab('utilities'); }
-    if (mod && e.key === '5') { e.preventDefault(); setTab('tools'); }
+    if (mod && e.key === '4') { e.preventDefault(); setTab('tools'); }
     if (e.key === 'Escape') settingsOpen = false;
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'utilities' | 'tools';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
     { key: 'convert',   label: 'Convert',   kbd: () => k1 },
     { key: 'chunk',     label: 'Chunk',     kbd: () => k2 },
     { key: 'editor',    label: 'Editor',    kbd: () => k3 },
-    { key: 'utilities', label: 'Utilities', kbd: () => k4 },
-    { key: 'tools',     label: 'Tools',     kbd: () => k5 },
+    { key: 'tools',     label: 'Tools',     kbd: () => k4 },
   ];
 
   function handleTablistArrows(e: KeyboardEvent) {

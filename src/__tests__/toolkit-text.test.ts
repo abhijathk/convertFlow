@@ -12,13 +12,15 @@ const run = async (id: string, input: string, opts: Record<string, string | numb
 describe('registry', () => {
   // Tools that, by design, need something typed in before they can work.
   const NEEDS_INPUT = new Set(['text-encryption']);
+  // Draw on a <canvas>, which jsdom lacks. Covered by the headless-Chrome checks instead.
+  const BROWSER_ONLY = new Set(['icon-generator', 'image-maker']);
   it('has unique ids and every tool (in every mode) runs on its example', async () => {
     const ids = new Set<string>(), failures: string[] = [];
     for (const t of ALL_TOOLS) {
       expect(ids.has(t.id), t.id).toBe(false); ids.add(t.id);
       const modes = t.modes?.map(m => m.value) ?? [undefined];
       for (const mode of modes) {
-        if (NEEDS_INPUT.has(t.id)) continue;
+        if (NEEDS_INPUT.has(t.id) || BROWSER_ONLY.has(t.id)) continue;
         const o = { ...defaultOpts(t), ...(mode ? { mode } : {}) };
         const ex = mode ? t.examples?.[mode] ?? t.example : t.example, ex2 = mode ? t.examples2?.[mode] ?? t.example2 : t.example2;
         const kind = mode ? t.inputByMode?.[mode] ?? t.input : t.input;
@@ -652,5 +654,20 @@ describe('merged tools: new capabilities', () => {
   it('document generator is one tool for every document type', async () => {
     const { DOC_KINDS } = await import('../lib/toolkit/doc-core'); expect(Object.keys(DOC_KINDS)).toHaveLength(9);
     expect(ALL_TOOLS.filter(t => t.custom === 'document')).toHaveLength(1);
+  });
+});
+
+describe('LLM tools live in the Tools menu', () => {
+  it('every legacy utility is listed under AI & LLM or LLM Dataset Prep', async () => {
+    const { TOOLS } = await import('../lib/utilities/registry'); const { CATEGORY_LABELS } = await import('../lib/toolkit/types');
+    for (const t of TOOLS) { const d = getTool(t.id); expect(d, t.id).toBeTruthy(); expect(['llm', 'dataprep']).toContain(d!.category); expect(d!.custom).toBe('legacy'); expect(d!.ownHeader).toBe(true); expect(d!.name).toBe(t.name); }
+    expect(CATEGORY_LABELS.llm).toBe('AI & LLM'); expect(Object.keys(CATEGORY_LABELS).slice(0, 2)).toEqual(['llm', 'dataprep']);
+    expect(ALL_TOOLS.filter(t => t.category === 'llm').map(t => t.id)).toContain('token-estimator'); expect(ALL_TOOLS.filter(t => t.category === 'dataprep').map(t => t.id)).toContain('jsonl-repair');
+  });
+  it('colour fields use the colour option types', () => {
+    const colourish = ALL_TOOLS.flatMap(t => (t.options ?? []).map(o => ({ t: t.id, o }))).filter(({ o }) => o.type === 'text' && /colou?r|background|backdrop|tint|foreground|bars\b/i.test(o.label));
+    expect(colourish.map(x => `${x.t}:${x.o.key}`)).toEqual([]);
+    expect(ALL_TOOLS.flatMap(t => t.options ?? []).filter(o => o.type === 'color').length).toBeGreaterThan(20);
+    expect(ALL_TOOLS.filter(t => t.colorInput).map(t => t.id).sort()).toEqual(['color-tools', 'contrast-checker', 'palette-generator']);
   });
 });

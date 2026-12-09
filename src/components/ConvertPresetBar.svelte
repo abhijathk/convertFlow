@@ -76,7 +76,7 @@
                 onclick={() => selectPreset(p.id)}
               >
                 <span class="option-name">{p.name}</span>
-                <span class="option-price">${p.pricing.trainingPerMTokens}/M</span>
+                <span class="option-price" title="Hosted fine-tuning price per million training tokens">{p.pricing.trainingPerMTokens > 0 ? `$${p.pricing.trainingPerMTokens}/M train` : 'no hosted training'}</span>
               </button>
             {/each}
           </div>

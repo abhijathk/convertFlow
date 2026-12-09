@@ -1,0 +1,21 @@
+import type { ToolCategory } from './types';
+
+export interface SectionInfo { tagline: string; blurb: string; accent: string }
+
+/** Copy and accent colour for each section banner (artwork lives in SectionBanner). */
+export const SECTIONS: Record<ToolCategory, SectionInfo> = {
+  llm: { tagline: 'Tokens, prices and prompts', blurb: 'Count tokens across tokenizers, price a run across 40+ models, size GPU memory for fine-tuning and preview the exact chat template a model expects.', accent: '#c9922f' },
+  dataprep: { tagline: 'Clean data before you train on it', blurb: 'Validate and repair JSONL, convert between OpenAI, Anthropic, Alpaca and ShareGPT, de-duplicate, split, redact PII and check for benchmark contamination.', accent: '#2f9e8f' },
+  text: { tagline: 'Everything you do to a block of text', blurb: 'Count, clean, convert case, sort lines, diff, extract, encrypt and format text — all live as you type.', accent: '#5b8def' },
+  data: { tagline: 'CSV, JSON and YAML without the spreadsheet', blurb: 'View, clean, convert and chart tabular data, reformat JSON, query it with JSONPath and generate SQL or TypeScript from it.', accent: '#3aa675' },
+  developer: { tagline: 'The small tools you keep looking up', blurb: 'Encoders, regex, URLs, cURL, JWT, cron, IP and subnet maths, formatters and playgrounds for quick experiments.', accent: '#8b6fd6' },
+  utilities: { tagline: 'Calculators, converters and timers', blurb: 'Units, dates, money, maths, QR codes and barcodes, time zones, random generators and timers for everyday jobs.', accent: '#d9822b' },
+  security: { tagline: 'Private by construction', blurb: 'Generate strong passwords, create keys, hash and encrypt files and text. Randomness comes from your browser; nothing is sent anywhere.', accent: '#d4566a' },
+  business: { tagline: 'Paperwork and the maths behind it', blurb: 'Invoices, quotes and receipts as PDF, plus margin, break-even, ad metrics and pay calculators.', accent: '#2a9d8f' },
+  files: { tagline: 'Look inside any file', blurb: 'Inspect real file types and checksums, open and create ZIPs, compare files, find duplicates and batch-rename.', accent: '#7f8c9a' },
+  design: { tagline: 'Colour, type and CSS effects', blurb: 'Palettes, gradients, shadows, patterns and glass cards with copy-ready CSS, plus contrast checks and SVG tools.', accent: '#c05fb4' },
+  pdf: { tagline: 'Edit PDFs without uploading them', blurb: 'Merge, split, reorder, compress, stamp, protect, sign, redact and convert — the file never leaves your device.', accent: '#d9534f' },
+  images: { tagline: 'Convert, shrink and create images', blurb: 'Resize and compress in bulk, edit photos, strip location data, build favicons and social cards, and turn images into code.', accent: '#3fa7d6' },
+  media: { tagline: 'Audio and video in the browser', blurb: 'Trim, convert and compress video, make GIFs, edit audio, record your mic, webcam or screen, and generate tones.', accent: '#e07b39' },
+  social: { tagline: 'Posts that fit every platform', blurb: 'Check character limits, split long posts into threads, format captions and tidy hashtags.', accent: '#4c9be8' },
+};

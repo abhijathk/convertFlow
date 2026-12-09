@@ -18,7 +18,7 @@ const toc = [
 
 <DocLayout
   title="OpenAI vs Mistral Fine-Tuning — Format & Cost"
-  description="Compare OpenAI GPT-4.1 and Mistral Large 3 fine-tuning: JSONL format compatibility, pricing as of April 2026, EU data residency, and tooling differences."
+  description="Compare OpenAI GPT-4.1 and Mistral Large 4 fine-tuning: JSONL format compatibility, pricing as of December 2026, EU data residency, and tooling differences."
   publishDate="2026-04-24"
   readMinutes={7}
   breadcrumb={[
@@ -55,7 +55,7 @@ const toc = [
   <li>Maximum 128,000 tokens per example.</li>
 </ul>
 
-<h3 id="chatml-mistral">Mistral Large 3 — ChatML on La Plateforme</h3>
+<h3 id="chatml-mistral">Mistral Large 4 — ChatML on La Plateforme</h3>
 
 <pre><code>{`{"messages": [
   {"role": "system", "content": "You are a concise code reviewer."},
@@ -80,7 +80,7 @@ const toc = [
     <tr>
       <th>Feature</th>
       <th>OpenAI GPT-4.1</th>
-      <th>Mistral Large 3</th>
+      <th>Mistral Large 4</th>
     </tr>
   </thead>
   <tbody>
@@ -144,29 +144,29 @@ const toc = [
     <tr>
       <td>OpenAI GPT-4.1</td>
       <td>$25.00</td>
-      <td>$3.00</td>
-      <td>$12.00</td>
+      <td>$2.00</td>
+      <td>$8.00</td>
     </tr>
     <tr>
-      <td>Mistral Large 3</td>
-      <td>$4.00</td>
-      <td>$3.00</td>
+      <td>Mistral Large 4</td>
       <td>$9.00</td>
+      <td>$0.70</td>
+      <td>$2.10</td>
     </tr>
   </tbody>
 </table>
 
-<p>On a 4M-token training dataset, OpenAI GPT-4.1 costs $100 to train; Mistral Large 3 costs $16. The training cost difference is dramatic. Inference costs are broadly similar — Mistral is slightly cheaper on output tokens at $9/M vs OpenAI's $12/M. For a high-volume product, the inference delta matters more than the one-time training cost.</p>
+<p>On a 4M-token training dataset, OpenAI GPT-4.1 costs $100 to train; Mistral Large 4 costs about $36 at Mistral’s published $9/M fine-tuning rate for Large models. Inference is where Mistral pulls further ahead: $0.70 in / $2.10 out per million tokens versus $2 / $8 for GPT-4.1. Note that OpenAI is winding down its fine-tuning programme (GPT-4.1 fine-tunes are scheduled to shut down in January 2027), so for new projects Mistral is the more durable choice. For a high-volume product, the inference delta matters more than the one-time training cost.</p>
 
 <div class="callout">
-  <strong>Verify before you rely on these numbers.</strong> Mistral's La Plateforme pricing is published in EUR; the figures above are approximate USD conversions as of April 2026. Check <code>docs.mistral.ai</code> and <code>platform.openai.com/docs</code> for current rates. The convertFlow presets show a <code>lastVerified</code> date when you load them.
+  <strong>Verify before you rely on these numbers.</strong> Mistral publishes prices in USD and EUR; the figures above are USD, checked December 2026, and Mistral adds 10% for regional (EU-only) inference. Check <code>docs.mistral.ai</code> and <code>platform.openai.com/docs</code> for current rates. The convertFlow presets show a <code>lastVerified</code> date when you load them.
 </div>
 
 <h2 id="calculator">Cost Calculator</h2>
 
-<p>Paste your JSONL dataset below to see the training cost for GPT-4.1 vs Mistral Large 3 side by side. Token counts are approximated (character count ÷ 4); exact counts require provider tokenisers.</p>
+<p>Paste your JSONL dataset below to see the training cost for GPT-4.1 vs Mistral Large 4 side by side. Token counts are approximated (character count ÷ 4); exact counts require provider tokenisers.</p>
 
-<CompareWidget client:load presetA="openai-gpt-4.1" presetB="mistral-large-3" />
+<CompareWidget client:load presetA="openai-gpt-4.1" presetB="mistral-large-4" />
 
 <h2 id="when-to-use">When to Use Each</h2>
 
@@ -178,7 +178,7 @@ const toc = [
   <li>Your team is already deep in the OpenAI ecosystem and switching API dependencies has a real integration cost.</li>
 </ul>
 
-<p><strong>Choose Mistral Large 3 fine-tuning when:</strong></p>
+<p><strong>Choose Mistral Large 4 fine-tuning when:</strong></p>
 <ul>
   <li>EU data residency is a hard requirement — GDPR compliance, French CNIL, or company policy that training data must stay in EU infrastructure.</li>
   <li>Training cost is a primary constraint. At $4/M tokens vs $25/M, Mistral is 6x cheaper to train, which matters when you are iterating frequently with large datasets.</li>

@@ -18,7 +18,8 @@
   import { openFileWithSplitPane } from '../stores/editorState';
   import { setTab, shellState, consumePendingChunkSource, chunkStatsOpen } from '../stores/shellState';
   import ChunkStatsPanel from './ChunkStatsPanel.svelte';
-  import { setToolInput, selectedUtilityId } from '../stores/utilitiesState';
+  import { setToolInput } from '../stores/utilitiesState';
+  import { openTool } from '../stores/toolkitState';
   import { embedText, embedBatch, cosineSimilarity } from '../lib/embeddings';
 
   // ── Retrieval test (feature #3) ──────────────────────────────────────────
@@ -107,8 +108,7 @@
       setToolInput('token-estimator', source);
       setToolInput('embedding-budget', source);
     }
-    selectedUtilityId.set('embedding-budget');
-    setTab('utilities');
+    openTool('embedding-budget');
   }
 
   type ChunkExportFormat = 'jsonl' | 'json' | 'csv';

@@ -3,14 +3,31 @@
   import { TOOL_META as ALL_META, getMeta, searchMeta } from '../lib/toolkit/meta';
   import { loadToolDef, prefetchTool } from '../lib/toolkit/loader';
   import { CATEGORY_LABELS, type ToolCategory, type ToolDef } from '../lib/toolkit/types';
-  import { selectedToolkitId } from '../stores/toolkitState';
+  import { selectedToolkitId, selectedSection } from '../stores/toolkitState';
   import type { Component } from 'svelte';
   import ToolIcon from './toolkit/ToolIcon.svelte';
+  import SectionBanner from './toolkit/SectionBanner.svelte';
 
   let q = $state('');
   const hits = $derived(searchMeta(ALL_META, q));
   const groups = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat) })).filter(g => g.items.length));
   const meta = $derived(getMeta($selectedToolkitId));
+  // Sidebar: every section with how many tools match the search; the active one is expanded.
+  const sections = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat), total: ALL_META.filter(t => t.category === cat).length })).filter(x => x.total > 0));
+  const active = $derived(q.trim() ? 'all' : (SECTION_OK($selectedSection) ? $selectedSection : 'all'));
+  // Sidebar groups open and close when clicked; the one you are working in starts open.
+  let openSecs = $state<Record<string, boolean>>({});
+  const isOpen = (cat: string) => openSecs[cat] ?? (meta?.category === cat || (!meta && active === cat));
+  const shown = $derived(active === 'all' ? groups : groups.filter(g => g.cat === active));
+  function SECTION_OK(v: string) { return v === 'all' || v in CATEGORY_LABELS; }
+  function toggleSection(cat: string) {
+    const wasOpen = isOpen(cat); openSecs[cat] = !wasOpen;
+    if (!wasOpen) pickSection(cat); // opening a group also shows its page; closing just collapses it
+  }
+  function pickSection(cat: string) {
+    selectedSection.set(cat); q = '';
+    if ($selectedToolkitId) { selectedToolkitId.set(null); void tick().then(() => scroller?.scrollTo({ top: 0 })); } else scroller?.scrollTo({ top: 0 });
+  }
   const related = $derived(meta ? ALL_META.filter(t => t.category === meta.category && t.id !== meta.id).slice(0, 6) : []);
 
   // ToolView is loaded on demand like the tool code, so its styles arrive with it.
@@ -31,6 +48,7 @@
     menuScroll = scroller?.scrollTop ?? 0;
     try { history.pushState({ jkTool: id }, ''); } catch { /* ignore */ }
     selectedToolkitId.set(id);
+    const m = getMeta(id); if (m && $selectedSection !== 'all') selectedSection.set(m.category);
     void tick().then(() => scroller?.scrollTo({ top: 0 }));
   }
   function back() {
@@ -42,6 +60,7 @@
     else if (e.state?.jkTool) selectedToolkitId.set(e.state.jkTool);
   }
   function onKey(e: KeyboardEvent) {
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !$selectedToolkitId && !(e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') && !document.getElementById('panel-tools')?.hidden) { e.preventDefault(); searchEl?.focus(); return; }
     if (e.key !== 'Escape' || !$selectedToolkitId || e.defaultPrevented) return;
     const el = e.target as HTMLElement; if (el.closest('.modal, dialog, [role=dialog]')) return;
     if (document.getElementById('panel-tools')?.hidden || document.querySelector('[data-presenting]') || document.fullscreenElement) return;
@@ -52,6 +71,19 @@
 
 <svelte:window onpopstate={onPop} onkeydown={onKey} />
 
+<div class="shell">
+  <nav class="side" aria-label="Tool sections">
+    <button class="all" class:on={!meta && active === 'all'} aria-current={!meta && active === 'all' ? 'true' : undefined} onclick={() => pickSection('all')}>All tools <b>{q.trim() ? hits.length : ALL_META.length}</b></button>
+    {#each sections as s (s.cat)}
+      <div class="sec">
+        <button class:on={meta ? meta.category === s.cat : active === s.cat} aria-current={(meta ? meta.category === s.cat : active === s.cat) ? 'true' : undefined} aria-expanded={isOpen(s.cat)} aria-controls="sub-{s.cat}" onclick={() => toggleSection(s.cat)}><ToolIcon category={s.cat} size={15} /><span>{CATEGORY_LABELS[s.cat]}</span><b>{q.trim() ? s.items.length : s.total}</b><i class="chev" class:open={isOpen(s.cat)} aria-hidden="true">›</i></button>
+        {#if isOpen(s.cat)}<ul id="sub-{s.cat}">{#each ALL_META.filter(t => t.category === s.cat) as t (t.id)}<li><button class="leaf" class:cur={meta?.id === t.id} aria-current={meta?.id === t.id ? 'page' : undefined} onclick={() => open(t.id)} onpointerenter={() => prefetchTool(t.id)} onfocus={() => prefetchTool(t.id)}>{t.name}</button></li>{/each}</ul>{/if}
+      </div>
+    {/each}
+  </nav>
+  {#if !meta}
+    <div class="chips" role="tablist" aria-label="Sections"><button role="tab" aria-selected={active === 'all'} class:on={active === 'all'} onclick={() => pickSection('all')}>All</button>{#each sections as s (s.cat)}<button role="tab" aria-selected={active === s.cat} class:on={active === s.cat} onclick={() => pickSection(s.cat)}>{CATEGORY_LABELS[s.cat]}</button>{/each}</div>
+  {/if}
 <div class="toolkit" bind:this={scroller}>
   <div class="wrap">
     {#if meta}
@@ -71,10 +103,10 @@
           <div class="list">{#each related as t (t.id)}<button onclick={() => open(t.id)} onpointerenter={() => prefetchTool(t.id)} onfocus={() => prefetchTool(t.id)}><ToolIcon name={t.icon} category={t.category} /><span>{t.name}</span></button>{/each}</div></div>
       {/if}
     {:else}
-      <h1>Tools</h1>
-      <p class="sub">Everyday tools that run in your browser. Nothing is uploaded.</p>
-      <input type="search" bind:this={searchEl} bind:value={q} placeholder="Search {ALL_META.length} tools…" aria-label="Search tools" />
-      {#each groups as g (g.cat)}
+      {#if active !== 'all' && SECTION_OK(active)}<SectionBanner cat={active as ToolCategory} count={ALL_META.filter(t => t.category === active).length} />{:else}<h1>Tools</h1>
+      <p class="sub">Everyday tools that run in your browser. Nothing is uploaded.</p>{/if}
+      <div class="searchrow"><label class="search"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg><input type="search" bind:this={searchEl} bind:value={q} placeholder="Search tools" aria-label="Search {ALL_META.length} tools" autocomplete="off" spellcheck="false" />{#if q}<button class="clear" onclick={() => { q = ''; searchEl?.focus(); }} aria-label="Clear search">×</button>{:else}<kbd aria-hidden="true">/</kbd>{/if}</label>{#if q.trim()}<span class="found">{hits.length} found</span>{/if}</div>
+      {#each shown as g (g.cat)}
         <section class="cat">
           <h2>{CATEGORY_LABELS[g.cat]} <b>{g.items.length}</b></h2>
           <div class="list">{#each g.items as t (t.id)}
@@ -83,19 +115,44 @@
             </button>{/each}</div>
         </section>
       {:else}
-        <p class="sub">No tools match “{q}”.</p>
+        <p class="sub">{q.trim() ? `No tools match “${q}”.` : 'Nothing in this section yet.'}</p>
       {/each}
-      <p class="note">LLM and dataset tools (tokens, cost, JSONL, chat templates…) live in the Utilities tab.</p>
+      <p class="note">LLM and dataset tools (tokens, cost, JSONL, chat templates…) are under the LLM section.</p>
     {/if}
   </div>
 </div>
+</div>
 
 <style>
-  .toolkit { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  .shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
+  .side { width: 232px; flex: none; border-right: 1px solid var(--border); overflow-y: auto; padding: 12px 8px 24px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
+  .side button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 7px 10px; color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; box-sizing: border-box; }
+  .side button b { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .side button:hover { background: color-mix(in srgb, var(--border) 60%, transparent); color: var(--ink); }
+  .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 600; }
+  .side button :global(svg) { color: var(--muted); flex: none; } .side button.on :global(svg) { color: var(--accent); }
+  .chev { font-style: normal; margin-left: 4px; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; text-align: center; } .chev.open { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+  .side .all { font-weight: 600; margin-bottom: 4px; }
+  .side ul { list-style: none; margin: 2px 0 6px 16px; padding: 0 0 0 8px; border-left: 1px solid var(--border); }
+  .side .leaf { font-size: 12.5px; padding: 5px 8px; min-height: 28px; color: var(--ink-dim); } .side .leaf.cur { color: var(--accent); font-weight: 600; background: none; }
+  .chips { display: none; }
+  .toolkit { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .wrap { max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; }
   h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; color: var(--ink); }
   .sub { color: var(--ink-dim); margin: 0 0 18px; font-size: 14px; }
-  input[type=search] { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 16px; padding: 9px 10px; box-sizing: border-box; }
+  .searchrow { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; }
+  .search { position: relative; display: flex; align-items: center; width: min(100%, 260px); }
+  .search svg { position: absolute; left: 10px; stroke: var(--muted); fill: none; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .search input { width: 100%; height: 32px; box-sizing: border-box; padding: 0 30px 0 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; }
+  .search input::placeholder { color: var(--muted); } .search input::-webkit-search-cancel-button { display: none; }
+  .search input:focus { border-color: var(--accent); outline: none; } .search:focus-within svg { stroke: var(--accent); }
+  .search kbd { position: absolute; right: 8px; font: inherit; font-size: 11px; line-height: 1; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 2px 5px; pointer-events: none; }
+  .search .clear { position: absolute; right: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 3px; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
+  .search .clear:hover { color: var(--ink); background: color-mix(in srgb, var(--border) 60%, transparent); }
+  .found { font-size: 12px; color: var(--muted); }
+  @media (hover: none) { .search kbd { display: none; } }
+  @media (max-width: 600px) { .search { width: 100%; } }
   input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cat { margin-top: 26px; content-visibility: auto; contain-intrinsic-size: auto 260px; }
   h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; font-weight: 700; display: flex; gap: 8px; }
@@ -116,5 +173,11 @@
   @keyframes sh { to { background-position: -200% 0; } } @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
   .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
   .link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; }
+  @media (max-width: 860px) {
+    .shell { flex-direction: column; } .side { display: none; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--border); flex: none; scrollbar-width: thin; }
+    .chips button { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; min-height: 34px; }
+    .chips button.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+  }
   @media (max-width: 600px) { .wrap { padding: 16px 14px 48px; } .list { columns: 1; } }
 </style>

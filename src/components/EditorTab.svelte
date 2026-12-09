@@ -13,7 +13,8 @@
   import { convertState } from '../stores/convertState';
   import { sortLines, dedupeLines, trimTrailingWhitespace, normalizeUnicode, convertCase } from '../lib/text-toolkit';
   import { setTab, sendToChunk, sendToConvert } from '../stores/shellState';
-  import { selectedUtilityId } from '../stores/utilitiesState';
+  import { openTool } from '../stores/toolkitState';
+  import { setToolInput } from '../stores/utilitiesState';
   import { validateJsonl } from '../lib/validate';
   import { approximateTokens } from '../lib/tokenize';
   import presetsData from '../data/presets.json';
@@ -599,8 +600,11 @@
   }
 
   function sendToUtilities() {
-    selectedUtilityId.set('token-estimator');
-    setTab('utilities');
+    if (activeFile?.content) {
+      setToolInput('token-estimator', activeFile.content);
+      setToolInput('token-analyzer', activeFile.content);
+    }
+    openTool('token-estimator');
     actionMenuOpen = false;
   }
 

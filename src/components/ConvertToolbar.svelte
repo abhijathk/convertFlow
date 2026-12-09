@@ -2,7 +2,8 @@
   import { convertState } from '../stores/convertState';
   import type { ExportFormat } from '../stores/convertState';
   import presetsJson from '../data/presets.json';
-  import { setToolInput, selectedUtilityId } from '../stores/utilitiesState';
+  import { setToolInput } from '../stores/utilitiesState';
+  import { openTool } from '../stores/toolkitState';
   import { setTab, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
   import { appSettings } from '../stores/appSettings';
   import { t as tr } from '../lib/i18n';
@@ -15,8 +16,7 @@
       setToolInput('token-estimator', content);
       setToolInput('duplicate-detector', content);
     }
-    selectedUtilityId.set('json-validator');
-    setTab('utilities');
+    openTool('json-validator');
   }
 
   interface Props {
@@ -338,7 +338,7 @@
           title={presetLocked ? 'Locked — click the lock icon to unlock' : 'Select model'}
         >
           {#each modelsForSelected as p (p.id)}
-            <option value={p.id}>{p.name} — ${p.pricing.trainingPerMTokens}/M train</option>
+            <option value={p.id}>{p.name} — {p.pricing.trainingPerMTokens > 0 ? `$${p.pricing.trainingPerMTokens}/M train` : 'no hosted training'}</option>
           {/each}
         </select>
       {/key}

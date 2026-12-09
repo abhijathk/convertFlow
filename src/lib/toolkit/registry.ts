@@ -12,12 +12,14 @@ import { socialTools } from './defs/social';
 import { codeTools } from './defs/codes';
 import { mediaTools } from './defs/media';
 import { interactiveTools } from './defs/interactive';
+import { imageTools } from './defs/images';
+import { llmTools } from './defs/llm';
 
 /** Tool groups: one lazy chunk each (see loader.ts). Keep in sync with GROUP_LOADERS. */
 export const GROUPS: Record<string, ToolDef[]> = {
   text: textTools, data: dataTools, dev: devTools, utilities: utilityTools, security: securityTools, files: fileTools, pdf: pdfTools,
   business: businessTools, design: designTools, social: socialTools, codes: codeTools, media: mediaTools,
-  interactive: interactiveTools,
+  interactive: interactiveTools, images: imageTools, llm: llmTools,
 };
 export const ALL_TOOLS: ToolDef[] = Object.values(GROUPS).flat();
 

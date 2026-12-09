@@ -52,7 +52,7 @@ const toc = [
   <li><strong>Knowledge freshness matters.</strong> If the ground truth changes weekly or daily — pricing tables, legal regulations, product specs, news — RAG lets you update documents without retraining. A fine-tuned model's knowledge is frozen at training time.</li>
   <li><strong>Knowledge base exceeds 100k documents.</strong> A fine-tuned model cannot memorise a 100,000-document knowledge base reliably. RAG retrieves exactly what is relevant. Fine-tuning a model to "know" a large corpus produces hallucinations at the edges where training coverage is thin.</li>
   <li><strong>Auditability is required.</strong> RAG responses can be traced back to the exact document chunks that were retrieved and injected. Regulators, compliance teams, and users can verify the source. Fine-tuned responses cannot be traced — the answer came from weights, and there is no citation trail.</li>
-  <li><strong>No retraining budget.</strong> A single fine-tuning run on GPT-4.1 costs $25/M training tokens; a 4M-token dataset costs $100 plus iteration runs. If budget is constrained to infrastructure, a vector DB (Pinecone Serverless: ~$0.10/M vectors/month, Weaviate Cloud: free tier available) is cheaper to operate than repeated retraining.</li>
+  <li><strong>No retraining budget.</strong> A single fine-tuning run on GPT-4.1 costs $25/M training tokens (OpenAI is winding that programme down, so check availability first); a 4M-token dataset costs $100 plus iteration runs. If budget is constrained to infrastructure, a vector DB (Pinecone Serverless: ~$0.10/M vectors/month, Weaviate Cloud: free tier available) is cheaper to operate than repeated retraining.</li>
 </ul>
 
 <h2 id="cost-comparison">Cost Comparison</h2>

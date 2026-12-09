@@ -5,6 +5,7 @@ import { detectType, isProbablyText, shannon, hexDump, human, extOf } from '../f
 import { digest } from '../crypto-core';
 import { splitWords } from '../text-core';
 import { combine, member } from '../combine';
+import { dxfTool } from './dxf';
 
 const F = 'files' as const;
 const ft = (id: string, name: string, icon: string, description: string, runFiles: NonNullable<ToolDef['runFiles']>, extra: Partial<ToolDef> = {}) => fileTool(id, name, icon, description, runFiles, extra, F);
@@ -88,4 +89,4 @@ const folderInspect = ft('folder-inspector', 'Folder Inspector', 'file', 'Pick a
 const F0 = { category: F, audience: 'consumer' } as const;
 const inspect = combine({ id: 'file-inspector', name: 'File Inspector', description: 'What a file really is: type from its first bytes (not its name), size, encoding, line endings, entropy and checksums — or check many files at once.', icon: 'file', keywords: ['file type detector', 'magic bytes', 'mime', 'checksum'], ...F0 }, [member('inspect', 'Inspect one file', inspector), member('detect', 'Detect the type of many files', typeDetect)]);
 const sizes = combine({ id: 'file-size-analyzer', name: 'File & Folder Size Analyzer', description: 'See where the space goes: totals by file type and the biggest files, or a whole folder’s tree.', icon: 'chart', keywords: ['folder inspector', 'disk usage', 'largest files'], ...F0 }, [member('files', 'Pick files — by type & largest', sizeAnalyzer), member('folder', 'Pick a folder — tree & totals', folderInspect)]);
-export const fileTools: ToolDef[] = [zipExtract, zipCreate, inspect, hexView, compare, dupFiles, batchRename, sizes];
+export const fileTools: ToolDef[] = [zipExtract, zipCreate, inspect, hexView, compare, dupFiles, batchRename, sizes, dxfTool];

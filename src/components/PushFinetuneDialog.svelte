@@ -14,14 +14,15 @@
   type Status = 'idle' | 'pushing' | 'done' | 'error';
 
   const OPENAI_MODELS = [
+    { id: 'gpt-4.1-mini-2025-04-14', label: 'GPT-4.1 mini' },
+    { id: 'gpt-4.1-2025-04-14', label: 'GPT-4.1' },
+    { id: 'gpt-4.1-nano-2025-04-14', label: 'GPT-4.1 nano' },
     { id: 'gpt-4o-mini-2024-07-18', label: 'GPT-4o mini' },
-    { id: 'gpt-3.5-turbo-1106', label: 'GPT-3.5 Turbo' },
     { id: 'gpt-4o-2024-08-06', label: 'GPT-4o' },
   ];
 
   const ANTHROPIC_MODELS = [
-    { id: 'claude-3-haiku-20240307', label: 'Claude 3 Haiku' },
-    { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
+    { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
   ];
 
   let provider = $state<Provider>('openai');
@@ -152,9 +153,15 @@
 
         {#if provider === 'anthropic'}
           <div class="beta-notice" role="note">
-            Anthropic fine-tuning is in private beta. Submitting will fail until
-            your account has API access. See
+            Anthropic does not offer public fine-tuning for current Claude models (Claude 3 Haiku on Amazon Bedrock was the only
+            one, and it has been retired). Submitting here will fail. See
             <a href="https://docs.anthropic.com" target="_blank" rel="noopener noreferrer">docs.anthropic.com</a>.
+          </div>
+        {:else}
+          <div class="beta-notice" role="note">
+            OpenAI is winding down its fine-tuning platform: new accounts may be unable to start jobs, and the GPT-4.1 models and
+            their fine-tunes are scheduled to shut down in January 2027. Check your account on
+            <a href="https://platform.openai.com/finetune" target="_blank" rel="noopener noreferrer">platform.openai.com</a>.
           </div>
         {/if}
 

@@ -5,8 +5,8 @@
     "provider": "openai",
     "dimensions": 1536,
     "pricePerMTokens": 0.02,
-    "sourceUrl": "https://platform.openai.com/docs/models/text-embedding-3-small",
-    "lastVerified": "2026-04-24"
+    "sourceUrl": "https://developers.openai.com/api/docs/models/text-embedding-3-small",
+    "lastVerified": "2026-12-09"
   },
   {
     "id": "openai-text-embedding-3-large",
@@ -14,15 +14,15 @@
     "provider": "openai",
     "dimensions": 3072,
     "pricePerMTokens": 0.13,
-    "sourceUrl": "https://platform.openai.com/docs/models/text-embedding-3-large",
-    "lastVerified": "2026-04-24"
+    "sourceUrl": "https://developers.openai.com/api/docs/models/text-embedding-3-large",
+    "lastVerified": "2026-12-09"
   },
   {
     "id": "openai-ada-002",
     "name": "ada-002",
     "provider": "openai",
     "dimensions": 1536,
-    "pricePerMTokens": 0.10,
+    "pricePerMTokens": 0.1,
     "sourceUrl": "https://platform.openai.com/docs/models/ada-002",
     "lastVerified": "2026-04-24"
   },
@@ -31,7 +31,7 @@
     "name": "embed-english-v3",
     "provider": "cohere",
     "dimensions": 1024,
-    "pricePerMTokens": 0.10,
+    "pricePerMTokens": 0.1,
     "sourceUrl": "https://docs.cohere.com/docs/cohere-embed",
     "lastVerified": "2026-04-24"
   },
@@ -40,7 +40,7 @@
     "name": "embed-multilingual-v3",
     "provider": "cohere",
     "dimensions": 1024,
-    "pricePerMTokens": 0.10,
+    "pricePerMTokens": 0.1,
     "sourceUrl": "https://docs.cohere.com/docs/cohere-embed",
     "lastVerified": "2026-04-24"
   },
@@ -94,9 +94,9 @@
     "name": "mistral-embed",
     "provider": "mistral",
     "dimensions": 1024,
-    "pricePerMTokens": 0.10,
-    "sourceUrl": "https://docs.mistral.ai/capabilities/embeddings/",
-    "lastVerified": "2026-05-12"
+    "pricePerMTokens": 0.1,
+    "sourceUrl": "https://docs.mistral.ai/inference/pricing",
+    "lastVerified": "2026-12-09"
   },
   {
     "id": "codestral-embed",
@@ -104,7 +104,25 @@
     "provider": "mistral",
     "dimensions": 1024,
     "pricePerMTokens": 0.15,
-    "sourceUrl": "https://docs.mistral.ai/capabilities/embeddings/",
-    "lastVerified": "2026-05-12"
+    "sourceUrl": "https://docs.mistral.ai/inference/pricing",
+    "lastVerified": "2026-12-09"
+  },
+  {
+    "id": "google-gemini-embedding-001",
+    "name": "gemini-embedding-001",
+    "provider": "google",
+    "dimensions": 3072,
+    "pricePerMTokens": 0.15,
+    "sourceUrl": "https://aistudio.google.com/docs/pricing",
+    "lastVerified": "2026-12-09"
+  },
+  {
+    "id": "voyage-4",
+    "name": "voyage-4",
+    "provider": "voyage",
+    "dimensions": 1024,
+    "pricePerMTokens": 0.06,
+    "sourceUrl": "https://docs.voyageai.com/docs/pricing",
+    "lastVerified": "2026-12-09"
   }
 ]
