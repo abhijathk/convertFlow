@@ -16,5 +16,10 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   latex: () => import('./custom/LatexView.svelte'),
   imageeditor: () => import('./custom/ImageEditorView.svelte'),
   legacy: () => import('./custom/LegacyUtilityView.svelte'),
+  periodictable: () => import('./custom/PeriodicTableView.svelte'),
+  labtimer: () => import('./custom/LabTimerView.svelte'),
+  plotstudio: () => import('./custom/PlotStudioView.svelte'),
+  molstudio: () => import('./custom/MoleculeStudioView.svelte'),
+  mechanism: () => import('./custom/MechanismView.svelte'),
   pdfstudio: () => import('./custom/PdfStudioView.svelte'),
 };

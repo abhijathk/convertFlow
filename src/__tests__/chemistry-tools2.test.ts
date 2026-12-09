@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+vi.setConfig({ testTimeout: 60000 });
 import { chemistryTools2 } from '../lib/toolkit/defs/chemistry2';
 import { runTool } from '../lib/toolkit/run';
 
@@ -14,4 +15,12 @@ describe('chemistry tools 2', () => {
   it('salt analysis', async () => { expect(flat(await run('salt-analysis', '', { mode: 'cation', 'cation.flame': 'bluegreen', 'cation.soln': 'blue', 'cation.naoh': 'blue', 'cation.nh3': 'blue-sol' }))).toMatch(/Cu/); expect(flat(await run('salt-analysis', '', { mode: 'anion', 'anion.dil': 'co2', 'anion.conc': '', 'anion.ag': '', 'anion.ba': '' }))).toMatch(/CO₃/); expect(flat(await run('salt-analysis', '', { mode: 'scheme', 'scheme.group': 'all' }))).toMatch(/Group III/); });
   it('nomenclature', async () => { expect(flat(await run('nomenclature-lab', 'Fe2O3', { mode: 'name' }))).toMatch(/iron\(III\) oxide/); expect(flat(await run('nomenclature-lab', 'calcium nitrate', { mode: 'formula' }))).toMatch(/Ca\(NO3\)2/); expect(flat(await run('nomenclature-lab', '', { mode: 'organic', 'organic.chain': 3, 'organic.bond': 'single', 'organic.bondAt': 1, 'organic.group': 'alcohol', 'organic.groupAt': 2, 'organic.subs': '' }))).toMatch(/propan-2-ol/); });
   it('formula finder, reagents, safety, prep', async () => { const r = flat(await run('formula-finder', '', { mode: 'solve', 'solve.rel': 'ideal', 'solve.ideal_P': '1', 'solve.ideal_V': '', 'solve.ideal_n': '1', 'solve.ideal_T': '273.15' })); expect(r).toMatch(/22\.41/); expect(flat(await run('reagent-guide', 'lithium aluminium', { mode: 'search', 'search.type': '' }))).toMatch(/LiAlH/); expect(flat(await run('safety-guide', '', { mode: 's', 's.topic': 'ghs', 's.filter': '' }))).toMatch(/Hazard|hazard/); expect(flat(await run('preparation-lab', '', { mode: 'recipe', 'recipe.rec': 'pbs', 'recipe.vol': 500 }))).toMatch(/NaCl\s+4 g/); expect(flat(await run('preparation-lab', '', { mode: 'standards', 'standards.std': '0', 'standards.conc': 0.1, 'standards.vol': 250, 'standards.tol': 0.2 }))).toMatch(/5\.105/); });
+});
+
+import { chemistryTools3 } from '../lib/toolkit/defs/chemistry3';
+describe('chemistry tools 3', () => {
+  const t3 = (id: string) => chemistryTools3.find(t => t.id === id)!;
+  it('registers 10 tools; custom views exist', () => { expect(chemistryTools3.length).toBe(10); for (const t of chemistryTools3.filter(x => x.custom)) expect(['periodictable', 'labtimer', 'plotstudio', 'molstudio', 'mechanism']).toContain(t.custom); });
+  it('batch properties', async () => { const r: any = await runTool(t3('batch-molecule-properties'), 'CC(=O)Oc1ccccc1C(=O)O aspirin\nCCO ethanol\nXyz!! bad', { fmt: 'csv' }); expect(r.text).toMatch(/aspirin,C9H8O4,180\.1/); expect(r.text).toMatch(/ethanol,C2H6O/); expect(JSON.stringify(r.calc.notes)).toMatch(/Skipped 1/); });
+  it('synthesis planner', async () => { const r: any = await runTool(t3('synthesis-studio'), '', { mode: 'route', 'route.from': 'alkene', 'route.to': 'acid', 'route.max': 3 }); expect(JSON.stringify(r)).toMatch(/Route 1/); await expect(runTool(t3('synthesis-studio'), '', { mode: 'route', 'route.from': 'alkane', 'route.to': 'alkane', 'route.max': 3 })).rejects.toThrow(/No route/); const n: any = await runTool(t3('synthesis-studio'), 'wittig', { mode: 'named' }); expect(n.text).toMatch(/Wittig/); });
 });

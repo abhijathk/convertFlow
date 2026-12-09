@@ -218,7 +218,8 @@ import { numberSystems, hexTools } from './hardware';
 import { electronicsTools, computerHardwareTools } from './hardware2';
 import { chemistryTools } from './chemistry';
 import { chemistryTools2 } from './chemistry2';
-export const devTools: ToolDef[] = [...chemistryTools, ...chemistryTools2, numberSystems, hexTools, electronicsTools, computerHardwareTools,
+import { chemistryTools3 } from './chemistry3';
+export const devTools: ToolDef[] = [...chemistryTools, ...chemistryTools2, ...chemistryTools3, numberSystems, hexTools, electronicsTools, computerHardwareTools,
   encoder, numBase, asciiTable, urlTools, ghUrl, httpStatus, httpHeaders, mimeLookup, userAgent, requestCode,
   gitCmds, gitignore, convCommit, branchName, semver, sqlIn, ipTools, chmod, cronHelper,
   regexTester, regexLib, regexEscape, idGen, jwtTool, codeFormatter,

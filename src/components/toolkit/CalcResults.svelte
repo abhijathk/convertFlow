@@ -20,10 +20,11 @@
   {#if calc.headline}<div class="head"><span>{calc.headline.label}</span><strong>{calc.headline.value}</strong></div>{/if}
   {#each calc.tables ?? [] as t}
     {#if t.title}<h3>{t.title}</h3>{/if}
-    <table class="sum">
-      {#if t.head}<thead><tr>{#each t.head as h, i}<th class:l={i === 0}>{h}</th>{/each}</tr></thead>{/if}
+    {@const texty = t.rows.some(r => r.cells.some(c => c.length > 26))}
+    <div class="scroll"><table class="sum" class:texty>
+      {#if t.head}<thead><tr>{#each t.head as h, i}<th class:l={i === 0 || texty}>{h}</th>{/each}</tr></thead>{/if}
       <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row" class="l">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
-    </table>
+    </table></div>
   {/each}
   {#if calc.donut && total > 0}
     <div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label={calc.donut.title ?? 'Breakdown'}>{#each arcs as a}{#if a.d}<path d={a.d} fill={a.color} />{/if}{/each}</svg>
@@ -58,6 +59,7 @@
   .cr { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; border-radius: 4px; } .head span { font-size: 14px; } .head strong { font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   h3 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .scroll { overflow-x: auto; max-width: 100%; } table.texty td, table.texty th { text-align: left; vertical-align: top; overflow-wrap: anywhere; } table.texty th.l { min-width: 90px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
   table.sum th, table.sum td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; } table.sum th.l { text-align: left; font-weight: 400; color: var(--ink-dim); } table.sum td { color: var(--ink); white-space: nowrap; }
   table.sum thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } tr.strong th, tr.strong td { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 700; color: var(--ink); }
