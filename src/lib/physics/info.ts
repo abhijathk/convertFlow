@@ -1,0 +1,7 @@
+// Light-weight description of each simulation tool (the simulations themselves load on demand).
+export interface FamilyInfo { id: string; name: string; description: string; icon: string; category: 'physics' | 'mathlab' | 'chemistry'; keywords: string[] }
+export const FAMILIES: FamilyInfo[] = [
+  { id: 'pendulum-lab', name: 'Pendulum Lab', description: 'Simple, driven, chaotic, double, inverted, conical, spring and coupled pendulums, cart-pole control, Foucault and Huygens clocks — with phase portraits, Poincaré maps and energy plots.', icon: 'pendulum', category: 'physics', keywords: ['pendulum', 'chaos', 'double pendulum', 'phase portrait'] },
+  { id: 'spring-lab', name: 'Springs & Oscillators Lab', description: 'Spring-mass systems, damped and driven oscillators, coupled masses and normal modes, 2-D mass-spring networks and molecules, colliding blocks, Duffing, slinky drop and Hooke’s law.', icon: 'wave', category: 'physics', keywords: ['spring', 'oscillator', 'resonance', 'normal modes', 'molecule'] },
+  { id: 'mechanics-lab', name: 'Mechanics Lab', description: 'Projectiles, motion graphs, circular motion, collisions, friction and inclines, pulleys, elevators, potential-energy curves, levers, simple machines, rockets, statics and more.', icon: 'orbit', category: 'physics', keywords: ['mechanics', 'projectile', 'collision', 'friction', 'inclined plane', 'pulley', 'lever', 'rocket'] },
+];

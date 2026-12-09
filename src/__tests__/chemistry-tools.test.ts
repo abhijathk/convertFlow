@@ -24,7 +24,7 @@ describe('chemistry tools run with their defaults', () => {
     expect((await run('titration-tools', 'curve', { kind: 'weak-acid', ca: 0.1, va: 25, cb: 0.1, ptype: 'pka', k: 4.76 })).text).toMatch(/Phenolphthalein/);
     expect((await run('gas-laws', 'ideal', { p: '1', pu: 'atm', v: '', n: '1', t: '0', tu: 'C' })).text).toMatch(/Volume\s+22\.4/);
     expect((await run('thermochemistry', 'hrxn', { temp: 298.15 }, 'CH4(g) + 2 O2(g) -> CO2(g) + 2 H2O(l)')).text).toMatch(/ΔH° of reaction\s+-890\.3/);
-    expect((await run('electrochemistry', 'cell', { cath: '23', an: '10', t: 298.15, q: '' })).text).toMatch(/E°cell\s+1\.100 V/);
+    expect((await run('electrochemistry', 'cell', { cath: '23', an: '10', t: 298.15, q: '' })).text).toMatch(/E°cell\s+1\.104 V/);
     expect((await run('oxidation-states', 'ox', {}, 'KMnO4')).text).toMatch(/Mn\s+\+7/);
     expect((await run('electron-configuration', 'config', { el: 'Fe^3+' })).text).toMatch(/\[Ar\] 3d⁵/);
     await expect(run('equation-balancer', 'balance', {}, 'H2 + O2')).rejects.toThrow(/arrow/);

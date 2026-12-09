@@ -5,7 +5,7 @@ import { BY_SYMBOL } from '../lib/toolkit/chem-data';
 const ox = (f: string) => Object.fromEntries(E.oxidationStates(f).states.map(s => [s.sym + (s.label ? ' ' + s.label : ''), s.state]));
 describe('electrochemistry', () => {
   const P = (s: string) => E.POTENTIALS.find(p => p.rxn.startsWith(s))!;
-  it('Daniell cell', () => { const g = E.galvanic(P('Cu²⁺ + 2e⁻ → Cu'), P('Zn²⁺ + 2e⁻ → Zn')); expect(g.eStd).toBeCloseTo(1.10, 2); expect(g.n).toBe(2); expect(g.dG).toBeCloseTo(-212.3, 0); expect(Math.log10(g.k)).toBeCloseTo(37.2, 0); expect(g.spontaneous).toBe(true); expect(E.galvanic(P('Cu²⁺ + 2e⁻ → Cu'), P('Zn²⁺ + 2e⁻ → Zn'), 298.15, 100).e).toBeCloseTo(1.10 - 0.05916, 2); });
+  it('Daniell cell', () => { const g = E.galvanic(P('Cu²⁺ + 2e⁻ → Cu'), P('Zn²⁺ + 2e⁻ → Zn')); expect(g.eStd).toBeCloseTo(1.104, 3); expect(g.n).toBe(2); expect(g.dG).toBeCloseTo(-213.04, 1); expect(Math.log10(g.k)).toBeCloseTo(37.2, 0); expect(g.spontaneous).toBe(true); expect(E.galvanic(P('Cu²⁺ + 2e⁻ → Cu'), P('Zn²⁺ + 2e⁻ → Zn'), 298.15, 100).e).toBeCloseTo(1.10 - 0.05916, 2); });
   it('electron count uses the lowest common multiple', () => { expect(E.galvanic(P('Ag⁺ + e⁻ → Ag'), P('Al³⁺ + 3e⁻ → Al')).n).toBe(3); expect(E.galvanic(P('Zn²⁺ + 2e⁻ → Zn'), P('Cu²⁺ + 2e⁻ → Cu')).spontaneous).toBe(false); });
   it('Nernst and electrolysis', () => { expect(E.nernst(0.34, 2, 1e-3)).toBeCloseTo(0.34 + 0.0887, 3); const e = E.electrolysis(2, 3600, 63.546, 2); expect(e.grams).toBeCloseTo(2.372, 2); expect(e.charge).toBe(7200); });
 });

@@ -19,5 +19,7 @@ export const SECTIONS: Record<ToolCategory, SectionInfo> = {
   media: { tagline: 'Audio and video in the browser', blurb: 'Trim, convert and compress video, make GIFs, edit audio, record your mic, webcam or screen, and generate tones.', accent: '#e07b39' },
   hardware: { tagline: 'Bits, bytes and circuits', blurb: 'Number systems, bitwise maths, floats, checksums and Intel HEX; logic with truth tables and K-maps; resistor and capacitor codes, filters, op-amps, regulators, converters, batteries and solar; RF links, microcontroller timers, sensors, PC hardware and pinout references.', accent: '#e76f51' },
   chemistry: { tagline: 'A chemistry bench that runs on your device', blurb: 'Molar mass, equation balancing, solutions and pH, titrations, gas laws, thermochemistry, electrochemistry, the periodic table and more — each answer shows its formula.', accent: '#2a9d8f' },
+  physics: { tagline: 'Interactive physics you can poke', blurb: 'Pendulums, springs, collisions, orbits, waves, circuits, optics, thermodynamics and relativity — real-time simulations with live graphs, readouts and the theory behind each one.', accent: '#4f8cff' },
+  mathlab: { tagline: 'See the maths move', blurb: 'Fractals, differential equations, chaos, Fourier and signal tools, optimisation, machine-learning visualisers, random walks and the statistics behind them.', accent: '#a366e0' },
   social: { tagline: 'Posts that fit every platform', blurb: 'Check character limits, split long posts into threads, format captions and tidy hashtags.', accent: '#4c9be8' },
 };

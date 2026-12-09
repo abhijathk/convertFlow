@@ -65,6 +65,10 @@
         {#each [0, 1, 2, 3] as i}<path d={`M${112 + i * 26} 36v-18M${112 + i * 26} 134v18`} class="a-line" />{/each}{#each [0, 1, 2] as i}<path d={`M96 ${58 + i * 28}h-26M204 ${58 + i * 28}h26`} class="a-line" />{/each}
       {:else if cat === 'chemistry'}
         <path d="M128 22h44M138 22v46L96 138a10 10 0 009 15h90a10 10 0 009-15l-42-70V22" class="card" /><path d="M112 112h76l16 28a8 8 0 01-7 12H103a8 8 0 01-7-12z" class="a3" /><circle cx="142" cy="128" r="6" class="a" /><circle cx="164" cy="120" r="4" class="a2" /><circle cx="178" cy="134" r="5" class="a" /><circle cx="230" cy="48" r="12" class="a2" /><circle cx="256" cy="72" r="8" class="a" /><path d="M238 56l12 10" class="a-line" />
+      {:else if cat === 'physics'}
+        <path d="M40 30h120" class="a-line" /><path d="M100 30 70 118" class="a-line" /><circle cx="66" cy="128" r="14" class="a" /><path d="M100 30 130 112" class="a-line" /><circle cx="137" cy="124" r="11" class="a2" /><ellipse cx="226" cy="90" rx="46" ry="22" class="card" /><circle cx="226" cy="90" r="8" class="a3" /><circle cx="262" cy="80" r="5" class="a" /><path d="M24 150c20-30 30 30 50 0s30 30 50 0" class="a-line" />
+      {:else if cat === 'mathlab'}
+        <rect x="30" y="28" width="150" height="110" rx="12" class="card" /><path d="M46 118c20-60 34-60 50 0s32 60 50-20" class="a-line" /><circle cx="236" cy="58" r="30" class="card" /><circle cx="236" cy="58" r="16" class="a3" /><circle cx="236" cy="58" r="5" class="a" /><path d="M200 120h72M200 134h50" class="a-line" />
       {:else}
         <rect x="30" y="26" width="170" height="84" rx="14" class="card" /><path d="M64 110l-8 22 28-14" class="card" /><rect x="50" y="46" width="110" height="8" rx="4" class="s2" /><rect x="50" y="64" width="130" height="8" rx="4" class="s1" /><rect x="50" y="82" width="70" height="8" rx="4" class="s1" />
         <rect x="170" y="86" width="100" height="58" rx="12" class="a" /><path d="M192 106h56M192 120h38" class="w" />
