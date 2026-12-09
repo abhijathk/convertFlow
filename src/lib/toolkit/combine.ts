@@ -2,7 +2,7 @@ import type { ToolDef, ToolOpts, ToolOption } from './types';
 import { ToolError } from './define';
 
 export interface Member { mode: string; label: string; def: ToolDef }
-type Base = Pick<ToolDef, 'id' | 'name' | 'description' | 'category' | 'audience'> & Partial<Pick<ToolDef, 'icon' | 'keywords' | 'accept' | 'calcLayout'>> & { modeLabel?: string; modeKey?: string };
+type Base = Pick<ToolDef, 'id' | 'name' | 'description' | 'category' | 'audience'> & Partial<Pick<ToolDef, 'icon' | 'keywords' | 'accept' | 'calcLayout' | 'aboutByMode' | 'countryAware'>> & { modeLabel?: string; modeKey?: string };
 
 /** The options of one mode, with the `mode.` prefix removed. */
 export function subOpts(o: ToolOpts, mode: string): ToolOpts {
@@ -22,14 +22,19 @@ export function combine(base: Base, members: Member[]): ToolDef {
   const modeOpts: Record<string, string[]> = {};
   for (const m of members) {
     modeOpts[m.mode] = (m.def.options ?? []).map(o => o.key);
-    for (const o of m.def.options ?? []) options.push({ ...o, key: `${m.mode}.${o.key}`, showIf: { key, is: m.mode } });
+    const own = new Set(modeOpts[m.mode]);
+    for (const o of m.def.options ?? []) {
+      // keep the option's own condition (on one of this mode's options, or on a shared option such as the country)
+      const cond = o.showIf ? { key: own.has(o.showIf.key) ? `${m.mode}.${o.showIf.key}` : o.showIf.key, is: o.showIf.is } : undefined;
+      options.push({ ...o, key: `${m.mode}.${o.key}`, showIf: { key, is: m.mode, ...(cond ? { and: cond } : {}) } });
+    }
   }
   const by = <T,>(pick: (d: ToolDef) => T | undefined) => { const r: Record<string, T> = {}; for (const m of members) { const v = pick(m.def); if (v !== undefined) r[m.mode] = v; } return r; };
   const inputs = by(d => d.input ?? 'text');
   const kinds = new Set(Object.values(inputs));
   const find = (o: ToolOpts) => members.find(m => m.mode === String(o[key])) ?? members[0];
   return {
-    id: base.id, name: base.name, description: base.description, category: base.category, audience: base.audience, icon: base.icon, keywords: base.keywords, calcLayout: base.calcLayout,
+    id: base.id, name: base.name, description: base.description, category: base.category, audience: base.audience, icon: base.icon, keywords: base.keywords, calcLayout: base.calcLayout, countryAware: base.countryAware, aboutByMode: base.aboutByMode,
     input: kinds.size === 1 ? [...kinds][0] : 'text', inputByMode: kinds.size === 1 ? undefined : inputs,
     accept: base.accept ?? ([...new Set(members.map(m => m.def.accept).filter(Boolean))].join(',') || undefined),
     multiple: members.some(m => m.def.multiple) || undefined, directory: members.some(m => m.def.directory) || undefined,

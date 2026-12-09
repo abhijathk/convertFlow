@@ -37,7 +37,7 @@ m('investment-calculators', { 'compound-interest': 'compound', 'simple-interest'
 m('shopping-calculators', { 'tip-calculator': 'tip', 'discount-calculator': 'discount', 'vat-calculator': 'vat', 'unit-price': 'unit' }); m('running-cost-calculators', { 'fuel-cost-calculator': 'fuel', 'electricity-cost-calculator': 'electricity' }); m('health-calculators', { 'bmi-calculator': 'bmi', 'calorie-calculator': 'calorie', 'pace-calculator': 'pace' });
 m('number-words', { 'number-to-words': 'words', 'amount-in-words': 'amount', 'roman-numerals': 'roman' });
 m('date-calculators', { 'age-calculator': 'age', 'date-difference': 'diff', 'working-days': 'working', 'add-days': 'add', 'week-number': 'week', 'time-calculator': 'time', 'duration-calculator': 'duration' });
-m('time-zones', { 'timezone-converter': 'convert', 'world-clock': 'clock' }); m('random-generators', { 'random-number': 'number', 'random-picker': 'pick', 'dice-roller': 'dice', 'random-color': 'color', 'random-name': 'name' });
+m('time-zones', { 'timezone-converter': 'convert', 'world-clock': 'world' }); m('random-generators', { 'random-number': 'number', 'random-picker': 'pick', 'dice-roller': 'dice', 'random-color': 'color', 'random-name': 'name' });
 m('business-calculators', { 'profit-margin': 'margin', 'markup-calculator': 'markup', 'break-even-calculator': 'breakeven', 'revenue-calculator': 'revenue', 'commission-calculator': 'commission' });
 m('ad-metrics', { 'roas-calculator': 'roas', 'ctr-calculator': 'ctr', 'cpc-calculator': 'cpc', 'cpm-calculator': 'cpm', 'conversion-rate': 'conversion' }); m('work-pay-calculators', { 'salary-calculator': 'salary', 'freelance-rate-calculator': 'freelance', 'invoice-hours': 'hours' });
 m('gradient-generator', { 'gradient-generator': 'classic', 'mesh-gradient-generator': 'mesh' }); m('pattern-generator', { 'pattern-generator': 'svg', 'css-pattern-generator': 'css', 'background-generator': 'bg' }); m('noise-generator', { 'css-noise-generator': 'css', 'noise-texture-generator': 'svg' });
@@ -55,7 +55,7 @@ m('pdf-page-size', { 'pdf-crop': 'crop', 'pdf-resize': 'resize', 'pdf-margins': 
 m('pdf-clean', { 'pdf-compress': 'compress', 'pdf-flatten': 'flatten', 'pdf-remove-metadata': 'meta', 'pdf-delete-blank': 'blank' }); m('pdf-security', { 'pdf-protect': 'protect', 'pdf-unlock': 'unlock', 'pdf-change-password': 'change', 'pdf-restrict': 'restrict' });
 m('pdf-inspector', { 'pdf-inspector': 'overview', 'pdf-page-counter': 'count', 'pdf-page-dimensions': 'sizes', 'pdf-fonts': 'fonts', 'pdf-structure': 'structure', 'pdf-size-analyzer': 'space', 'pdf-version': 'version', 'pdf-color-space': 'colors', 'pdf-attachments': 'attachments' });
 m('pdf-text', { 'pdf-to-text': 'text', 'pdf-word-counter': 'text', 'pdf-to-html': 'html' }); m('text-to-pdf', { 'text-to-pdf': 'text', 'markdown-to-pdf': 'markdown', 'html-to-pdf': 'html' });
-L['zip-browser'] = { to: 'zip-tool' }; m('file-inspector', { 'file-type-detector': 'detect', 'file-inspector': 'inspect' }); m('file-size-analyzer', { 'file-size-analyzer': 'files', 'folder-inspector': 'folder' });
+L['zip-browser'] = { to: 'zip-tool', mode: 'extract' }; L['zip-create'] = { to: 'zip-tool', mode: 'create' }; m('file-inspector', { 'file-type-detector': 'detect', 'file-inspector': 'inspect' }); m('file-size-analyzer', { 'file-size-analyzer': 'files', 'folder-inspector': 'folder' });
 
 /** Resolve an old (or current) tool id plus old-style options to the real def and full options. */
 export function resolveTool(id: string, o: O = {}): { def: ToolDef; opts: ToolOpts } {

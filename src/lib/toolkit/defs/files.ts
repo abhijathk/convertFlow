@@ -6,6 +6,7 @@ import { digest } from '../crypto-core';
 import { splitWords } from '../text-core';
 import { combine, member } from '../combine';
 import { dxfTool } from './dxf';
+import { tarTool, archiveTool } from './archive';
 
 const F = 'files' as const;
 const ft = (id: string, name: string, icon: string, description: string, runFiles: NonNullable<ToolDef['runFiles']>, extra: Partial<ToolDef> = {}) => fileTool(id, name, icon, description, runFiles, extra, F);
@@ -27,6 +28,8 @@ const zipCreate = ft('zip-create', 'ZIP Creator', 'file', 'Bundle files into one
   const total = files.reduce((a, f) => a + f.size, 0);
   return { text: `Created archive of ${files.length} file(s).`, files: [{ name: String(o.name) || 'archive.zip', blob }], stats: [['Original', human(total)], ['Archive', human(blob.size)], ['Saved', `${total ? Math.max(0, Math.round((1 - blob.size / total) * 100)) : 0}%`]] };
 }, { multiple: true, options: [txt('name', 'Archive name', 'archive.zip'), sel('level', 'Compression', [['0', 'None (fastest)'], ['6', 'Normal'], ['9', 'Maximum']], '6')] });
+
+const zipTool = combine({ id: 'zip-tool', name: 'ZIP Creator & Extractor', description: 'Bundle files into a ZIP archive with adjustable compression, or open a ZIP and download what is inside. For passwords, 7z and other formats use Compress & Extract.', icon: 'file', category: 'files', audience: 'consumer', keywords: ['zip', 'unzip', 'create zip', 'extract zip', 'zip extractor', 'zip creator', 'compress files'] }, [member('extract', 'Extract a ZIP', zipExtract), member('create', 'Create a ZIP', zipCreate)]);
 
 const inspector = ft('file-inspector', 'File Inspector', 'file', 'Everything about a file: real type, size, encoding, line endings, entropy and checksums.', async files => {
   const f = files[0], b = await readBytes(f), sig = detectType(b), text = isProbablyText(b);
@@ -89,4 +92,4 @@ const folderInspect = ft('folder-inspector', 'Folder Inspector', 'file', 'Pick a
 const F0 = { category: F, audience: 'consumer' } as const;
 const inspect = combine({ id: 'file-inspector', name: 'File Inspector', description: 'What a file really is: type from its first bytes (not its name), size, encoding, line endings, entropy and checksums — or check many files at once.', icon: 'file', keywords: ['file type detector', 'magic bytes', 'mime', 'checksum'], ...F0 }, [member('inspect', 'Inspect one file', inspector), member('detect', 'Detect the type of many files', typeDetect)]);
 const sizes = combine({ id: 'file-size-analyzer', name: 'File & Folder Size Analyzer', description: 'See where the space goes: totals by file type and the biggest files, or a whole folder’s tree.', icon: 'chart', keywords: ['folder inspector', 'disk usage', 'largest files'], ...F0 }, [member('files', 'Pick files — by type & largest', sizeAnalyzer), member('folder', 'Pick a folder — tree & totals', folderInspect)]);
-export const fileTools: ToolDef[] = [zipExtract, zipCreate, inspect, hexView, compare, dupFiles, batchRename, sizes, dxfTool];
+export const fileTools: ToolDef[] = [zipTool, tarTool, archiveTool, inspect, hexView, compare, dupFiles, batchRename, sizes, dxfTool];

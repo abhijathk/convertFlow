@@ -5,6 +5,7 @@
   import { CUSTOM_VIEWS } from './customViews';
   import ToolIcon from './ToolIcon.svelte';
   import CalcResults from './CalcResults.svelte';
+  import { COUNTRY_CHOICES, getCountry, localise, initRegion, setRegion, datePattern, uses12h, currencySymbol } from '../../lib/toolkit/countries';
   import { parseColor, toHex } from '../../lib/toolkit/color-core';
 
   interface Props { def: ToolDef; variant: 'simple' | 'dev' }
@@ -12,10 +13,10 @@
 
   const KEY = 'dataprep:toolkit-v1:';
   function load(id: string): { input: string; input2: string; opts: ToolOpts } {
-    const base = { input: def.example ?? '', input2: def.input === 'two' || Object.values(def.inputByMode ?? {}).includes('two') ? (def.examples2 ? Object.values(def.examples2)[0] : def.example2) ?? '' : '', opts: defaultOpts(def) };
+    const base = { input: def.example ?? '', input2: def.input === 'two' || Object.values(def.inputByMode ?? {}).includes('two') ? (def.examples2 ? Object.values(def.examples2)[0] : def.example2) ?? '' : '', opts: { ...defaultOpts(def), ...(def.countryAware ? { country: initRegion() } : {}) } };
     try {
       const raw = localStorage.getItem(KEY + id);
-      if (raw) { const p = JSON.parse(raw); return { input: p.input ?? base.input, input2: p.input2 ?? base.input2, opts: { ...base.opts, ...p.opts } }; }
+      if (raw) { const p = JSON.parse(raw); return { input: p.input ?? base.input, input2: p.input2 ?? base.input2, opts: { ...base.opts, ...p.opts, ...(def.countryAware ? { country: base.opts.country } : {}) } }; }
     } catch { /* storage unavailable */ }
     return base;
   }
@@ -35,6 +36,11 @@
   const inputKind = $derived(def.inputByMode?.[mode] ?? def.input);
   const isFiles = $derived(inputKind === 'files');
   const cl = $derived(!!def.calcLayout && !def.custom);
+  const cc = $derived(getCountry(String(opts.country ?? 'US')));
+  const L = (t: string) => (def.countryAware ? localise(t, cc) : t);
+  function setCountry(code: string) { opts.country = code; setRegion(code, true); changed(); }
+  const fmtInfo = $derived(`${cc.cur} (${currencySymbol(cc)}) · dates ${datePattern(cc)} · ${uses12h(cc) ? '12-hour' : '24-hour'} clock`);
+  const about = $derived(def.aboutByMode?.[mode]);
   const isLive = $derived(def.liveByMode?.[mode] ?? def.live);
   const multi = $derived(def.multipleByMode?.[mode] ?? def.multiple);
   const isDir = $derived(def.directoryByMode?.[mode] ?? def.directory);
@@ -42,7 +48,8 @@
   const minFiles = $derived(def.minFilesByMode?.[mode] ?? def.minFiles ?? 1);
   let prevMode = '';
   const autoRuns = () => { const m = String(opts.mode ?? ''), k = def.inputByMode?.[m] ?? def.input, lv = def.liveByMode?.[m] ?? def.live; return k === 'none' || (!!lv && k !== 'files'); };
-  const visibleOpts = $derived((def.options ?? []).filter(o => !o.showIf || [o.showIf.is].flat().includes(String(opts[o.showIf.key]))));
+  const holds = (c: { key: string; is: string | string[] }) => [c.is].flat().includes(String(opts[c.key]));
+  const visibleOpts = $derived((def.options ?? []).filter(o => !o.showIf || (holds(o.showIf) && (!o.showIf.and || holds(o.showIf.and)))));
   const lblIn = $derived(def.inputLabelByMode?.[mode] ?? def.inputLabel);
   const lblIn2 = $derived(def.input2LabelByMode?.[mode] ?? def.input2Label);
   const phIn = $derived(def.placeholderByMode?.[mode] ?? def.placeholder);
@@ -200,15 +207,17 @@
     </div>
   {/if}
 
+  {#if def.countryAware && !def.custom}<div class="regionbar"><label>Country / region <select value={String(opts.country)} onchange={e => setCountry(e.currentTarget.value)}>{#each COUNTRY_CHOICES as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select></label><span>{fmtInfo}</span></div>{/if}
+
   {#snippet optionsBlock()}
   {#if visibleOpts.length}
     <div class="opts" role="group" aria-label="Options">
-      {#each visibleOpts as o (o.key)}
+      {#each visibleOpts.filter(o => !(cl && o.key === 'mode')) as o (o.key)}
         {#if o.type === 'checkbox'}
-          <label class="chk"><input type="checkbox" bind:checked={opts[o.key] as boolean} onchange={changed} /> {o.label}</label>
+          <label class="chk"><input type="checkbox" bind:checked={opts[o.key] as boolean} onchange={changed} /> {L(o.label)}</label>
         {:else if o.type === 'select'}
-          <label class="fld sel">{o.label}
-            <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{ch.label}</option>{/each}</select></label>
+          <label class="fld sel">{L(o.label)}
+            <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{L(ch.label)}</option>{/each}</select></label>
         {:else if o.type === 'color'}
           <div class="fld"><span>{o.label}</span>
             <span class="colorrow"><input type="color" class="swatch" class:none={isTransparent(opts[o.key])} aria-label="{o.label}: pick a colour" value={hexOf(opts[o.key])} oninput={e => { opts[o.key] = (e.currentTarget as HTMLInputElement).value; changed(); }} />
@@ -218,10 +227,10 @@
             <span class="chips">{#each colorTokens(opts[o.key]) as tok, i (i + tok)}<span class="chip"><input type="color" class="swatch" aria-label="Colour {i + 1}" value={hexOf(tok)} oninput={e => setColorAt(o.key, i, (e.currentTarget as HTMLInputElement).value)} />{#if colorTokens(opts[o.key]).length > 1}<button class="x" aria-label="Remove colour {i + 1}" onclick={() => removeColor(o.key, i)}>×</button>{/if}</span>{/each}<button class="add" onclick={() => addColor(o.key)} aria-label="Add a colour">+ add</button></span>
             <input type="text" aria-label="{o.label}: colour codes" spellcheck="false" bind:value={opts[o.key]} oninput={changed} /></div>
         {:else if o.type === 'number'}
-          <label class="fld">{o.label}
+          <label class="fld">{L(o.label)}
             <input type="number" bind:value={opts[o.key]} min={o.min} max={o.max} step={o.step ?? 1} oninput={changed} /></label>
         {:else}
-          <label class="fld">{o.label}
+          <label class="fld">{L(o.label)}
             <input type="text" bind:value={opts[o.key]} oninput={changed} /></label>
         {/if}
       {/each}
@@ -230,6 +239,8 @@
   {/snippet}
 
   {#if cl}
+    <nav class="calcnav" aria-label="Calculators">{#each def.modes ?? [] as m (m.value)}<button class:on={mode === m.value} onclick={() => { opts.mode = m.value; changed(); }}>{L(m.label)}</button>{/each}</nav>
+    {#if about}<h3 class="ctitle">{L(about.title)}</h3><p class="cintro">{L(about.text[0])}</p>{/if}
     <div class="calcgrid">
       <div class="calcform">
         {@render optionsBlock()}
@@ -241,6 +252,7 @@
       </div>
     </div>
     {#if out?.calc}<CalcResults calc={out.calc} part="below" />{/if}
+    {#if about && about.text.length > 1}<section class="about"><h3>About the {about.title.toLowerCase()}</h3>{#each about.text.slice(1) as para}<p>{para}</p>{/each}</section>{/if}
   {:else}
     {@render optionsBlock()}
   {/if}
@@ -283,6 +295,10 @@
   .calcgrid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px 28px; align-items: start; } .calcform { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } .calcres { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .calcform .opts { display: flex; flex-direction: column; gap: 9px; } .calcform .opts .fld { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 10px; align-items: center; text-align: right; } .calcform .opts .fld select, .calcform .opts .fld input { width: 100%; box-sizing: border-box; min-width: 0; } .calcform .opts .chk { justify-content: flex-start; } .calcform .opts .fld.sel { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 4px; }
   .calcform .btns { display: flex; gap: 8px; margin-top: 4px; } .calcform .btns button { min-width: 96px; }
+  .regionbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 13px; } .regionbar label { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); } .regionbar select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 5px 8px; max-width: 240px; } .regionbar span { color: var(--muted); font-size: 12px; }
+  .calcnav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); } .calcnav button { background: none; border: 1px solid transparent; border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; } .calcnav button:hover { border-color: var(--border); color: var(--ink); } .calcnav button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .ctitle { margin: 4px 0 0; font-size: 20px; color: var(--ink); } .cintro { margin: 0; color: var(--ink-dim); font-size: 14px; line-height: 1.6; max-width: 80ch; }
+  .about { border-top: 1px solid var(--border); padding-top: 14px; max-width: 80ch; } .about h3 { margin: 0 0 8px; font-size: 15px; } .about p { margin: 0 0 10px; color: var(--ink-dim); font-size: 14px; line-height: 1.65; }
   .plain { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); font-size: 14px; line-height: 1.5; }
   @media (max-width: 820px) { .calcgrid { grid-template-columns: minmax(0, 1fr); } }
   header { display: flex; gap: 12px; align-items: center; }

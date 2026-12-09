@@ -2,7 +2,7 @@ export type ToolAudience = 'consumer' | 'dev';
 
 export type ToolCategory =
   | 'llm' | 'dataprep' | 'text' | 'data' | 'developer' | 'utilities' | 'security'
-  | 'business' | 'files' | 'design' | 'pdf' | 'images' | 'media' | 'social';
+  | 'business' | 'files' | 'design' | 'pdf' | 'images' | 'media' | 'social' | 'hardware' | 'chemistry';
 
 export interface ToolOption {
   key: string;
@@ -15,7 +15,7 @@ export interface ToolOption {
   max?: number;
   step?: number;
   /** Only show this option when another option has one of these values (used by merged tools). */
-  showIf?: { key: string; is: string | string[] };
+  showIf?: { key: string; is: string | string[]; /** a second condition that must also hold */ and?: { key: string; is: string | string[] } };
 }
 
 export type ToolOpts = Record<string, string | number | boolean>;
@@ -47,6 +47,10 @@ export interface ToolOutput {
 export interface ToolDef {
   /** Lay the options out as a calculator form with a results panel beside it. */
   calcLayout?: boolean;
+  /** Show a country picker; currency, number, date and time formats (and country rules) follow it. */
+  countryAware?: boolean;
+  /** Per-mode explanatory text shown under a calculator: a title and paragraphs. */
+  aboutByMode?: Record<string, { title: string; text: string[] }>;
   id: string;
   name: string;
   description: string;
@@ -105,5 +109,5 @@ export const CATEGORY_LABELS: Record<ToolCategory, string> = {
   llm: 'AI & LLM', dataprep: 'LLM Dataset Prep',
   text: 'Text', data: 'Data', developer: 'Developer', utilities: 'Utilities',
   security: 'Security', business: 'Business & Finance', files: 'Files', design: 'Design',
-  pdf: 'PDF', images: 'Images', media: 'Media', social: 'Social',
+  pdf: 'PDF', images: 'Images', media: 'Media', social: 'Social', hardware: 'Hardware & Electronics', chemistry: 'Chemistry',
 };

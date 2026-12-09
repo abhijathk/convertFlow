@@ -12,6 +12,7 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   playground: () => import('./custom/PlaygroundView.svelte'),
   httpclient: () => import('./custom/HttpClientView.svelte'),
   document: () => import('./custom/DocumentView.svelte'),
+  scicalc: () => import('./custom/ScientificCalcView.svelte'),
   latex: () => import('./custom/LatexView.svelte'),
   imageeditor: () => import('./custom/ImageEditorView.svelte'),
   legacy: () => import('./custom/LegacyUtilityView.svelte'),

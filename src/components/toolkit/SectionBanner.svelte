@@ -60,6 +60,11 @@
         <rect x="24" y="30" width="252" height="108" rx="10" class="card" />
         {#each [14, 28, 44, 30, 56, 38, 22, 50, 34, 18, 40, 26, 12] as h, i}<rect x={44 + i * 16} y={84 - h / 2} width="8" height={h} rx="4" class={i > 7 ? 's2' : 'a'} />{/each}
         <circle cx="150" cy="122" r="0" />
+      {:else if cat === 'hardware'}
+        <rect x="96" y="36" width="108" height="98" rx="10" class="card" /><rect x="122" y="60" width="56" height="50" rx="6" class="a3" /><rect x="138" y="76" width="24" height="18" rx="3" class="a" />
+        {#each [0, 1, 2, 3] as i}<path d={`M${112 + i * 26} 36v-18M${112 + i * 26} 134v18`} class="a-line" />{/each}{#each [0, 1, 2] as i}<path d={`M96 ${58 + i * 28}h-26M204 ${58 + i * 28}h26`} class="a-line" />{/each}
+      {:else if cat === 'chemistry'}
+        <path d="M128 22h44M138 22v46L96 138a10 10 0 009 15h90a10 10 0 009-15l-42-70V22" class="card" /><path d="M112 112h76l16 28a8 8 0 01-7 12H103a8 8 0 01-7-12z" class="a3" /><circle cx="142" cy="128" r="6" class="a" /><circle cx="164" cy="120" r="4" class="a2" /><circle cx="178" cy="134" r="5" class="a" /><circle cx="230" cy="48" r="12" class="a2" /><circle cx="256" cy="72" r="8" class="a" /><path d="M238 56l12 10" class="a-line" />
       {:else}
         <rect x="30" y="26" width="170" height="84" rx="14" class="card" /><path d="M64 110l-8 22 28-14" class="card" /><rect x="50" y="46" width="110" height="8" rx="4" class="s2" /><rect x="50" y="64" width="130" height="8" rx="4" class="s1" /><rect x="50" y="82" width="70" height="8" rx="4" class="s1" />
         <rect x="170" y="86" width="100" height="58" rx="12" class="a" /><path d="M192 106h56M192 120h38" class="w" />

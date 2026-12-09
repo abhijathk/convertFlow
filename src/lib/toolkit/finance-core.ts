@@ -91,16 +91,17 @@ export function depreciation(cost: number, salvage: number, life: number, method
 }
 /** Payoff plan for several debts. Strategy 'avalanche' pays highest rate first, 'snowball' smallest balance first. */
 export function debtPlan(debts: { name: string; balance: number; apr: number; min: number }[], monthly: number, strategy: 'avalanche' | 'snowball') {
-  const d = debts.map(x => ({ ...x })); let months = 0, interest = 0; const order: string[] = [], totalMin = d.reduce((s, x) => s + x.min, 0);
-  if (monthly < totalMin) return { months: Infinity, interest: NaN, order, error: `The monthly budget must cover the minimum payments (${totalMin.toFixed(2)}).` };
+  const d = debts.map(x => ({ ...x })); let months = 0, interest = 0; const order: string[] = [], timeline: number[] = [d.reduce((s, x) => s + x.balance, 0)], totalMin = d.reduce((s, x) => s + x.min, 0);
+  if (monthly < totalMin) return { months: Infinity, interest: NaN, order, timeline, error: `The monthly budget must cover the minimum payments (${totalMin.toFixed(2)}).` };
   while (d.some(x => x.balance > 0.005) && months < 1200) {
     months++; for (const x of d) if (x.balance > 0) { const i = (x.balance * x.apr) / 1200; x.balance += i; interest += i; }
     let pool = monthly; for (const x of d) if (x.balance > 0) { const p = Math.min(x.balance, x.min); x.balance -= p; pool -= p; }
     const live = d.filter(x => x.balance > 0.005).sort((a, b) => (strategy === 'avalanche' ? b.apr - a.apr : a.balance - b.balance));
     for (const x of live) { if (pool <= 0) break; const p = Math.min(x.balance, pool); x.balance -= p; pool -= p; }
     for (const x of d) if (x.balance <= 0.005 && x.balance !== -1) { if (!order.includes(x.name)) order.push(x.name); }
+    timeline.push(Math.max(0, d.reduce((t, x) => t + Math.max(0, x.balance), 0)));
   }
-  return { months: months >= 1200 ? Infinity : months, interest, order, error: months >= 1200 ? 'These debts would not be paid off within 100 years at this budget.' : '' };
+  return { months: months >= 1200 ? Infinity : months, interest, order, timeline, error: months >= 1200 ? 'These debts would not be paid off within 100 years at this budget.' : '' };
 }
 /** Lease payment: depreciation + finance charge (money factor). */
 export const leasePayment = (cap: number, residual: number, months: number, moneyFactor: number, taxPct = 0) => ((cap - residual) / months + (cap + residual) * moneyFactor) * (1 + taxPct / 100);
@@ -109,4 +110,63 @@ export function pia(aime: number): number { const [b1, b2] = SS_BEND; return 0.9
 /** Share of the primary benefit at a claiming age (full retirement age `fra`; early −5/9% (first 36 mo) then −5/12%, delayed +8%/yr to 70). */
 export function ssAdjust(claimAge: number, fra: number): number {
   const m = Math.round((claimAge - fra) * 12); if (m >= 0) return 1 + Math.min(m, Math.round((70 - fra) * 12)) * (0.08 / 12); const e = -m; return 1 - Math.min(e, 36) * (5 / 900) - Math.max(0, e - 36) * (5 / 1200);
+}
+
+// ── Other countries' income tax ─────────────────────────────────────────
+export interface TaxResult { tax: number; extra: { label: string; amount: number }[]; total: number; net: number; effective: number; marginal: number; parts: { from: number; to: number; rate: number; amount: number }[]; taxable: number; notes: string[] }
+const done = (gross: number, taxable: number, br: { tax: number; marginal: number; parts: TaxResult['parts'] }, tax: number, extra: TaxResult['extra'], marginal: number, notes: string[]): TaxResult => {
+  const total = tax + extra.reduce((s, e) => s + e.amount, 0); return { tax, extra, total, net: gross - total, effective: gross ? (total / gross) * 100 : 0, marginal, parts: br.parts, taxable, notes };
+};
+
+/** Australia, resident individual, 2026–27: 15% from 1 July 2026 (14% from 2027), plus the 2% Medicare levy. */
+export const AU_BRACKETS: [number, number][] = [[18200, 0], [45000, 0.15], [135000, 0.3], [190000, 0.37], [Infinity, 0.45]];
+export const AU_MEDICARE_MIN = 36509;
+export function taxAU(income: number, deductions = 0, medicare = true): TaxResult {
+  const taxable = Math.max(0, income - deductions), br = bracketTax(taxable, AU_BRACKETS), med = medicare && taxable >= AU_MEDICARE_MIN ? taxable * 0.02 : 0;
+  return done(income, taxable, br, br.tax, med ? [{ label: 'Medicare levy (2%)', amount: med }] : [], br.marginal + (med ? 0.02 : 0), ['Resident rates for 2026–27. The Medicare levy low-income reduction and surcharge, HELP repayments and offsets are not included.']);
+}
+/** United Kingdom (England, Wales, Northern Ireland), 2026–27: allowance £12,570, tapered above £100,000; employee National Insurance 8% / 2%. */
+export function taxUK(gross: number, pensionPct = 0, ni = true): TaxResult {
+  const pension = (gross * pensionPct) / 100, ani = gross - pension, pa = Math.max(0, 12570 - Math.max(0, (ani - 100000) / 2)), taxable = Math.max(0, ani - pa);
+  const br = bracketTax(taxable, [[37700, 0.2], [125140, 0.4], [Infinity, 0.45]]), niAmt = ni ? Math.max(0, Math.min(gross, 50270) - 12570) * 0.08 + Math.max(0, gross - 50270) * 0.02 : 0;
+  const margin = ani > 100000 && ani < 125140 ? 0.6 : br.marginal;
+  return done(gross, taxable, br, br.tax, [...(ni ? [{ label: 'National Insurance (employee)', amount: niAmt }] : [])], margin + (ni ? (gross > 50270 ? 0.02 : gross > 12570 ? 0.08 : 0) : 0), [`Personal allowance used: £${pa.toLocaleString('en-GB', { maximumFractionDigits: 0 })}.`, 'England, Wales and Northern Ireland rates; Scotland has different bands. Student loan and other deductions are not included.']);
+}
+/** India, FY 2026–27 (AY 2027–28), resident individual. */
+export const IN_NEW: [number, number][] = [[400000, 0], [800000, 0.05], [1200000, 0.1], [1600000, 0.15], [2000000, 0.2], [2400000, 0.25], [Infinity, 0.3]];
+export const IN_OLD: Record<string, [number, number][]> = {
+  under60: [[250000, 0], [500000, 0.05], [1000000, 0.2], [Infinity, 0.3]],
+  senior: [[300000, 0], [500000, 0.05], [1000000, 0.2], [Infinity, 0.3]],
+  super: [[500000, 0], [1000000, 0.2], [Infinity, 0.3]],
+};
+export function taxIN(gross: number, o: { regime: 'new' | 'old'; age?: 'under60' | 'senior' | 'super'; salaried?: boolean; deductions?: number } = { regime: 'new' }): TaxResult {
+  const isNew = o.regime === 'new', std = o.salaried ? (isNew ? 75000 : 50000) : 0, ded = isNew ? 0 : o.deductions ?? 0, taxable = Math.max(0, gross - std - ded);
+  const br = bracketTax(taxable, isNew ? IN_NEW : IN_OLD[o.age ?? 'under60']); let tax = br.tax; const notes: string[] = [];
+  const limit = isNew ? 1200000 : 500000, rebate = isNew ? 60000 : 12500;
+  if (taxable <= limit) { const r = Math.min(tax, rebate); if (r > 0) notes.push(`Section 87A rebate of ₹${r.toLocaleString('en-IN')} applied.`); tax -= r; }
+  else if (isNew && tax > taxable - limit) { notes.push('Marginal relief applied so tax does not exceed the income above ₹12 lakh.'); tax = taxable - limit; }
+  const sRate = taxable > 50_000_000 ? (isNew ? 0.25 : 0.37) : taxable > 20_000_000 ? 0.25 : taxable > 10_000_000 ? 0.15 : taxable > 5_000_000 ? 0.1 : 0, sur = tax * sRate, cess = (tax + sur) * 0.04;
+  const extra = [...(sur ? [{ label: `Surcharge (${(sRate * 100).toFixed(0)}%)`, amount: sur }] : []), { label: 'Health & education cess (4%)', amount: cess }];
+  notes.push(isNew ? 'New regime: standard deduction ₹75,000 for salaried income; most other deductions are not allowed.' : 'Old regime: enter your total deductions (80C, 80D, HRA, home-loan interest…) in the deductions box.');
+  return done(gross, taxable, { ...br, tax }, tax, extra, br.marginal * (1 + 0.04), [...notes, 'Surcharge marginal relief is not modelled.']);
+}
+
+/** United States federal income tax (plus an optional flat state rate) as a TaxResult. */
+export function taxUS(income: number, o: { pretax?: number; status?: string; itemized?: number; credits?: number; statePct?: number } = {}): TaxResult & { deduction: number; itemised: boolean } {
+  const f = FED[o.status ?? 'single'] ?? FED.single, ded = Math.max(f.std, o.itemized ?? 0), taxable = Math.max(0, income - (o.pretax ?? 0) - ded), br = bracketTax(taxable, f.brackets), fed = Math.max(0, br.tax - (o.credits ?? 0)), st = (Math.max(0, income - (o.pretax ?? 0)) * (o.statePct ?? 0)) / 100;
+  const r = done(income, taxable, br, fed, st ? [{ label: 'State & local income tax', amount: st }] : [], br.marginal + (o.statePct ?? 0) / 100, [`${TAX_YEAR} US federal brackets and ${(o.itemized ?? 0) > f.std ? 'itemised' : 'standard'} deduction of $${ded.toLocaleString('en-US')}. Ignores capital gains, AMT, self-employment tax and phase-outs.`]);
+  return { ...r, deduction: ded, itemised: (o.itemized ?? 0) > f.std };
+}
+/** Parse "10000:0, 40000:20, :30" into [upperLimit, rate][] (blank limit = no upper limit). */
+export function parseBands(text: string): [number, number][] {
+  const out: [number, number][] = []; for (const part of text.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean)) {
+    const m = part.match(/^([\d.,_ ]*)\s*[:=@]\s*(-?[\d.]+)\s*%?$/); if (!m) throw new Error(`Could not read “${part}”. Use limit:rate%, for example 10000:0, 40000:20, :30.`);
+    const lim = m[1].replace(/[,_ ]/g, ''), rate = Number(m[2]); if (!(rate >= 0 && rate <= 100)) throw new Error('Rates must be between 0 and 100.'); out.push([lim === '' ? Infinity : Number(lim), rate / 100]);
+  }
+  if (!out.length) throw new Error('Enter at least one tax band.'); for (let i = 1; i < out.length; i++) if (!(out[i][0] > out[i - 1][0])) throw new Error('Band limits must increase from one band to the next, and only the last band can be open-ended.');
+  if (out[out.length - 1][0] !== Infinity) out.push([Infinity, out[out.length - 1][1]]); return out;
+}
+export function taxCustom(income: number, o: { bands: [number, number][]; allowance?: number; socialPct?: number; pretax?: number }): TaxResult {
+  const taxable = Math.max(0, income - (o.pretax ?? 0) - (o.allowance ?? 0)), br = bracketTax(taxable, o.bands), soc = (income * (o.socialPct ?? 0)) / 100;
+  return done(income, taxable, br, br.tax, soc ? [{ label: 'Social contributions', amount: soc }] : [], br.marginal + (o.socialPct ?? 0) / 100, ['Bands, allowance and contributions are the ones you entered — take them from your tax authority’s current published rates.']);
 }

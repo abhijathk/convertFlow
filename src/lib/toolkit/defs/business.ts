@@ -1,13 +1,14 @@
 import { consumer as c, sel, num, fmt, ToolError } from '../define';
 import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import { combine, member } from '../combine';
+import { formatMoney } from '../countries';
 import { salary, freelance } from './utilities';
 
 const B = 'business' as const;
 const NONE = { input: 'none', live: true } as const;
 const N = (v: unknown) => Number(v);
 const need = (...v: number[]) => { if (v.some(x => !Number.isFinite(x))) throw new ToolError('Fill in every number.'); };
-const money = (v: number) => (Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
+const money = (v: number) => formatMoney(v, 2);
 const pct = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) + '%' : '—');
 const calc = (id: string, name: string, icon: string, description: string, options: ToolDef['options'], run: (o: ToolOpts) => ToolOutput): ToolDef => c(B, { id, name, icon, description, ...NONE, options, run: (_s, o) => run(o) });
 
@@ -51,7 +52,7 @@ const ctr = ratioCalc('ctr-calculator', 'CTR Calculator', 'Click-through rate: c
 const cpm = ratioCalc('cpm-calculator', 'CPM Calculator', 'Cost per thousand impressions (or the spend for a CPM).', 'Ad spend', 'Impressions', 500, 120000, (a, b) => { if (b <= 0) throw new ToolError('Impressions must be above zero.'); return [['CPM', money((a / b) * 1000)], ['Cost per impression', (a / b).toFixed(5)]]; });
 const cpc = ratioCalc('cpc-calculator', 'CPC Calculator', 'Cost per click from spend and clicks.', 'Ad spend', 'Clicks', 500, 340, (a, b) => { if (b <= 0) throw new ToolError('Clicks must be above zero.'); return [['CPC', money(a / b)], ['Clicks per 100 spend', fmt((b / a) * 100, 1)]]; });
 
-const B0 = { category: B, audience: 'consumer' } as const;
+const B0 = { category: B, audience: 'consumer', countryAware: true } as const;
 const documents = c(B, { id: 'document-generator', name: 'Invoice & Document Generator', icon: 'briefcase', input: 'none', custom: 'document', keywords: ['invoice', 'receipt', 'quote', 'purchase order', 'proforma', 'bill', 'expense report', 'packing slip', 'credit note'], description: 'Create an invoice, receipt, quote, purchase order, proforma invoice, bill, expense report, packing slip or credit note — download as PDF.', run: () => '' });
 const bizCalcs = combine({ id: 'business-calculators', name: 'Margin, Break-even & Revenue', description: 'Profit margin and markup, break-even point, revenue projections and sales commission.', icon: 'chart', keywords: ['profit margin', 'markup', 'break even', 'revenue', 'commission'], ...B0 }, [member('margin', 'Profit margin', margin), member('markup', 'Markup', markup), member('breakeven', 'Break-even', breakEven), member('revenue', 'Revenue projection', revenue), member('commission', 'Commission', commission)]);
 const adMetrics = combine({ id: 'ad-metrics', name: 'Ad & Marketing Metrics', description: 'ROAS, CTR, CPC, CPM and conversion rate.', icon: 'chart', keywords: ['roas', 'ctr', 'cpc', 'cpm', 'conversion rate', 'click through rate'], ...B0 }, [member('roas', 'ROAS', roas), member('ctr', 'Click-through rate (CTR)', ctr), member('cpc', 'Cost per click (CPC)', cpc), member('cpm', 'Cost per 1000 views (CPM)', cpm), member('conversion', 'Conversion rate', conversion)]);

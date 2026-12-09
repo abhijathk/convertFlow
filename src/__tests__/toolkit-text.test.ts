@@ -215,7 +215,8 @@ describe('developer tools', () => {
 });
 
 describe('utilities', () => {
-  const st = async (id: string, o: Record<string, string | number | boolean> = {}) => Object.fromEntries((await run(id, '', o)).stats ?? []);
+  const plain = (v: string) => v.replace(/^[-]?\$/, m => (m.startsWith('-') ? '-' : ''));
+  const st = async (id: string, o: Record<string, string | number | boolean> = {}) => Object.fromEntries(((await run(id, '', o)).stats ?? []).map(([k, v]) => [k, plain(v)]));
   it('unit conversion', async () => {
     expect((await run('length-converter', '', { v: 1, from: 'mi', to: 'km' })).text).toBe('1 mi = 1.609344 km');
     expect((await run('temperature-converter', '', { v: 100, from: 'C' })).stats![1][1]).toBe('212');
@@ -254,10 +255,10 @@ describe('utilities', () => {
     expect((await st('age-calculator', { dob: '2000-02-29', on: '2024-03-01' })).Age).toBe('24y 0m 1d');
     expect((await st('date-difference', { a: '2024-01-01', b: '2024-03-01', end: false })).Days).toBe('60');
     expect((await st('working-days', { a: '2024-05-06', b: '2024-05-12', hol: '2024-05-08' }))['Working days']).toBe('4');
-    expect((await run('add-days', '', { d: '2024-01-31', n: 1, u: 'm' })).stats![0][1]).toBe('2024-03-02');
+    expect((await run('add-days', '', { d: '2024-01-31', n: 1, u: 'm' })).stats![1][1]).toBe('2024-03-02'); // [0] is the date in the country's own style
     expect((await st('week-number', { d: '2024-12-30' }))['ISO week']).toBe('2025-W01');
     expect((await run('time-calculator', '', { a: '2:45:30', op: '+', b: '1:30:45' })).text).toBe('4:16:15');
-    expect((await run('timezone-converter', '', { dt: '2024-07-01T09:00', from: 'America/New_York' })).stats![0][1]).toBe('2024-07-01T13:00:00.000Z');
+    expect((await run('timezone-converter', '', { dt: '2024-07-01T09:00', from: 'America/New_York' })).stats![0][1]).toBe('2024-07-01 13:00');
   });
   it('random tools respect bounds', async () => {
     const r = (await run('random-number', '', { min: 5, max: 7, n: 3, uniq: true, dec: false })).text.split('\n').map(Number).sort();
@@ -432,7 +433,7 @@ describe('pdf', async () => {
 });
 
 describe('business, design, social', () => {
-  const stats = async (id: string, input = '', o: Record<string, string | number | boolean> = {}) => Object.fromEntries((await run(id, input, o)).stats ?? []);
+  const stats = async (id: string, input = '', o: Record<string, string | number | boolean> = {}) => Object.fromEntries(((await run(id, input, o)).stats ?? []).map(([k, v]) => [k, v.replace(/^(-?)\$/, '$1')]));
   it('business calculators', async () => {
     expect((await stats('profit-margin', '', { cost: 60, price: 100, target: 40 })).Margin).toBe('40.00%');
     expect((await stats('profit-margin', '', { cost: 60, price: 100, target: 40 }))['Price for 40% margin']).toBe('100.00');

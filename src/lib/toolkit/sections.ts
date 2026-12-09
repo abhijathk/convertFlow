@@ -17,5 +17,7 @@ export const SECTIONS: Record<ToolCategory, SectionInfo> = {
   pdf: { tagline: 'Edit PDFs without uploading them', blurb: 'Merge, split, reorder, compress, stamp, protect, sign, redact and convert — the file never leaves your device.', accent: '#d9534f' },
   images: { tagline: 'Convert, shrink and create images', blurb: 'Resize and compress in bulk, edit photos, strip location data, build favicons and social cards, and turn images into code.', accent: '#3fa7d6' },
   media: { tagline: 'Audio and video in the browser', blurb: 'Trim, convert and compress video, make GIFs, edit audio, record your mic, webcam or screen, and generate tones.', accent: '#e07b39' },
+  hardware: { tagline: 'Bits, bytes and circuits', blurb: 'Number systems, bitwise maths, IEEE-754 floats, hex tools and checksums, plus Ohm’s law, resistor codes, filters, timers, wire gauge, RAID, transfer times and other hardware calculators.', accent: '#e76f51' },
+  chemistry: { tagline: 'A chemistry bench that runs on your device', blurb: 'Molar mass, equation balancing, solutions and pH, titrations, gas laws, thermochemistry, electrochemistry, the periodic table and more — each answer shows its formula.', accent: '#2a9d8f' },
   social: { tagline: 'Posts that fit every platform', blurb: 'Check character limits, split long posts into threads, format captions and tidy hashtags.', accent: '#4c9be8' },
 };

@@ -23,6 +23,9 @@ export const ICONS: Record<string, string> = {
   braces: '<path d="M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 3 1 1 2 2 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1 1 2 2 3-1 1-2 2-2 3v2c0 2-1 3-3 3"/>',
   table: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 5v14"/>',
   chart: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7.5 15h9"/>',
+  atom: '<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>',
   calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/>',
   swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
@@ -39,7 +42,7 @@ export const ICONS: Record<string, string> = {
 
 export const CATEGORY_ICON: Record<string, string> = {
   llm: 'spark', dataprep: 'db', text: 'lorem', data: 'table', developer: 'code', utilities: 'calc', security: 'shield', business: 'briefcase',
-  files: 'file', design: 'palette', pdf: 'file', images: 'image', media: 'play', social: 'share',
+  files: 'file', design: 'palette', pdf: 'file', images: 'image', media: 'play', social: 'share', hardware: 'chip', chemistry: 'flask',
 };
 
 export const iconFor = (name: string | undefined, category: string): string =>
