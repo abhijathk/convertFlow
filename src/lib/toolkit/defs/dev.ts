@@ -216,7 +216,9 @@ const regexTester = T('regex-tester', 'Regex Tester', 'code', 'Test a pattern: h
 
 import { numberSystems, hexTools } from './hardware';
 import { electronicsTools, computerHardwareTools } from './hardware2';
-export const devTools: ToolDef[] = [numberSystems, hexTools, electronicsTools, computerHardwareTools,
+import { chemistryTools } from './chemistry';
+import { chemistryTools2 } from './chemistry2';
+export const devTools: ToolDef[] = [...chemistryTools, ...chemistryTools2, numberSystems, hexTools, electronicsTools, computerHardwareTools,
   encoder, numBase, asciiTable, urlTools, ghUrl, httpStatus, httpHeaders, mimeLookup, userAgent, requestCode,
   gitCmds, gitignore, convCommit, branchName, semver, sqlIn, ipTools, chmod, cronHelper,
   regexTester, regexLib, regexEscape, idGen, jwtTool, codeFormatter,
