@@ -3,6 +3,7 @@ import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import { rng } from '../text-core';
 import { nums, mean } from '../data-core';
 import { combine, member } from '../combine';
+import { financeTools } from './finance';
 
 const U = 'utilities' as const;
 const B = 'business' as const;
@@ -201,4 +202,4 @@ const zoneTools = combine({ id: 'time-zones', name: 'Time Zones', description: '
 const randomTools = combine({ id: 'random-generators', name: 'Random Generators', description: 'Random numbers, a random pick from a list, dice, colours and names.', icon: 'dice', keywords: ['random number', 'random picker', 'dice roller', 'random color', 'random name', 'raffle'], ...U0 }, [member('number', 'Random numbers', randomNumber), member('pick', 'Pick from a list', randomPicker), member('dice', 'Dice roller', dice), member('color', 'Random colours', randomColor), member('name', 'Random names', randomName)]);
 
 export { salary, freelance };
-export const utilityTools: ToolDef[] = [unitConv, pctTool, ratioTools, mathTools, sciTool, loanTools, investTools, shopTools, costTools, healthTools, layoutTools, numberWords, dateTools, timestamp, zoneTools, randomTools];
+export const utilityTools: ToolDef[] = [unitConv, pctTool, ratioTools, mathTools, sciTool, loanTools, investTools, shopTools, costTools, healthTools, layoutTools, numberWords, dateTools, timestamp, zoneTools, randomTools, ...financeTools];

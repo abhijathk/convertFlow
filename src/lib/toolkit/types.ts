@@ -90,6 +90,6 @@ export interface ToolDef {
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {
   llm: 'AI & LLM', dataprep: 'LLM Dataset Prep',
   text: 'Text', data: 'Data', developer: 'Developer', utilities: 'Utilities',
-  security: 'Security', business: 'Business', files: 'Files', design: 'Design',
+  security: 'Security', business: 'Business & Finance', files: 'Files', design: 'Design',
   pdf: 'PDF', images: 'Images', media: 'Media', social: 'Social',
 };

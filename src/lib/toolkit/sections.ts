@@ -11,7 +11,7 @@ export const SECTIONS: Record<ToolCategory, SectionInfo> = {
   developer: { tagline: 'The small tools you keep looking up', blurb: 'Encoders, regex, URLs, cURL, JWT, cron, IP and subnet maths, formatters and playgrounds for quick experiments.', accent: '#8b6fd6' },
   utilities: { tagline: 'Calculators, converters and timers', blurb: 'Units, dates, money, maths, QR codes and barcodes, time zones, random generators and timers for everyday jobs.', accent: '#d9822b' },
   security: { tagline: 'Private by construction', blurb: 'Generate strong passwords, create keys, hash and encrypt files and text. Randomness comes from your browser; nothing is sent anywhere.', accent: '#d4566a' },
-  business: { tagline: 'Paperwork and the maths behind it', blurb: 'Invoices, quotes and receipts as PDF, plus margin, break-even, ad metrics and pay calculators.', accent: '#2a9d8f' },
+  business: { tagline: 'Paperwork, money and the maths behind them', blurb: 'Invoices and receipts as PDF, plus mortgage, loan, investment, retirement, tax and debt calculators, margins and pay.', accent: '#2a9d8f' },
   files: { tagline: 'Look inside any file', blurb: 'Inspect real file types and checksums, open and create ZIPs, compare files, find duplicates and batch-rename.', accent: '#7f8c9a' },
   design: { tagline: 'Colour, type and CSS effects', blurb: 'Palettes, gradients, shadows, patterns and glass cards with copy-ready CSS, plus contrast checks and SVG tools.', accent: '#c05fb4' },
   pdf: { tagline: 'Edit PDFs without uploading them', blurb: 'Merge, split, reorder, compress, stamp, protect, sign, redact and convert — the file never leaves your device.', accent: '#d9534f' },
