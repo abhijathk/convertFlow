@@ -3,7 +3,8 @@ export type Values = Record<string, number | string | boolean>;
 export interface NumParam { key: string; label: string; min: number; max: number; step?: number; value: number; unit?: string; log?: boolean; hint?: string; resets?: boolean }
 export interface SelParam { key: string; label: string; options: [string, string][]; value: string; hint?: string; resets?: boolean }
 export interface BoolParam { key: string; label: string; value: boolean; hint?: string; resets?: boolean }
-export type Param = NumParam | SelParam | BoolParam;
+export interface TextParam { key: string; label: string; text: true; value: string; rows?: number; hint?: string; resets?: boolean }
+export type Param = NumParam | SelParam | BoolParam | TextParam;
 /** World-to-screen mapping: `width` world units across, centred on (cx, cy), y up. */
 export interface Cam { cx: number; cy: number; width: number; w: number; h: number; scale: number; sx(x: number): number; sy(y: number): number; wx(px: number): number; wy(py: number): number }
 export interface Series { name: string; get: (s: any, t: number, p: Values) => number; color?: string }
@@ -60,4 +61,5 @@ export interface SimDef<S = any> {
 }
 export const isNum = (p: Param): p is NumParam => 'min' in p;
 export const isSel = (p: Param): p is SelParam => 'options' in p;
+export const isText = (p: Param): p is TextParam => 'text' in p;
 export function defaults(params: Param[]): Values { const v: Values = {}; for (const p of params) v[p.key] = p.value; return v; }

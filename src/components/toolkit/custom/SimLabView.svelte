@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
-  import { defaults, isNum, isSel, type Param, type Plot, type SimDef, type Theme, type Values } from '../../../lib/physics/types';
+  import { defaults, isNum, isSel, isText, type Param, type Plot, type SimDef, type Theme, type Values } from '../../../lib/physics/types';
   import { makeCam, readTheme } from '../../../lib/physics/gfx';
   import { loadFamily } from '../../../lib/physics/registry';
   let { def }: { def: ToolDef } = $props();
@@ -111,6 +111,8 @@
         {#each cur.params as p (p.key)}
           {#if isNum(p)}
             <label class="fld" title={p.hint}><span class="pl">{p.label}<b>{fmtVal(p, values[p.key])}</b></span><input type="range" min={p.log ? 0 : p.min} max={p.log ? 1 : p.max} step={p.log ? 0.001 : p.step ?? (p.max - p.min) / 200} value={toSlider(p, Number(values[p.key]))} oninput={e => setVal(p.key, p.log ? fromSlider(p, +e.currentTarget.value) : +e.currentTarget.value, p.resets)} /></label>
+          {:else if isText(p)}
+            <label class="fld" title={p.hint}>{p.label}<textarea rows={p.rows ?? 6} spellcheck="false" value={String(values[p.key])} onchange={e => setVal(p.key, e.currentTarget.value, p.resets ?? true)}></textarea></label>
           {:else if isSel(p)}
             <label class="fld" title={p.hint}>{p.label}<select value={String(values[p.key])} onchange={e => setVal(p.key, e.currentTarget.value, p.resets ?? true)}>{#each p.options as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
           {:else}
@@ -140,7 +142,7 @@
   canvas { display: block; width: 100%; touch-action: none; } canvas.grab { cursor: grab; }
   .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 10px; background: var(--surface); border-top: 1px solid var(--border); } .grow { flex: 1; } .spd { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); } .spd input { width: 100px; }
   button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 12.5px; padding: 5px 11px; cursor: pointer; } button:disabled { opacity: .4; cursor: default; } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; min-width: 64px; }
-  .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .fld { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .pl { display: flex; justify-content: space-between; gap: 8px; } .pl b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; } .fld input[type='range'] { width: 100%; accent-color: var(--accent); } .fld select { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 5px 7px; }
+  .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .fld { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .pl { display: flex; justify-content: space-between; gap: 8px; } .pl b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; } .fld input[type='range'] { width: 100%; accent-color: var(--accent); } .fld textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: 12px/1.45 var(--font-family-mono, ui-monospace, monospace); padding: 6px 8px; resize: vertical; } .fld select { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 5px 7px; }
   .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-dim); } .ro { margin: 4px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); } .ro dt { color: var(--muted); } .ro dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
   .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; } figure { margin: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 8px 10px; color: var(--ink-dim); min-width: 0; } figcaption { font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 4px; } figure canvas { height: 170px; } .leg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; margin-top: 4px; } .leg i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; }
   .about { border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; background: var(--surface); } .about h4 { margin: 10px 0 4px; font-size: 13px; } .about h4:first-child { margin-top: 0; } .about p { margin: 4px 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-dim); } .about ul { margin: 4px 0; padding-left: 20px; font-size: 13px; color: var(--ink-dim); } .eq { display: flex; flex-direction: column; gap: 4px; } .eq code { font: 13px/1.5 var(--font-family-mono, ui-monospace, monospace); background: var(--bg, transparent); padding: 3px 8px; border-radius: 4px; color: var(--ink); overflow-wrap: anywhere; }

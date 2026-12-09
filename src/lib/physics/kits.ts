@@ -63,3 +63,15 @@ export function paintGrid(c: CanvasRenderingContext2D, vals: ArrayLike<number>, 
   if (typeof document === 'undefined') return; const key = `${nx}x${ny}`; let off = offscreen.get(key); if (!off) { off = document.createElement('canvas'); off.width = nx; off.height = ny; offscreen.set(key, off); } const oc = off.getContext('2d'); if (!oc) return; const img = oc.createImageData(nx, ny), d = img.data;
   for (let k = 0; k < nx * ny; k++) { const v = vals[k] / (vmax || 1), [r, g, b] = cmap === 'diverge' ? diverge(v) : heat(v); d[4 * k] = r; d[4 * k + 1] = g; d[4 * k + 2] = b; d[4 * k + 3] = 255; } oc.putImageData(img, 0, 0); c.imageSmoothingEnabled = smooth; c.drawImage(off, px, py, pw, ph);
 }
+/** Marching squares: line segments (in grid coordinates) of the iso-contour of `vals` (row-major nx × ny) at `level`. */
+export function marching(vals: ArrayLike<number>, nx: number, ny: number, level: number): [number, number, number, number][] {
+  const out: [number, number, number, number][] = [], at = (i: number, j: number) => vals[j * nx + i];
+  const lerp = (a: number, b: number) => ((level - a) / (b - a || 1e-30));
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1), code = (a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0); if (code === 0 || code === 15) continue;
+    const top: [number, number] = [i + lerp(a, b), j], right: [number, number] = [i + 1, j + lerp(b, c)], bottom: [number, number] = [i + lerp(d, c), j + 1], left: [number, number] = [i, j + lerp(a, d)];
+    const seg = (p: [number, number], q: [number, number]) => out.push([p[0], p[1], q[0], q[1]]);
+    switch (code) { case 1: case 14: seg(left, bottom); break; case 2: case 13: seg(bottom, right); break; case 3: case 12: seg(left, right); break; case 4: case 11: seg(top, right); break; case 5: seg(left, top); seg(bottom, right); break; case 6: case 9: seg(top, bottom); break; case 7: case 8: seg(left, top); break; case 10: seg(top, right); seg(left, bottom); break; }
+  }
+  return out;
+}

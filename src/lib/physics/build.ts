@@ -1,9 +1,10 @@
 // Concise builders for simulation parameters, plots and the common ODE-driven simulation shape.
-import type { BoolParam, NumParam, Plot, SelParam, Series, SimDef, Values } from './types';
+import type { BoolParam, NumParam, Plot, SelParam, Series, SimDef, TextParam, Values } from './types';
 import { integrator, type Deriv } from './ode';
 export const num = (key: string, label: string, min: number, max: number, value: number, o: Partial<NumParam> = {}): NumParam => ({ key, label, min, max, value, ...o });
 export const sel = (key: string, label: string, options: [string, string][], value = options[0][0], o: Partial<SelParam> = {}): SelParam => ({ key, label, options, value, ...o });
 export const bool = (key: string, label: string, value = false, o: Partial<BoolParam> = {}): BoolParam => ({ key, label, value, ...o });
+export const txt = (key: string, label: string, value: string, o: Partial<TextParam> = {}): TextParam => ({ key, label, text: true, value, rows: 6, ...o });
 export const ser = (name: string, get: Series['get'], color?: string): Series => ({ name, get, color });
 export const timePlot = (title: string, series: Series[], o: Partial<Plot> = {}): Plot => ({ title, series, kind: 'time', ...o });
 export const xyPlot = (title: string, x: Series, y: Series, o: Partial<Plot> = {}): Plot => ({ title, kind: 'xy', x, y, xLabel: x.name, yLabel: y.name, ...o });
