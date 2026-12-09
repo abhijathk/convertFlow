@@ -1,0 +1,9 @@
+import { describe, it, expect } from 'vitest';
+import { fft, spectrum, besselJ, besselZero, erf } from '../lib/physics/fft';
+const near = (a: number, b: number, tol: number, msg = '') => expect(Math.abs(a - b), `${msg} got ${a} want ${b}`).toBeLessThan(tol);
+describe('FFT and special functions', () => {
+  it('FFT finds the frequency and round-trips', () => { const n = 256, re = new Float64Array(n), im = new Float64Array(n); for (let i = 0; i < n; i++) re[i] = Math.sin((2 * Math.PI * 10 * i) / n); const orig = Float64Array.from(re); fft(re, im); let k = 0, m = 0; for (let i = 0; i < n / 2; i++) if (Math.hypot(re[i], im[i]) > m) { m = Math.hypot(re[i], im[i]); k = i; } expect(k).toBe(10); near(m, n / 2, 1e-9); fft(re, im, true); for (let i = 0; i < n; i++) near(re[i], orig[i], 1e-9); });
+  it('Parseval and spectrum amplitude', () => { const x = Array.from({ length: 512 }, (_, i) => 3 * Math.sin((2 * Math.PI * 0.125 * i))); const s = spectrum(x, 'none'); const peak = s.mag.indexOf(Math.max(...s.mag)); near(s.f[peak], 0.125, 1e-9); near(s.mag[peak], 3, 1e-6); });
+  it('Bessel functions and zeros match tabulated values', () => { near(besselJ(0, 1), 0.7651976866, 1e-9); near(besselJ(1, 2), 0.5767248078, 1e-9); near(besselJ(2, 5), 0.0465651163, 1e-9); near(besselJ(0, 20), 0.1670246643, 1e-7); near(besselJ(1, 15), 0.2051040386, 1e-7); near(besselZero(0, 1), 2.404825557695773, 1e-6); near(besselZero(0, 2), 5.520078110286311, 1e-6); near(besselZero(1, 1), 3.831705970207512, 1e-6); near(besselZero(2, 1), 5.135622301840683, 1e-6); near(besselZero(0, 5), 14.930917708487787, 1e-5); });
+  it('error function', () => { near(erf(0.5), 0.5204998778, 1e-9); near(erf(1), 0.8427007929, 1e-9); near(erf(2), 0.9953222650, 1e-9); near(erf(3), 0.9999779095, 1e-6); near(erf(-1), -0.8427007929, 1e-9); });
+});

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
   import { defaults, isNum, isSel, type Param, type Plot, type SimDef, type Theme, type Values } from '../../../lib/physics/types';
   import { makeCam, readTheme } from '../../../lib/physics/gfx';
@@ -39,7 +39,7 @@
     if (ts - lastRead > 120) { lastRead = ts; simTime = t; refreshReadouts(p); }
   }
   function record(p: Values) {
-    const plots = cur?.plots ?? []; plots.forEach((pl, i) => { const r = recs[i]; if (!r) return; if (pl.kind === 'xy') { r.xy.push(pl.x!.get(S, t, p), pl.y!.get(S, t, p)); const max = (pl.trail ?? 3000) * 2; if (r.xy.length > max) r.xy.splice(0, r.xy.length - max); } else { r.x.push(t); (pl.series ?? []).forEach((s, k) => r.ys[k].push(s.get(S, t, p))); const w = (pl.window ?? 12); while (r.x.length > 1 && t - r.x[0] > w * 4) { r.x.shift(); r.ys.forEach(y => y.shift()); } } });
+    const plots = cur?.plots ?? []; plots.forEach((pl, i) => { const r = recs[i]; if (!r || pl.data) return; if (pl.kind === 'xy') { r.xy.push(pl.x!.get(S, t, p), pl.y!.get(S, t, p)); const max = (pl.trail ?? 3000) * 2; if (r.xy.length > max) r.xy.splice(0, r.xy.length - max); } else { r.x.push(t); (pl.series ?? []).forEach((s, k) => r.ys[k].push(s.get(S, t, p))); const w = (pl.window ?? 12); while (r.x.length > 1 && t - r.x[0] > w * 4) { r.x.shift(); r.ys.forEach(y => y.shift()); } } });
   }
   function refreshReadouts(p: Values = snap()) { if (cur?.readouts && S !== undefined) { try { readouts = cur.readouts(S, p, t); } catch { readouts = []; } } else readouts = []; }
   function draw(p: Values) {
@@ -82,7 +82,6 @@
   const fmtVal = (p: Param, v: unknown) => (isNum(p) ? `${+Number(v).toPrecision(4)}${p.unit ? ' ' + p.unit : ''}` : String(v));
   const toSlider = (p: Param, v: number) => (isNum(p) && p.log ? (Math.log(v) - Math.log(p.min)) / (Math.log(p.max) - Math.log(p.min)) : isNum(p) ? v : 0);
   const fromSlider = (p: Param, s: number) => (isNum(p) && p.log ? Math.exp(Math.log(p.min) + s * (Math.log(p.max) - Math.log(p.min))) : s);
-  $effect(() => { void cur; untrack(() => { plotEls = []; }); });
 </script>
 <svelte:window onkeydown={key} />
 <div class="sl">

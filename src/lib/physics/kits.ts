@@ -50,10 +50,16 @@ export function heatmap(e: DrawEnv, f: (x: number, y: number) => number, o: { vm
   const { c, cam, w, h } = e, step = o.step ?? 4, nx = Math.ceil(w / step), ny = Math.ceil(h / step), img = c.createImageData(nx, ny), d = img.data; const vals = new Float32Array(nx * ny); let lo = Infinity, hi = -Infinity;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = f(cam.wx(i * step), cam.wy(j * step)); vals[j * nx + i] = v; if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   const vmin = o.vmin ?? lo, vmax = o.vmax ?? hi; for (let k = 0; k < vals.length; k++) { const t = (vals[k] - vmin) / (vmax - vmin || 1), [r, g, b] = o.cmap === 'diverge' ? diverge(t * 2 - 1) : heat(t); d[4 * k] = r; d[4 * k + 1] = g; d[4 * k + 2] = b; d[4 * k + 3] = 255; }
-  const off = document?.createElement ? document.createElement('canvas') : null; if (!off) return; off.width = nx; off.height = ny; off.getContext('2d')!.putImageData(img, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(off, 0, 0, nx * step, ny * step);
+  const off = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (!off) return; off.width = nx; off.height = ny; const octx = off.getContext('2d'); if (!octx) return; octx.putImageData(img, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(off, 0, 0, nx * step, ny * step);
 }
 /** Trace a field line from (x, y) through vector field F, returning the points. */
 export function fieldLine(F: (x: number, y: number) => [number, number], x: number, y: number, o: { step?: number; n?: number; stop?: (x: number, y: number) => boolean; dir?: 1 | -1 } = {}): [number, number][] {
   const pts: [number, number][] = [[x, y]], h = (o.step ?? 0.05) * (o.dir ?? 1); for (let i = 0; i < (o.n ?? 600); i++) { const [a, b] = F(x, y), m = Math.hypot(a, b); if (m < 1e-9 || !Number.isFinite(m)) break; const k1 = [a / m, b / m], [a2, b2] = F(x + 0.5 * h * k1[0], y + 0.5 * h * k1[1]), m2 = Math.hypot(a2, b2) || 1; x += (h * a2) / m2; y += (h * b2) / m2; pts.push([x, y]); if (o.stop?.(x, y)) break; if (Math.abs(x) > 200 || Math.abs(y) > 200) break; } return pts;
 }
 export const label = (c: CanvasRenderingContext2D, s: string, x: number, y: number, th: Theme, size = 12) => text(c, s, x, y, th.fg, size);
+const offscreen = new Map<string, HTMLCanvasElement>();
+/** Paint a scalar grid (row-major nx × ny) into the rectangle (px, py, pw, ph) in screen pixels. Values are mapped from [−vmax, vmax] (diverging) or [0, vmax] (heat). */
+export function paintGrid(c: CanvasRenderingContext2D, vals: ArrayLike<number>, nx: number, ny: number, px: number, py: number, pw: number, ph: number, vmax: number, cmap: 'diverge' | 'heat' = 'diverge', smooth = true) {
+  if (typeof document === 'undefined') return; const key = `${nx}x${ny}`; let off = offscreen.get(key); if (!off) { off = document.createElement('canvas'); off.width = nx; off.height = ny; offscreen.set(key, off); } const oc = off.getContext('2d'); if (!oc) return; const img = oc.createImageData(nx, ny), d = img.data;
+  for (let k = 0; k < nx * ny; k++) { const v = vals[k] / (vmax || 1), [r, g, b] = cmap === 'diverge' ? diverge(v) : heat(v); d[4 * k] = r; d[4 * k + 1] = g; d[4 * k + 2] = b; d[4 * k + 3] = 255; } oc.putImageData(img, 0, 0); c.imageSmoothingEnabled = smooth; c.drawImage(off, px, py, pw, ph);
+}
