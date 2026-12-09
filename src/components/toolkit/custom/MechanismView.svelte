@@ -32,8 +32,8 @@
   <p class="dim">Space plays or pauses; arrow keys step. Structures are schematic: charges and intermediates are shown, curved-arrow pushing is described in words.</p>
 </div>
 <style>
-  .mv { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .top { display: flex; gap: 10px; flex-wrap: wrap; } label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .grow { flex: 1 1 260px; }
-  select { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; } .sum { margin: 0; font-size: 13px; color: var(--ink-dim); } .dim { color: var(--muted); font-size: 12px; margin: 0; }
+  .mv { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .top { display: flex; gap: 10px; flex-wrap: wrap; } label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .grow { flex: 1 1 260px; min-width: 0; }
+  select { max-width: 100%; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; } .sum { margin: 0; font-size: 13px; color: var(--ink-dim); } .dim { color: var(--muted); font-size: 12px; margin: 0; }
   .stage { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 14px; min-height: 280px; display: flex; flex-direction: column; gap: 8px; } .stage h3 { margin: 4px 0 0; font-size: 15px; } .stage p { margin: 0; font-size: 14px; line-height: 1.5; }
   .mols { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 180px; } .m { background: #fff; border-radius: 6px; padding: 4px; animation: pop .35s ease; } .m :global(svg) { display: block; max-width: 100%; height: auto; } .plus { font-size: 24px; color: var(--muted); }
   @keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .m { animation: none; } }

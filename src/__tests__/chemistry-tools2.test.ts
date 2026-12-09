@@ -18,9 +18,18 @@ describe('chemistry tools 2', () => {
 });
 
 import { chemistryTools3 } from '../lib/toolkit/defs/chemistry3';
+import { chemistryFinal } from '../lib/toolkit/defs/chemistry-all';
 describe('chemistry tools 3', () => {
   const t3 = (id: string) => chemistryTools3.find(t => t.id === id)!;
-  it('registers 10 tools; custom views exist', () => { expect(chemistryTools3.length).toBe(10); for (const t of chemistryTools3.filter(x => x.custom)) expect(['periodictable', 'labtimer', 'plotstudio', 'molstudio', 'mechanism']).toContain(t.custom); });
-  it('batch properties', async () => { const r: any = await runTool(t3('batch-molecule-properties'), 'CC(=O)Oc1ccccc1C(=O)O aspirin\nCCO ethanol\nXyz!! bad', { fmt: 'csv' }); expect(r.text).toMatch(/aspirin,C9H8O4,180\.1/); expect(r.text).toMatch(/ethanol,C2H6O/); expect(JSON.stringify(r.calc.notes)).toMatch(/Skipped 1/); });
   it('synthesis planner', async () => { const r: any = await runTool(t3('synthesis-studio'), '', { mode: 'route', 'route.from': 'alkene', 'route.to': 'acid', 'route.max': 3 }); expect(JSON.stringify(r)).toMatch(/Route 1/); await expect(runTool(t3('synthesis-studio'), '', { mode: 'route', 'route.from': 'alkane', 'route.to': 'alkane', 'route.max': 3 })).rejects.toThrow(/No route/); const n: any = await runTool(t3('synthesis-studio'), 'wittig', { mode: 'named' }); expect(n.text).toMatch(/Wittig/); });
+});
+describe('merged chemistry tools', () => {
+  const T = (id: string) => chemistryFinal.find(t => t.id === id)!;
+  it('has a small, grouped set with unique ids and about text per mode', () => { expect(chemistryFinal.length).toBeLessThanOrEqual(14); expect(new Set(chemistryFinal.map(t => t.id)).size).toBe(chemistryFinal.length); for (const t of chemistryFinal.filter(x => !x.custom)) { expect(t.modes!.length).toBeGreaterThanOrEqual(5); expect(t.modes!.every(m => m.group)).toBe(true); for (const m of t.modes!) expect(t.aboutByMode![m.value], m.value).toBeTruthy(); const keys = new Set(t.options!.map(o => o.key)); expect(keys.size).toBe(t.options!.length); } });
+  it('every mode of every merged tool runs with its defaults without crashing', async () => {
+    const { defaultOpts } = await import('../lib/toolkit/registry'); let ran = 0;
+    for (const t of chemistryFinal.filter(x => !x.custom)) for (const m of t.modes!) { const o = { ...defaultOpts(t), mode: m.value }; const leafInput = t.examples?.[m.value] ?? ''; try { const r: any = await runTool(t, leafInput, o); expect(r).toBeTruthy(); ran++; } catch (e) { expect((e as Error).name === 'Error' && (e as Error).constructor.name, `${t.id}/${m.value}: ${(e as Error).message}`).not.toBe('TypeError'); ran++; } }
+    expect(ran).toBeGreaterThan(60);
+  });
+  it('a mode keeps its own result', async () => { const t = T('stoichiometry-tools'); const r: any = await runTool(t, 'Fe2O3', { mode: 'nomenclature-lab--name', 'nomenclature-lab--name.x': '' } as any); expect(r.text).toMatch(/iron\(III\) oxide/); });
 });

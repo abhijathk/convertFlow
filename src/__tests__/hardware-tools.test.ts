@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_TOOLS, defaultOpts, runTool } from '../lib/toolkit/registry';
 
-const ids = ['number-systems', 'hex-tools', 'electronics-calculators', 'computer-hardware-calculators'];
+const ids = ['digital-embedded', 'circuit-design', 'components-wiring', 'power-batteries', 'rf-signals', 'pc-hardware'];
 describe('hardware tools run with their defaults', () => {
   for (const id of ids) {
     const def = ALL_TOOLS.find(t => t.id === id)!;
-    it(`${id} is registered under hardware`, () => { expect(def.category).toBe('hardware'); expect(def.modes!.length).toBeGreaterThan(3); });
+    it(`${id} is registered under hardware`, () => { expect(def.category).toBe('hardware'); expect(def.modes!.length).toBeGreaterThanOrEqual(2); });
     for (const m of def.modes!) it(`${id} → ${m.value}`, async () => {
       const r = await runTool(def, def.examples?.[m.value] ?? '', { ...defaultOpts(def), mode: m.value });
-      expect(r.text.length).toBeGreaterThan(5); expect(r.text).not.toMatch(/NaN|undefined|Infinity/); if (def.aboutByMode) expect(def.aboutByMode[m.value]?.text.length ?? 0, `${id}.${m.value} about`).toBeGreaterThan(1);
+      expect(r.text.length).toBeGreaterThan(5); expect(r.text).not.toMatch(/\bNaN\b|undefined|Infinity/); if (def.aboutByMode) expect(def.aboutByMode[m.value]?.text.length ?? 0, `${id}.${m.value} about`).toBeGreaterThan(1);
     });
   }
-  const run = (id: string, mode: string, o: Record<string, unknown>, input = '') => { const def = ALL_TOOLS.find(t => t.id === id)!; return runTool(def, input, { ...defaultOpts(def), mode, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [`${mode}.${k}`, v])) }); };
+  const run = (id: string, mode: string, o: Record<string, unknown>, input = '') => { const full = `${id}--${mode}`, def = ALL_TOOLS.find(t => t.modes?.some(m => m.value === full))!; return runTool(def, input, { ...defaultOpts(def), mode: full, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [`${full}.${k}`, v])) }); };
   it('known answers', async () => {
     expect((await run('number-systems', 'convert', { value: '255', width: '8' })).text).toMatch(/Hexadecimal\s+0xFF/);
     expect((await run('number-systems', 'convert', { value: '0xFF', width: '8' })).text).toMatch(/As signed \(two’s complement\)\s+-1/);

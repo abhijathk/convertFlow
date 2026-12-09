@@ -82,7 +82,7 @@ export interface ToolDef {
   /** The main input is a colour: show a colour picker beside it. */
   colorInput?: boolean;
   /** Merged tools: per-mode overrides, keyed by the value of the `mode` option. */
-  modes?: { value: string; label: string }[];
+  modes?: { value: string; label: string; group?: string }[];
   inputByMode?: Record<string, 'text' | 'none' | 'two' | 'files'>;
   inputLabelByMode?: Record<string, string>;
   input2LabelByMode?: Record<string, string>;

@@ -33,6 +33,7 @@
   let audioUrl = $state('');
   // Merged tools: the selected mode can change which input boxes, labels and defaults apply.
   const mode = $derived(String(opts.mode ?? ''));
+  const modeGroups = $derived.by(() => { const out: { name: string; items: NonNullable<ToolDef['modes']> }[] = []; for (const m of def.modes ?? []) { const n = m.group ?? ''; let g = out.find(x => x.name === n); if (!g) out.push((g = { name: n, items: [] })); g.items.push(m); } return out; });
   const inputKind = $derived(def.inputByMode?.[mode] ?? def.input);
   const isFiles = $derived(inputKind === 'files');
   const cl = $derived(!!def.calcLayout && !def.custom);
@@ -239,7 +240,7 @@
   {/snippet}
 
   {#if cl}
-    <nav class="calcnav" aria-label="Calculators">{#each def.modes ?? [] as m (m.value)}<button class:on={mode === m.value} onclick={() => { opts.mode = m.value; changed(); }}>{L(m.label)}</button>{/each}</nav>
+    <nav class="calcnav" class:grouped={modeGroups.length > 1} aria-label="Calculators">{#each modeGroups as g (g.name)}<div class="cgrp">{#if g.name}<span class="cgl">{g.name}</span>{/if}<div class="cbtns">{#each g.items as m (m.value)}<button class:on={mode === m.value} onclick={() => { opts.mode = m.value; changed(); }}>{L(m.label)}</button>{/each}</div></div>{/each}</nav>
     {#if about}<h3 class="ctitle">{L(about.title)}</h3><p class="cintro">{L(about.text[0])}</p>{/if}
     <div class="calcgrid">
       <div class="calcform">
@@ -296,6 +297,7 @@
   .calcform .opts { display: flex; flex-direction: column; gap: 9px; } .calcform .opts .fld { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 10px; align-items: center; text-align: right; } .calcform .opts .fld select, .calcform .opts .fld input { width: 100%; box-sizing: border-box; min-width: 0; } .calcform .opts .chk { justify-content: flex-start; } .calcform .opts .fld.sel { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 4px; }
   .calcform .btns { display: flex; gap: 8px; margin-top: 4px; } .calcform .btns button { min-width: 96px; }
   .regionbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 13px; } .regionbar label { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); } .regionbar select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 5px 8px; max-width: 240px; } .regionbar span { color: var(--muted); font-size: 12px; }
+  .calcnav.grouped { flex-direction: column; gap: 8px; } .cgrp { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .cgl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); min-width: 130px; } .cbtns { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
   .calcnav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); } .calcnav button { background: none; border: 1px solid transparent; border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; } .calcnav button:hover { border-color: var(--border); color: var(--ink); } .calcnav button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .ctitle { margin: 4px 0 0; font-size: 20px; color: var(--ink); } .cintro { margin: 0; color: var(--ink-dim); font-size: 14px; line-height: 1.6; max-width: 80ch; }
   .about { border-top: 1px solid var(--border); padding-top: 14px; max-width: 80ch; } .about h3 { margin: 0 0 8px; font-size: 15px; } .about p { margin: 0 0 10px; color: var(--ink-dim); font-size: 14px; line-height: 1.65; }

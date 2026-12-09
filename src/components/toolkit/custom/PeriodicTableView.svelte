@@ -47,7 +47,7 @@
   .grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; overflow-x: auto; min-width: 0; }
   .el { aspect-ratio: 1; min-width: 34px; border: 1px solid transparent; border-radius: 4px; color: #101418; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; cursor: pointer; line-height: 1.1; }
   .el small { font-size: 8px; opacity: .75; } .el b { font-size: 14px; } .el i { font-size: 8px; font-style: normal; } .el.sel { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; } .el.dim { opacity: .18; }
-  .lbl { font-size: 10px; color: var(--muted); align-self: center; text-align: right; padding-right: 4px; }
+  .lbl { min-width: 0; overflow: hidden; white-space: nowrap; font-size: 10px; color: var(--muted); align-self: center; text-align: right; padding-right: 4px; }
   .card { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
   .big { display: flex; flex-direction: column; align-items: center; padding: 12px; color: #101418; } .big b { font-size: 40px; line-height: 1; } .big span { font-weight: 600; }
   dl { margin: 0; padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; } dt { color: var(--muted); } dd { margin: 0; text-align: right; color: var(--ink); overflow-wrap: anywhere; }
@@ -56,4 +56,5 @@
   .legend button { background: none; border: 0; color: inherit; font: inherit; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; padding: 2px 4px; border-radius: 3px; } .legend button.on { background: var(--surface); color: var(--ink); }
   .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; } .ramp { width: 120px !important; background: linear-gradient(90deg, hsl(230 70% 58%), hsl(20 70% 50%)); }
   @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .el { min-width: 0; aspect-ratio: auto; height: 30px; width: 100%; padding: 0; overflow: hidden; } .el b { font-size: 9px; } .el small { font-size: 6px; } .el i { display: none; } .grid { gap: 1px; } }
 </style>

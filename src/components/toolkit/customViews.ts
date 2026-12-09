@@ -20,6 +20,7 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   labtimer: () => import('./custom/LabTimerView.svelte'),
   plotstudio: () => import('./custom/PlotStudioView.svelte'),
   molstudio: () => import('./custom/MoleculeStudioView.svelte'),
+  labnotebook: () => import('./custom/LabNotebookView.svelte'),
   mechanism: () => import('./custom/MechanismView.svelte'),
   pdfstudio: () => import('./custom/PdfStudioView.svelte'),
 };

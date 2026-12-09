@@ -214,12 +214,9 @@ const regexTester = T('regex-tester', 'Regex Tester', 'code', 'Test a pattern: h
   return { text: detail || 'No matches.', html: `<div style="white-space:pre-wrap;font:13px/1.6 ui-monospace,monospace">${html}</div>`, stats: [['Matches', String(ms.length)]] };
 }, { example: 'ada@lab.com, grace@navy.com, bad@x.org', options: [txt('pattern', 'Pattern', '(\\w+)@(\\w+)\\.com'), sel('mode', 'Show', [['test', 'Matches highlighted'], ['extract', 'Extract matches'], ['replace', 'Replace'], ['split', 'Split']]), { ...txt('replacement', 'Replace with', '$1 at $2'), showIf: { key: 'mode', is: 'replace' } }, { ...chk('groups', 'Output capture groups (tab-separated)'), showIf: { key: 'mode', is: 'extract' } }, { ...chk('dropEmpty', 'Drop empty pieces', true), showIf: { key: 'mode', is: 'split' } }, chk('g', 'All matches (g)', true), chk('i', 'Ignore case (i)'), chk('m', 'Multiline (m)'), chk('s', 'Dot matches newline (s)')] });
 
-import { numberSystems, hexTools } from './hardware';
-import { electronicsTools, computerHardwareTools } from './hardware2';
-import { chemistryTools } from './chemistry';
-import { chemistryTools2 } from './chemistry2';
-import { chemistryTools3 } from './chemistry3';
-export const devTools: ToolDef[] = [...chemistryTools, ...chemistryTools2, ...chemistryTools3, numberSystems, hexTools, electronicsTools, computerHardwareTools,
+import { chemistryFinal } from './chemistry-all';
+import { hardwareFinal } from './hardware-all';
+export const devTools: ToolDef[] = [...chemistryFinal, ...hardwareFinal,
   encoder, numBase, asciiTable, urlTools, ghUrl, httpStatus, httpHeaders, mimeLookup, userAgent, requestCode,
   gitCmds, gitignore, convCommit, branchName, semver, sqlIn, ipTools, chmod, cronHelper,
   regexTester, regexLib, regexEscape, idGen, jwtTool, codeFormatter,

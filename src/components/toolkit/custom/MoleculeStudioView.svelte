@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
-  import { loadOCL, analyseMol, parseMolecule, embed3D, enantiomer, molToSvg, SAMPLES, type Analysis, type Mol, type Struct3 } from '../../../lib/toolkit/chem-ocl';
+  import { loadOCL, analyseMol, analyse, smilesRows, parseMolecule, embed3D, enantiomer, molToSvg, SAMPLES, type Analysis, type Mol, type Struct3 } from '../../../lib/toolkit/chem-ocl';
   let { def }: { def: ToolDef } = $props();
-  type Tab = 'draw' | 'view' | 'stereo' | 'predict';
+  type Tab = 'draw' | 'view' | 'stereo' | 'predict' | 'batch';
   const initial = ({ 'structure-editor': 'draw', 'molecular-viewer': 'view', 'stereochemistry-lab': 'stereo', 'ml-predictor': 'predict' } as Record<string, Tab>)[def.id] ?? 'draw';
   let tab = $state<Tab>(initial), smiles = $state('CC(=O)Oc1ccccc1C(=O)O'), err = $state(''), busy = $state(true), a = $state<Analysis>(), mol: Mol | undefined, editorEl = $state<HTMLDivElement>(), editor: { setMolecule(m: Mol): void; getMolecule(): Mol; destroy(): void; setOnChangeListener(cb: () => void): void } | undefined, svg = $state(''), flash = $state(''), mirror = $state('');
   let skip = false;
@@ -43,7 +43,11 @@
   async function copy(t: string, what: string) { try { await navigator.clipboard.writeText(t); flash = `${what} copied`; } catch { flash = 'Copy failed'; } setTimeout(() => (flash = ''), 1800); }
   function savePng() { cv?.toBlob(b => { if (b) { const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'molecule-3d.png'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); } }); }
   function sdf3d() { if (!st) return; const n = st.atoms.length, m = st.bonds.length, pad = (v: string, k: number) => v.padStart(k); let s = `molecule\n  convertFlow 3D\n\n${pad(String(n), 3)}${pad(String(m), 3)}  0  0  0  0  0  0  0  0999 V2000\n`; for (const p of st.atoms) s += `${p.x.toFixed(4).padStart(10)}${p.y.toFixed(4).padStart(10)}${p.z.toFixed(4).padStart(10)} ${p.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0\n`; for (const [i, j, o] of st.bonds) s += `${pad(String(i + 1), 3)}${pad(String(j + 1), 3)}${pad(String(o), 3)}  0\n`; download('molecule-3d.mol', s + 'M  END\n'); }
-  const tabs: [Tab, string][] = [['draw', 'Draw & properties'], ['view', '3D viewer'], ['stereo', 'Stereochemistry'], ['predict', 'Predictions']];
+  const tabs: [Tab, string][] = [['draw', 'Draw & properties'], ['view', '3D viewer'], ['stereo', 'Stereochemistry'], ['predict', 'Predictions'], ['batch', 'Batch list']];
+  let batchText = $state('CC(=O)Oc1ccccc1C(=O)O aspirin\nCC(=O)Nc1ccc(O)cc1 paracetamol\nCn1cnc2c1c(=O)n(C)c(=O)n2C caffeine\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\nC[C@H](N)C(=O)O L-alanine'), batchRows = $state<string[][]>([]), batchBad = $state<string[]>([]), batchBusy = $state(false);
+  const BHEAD = ['Name', 'Formula', 'Mass', 'logP', 'logS', 'PSA', 'HBD', 'HBA', 'Rot.', 'Stereo', 'Lipinski', 'Drug-likeness', 'SMILES'];
+  async function runBatch() { const items = smilesRows(batchText).slice(0, 500); batchBusy = true; const rows: string[][] = [], bad: string[] = []; for (const it of items) { try { const { a: x } = await analyse(it.smiles); rows.push([it.name || it.smiles, x.formula, x.mass.toFixed(3), x.logP.toFixed(2), x.logS.toFixed(2), x.psa.toFixed(1), String(x.hbd), String(x.hba), String(x.rotatable), String(x.stereocenters), x.lipinski.every(l => l.ok) ? 'pass' : `fail (${x.lipinski.filter(l => !l.ok).length})`, x.druglikeness.toFixed(1), x.smiles]); } catch (e) { bad.push(`${it.smiles}: ${(e as Error).message.split('.')[0]}`); } } batchRows = rows; batchBad = bad; batchBusy = false; }
+  const csv = () => [BHEAD, ...batchRows].map(r => r.map(c => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
   const riskCol = (r: string) => (r === 'high' ? 'bad' : r === 'low' ? 'warn' : r === 'none' ? 'ok' : '');
   const f = (v: number | undefined, d = 2) => (v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(d));
 </script>
@@ -85,6 +89,14 @@
       {:else}<p class="dim">Enter a molecule to analyse its stereochemistry.</p>{/if}
     </div>
   {/if}
+  {#if tab === 'batch'}
+    <div class="predict">
+      <label class="smi">SMILES, one per line (optional name after a space)<textarea rows="7" bind:value={batchText} spellcheck="false"></textarea></label>
+      <div class="row"><button class="primary" onclick={runBatch} disabled={batchBusy}>{batchBusy ? 'Working…' : 'Calculate properties'}</button><button onclick={() => download('molecules.csv', csv(), 'text/csv')} disabled={!batchRows.length}>Download CSV</button><button onclick={() => copy(csv().replace(/,/g, '\t'), 'Table')} disabled={!batchRows.length}>Copy table</button><span class="dim">{flash}</span></div>
+      {#if batchBad.length}<div class="error">Skipped: {batchBad.join('; ')}</div>{/if}
+      {#if batchRows.length}<div class="bt"><table><thead><tr>{#each BHEAD as h}<th>{h}</th>{/each}</tr></thead><tbody>{#each batchRows as r}<tr>{#each r as c}<td>{c}</td>{/each}</tr>{/each}</tbody></table></div>{/if}
+    </div>
+  {/if}
   {#if tab === 'predict'}
     <div class="predict">
       {#if a}
@@ -110,6 +122,7 @@
   canvas { width: 100%; height: 440px; border: 1px solid var(--border); border-radius: 6px; background: radial-gradient(circle at 50% 40%, #2b3140, #12151c); color: #fff; touch-action: none; cursor: grab; } .view, .stereo, .predict { display: flex; flex-direction: column; gap: 10px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; } .card { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 10px; display: flex; flex-direction: column; align-items: center; } .card b { font-size: 24px; } .card span { font-size: 11px; color: var(--muted); text-align: center; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; } th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); } h4 { margin: 6px 0 0; font-size: 13px; } .ok { color: #2e9e5b; font-weight: 600; } .bad { color: var(--err); font-weight: 600; } .warn { color: #c98a00; font-weight: 600; }
+  .bt { overflow: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 6px; } .bt td, .bt th { white-space: nowrap; }
   .mirror { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; } code { background: var(--surface); padding: 3px 6px; border-radius: 4px; overflow-wrap: anywhere; }
   .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
   @media (max-width: 800px) { .panel { grid-template-columns: 1fr; } }

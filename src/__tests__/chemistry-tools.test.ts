@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_TOOLS, defaultOpts, runTool } from '../lib/toolkit/registry';
 
-const ids = ['molar-mass', 'equation-balancer', 'solution-calculators', 'ph-buffer-tools', 'titration-tools', 'gravimetric-analysis', 'thermochemistry', 'gas-laws', 'chemistry-units', 'electrochemistry', 'oxidation-states', 'electron-configuration'];
+const ids = ['stoichiometry-tools', 'solutions-lab', 'acids-titration', 'physical-chemistry', 'atoms-ions-complexes', 'analysis-spectroscopy', 'organic-lab'];
 describe('chemistry tools run with their defaults', () => {
   for (const id of ids) {
     const def = ALL_TOOLS.find(t => t.id === id)!;
     it(`${id} is registered under chemistry`, () => { expect(def.category).toBe('chemistry'); });
     for (const m of def.modes!) it(`${id} → ${m.value}`, async () => {
       const r = await runTool(def, def.examples?.[m.value] ?? '', { ...defaultOpts(def), mode: m.value });
-      expect(r.text.length).toBeGreaterThan(5); expect(r.text).not.toMatch(/NaN|undefined|Infinity/); expect(def.aboutByMode?.[m.value]?.text.length ?? 0, `${id}.${m.value} about`).toBeGreaterThan(1);
+      expect(r.text.length).toBeGreaterThan(5); expect(r.text).not.toMatch(/\bNaN\b(?!₃)|undefined|Infinity/); expect(def.aboutByMode?.[m.value]?.text.length ?? 0, `${id}.${m.value} about`).toBeGreaterThan(1);
     });
   }
-  const run = (id: string, mode: string, o: Record<string, unknown>, input = '') => { const def = ALL_TOOLS.find(t => t.id === id)!; return runTool(def, input, { ...defaultOpts(def), mode, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [`${mode}.${k}`, v])) }); };
+  const run = (id: string, mode: string, o: Record<string, unknown>, input = '') => { const full = `${id}--${mode}`, def = ALL_TOOLS.find(t => t.modes?.some(m => m.value === full))!; return runTool(def, input, { ...defaultOpts(def), mode: full, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [`${full}.${k}`, v])) }); };
   it('known answers', async () => {
     expect((await run('molar-mass', 'molar', {}, 'H2O')).text).toMatch(/Molar mass\s+18\.015/);
     expect((await run('molar-mass', 'empirical', { mm: '180.16' }, 'C 40.0\nH 6.7\nO 53.3')).text).toMatch(/Molecular formula\s+C₆H₁₂O₆/);
