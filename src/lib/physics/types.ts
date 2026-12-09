@@ -1,10 +1,12 @@
 // Simulation framework: every simulator is a small declarative object that the Sim Lab view runs, draws, plots and documents.
 export type Values = Record<string, number | string | boolean>;
-export interface NumParam { key: string; label: string; min: number; max: number; step?: number; value: number; unit?: string; log?: boolean; hint?: string; resets?: boolean }
-export interface SelParam { key: string; label: string; options: [string, string][]; value: string; hint?: string; resets?: boolean }
-export interface BoolParam { key: string; label: string; value: boolean; hint?: string; resets?: boolean }
-export interface TextParam { key: string; label: string; text: true; value: string; rows?: number; hint?: string; resets?: boolean }
-export type Param = NumParam | SelParam | BoolParam | TextParam;
+export interface NumParam { key: string; label: string; min: number; max: number; step?: number; value: number; unit?: string; log?: boolean; hint?: string; resets?: boolean; when?: Record<string, string[]> }
+export interface SelParam { key: string; label: string; options: [string, string][]; value: string; hint?: string; resets?: boolean; when?: Record<string, string[]> }
+export interface BoolParam { key: string; label: string; value: boolean; hint?: string; resets?: boolean; when?: Record<string, string[]> }
+export interface TextParam { key: string; label: string; text: true; value: string; rows?: number; hint?: string; resets?: boolean; when?: Record<string, string[]> }
+/** Show a parameter only when another one has one of these values, e.g. { kind: ['loop','helmholtz'] }. */
+export interface Visible { when?: Record<string, string[]> }
+export type Param = (NumParam | SelParam | BoolParam | TextParam) & Visible;
 /** World-to-screen mapping: `width` world units across, centred on (cx, cy), y up. */
 export interface Cam { cx: number; cy: number; width: number; w: number; h: number; scale: number; sx(x: number): number; sy(y: number): number; wx(px: number): number; wy(py: number): number }
 export interface Series { name: string; get: (s: any, t: number, p: Values) => number; color?: string }
