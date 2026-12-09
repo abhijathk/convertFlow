@@ -20,7 +20,19 @@ export interface ToolOption {
 
 export type ToolOpts = Record<string, string | number | boolean>;
 
+/** Structured result for calculators: shown as a headline, summary tables, charts and a schedule. */
+export interface CalcResult {
+  headline?: { label: string; value: string };
+  /** Summary tables; a row's first cell is its label. `strong` rows are shaded. */
+  tables?: { title?: string; head?: string[]; rows: { cells: string[]; strong?: boolean }[] }[];
+  donut?: { title?: string; slices: { label: string; value: number }[] };
+  line?: { title?: string; xLabel?: string; money?: boolean; series: { name: string; points: [number, number][] }[] };
+  schedule?: { title: string; tabs: { label: string; head: string[]; rows: string[][] }[] };
+  notes?: string[];
+}
+
 export interface ToolOutput {
+  calc?: CalcResult;
   text: string;
   /** Key/value summary rows shown above the output (counts, totals…). */
   stats?: [string, string][];
@@ -33,6 +45,8 @@ export interface ToolOutput {
 }
 
 export interface ToolDef {
+  /** Lay the options out as a calculator form with a results panel beside it. */
+  calcLayout?: boolean;
   id: string;
   name: string;
   description: string;

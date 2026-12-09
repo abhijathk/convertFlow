@@ -2,7 +2,7 @@ import type { ToolDef, ToolOpts, ToolOption } from './types';
 import { ToolError } from './define';
 
 export interface Member { mode: string; label: string; def: ToolDef }
-type Base = Pick<ToolDef, 'id' | 'name' | 'description' | 'category' | 'audience'> & Partial<Pick<ToolDef, 'icon' | 'keywords' | 'accept'>> & { modeLabel?: string; modeKey?: string };
+type Base = Pick<ToolDef, 'id' | 'name' | 'description' | 'category' | 'audience'> & Partial<Pick<ToolDef, 'icon' | 'keywords' | 'accept' | 'calcLayout'>> & { modeLabel?: string; modeKey?: string };
 
 /** The options of one mode, with the `mode.` prefix removed. */
 export function subOpts(o: ToolOpts, mode: string): ToolOpts {
@@ -29,7 +29,7 @@ export function combine(base: Base, members: Member[]): ToolDef {
   const kinds = new Set(Object.values(inputs));
   const find = (o: ToolOpts) => members.find(m => m.mode === String(o[key])) ?? members[0];
   return {
-    id: base.id, name: base.name, description: base.description, category: base.category, audience: base.audience, icon: base.icon, keywords: base.keywords,
+    id: base.id, name: base.name, description: base.description, category: base.category, audience: base.audience, icon: base.icon, keywords: base.keywords, calcLayout: base.calcLayout,
     input: kinds.size === 1 ? [...kinds][0] : 'text', inputByMode: kinds.size === 1 ? undefined : inputs,
     accept: base.accept ?? ([...new Set(members.map(m => m.def.accept).filter(Boolean))].join(',') || undefined),
     multiple: members.some(m => m.def.multiple) || undefined, directory: members.some(m => m.def.directory) || undefined,

@@ -4,6 +4,7 @@
   import { defaultOpts, runTool, runFileTool } from '../../lib/toolkit/run';
   import { CUSTOM_VIEWS } from './customViews';
   import ToolIcon from './ToolIcon.svelte';
+  import CalcResults from './CalcResults.svelte';
   import { parseColor, toHex } from '../../lib/toolkit/color-core';
 
   interface Props { def: ToolDef; variant: 'simple' | 'dev' }
@@ -33,6 +34,7 @@
   const mode = $derived(String(opts.mode ?? ''));
   const inputKind = $derived(def.inputByMode?.[mode] ?? def.input);
   const isFiles = $derived(inputKind === 'files');
+  const cl = $derived(!!def.calcLayout && !def.custom);
   const isLive = $derived(def.liveByMode?.[mode] ?? def.live);
   const multi = $derived(def.multipleByMode?.[mode] ?? def.multiple);
   const isDir = $derived(def.directoryByMode?.[mode] ?? def.directory);
@@ -147,9 +149,10 @@
   function addColor(key: string) { opts[key] = [...colorTokens(opts[key]), '#7c9cff'].join(', '); changed(); }
   function removeColor(key: string, i: number) { const t = colorTokens(opts[key]); t.splice(i, 1); opts[key] = t.join(', '); changed(); }
   function reset() { input = ''; input2 = ''; out = null; err = ''; changed(); }
+  function clearForm() { opts = { ...defaultOpts(def), mode: opts.mode }; err = ''; changed(); }
 </script>
 
-<section class="tool {variant}">
+<section class="tool {variant}" class:calc={cl}>
   {#if !def.ownHeader}<header>
     {#if variant === 'simple'}<ToolIcon name={def.icon} category={def.category} size={26} />{/if}
     <div>
@@ -197,13 +200,14 @@
     </div>
   {/if}
 
+  {#snippet optionsBlock()}
   {#if visibleOpts.length}
     <div class="opts" role="group" aria-label="Options">
       {#each visibleOpts as o (o.key)}
         {#if o.type === 'checkbox'}
           <label class="chk"><input type="checkbox" bind:checked={opts[o.key] as boolean} onchange={changed} /> {o.label}</label>
         {:else if o.type === 'select'}
-          <label class="fld">{o.label}
+          <label class="fld sel">{o.label}
             <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{ch.label}</option>{/each}</select></label>
         {:else if o.type === 'color'}
           <div class="fld"><span>{o.label}</span>
@@ -223,15 +227,32 @@
       {/each}
     </div>
   {/if}
+  {/snippet}
+
+  {#if cl}
+    <div class="calcgrid">
+      <div class="calcform">
+        {@render optionsBlock()}
+        <div class="btns"><button class="primary" onclick={run} disabled={busy}>Calculate</button><button onclick={clearForm}>Clear</button></div>
+      </div>
+      <div class="calcres">
+        {#if err}<div class="error" role="alert">{err}</div>{/if}
+        {#if out?.calc}<CalcResults calc={out.calc} part="main" />{:else if out?.text}<p class="plain">{out.text}</p>{/if}
+      </div>
+    </div>
+    {#if out?.calc}<CalcResults calc={out.calc} part="below" />{/if}
+  {:else}
+    {@render optionsBlock()}
+  {/if}
 
   {#if !def.custom && ((!isLive && inputKind !== 'none') || (isFiles && (multi || isDir)))}
     <div class="row"><button class="primary" onclick={run} disabled={busy}>{busy ? 'Working…' : 'Run'}</button></div>
   {:else if busy}<p class="priv" style="border:0">Working…</p>{/if}
 
-  {#if err}<div class="error" role="alert">{err}</div>{/if}
+  {#if err && !cl}<div class="error" role="alert">{err}</div>{/if}
 
   {#if out}
-    {#if out.stats?.length}
+    {#if out.stats?.length && !cl}
       <dl class="stats">{#each out.stats as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}</dl>
     {/if}
     {#if out.html}
@@ -244,7 +265,7 @@
       <ul class="flist">{#each out.files as f (f.name)}<li>{f.name} <small>{(f.blob.size / 1024).toFixed(1)} KB</small> <button class="link" onclick={() => saveBlob(f.name, f.blob)}>download</button></li>{/each}</ul>
       {#if out.files.length > 1}<div class="row"><button class="primary" onclick={saveAll}>Download all (.zip)</button></div>{/if}
     {/if}
-    {#if out.text}
+    {#if cl && out.text}<div class="row"><button onclick={copy}>{copied ? 'Copied' : 'Copy results'}</button><button onclick={download}>Download</button></div>{:else if out.text}
       <div class="lbl"><label for="out-{def.id}">{out.html ? 'Source' : variant === 'simple' ? 'Result' : 'Output'}</label></div>
       <textarea id="out-{def.id}" class="outbox" readonly value={out.text} spellcheck="false"></textarea>
       <div class="row">
@@ -258,7 +279,12 @@
 </section>
 
 <style>
-  .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; }
+  .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; } .tool.calc { max-width: 1040px; }
+  .calcgrid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px 28px; align-items: start; } .calcform { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } .calcres { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .calcform .opts { display: flex; flex-direction: column; gap: 9px; } .calcform .opts .fld { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 10px; align-items: center; text-align: right; } .calcform .opts .fld select, .calcform .opts .fld input { width: 100%; box-sizing: border-box; min-width: 0; } .calcform .opts .chk { justify-content: flex-start; } .calcform .opts .fld.sel { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 4px; }
+  .calcform .btns { display: flex; gap: 8px; margin-top: 4px; } .calcform .btns button { min-width: 96px; }
+  .plain { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); font-size: 14px; line-height: 1.5; }
+  @media (max-width: 820px) { .calcgrid { grid-template-columns: minmax(0, 1fr); } }
   header { display: flex; gap: 12px; align-items: center; }
   .simple header :global(svg) { color: var(--accent); }
   h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
