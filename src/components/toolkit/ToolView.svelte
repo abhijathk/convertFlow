@@ -1,0 +1,295 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { ToolDef, ToolOpts, ToolOutput } from '../../lib/toolkit/types';
+  import { defaultOpts, runTool, runFileTool } from '../../lib/toolkit/run';
+  import { CUSTOM_VIEWS } from './customViews';
+  import ToolIcon from './ToolIcon.svelte';
+
+  interface Props { def: ToolDef; variant: 'simple' | 'dev' }
+  let { def, variant }: Props = $props();
+
+  const KEY = 'dataprep:toolkit-v1:';
+  function load(id: string): { input: string; input2: string; opts: ToolOpts } {
+    const base = { input: def.example ?? '', input2: def.input === 'two' || Object.values(def.inputByMode ?? {}).includes('two') ? (def.examples2 ? Object.values(def.examples2)[0] : def.example2) ?? '' : '', opts: defaultOpts(def) };
+    try {
+      const raw = localStorage.getItem(KEY + id);
+      if (raw) { const p = JSON.parse(raw); return { input: p.input ?? base.input, input2: p.input2 ?? base.input2, opts: { ...base.opts, ...p.opts } }; }
+    } catch { /* storage unavailable */ }
+    return base;
+  }
+
+  let input = $state('');
+  let input2 = $state('');
+  let opts = $state<ToolOpts>({});
+  let out = $state<ToolOutput | null>(null);
+  let err = $state('');
+  let copied = $state(false);
+  let files = $state<File[]>([]);
+  let busy = $state(false);
+  let ticket = 0;
+  let audioUrl = $state('');
+  // Merged tools: the selected mode can change which input boxes, labels and defaults apply.
+  const mode = $derived(String(opts.mode ?? ''));
+  const inputKind = $derived(def.inputByMode?.[mode] ?? def.input);
+  const isFiles = $derived(inputKind === 'files');
+  const isLive = $derived(def.liveByMode?.[mode] ?? def.live);
+  const multi = $derived(def.multipleByMode?.[mode] ?? def.multiple);
+  const isDir = $derived(def.directoryByMode?.[mode] ?? def.directory);
+  const accept = $derived(def.acceptByMode?.[mode] ?? def.accept);
+  const minFiles = $derived(def.minFilesByMode?.[mode] ?? def.minFiles ?? 1);
+  let prevMode = '';
+  const autoRuns = () => { const m = String(opts.mode ?? ''), k = def.inputByMode?.[m] ?? def.input, lv = def.liveByMode?.[m] ?? def.live; return k === 'none' || (!!lv && k !== 'files'); };
+  const visibleOpts = $derived((def.options ?? []).filter(o => !o.showIf || [o.showIf.is].flat().includes(String(opts[o.showIf.key]))));
+  const lblIn = $derived(def.inputLabelByMode?.[mode] ?? def.inputLabel);
+  const lblIn2 = $derived(def.input2LabelByMode?.[mode] ?? def.input2Label);
+  const phIn = $derived(def.placeholderByMode?.[mode] ?? def.placeholder);
+  const sample = $derived(def.examples?.[mode] ?? def.example);
+  const sample2 = $derived(def.examples2?.[mode] ?? def.example2);
+
+  // Re-initialise whenever the selected tool changes.
+  // Only `def` is tracked: run() reads input/opts/files, which this effect also writes,
+  // so everything else runs untracked (otherwise: effect_update_depth_exceeded).
+  $effect(() => {
+    const d = def;
+    untrack(() => {
+      const s = load(d.id);
+      input = s.input; input2 = s.input2; opts = s.opts; out = null; err = ''; files = []; setAudio(null);
+      prevMode = String(opts.mode ?? ''); if (!d.custom && autoRuns()) void run();
+    });
+  });
+
+  function setAudio(b: Blob | null | undefined) {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = b ? URL.createObjectURL(b) : '';
+  }
+
+  async function run() {
+    const mine = ++ticket;
+    busy = true;
+    try {
+      if (isFiles && files.length < minFiles) throw new Error(minFiles > 1 ? `Choose at least ${minFiles} files.` : 'Choose a file first.');
+      const r = isFiles ? await runFileTool(def, files, opts) : await runTool(def, input, opts, input2);
+      if (mine !== ticket) return;
+      out = r; err = ''; setAudio(r.audio);
+    } catch (e) {
+      if (mine !== ticket) return;
+      out = null; err = e instanceof Error ? e.message : 'Something went wrong.';
+    } finally { if (mine === ticket) busy = false; }
+  }
+
+  function saveBlob(name: string, blob: Blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  async function saveAll() {
+    if (!out?.files?.length) return;
+    const { default: JSZip } = await import('jszip');
+    const z = new JSZip();
+    for (const f of out.files) z.file(f.name, f.blob);
+    saveBlob(def.id + '.zip', await z.generateAsync({ type: 'blob' }));
+  }
+  function addFiles(list: FileList | File[] | null | undefined) {
+    const picked = [...(list ?? [])];
+    if (!picked.length) return;
+    files = multi || isDir ? [...files, ...picked] : picked.slice(0, 1);
+    out = null; err = '';
+    if (!multi && !isDir) void run();
+  }
+
+  function changed() {
+    const m = String(opts.mode ?? '');
+    if (m !== prevMode) { // switching mode: swap in that mode's sample if the box still holds the old sample
+      const old = def.examples?.[prevMode], nu = def.examples?.[m];
+      if (nu !== undefined && (!input.trim() || input === old)) input = nu;
+      const old2 = def.examples2?.[prevMode], nu2 = def.examples2?.[m];
+      if (nu2 !== undefined && (!input2.trim() || input2 === old2)) input2 = nu2;
+      prevMode = m; out = null; err = ''; files = [];
+    }
+    try { localStorage.setItem(KEY + def.id, JSON.stringify({ input, input2, opts })); } catch { /* ignore */ }
+    if (autoRuns()) void run();
+  }
+
+  async function copy() {
+    if (!out) return;
+    try { await navigator.clipboard.writeText(out.text); copied = true; setTimeout(() => (copied = false), 1600); } catch { /* ignore */ }
+  }
+  function download() {
+    if (!out) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([out.text], { type: 'text/plain;charset=utf-8' }));
+    a.download = def.filenameByMode?.[mode] ?? def.filename ?? def.id + '.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function pick(e: Event, which: 1 | 2) {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    const text = await f.text();
+    if (which === 1) input = text; else input2 = text;
+    (e.target as HTMLInputElement).value = '';
+    changed();
+  }
+  function drop(e: DragEvent, which: 1 | 2) {
+    const f = e.dataTransfer?.files?.[0];
+    if (!f) return;
+    e.preventDefault();
+    void f.text().then(t => { if (which === 1) input = t; else input2 = t; changed(); });
+  }
+  function reset() { input = ''; input2 = ''; out = null; err = ''; changed(); }
+</script>
+
+<section class="tool {variant}">
+  <header>
+    {#if variant === 'simple'}<ToolIcon name={def.icon} category={def.category} size={26} />{/if}
+    <div>
+      <h2>{def.name}</h2>
+      <p>{def.description}</p>
+    </div>
+  </header>
+
+  {#if def.custom}
+    {#await CUSTOM_VIEWS[def.custom]() then mod}
+      {@const View = mod.default}
+      <View {def} />
+    {:catch}
+      <div class="error" role="alert">This tool could not be loaded.</div>
+    {/await}
+  {:else if isFiles}
+    <label class="drop" ondragover={e => e.preventDefault()} ondrop={e => { e.preventDefault(); addFiles(e.dataTransfer?.files); }}>
+      <input type="file" hidden accept={accept} multiple={multi || isDir} webkitdirectory={isDir} onchange={e => { addFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ''; }} />
+      <strong>{files.length ? (multi || isDir ? 'Add more' : 'Choose a different file') : isDir ? 'Click to choose a folder' : multi ? 'Drop files here, or click to choose' : 'Drop a file here, or click to choose'}</strong>
+      <span>{!accept ? 'any file' : accept.length > 36 ? 'common formats' : accept} · stays on this device</span>
+    </label>
+    {#if files.length}
+      <ul class="flist">{#each files as f, i (f.name + i)}<li>{f.name} <small>{(f.size / 1024).toFixed(1)} KB</small>{#if multi || isDir}<button class="link" onclick={() => { files = files.filter((_, j) => j !== i); out = null; }}>remove</button>{/if}</li>{/each}</ul>
+    {/if}
+  {/if}
+
+  {#if !def.custom && !isFiles && inputKind !== 'none'}
+    <div class="panes" class:two={inputKind === 'two'}>
+      <div class="pane">
+        <div class="lbl"><label for="in-{def.id}">{lblIn ?? (variant === 'simple' ? 'Your text' : 'Input')}</label>
+          <span class="meta">{input.length.toLocaleString()} chars
+            · <label class="link">open file<input type="file" hidden onchange={e => pick(e, 1)} /></label>
+            {#if sample}· <button class="link" onclick={() => { input = sample ?? ''; changed(); }}>sample</button>{/if}
+            · <button class="link" onclick={reset}>clear</button></span></div>
+        <textarea id="in-{def.id}" bind:value={input} oninput={changed} ondrop={e => drop(e, 1)} placeholder={phIn ?? 'Type or paste here, or drop a text file'} spellcheck="false"></textarea>
+      </div>
+      {#if inputKind === 'two'}
+        <div class="pane">
+          <div class="lbl"><label for="in2-{def.id}">{lblIn2 ?? 'Second text'}</label>
+            <span class="meta"><label class="link">open file<input type="file" hidden onchange={e => pick(e, 2)} /></label></span></div>
+          <textarea id="in2-{def.id}" bind:value={input2} oninput={changed} ondrop={e => drop(e, 2)} spellcheck="false"></textarea>
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if visibleOpts.length}
+    <div class="opts" role="group" aria-label="Options">
+      {#each visibleOpts as o (o.key)}
+        {#if o.type === 'checkbox'}
+          <label class="chk"><input type="checkbox" bind:checked={opts[o.key] as boolean} onchange={changed} /> {o.label}</label>
+        {:else if o.type === 'select'}
+          <label class="fld">{o.label}
+            <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{ch.label}</option>{/each}</select></label>
+        {:else if o.type === 'number'}
+          <label class="fld">{o.label}
+            <input type="number" bind:value={opts[o.key]} min={o.min} max={o.max} step={o.step ?? 1} oninput={changed} /></label>
+        {:else}
+          <label class="fld">{o.label}
+            <input type="text" bind:value={opts[o.key]} oninput={changed} /></label>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+
+  {#if !def.custom && ((!isLive && inputKind !== 'none') || (isFiles && (multi || isDir)))}
+    <div class="row"><button class="primary" onclick={run} disabled={busy}>{busy ? 'Working…' : 'Run'}</button></div>
+  {:else if busy}<p class="priv" style="border:0">Working…</p>{/if}
+
+  {#if err}<div class="error" role="alert">{err}</div>{/if}
+
+  {#if out}
+    {#if out.stats?.length}
+      <dl class="stats">{#each out.stats as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}</dl>
+    {/if}
+    {#if out.html}
+      <div class="lbl"><span>Preview</span></div>
+      <!-- HTML comes from our own markdownToHtml, which escapes the source first. -->
+      <div class="preview">{@html out.html}</div>
+    {/if}
+    {#if audioUrl}<audio controls src={audioUrl} style="width:100%"></audio>{/if}
+    {#if out.files?.length}
+      <ul class="flist">{#each out.files as f (f.name)}<li>{f.name} <small>{(f.blob.size / 1024).toFixed(1)} KB</small> <button class="link" onclick={() => saveBlob(f.name, f.blob)}>download</button></li>{/each}</ul>
+      {#if out.files.length > 1}<div class="row"><button class="primary" onclick={saveAll}>Download all (.zip)</button></div>{/if}
+    {/if}
+    {#if out.text}
+      <div class="lbl"><label for="out-{def.id}">{out.html ? 'Source' : variant === 'simple' ? 'Result' : 'Output'}</label></div>
+      <textarea id="out-{def.id}" class="outbox" readonly value={out.text} spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+        <button onclick={download}>Download</button>
+      </div>
+    {/if}
+  {/if}
+
+  <p class="priv">Runs on this device. Nothing is uploaded.</p>
+</section>
+
+<style>
+  .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; }
+  header { display: flex; gap: 12px; align-items: center; }
+  .simple header :global(svg) { color: var(--accent); }
+  h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
+  .dev h2 { font-size: 15px; font-weight: 700; }
+  header p { margin: 2px 0 0; color: var(--ink-dim); font-size: 13px; }
+  .panes { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .panes.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .panes.two { grid-template-columns: 1fr; } }
+  .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .dev .lbl > label:first-child, .dev .lbl > span:first-child { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; font-size: 11px; }
+  textarea, select, input[type=number], input[type=text] {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink);
+    font: inherit; padding: 8px 10px; box-sizing: border-box;
+  }
+  textarea { width: 100%; min-height: 200px; resize: vertical; line-height: 1.55; font-size: 13px; }
+  .dev textarea { font-family: var(--font-family-mono, ui-monospace, monospace); font-size: 12px; }
+  .outbox { min-height: 150px; background: var(--bg); }
+  :global(.tool) textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+  .fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; max-width: 100%; }
+  .fld select, .fld input[type=text] { max-width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
+  .fld input[type=number] { width: 110px; }
+  .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-dim); cursor: pointer; }
+  .row { display: flex; gap: 8px; }
+  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.link, .link { all: unset; color: var(--ink-dim); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
+  .link:hover { color: var(--accent); }
+  .stats { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 4px 0; }
+  .stats div { font-size: 12px; color: var(--muted); }
+  .stats dt { order: 2; overflow-wrap: anywhere; } .stats div { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+  .stats dd { margin: 0; order: 1; overflow-wrap: anywhere; font-size: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .preview { border: 1px solid var(--border); border-radius: 4px; padding: 12px 16px; background: var(--surface); font-size: 14px; line-height: 1.6; overflow: auto; max-height: 360px; }
+  .preview :global(h1), .preview :global(h2), .preview :global(h3) { margin: .6em 0 .3em; line-height: 1.25; }
+  .preview :global(code) { font-family: var(--font-family-mono, monospace); background: var(--bg); padding: 1px 4px; border-radius: 3px; }
+  .preview :global(pre) { background: var(--bg); padding: 10px; border-radius: 4px; overflow: auto; }
+  .preview :global(table) { border-collapse: collapse; } .preview :global(th), .preview :global(td) { border: 1px solid var(--border); padding: 4px 10px; }
+  .preview :global(blockquote) { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--ink-dim); }
+  .preview :global(a) { color: var(--accent); }
+  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
+  .drop { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; padding: 30px 16px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--ink); text-align: center; }
+  .drop:hover, .drop:focus-within { border-color: var(--accent); }
+  .drop span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; max-width: 100%; }
+  .drop { max-width: 100%; box-sizing: border-box; }
+  .flist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .flist li { padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; }
+  .flist small { color: var(--muted); }
+  .priv { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .dev .priv { display: none; }
+</style>

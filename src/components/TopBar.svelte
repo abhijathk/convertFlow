@@ -64,8 +64,8 @@
       if (!file) return;
       encoded = encodeEditorShare(file.name, file.content);
       param = `t=editor&s=${encoded}`;
-    } else if (tab === 'utilities') {
-      param = `t=utilities`;
+    } else if (tab === 'utilities' || tab === 'tools') {
+      param = `t=${tab}`;
     }
 
     if (!param) {

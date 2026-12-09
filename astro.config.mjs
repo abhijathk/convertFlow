@@ -33,6 +33,9 @@ export default defineConfig({
       // We only ever use the BROWSER backend (WebGPU/WASM) anyway, so
       // excluding these from Vite's pre-bundle keeps it from walking
       // into the Node-only path.
+      // Tool libraries are loaded lazily; pre-bundling them up front stops the dev server
+      // from re-optimising (and reloading the page) the first time a tool needs one.
+      include: ['yaml', 'pdf-lib', '@cantoo/pdf-lib', 'qrcode', 'jsqr', 'jszip'],
       exclude: ['pdfjs-dist', 'parquet-wasm', 'monaco-editor', '@huggingface/transformers', 'onnxruntime-node'],
     },
     ssr: {

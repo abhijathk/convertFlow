@@ -10,19 +10,25 @@
   $effect(() => { selectedId = $selectedUtilityId; });
   $effect(() => { selectedUtilityId.set(selectedId); });
 
+  type Row = { id: string; name: string; category: string; description: string };
+  const ALL: Row[] = TOOLS;
+
   let filtered = $derived(
     search.trim()
-      ? TOOLS.filter(t => t.name.toLowerCase().includes(search.toLowerCase()))
-      : TOOLS
+      ? ALL.filter(t => (t.name + ' ' + t.description).toLowerCase().includes(search.toLowerCase()))
+      : ALL
   );
 
   const categories = $derived([...new Set(filtered.map(t => t.category))]);
 
   let selectedMeta = $derived(TOOLS.find(t => t.id === selectedId) ?? TOOLS[0]);
+  // On narrow screens the menu and the tool take turns; this is the "back to menu" state.
+  let showMenu = $state(true);
+  function pick(id: string) { selectedId = id; showMenu = false; }
 
   // Tool names/descriptions are authored in English in the registry; a
   // translation is used when present, otherwise the registry text is shown.
-  function toolLabel(tool: UtilityMeta): string {
+  function toolLabel(tool: Row): string {
     const key = 'util.' + tool.id + '.name';
     const v = $tr(key);
     return v === key ? tool.name : v;
@@ -44,7 +50,7 @@
   }
 </script>
 
-<div class="utilities-tab">
+<div class="utilities-tab" class:tool-open={!showMenu}>
   <aside class="sidebar">
     <div class="search-wrap">
       <input
@@ -63,7 +69,7 @@
             <button
               class="tool-item"
               class:active={selectedId === tool.id}
-              onclick={() => { selectedId = tool.id; }}
+              onclick={() => pick(tool.id)}
               aria-pressed={selectedId === tool.id}
             >
               {toolLabel(tool)}
@@ -78,6 +84,7 @@
   </aside>
 
   <main class="tool-main">
+    <button class="back-menu" onclick={() => (showMenu = true)} aria-label="Back to the utilities menu">← All utilities</button>
     {#if selectedMeta}
       <UtilityToolPanel meta={selectedMeta} />
     {/if}
@@ -91,6 +98,7 @@
     min-height: 0;
     overflow: hidden;
   }
+  .dev-wrap { padding: 20px 24px; max-width: 800px; width: 100%; box-sizing: border-box; }
   .sidebar {
     width: 200px;
     flex-shrink: 0;
@@ -161,13 +169,16 @@
     overflow-y: auto;
     min-width: 0;
   }
-  @media (max-width: 600px) {
+  .back-menu { display: none; }
+  .loading-title { font-size: 15px; margin: 0 0 6px; color: var(--ink); }
+  @media (max-width: 700px) {
     .utilities-tab { flex-direction: column; }
-    .sidebar {
-      width: 100%;
-      border-right: none;
-      border-bottom: 1px solid var(--border);
-      max-height: 140px;
-    }
+    .sidebar { width: 100%; border-right: none; flex: 1; }
+    .tool-item { padding: 11px 16px; }
+    .tool-main { display: none; }
+    .utilities-tab.tool-open .sidebar { display: none; }
+    .utilities-tab.tool-open .tool-main { display: block; }
+    .back-menu { display: inline-flex; margin: 12px 14px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+    .dev-wrap { padding: 14px; }
   }
 </style>

@@ -1,0 +1,23 @@
+<script lang="ts">
+  let last = $state<{ key: string; code: string; keyCode: number; loc: number; mods: string } | null>(null), seen = $state<Set<string>>(new Set()), down = $state<Set<string>>(new Set()), log = $state<string[]>([]);
+  const ROWS: string[][] = [['Escape', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'], ['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backspace'], ['Tab', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Backslash'], ['CapsLock', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Enter'], ['ShiftLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'ShiftRight'], ['ControlLeft', 'MetaLeft', 'AltLeft', 'Space', 'AltRight', 'MetaRight', 'ContextMenu', 'ControlRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight']];
+  const label = (c: string) => c.replace(/^Key|^Digit/, '').replace('Left', '‹').replace('Right', '›').replace('Bracket', '[').replace('Backquote', '`').replace('Backslash', '\\').replace('Semicolon', ';').replace('Quote', "'").replace('Comma', ',').replace('Period', '.').replace('Slash', '/').replace('Minus', '-').replace('Equal', '=').replace('Escape', 'Esc').replace('Backspace', '⌫').replace('CapsLock', 'Caps').replace('ContextMenu', '☰').replace('Arrow', '').replace('Space', '');
+  const wide = (c: string) => (c === 'Space' ? 'w6' : ['Backspace', 'Enter', 'ShiftLeft', 'ShiftRight', 'Tab', 'CapsLock'].includes(c) ? 'w2' : '');
+  function dn(e: KeyboardEvent) { e.preventDefault(); const mods = ['ctrl', 'alt', 'shift', 'meta'].filter(m => (e as unknown as Record<string, boolean>)[m + 'Key']).join('+'); last = { key: e.key === ' ' ? '(space)' : e.key, code: e.code, keyCode: e.keyCode, loc: e.location, mods: mods || '—' }; seen = new Set(seen).add(e.code); down = new Set(down).add(e.code); if (!e.repeat) log = [`${e.code}  “${e.key}”`, ...log].slice(0, 12); }
+  function up(e: KeyboardEvent) { const n = new Set(down); n.delete(e.code); down = n; }
+  let focused = $state(false);
+</script>
+<div class="k" role="application" aria-label="Keyboard tester" tabindex="0" onkeydown={dn} onkeyup={up} onfocus={() => (focused = true)} onblur={() => { focused = false; down = new Set(); }}>
+  <div class="cap" class:on={focused}>{focused ? 'Press any key — Tab is captured too' : 'Click here, then press keys'}</div>
+  <div class="board">{#each ROWS as row}<div class="r">{#each row as c}<span class="key {wide(c)}" class:seen={seen.has(c)} class:down={down.has(c)} title={c}>{label(c)}</span>{/each}</div>{/each}</div>
+  {#if last}<dl><div><dt>key</dt><dd>{last.key}</dd></div><div><dt>code</dt><dd>{last.code}</dd></div><div><dt>keyCode</dt><dd>{last.keyCode}</dd></div><div><dt>modifiers</dt><dd>{last.mods}</dd></div></dl>{/if}
+  <div class="foot"><span>{seen.size} distinct keys pressed</span><button onclick={() => { seen = new Set(); log = []; last = null; }}>Reset</button></div>
+  {#if log.length}<ol>{#each log as l}<li>{l}</li>{/each}</ol>{/if}
+</div>
+<style>
+  .k { display: flex; flex-direction: column; gap: 10px; outline: none; } .cap { padding: 8px 12px; border: 1px dashed var(--border); border-radius: 4px; color: var(--muted); font-size: 13px; } .cap.on { border-color: var(--accent); color: var(--ink); }
+  .board { display: flex; flex-direction: column; gap: 4px; } .r { display: flex; gap: 4px; } .key { min-width: 34px; height: 34px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; background: var(--surface); color: var(--ink-dim); } .key.w2 { min-width: 64px; } .key.w6 { min-width: 220px; }
+  .key.seen { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--ink); } .key.down { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  dl { display: flex; gap: 20px; flex-wrap: wrap; margin: 0; } dl div { display: flex; flex-direction: column; } dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font: 600 18px var(--font-family-mono, monospace); color: var(--ink); }
+  .foot { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; } button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; } ol { margin: 0; padding-left: 18px; font: 12px var(--font-family-mono, monospace); color: var(--ink-dim); }
+</style>

@@ -59,6 +59,8 @@ const en: Dict = {
   'tab.chunk': 'Chunk',
   'tab.editor': 'Editor',
   'tab.utilities': 'Utilities',
+  'tab.tools': 'Tools',
+  'util.catDeveloper': 'Developer',
 
   'top.share': 'share',
   'top.tour': 'tour',

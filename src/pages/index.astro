@@ -8,6 +8,7 @@ import ConvertTab from '../components/ConvertTab.svelte';
 import ChunkTab from '../components/ChunkTab.svelte';
 import EditorTab from '../components/EditorTab.svelte';
 import UtilitiesTab from '../components/UtilitiesTab.svelte';
+import ToolkitTab from '../components/ToolkitTab.svelte';
 import '../styles/globals.css';
 ---
 
@@ -192,6 +193,10 @@ import '../styles/globals.css';
 
     <div id="panel-utilities" role="tabpanel" aria-labelledby="tab-utilities" class="tab-panel" data-tab="utilities" hidden>
       <UtilitiesTab client:load />
+    </div>
+
+    <div id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" class="tab-panel" data-tab="tools" hidden>
+      <ToolkitTab client:idle />
     </div>
     </main>
 

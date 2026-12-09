@@ -9,11 +9,6 @@
   import TokenEstimatorView from './utilities/TokenEstimatorView.svelte';
   import CostCalculatorView from './utilities/CostCalculatorView.svelte';
   import JsonValidatorView from './utilities/JsonValidatorView.svelte';
-  import TextTransformerView from './utilities/TextTransformerView.svelte';
-  import RegexTesterView from './utilities/RegexTesterView.svelte';
-  import EncodingToolsView from './utilities/EncodingToolsView.svelte';
-  import HashToolsView from './utilities/HashToolsView.svelte';
-  import TimestampToolsView from './utilities/TimestampToolsView.svelte';
   import DatasetSplitterView from './utilities/DatasetSplitterView.svelte';
   import TemplateExpanderView from './utilities/TemplateExpanderView.svelte';
   import DuplicateDetectorView from './utilities/DuplicateDetectorView.svelte';
@@ -97,16 +92,6 @@
     <CostCalculatorView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
   {:else if meta.id === 'json-validator'}
     <JsonValidatorView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
-  {:else if meta.id === 'text-transformer'}
-    <TextTransformerView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
-  {:else if meta.id === 'regex-tester'}
-    <RegexTesterView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
-  {:else if meta.id === 'encoding-tools'}
-    <EncodingToolsView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
-  {:else if meta.id === 'hash-tools'}
-    <HashToolsView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
-  {:else if meta.id === 'timestamp-tools'}
-    <TimestampToolsView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
   {:else if meta.id === 'dataset-splitter'}
     <DatasetSplitterView {meta} {sendToEditor} {sendToConvert} {sendToChunk} />
   {:else if meta.id === 'template-expander'}

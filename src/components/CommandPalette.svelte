@@ -2,6 +2,8 @@
   import { shellState, closePalette, dispatchPaletteAction, toggleTheme, setTab, paletteQuery } from '../stores/shellState';
   import { TOOLS } from '../lib/utilities/registry';
   import { selectedUtilityId } from '../stores/utilitiesState';
+  import { TOOL_META } from '../lib/toolkit/meta';
+  import { selectedToolkitId } from '../stores/toolkitState';
   import { convertState, type ExportFormat } from '../stores/convertState';
   import { chunkState, type ChunkStrategy } from '../stores/chunkState';
   import { toggleSplitPane, setSplitPaneFormat, toggleBottomPanel, setBottomPanelTab, openFile as editorOpenFile } from '../stores/editorState';
@@ -20,6 +22,7 @@
     { label: 'Switch to Chunk tab', shortcut: shortcut('2'), handler: () => setTab('chunk') },
     { label: 'Switch to Editor tab', shortcut: shortcut('3'), handler: () => setTab('editor') },
     { label: 'Switch to Utilities tab', shortcut: shortcut('4'), handler: () => setTab('utilities') },
+    { label: 'Switch to Tools tab', shortcut: shortcut('5'), handler: () => setTab('tools') },
     { label: 'Open help docs (new tab)', shortcut: '', handler: () => window.open('/help', '_blank') },
     { label: 'Open privacy policy (new tab)', shortcut: '', handler: () => window.open('/privacy', '_blank') },
   ];
@@ -89,11 +92,13 @@
     handler: () => { selectedUtilityId.set(t.id); setTab('utilities'); },
   }));
 
+  const toolkitActions = TOOL_META.map(t => ({ label: `Tool: ${t.name}`, shortcut: '', handler: () => { selectedToolkitId.set(t.id); setTab('tools'); } }));
+
   let actions = $derived(
-    tab === 'convert' ? [...convertActions, ...globalActions, ...utilityToolActions]
-    : tab === 'chunk' ? [...chunkActions, ...globalActions, ...utilityToolActions]
-    : tab === 'editor' ? [...editorActions, ...globalActions, ...utilityToolActions]
-    : [...globalActions, ...utilityToolActions],
+    tab === 'convert' ? [...convertActions, ...globalActions, ...utilityToolActions, ...toolkitActions]
+    : tab === 'chunk' ? [...chunkActions, ...globalActions, ...utilityToolActions, ...toolkitActions]
+    : tab === 'editor' ? [...editorActions, ...globalActions, ...utilityToolActions, ...toolkitActions]
+    : [...globalActions, ...utilityToolActions, ...toolkitActions],
   );
 
   let filtered = $derived(
