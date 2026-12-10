@@ -41,25 +41,19 @@ const tiktokenCache = new Map<TiktokenId, any>();
 async function getTiktoken(id: TiktokenId): Promise<any> {
   if (tiktokenCache.has(id)) return tiktokenCache.get(id);
   const encodingName = TIKTOKEN_ENCODING[id];
-  const mod = await import('js-tiktoken');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const enc = (mod as unknown as Record<string, (...args: unknown[]) => unknown>)
-    ['get_encoding'](encodingName);
+  // js-tiktoken's API is getEncoding(name) → { encode(text): number[], decode(ids): string }.
+  const { getEncoding } = await import('js-tiktoken');
+  const enc = getEncoding(encodingName as Parameters<typeof getEncoding>[0]);
   tiktokenCache.set(id, enc);
   return enc;
 }
 
 async function tokenizeTiktoken(text: string, id: TiktokenId): Promise<TokenizeResult> {
   const enc = await getTiktoken(id);
-  const ids: number[] = Array.from(enc.encode(text) as Uint32Array);
-  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const ids: number[] = Array.from(enc.encode(text) as number[]);
+  // A single token can be part of a multi-byte character; it then decodes to U+FFFD, which is what we show.
   const tokens: string[] = ids.map((tid: number) => {
-    try {
-      const bytes: Uint8Array = enc.decode(new Uint32Array([tid]));
-      return decoder.decode(bytes);
-    } catch {
-      return `<${tid}>`;
-    }
+    try { return enc.decode([tid]) as string; } catch { return `<${tid}>`; }
   });
   return { tokens, ids, count: ids.length };
 }

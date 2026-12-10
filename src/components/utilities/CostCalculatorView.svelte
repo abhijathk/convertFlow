@@ -180,6 +180,7 @@
     {@const d = result.data as CostResult}
     <div class="result-panel" role="region" aria-label="Cost calculation results">
       <div class="model-label">{d.model}</div>
+      {#if d.tokenMethod}<div class="method">Token counts: {d.tokenMethod}</div>{/if}
       <div class="cost-grid">
         <div class="cost-row">
           <span class="cost-name">Input ({d.inputTokens.toLocaleString()} tokens)</span>
@@ -216,6 +217,7 @@
 {/if}
 
 <style>
+  .method { font-size: 11.5px; color: var(--muted); margin: -4px 0 10px; }
   .price-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .price-note a { color: var(--ink-dim); }
   .field-label {

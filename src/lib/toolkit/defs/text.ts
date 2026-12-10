@@ -333,7 +333,7 @@ const extractors = combine({ id: 'text-extractor', name: 'Text Extractor', descr
   member('emails', 'Email addresses', extractor('x', 'x', 'mail', /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)),
   member('hashtags', 'Hashtags', extractor('x', 'x', 'hash', /(?<![\w&])#[\p{L}\p{N}_]+/gu)),
   member('mentions', '@mentions', extractor('x', 'x', 'mail', /(?<![\w@])@[\w.]{1,30}\w/g)),
-  member('numbers', 'Numbers', extractor('x', 'x', 'count', /-?\d[\d,]*(?:\.\d+)?/g)),
+  member('numbers', 'Numbers', extractor('x', 'x', 'count', /(?<![\w.,])(?:-(?=\d))?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|(?<![\w.,])(?:-(?=\d))?\d+(?:\.\d+)?(?!\d)/g)),
   member('phones', 'Phone numbers', extractor('x', 'x', 'count', /(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, m => m.trim())),
 ]);
 const repeatFinder = combine({ id: 'repeat-finder', name: 'Repeat Finder', description: 'Find words typed twice in a row and phrases that repeat.', icon: 'dedupe', keywords: ['duplicate words', 'repeated phrases'], ...T0 }, [member('words', 'Repeated words', dupWords), member('phrases', 'Repeated phrases', repPhrases)]);

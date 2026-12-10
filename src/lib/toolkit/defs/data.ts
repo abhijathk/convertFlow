@@ -281,18 +281,21 @@ export function mockRows(n: number, fields: string, seed = 7): string[][] {
   let a = seed; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pick = <T,>(x: T[]) => x[Math.floor(r() * x.length)];
   const f = fields.split(',').map(x => x.trim()).filter(Boolean);
+  // One person per row, so the name, first/last name and email all agree.
+  const people: [string, string][] = [];
+  const person = (i: number) => (people[i] ??= [pick(FIRST), pick(LAST)]);
   const gen = (name: string, i: number): string => {
     const k = name.toLowerCase();
     if (k === 'id') return String(i + 1);
-    if (k.includes('email')) return `${pick(FIRST).toLowerCase()}.${pick(LAST).toLowerCase()}${i}@example.com`;
-    if (k === 'name' || k.includes('full')) return `${pick(FIRST)} ${pick(LAST)}`;
-    if (k.includes('first')) return pick(FIRST); if (k.includes('last')) return pick(LAST);
+    if (k.includes('email')) { const [fn, ln] = person(i); return `${fn.toLowerCase()}.${ln.toLowerCase()}${i + 1}@example.com`; }
+    if (k === 'name' || k.includes('full')) { const [fn, ln] = person(i); return `${fn} ${ln}`; }
+    if (k.includes('first')) return person(i)[0]; if (k.includes('last')) return person(i)[1];
     if (k.includes('city')) return pick(CITY);
     if (k.includes('age')) return String(18 + Math.floor(r() * 60));
     if (k.includes('date') || k.includes('joined') || k.includes('created')) return new Date(Date.UTC(2020, 0, 1) + Math.floor(r() * 5 * 365) * 864e5).toISOString().slice(0, 10);
     if (k.includes('active') || k.startsWith('is')) return r() > 0.3 ? 'true' : 'false';
     if (k.includes('score') || k.includes('price') || k.includes('amount')) return (r() * 100).toFixed(2);
-    if (k.includes('phone')) return `+1-555-${String(Math.floor(r() * 9000) + 1000)}`;
+    if (k.includes('phone')) return `+1-202-555-01${String(Math.floor(r() * 100)).padStart(2, '0')}`; // 555-0100…0199 is reserved for fiction
     return Math.floor(r() * 1000).toString();
   };
   return [f, ...Array.from({ length: n }, (_, i) => f.map(x => gen(x, i)))];
@@ -306,7 +309,7 @@ const pretty = (v: unknown, o: Opts) => JSON.stringify(v, null, o.tabs ? '\t' : 
 const jsonFormatter = J('json-formatter', 'JSON Formatter', 'braces', 'Beautify JSON with your choice of indentation and error pointers.', (s, o) => {
   const v = parseJson(s); return { text: pretty(o.sort ? sortKeys(v) : v, o), stats: [['Valid', 'Yes'], ['Size', `${new TextEncoder().encode(s).length} B`]] };
 }, { options: [num('indent', 'Indent', 2, 1, 8), chk('tabs', 'Use tabs'), chk('sort', 'Sort keys')], filename: 'formatted.json' });
-const jsonMinifier = J('json-minifier', 'JSON Minifier', 'braces', 'Strip whitespace from JSON.', s => { const v = parseJson(s), t = JSON.stringify(v); return { text: t, stats: [['Before', `${s.length} chars`], ['After', `${t.length} chars`], ['Saved', `${Math.max(0, Math.round((1 - t.length / s.length) * 100))}%`]] }; }, { filename: 'min.json' });
+const jsonMinifier = J('json-minifier', 'JSON Minifier', 'braces', 'Strip whitespace from JSON.', s => { const v = parseJson(s), t = JSON.stringify(v); return { text: t, stats: [['Before', `${s.length} chars`], ['After', `${t.length} chars`], ['Saved', `${Math.max(0, Math.round((1 - t.length / s.length) * 100))}%`]] }; }, { filename: 'min.json', example: '{\n  "user": {\n    "name": "Ada",\n    "tags": ["math", "code"],\n    "address": { "city": "London", "zip": "N1" }\n  },\n  "active": true,\n  "score": 91.5\n}' });
 const jsonSort = J('json-sort-keys', 'JSON Sort Keys', 'sort', 'Sort object keys alphabetically, deeply.', (s, o) => pretty(sortKeys(parseJson(s), !!o.deep, o.order === 'desc'), o), { options: [sel('order', 'Order', [['asc', 'A → Z'], ['desc', 'Z → A']]), chk('deep', 'Sort nested objects', true), num('indent', 'Indent', 2, 1, 8)] });
 const jsonFlat = J('json-flatten', 'JSON Flatten', 'swap', 'Flatten nested JSON into dotted keys.', (s, o) => pretty(flatten(parseJson(s), String(o.sep) || '.'), o), { options: [txt('sep', 'Key separator', '.'), num('indent', 'Indent', 2, 1, 8)] });
 const jsonUnflat = J('json-unflatten', 'JSON Unflatten', 'swap', 'Expand dotted keys back into nested JSON.', (s, o) => { const v = parseJson(s); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ToolError('Expected a flat JSON object.'); return pretty(unflatten(v as Record<string, unknown>, String(o.sep) || '.'), o); }, { example: '{"a.b":1,"a.c.0":2,"d":3}', options: [txt('sep', 'Key separator', '.'), num('indent', 'Indent', 2, 1, 8)] });

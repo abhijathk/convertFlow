@@ -180,7 +180,7 @@ describe('developer tools', () => {
     expect((await run('ip-converter', '192.168.1.1')).stats![1][1]).toBe('3232235777');
   });
   it('cron', async () => {
-    expect((await run('cron-helper', '*/15 9-17 * * 1-5')).stats![0][1]).toMatch(/Every 15 minutes.*past hour 9, 10/);
+    expect((await run('cron-helper', '*/15 9-17 * * 1-5')).stats![0][1]).toBe('Every 15 minutes, between 09:00 and 17:59 on Monday to Friday');
     expect((await run('cron-helper', '0 9 * * 1', { count: 3 })).text.split('\n')).toHaveLength(3);
     await expect(run('cron-helper', '61 * * * *')).rejects.toThrow(/out of range/);
   });
@@ -191,6 +191,8 @@ describe('developer tools', () => {
   it('formatters', async () => {
     const sql = (await run('sql-formatter', 'select a,b from t where x=1 and y=2 order by a', { indent: '2', upper: true })).text;
     expect(sql).toBe('SELECT\n  a,\n  b\nFROM t\nWHERE x = 1 AND y = 2\nORDER BY a');
+    expect((await run('sql-formatter', 'select count(*) as n, max(x) from t where id in (select id from u) group by a, b', { indent: '2', upper: true })).text).toBe('SELECT\n  count(*) AS n,\n  max(x)\nFROM t\nWHERE id IN (\n  SELECT\n    id\n  FROM u)\nGROUP BY\n  a,\n  b');
+    expect((await run('html-formatter', '<ul><li>One</li><li>Two <b>2</b></li></ul><pre>  a\n b</pre>', { indent: '2' })).text).toBe('<ul>\n  <li>One</li>\n  <li>Two <b>2</b></li>\n</ul>\n<pre>  a\n b</pre>');
     expect((await run('sql-minifier', 'SELECT  a ,\n b -- c\nFROM t')).text).toBe('SELECT a,b FROM t');
     expect((await run('css-minifier', 'a { color : red ; }')).text).toBe('a{color:red}');
     expect((await run('css-formatter', 'a{color:red;margin:0}', { indent: '2' })).text).toBe('a {\n  color: red;\n  margin: 0;\n}');

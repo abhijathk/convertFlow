@@ -113,21 +113,23 @@ export interface CostResult {
   outputCost: number;
   cachedCost: number;
   totalCost: number;
+  /** How the token counts were obtained (exact tokenizer or a labelled estimate). */
+  tokenMethod?: string;
 }
 
 const costCalculator: UtilityToolModule = {
   id: 'cost-calculator',
   name: 'Cost Calculator',
   category: 'llm',
-  run(payload: UtilityPayload): UtilityResult {
+  async run(payload: UtilityPayload): Promise<UtilityResult> {
     const inputText = payload.input;
     const outputText = (payload.options?.outputText as string) ?? '';
     const cachePct = Math.max(0, Math.min(100, Number(payload.options?.cachePct ?? 0)));
     const modelId = (payload.options?.model as string) ?? MODEL_PRICING[0].id;
 
     const model = MODEL_PRICING.find(m => m.id === modelId) ?? MODEL_PRICING[0];
-    const inputTokens = approximateTokens(inputText);
-    const outputTokens = approximateTokens(outputText);
+    const counted = await countTokens(model, inputText, outputText);
+    const inputTokens = counted.input, outputTokens = counted.output;
     const cachedTokens = Math.round(inputTokens * (cachePct / 100));
     const billableInputTokens = inputTokens - cachedTokens;
 
@@ -146,10 +148,30 @@ const costCalculator: UtilityToolModule = {
       outputCost,
       cachedCost,
       totalCost,
+      tokenMethod: counted.method,
     };
 
     return { ok: true, data };
   },
 };
+
+/** Claude 4.7 and later (and Fable / Mythos) use Anthropic's newer tokenizer, ~30% more tokens for the same text. */
+export function claudeNewTokenizer(name: string): boolean {
+  if (/fable|mythos/i.test(name)) return true;
+  const m = name.match(/(?:opus|sonnet|haiku)\s+(\d+(?:\.\d+)?)/i); if (!m) return true;
+  const [maj, min = 0] = m[1].split('.').map(Number); return maj > 4 || (maj === 4 && min >= 7);
+}
+/** Token counts for a model: exact for OpenAI (o200k_base), labelled estimates elsewhere; falls back to characters ÷ 4. */
+export async function countTokens(model: ModelPricing, input: string, output: string): Promise<{ input: number; output: number; method: string }> {
+  try {
+    const { tokenize } = await import('../../multi-tokenizer');
+    const count = async (t: string, enc: 'o200k_base' | 'cl100k_base') => (t ? (await tokenize(t, enc)).count : 0);
+    if (model.provider === 'OpenAI') return { input: await count(input, 'o200k_base'), output: await count(output, 'o200k_base'), method: 'exact (o200k_base)' };
+    if (model.provider === 'Anthropic') { const k = claudeNewTokenizer(model.name) ? 1.3 : 1; return { input: Math.round((await count(input, 'cl100k_base')) * k), output: Math.round((await count(output, 'cl100k_base')) * k), method: k > 1 ? 'estimate (cl100k_base × 1.3 for Claude’s newer tokenizer)' : 'estimate (cl100k_base)' }; }
+    return { input: await count(input, 'o200k_base'), output: await count(output, 'o200k_base'), method: 'estimate (o200k_base; this provider’s own tokenizer may differ)' };
+  } catch {
+    return { input: approximateTokens(input), output: approximateTokens(output), method: 'rough estimate (characters ÷ 4)' };
+  }
+}
 
 export default costCalculator;

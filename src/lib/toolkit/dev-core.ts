@@ -134,14 +134,18 @@ export function parseCron(expr: string): Set<number>[] {
 export function describeCron(expr: string): string {
   const f = parseCron(expr), raw = (alias => (alias[expr.trim().toLowerCase()] ?? expr).trim().split(/\s+/))({ '@hourly': '0 * * * *', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@weekly': '0 0 * * 0', '@monthly': '0 0 1 * *', '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *' } as Record<string, string>);
   const list = (s: Set<number>, fn: (n: number) => string) => [...s].sort((a, b) => a - b).map(fn).join(', ');
+  // Contiguous runs read better as ranges: 1,2,3,4,5 → "Monday to Friday", 9…17 → "9–17".
+  const runs = (s: Set<number>) => { const a = [...s].sort((x, y) => x - y), out: [number, number][] = []; for (const n of a) { const last = out[out.length - 1]; if (last && n === last[1] + 1) last[1] = n; else out.push([n, n]); } return out; };
+  const ranged = (s: Set<number>, fn: (n: number) => string, sep = ' to ') => runs(s).map(([a, b]) => (a === b ? fn(a) : b === a + 1 ? `${fn(a)}, ${fn(b)}` : `${fn(a)}${sep}${fn(b)}`)).join(', ');
   const p2 = (n: number) => String(n).padStart(2, '0');
   const time = raw[0] !== '*' && !raw[0].includes('/') && raw[1] !== '*' && !raw[1].includes('/')
     ? `At ${list(f[1], h => p2(h)).split(', ').flatMap(h => list(f[0], m => `${h}:${p2(m)}`).split(', ')).join(', ')}`
-    : `${raw[0] === '*' ? 'Every minute' : raw[0].startsWith('*/') ? `Every ${raw[0].slice(2)} minutes` : `At minute ${list(f[0], String)}`}${raw[1] === '*' ? '' : raw[1].startsWith('*/') ? `, every ${raw[1].slice(2)} hours` : `, past hour ${list(f[1], String)}`}`;
-  const dom = raw[2] === '*' || raw[2] === '?' ? '' : ` on day ${list(f[2], String)} of the month`;
-  const mon = raw[3] === '*' ? '' : ` in ${list(f[3], n => MONTHS[n - 1])}`;
-  const dow = raw[4] === '*' || raw[4] === '?' ? '' : ` on ${list(f[4], n => DAYS[n])}`;
-  return time + dom + dow + mon;
+    : `${raw[0] === '*' ? 'Every minute' : raw[0].startsWith('*/') ? `Every ${raw[0].slice(2)} minutes` : `At minute ${list(f[0], String)}`}${raw[1] === '*' ? '' : raw[1].startsWith('*/') ? `, every ${raw[1].slice(2)} hours` : (() => { const r = runs(f[1]); return r.length === 1 && r[0][0] !== r[0][1] ? `, between ${p2(r[0][0])}:00 and ${p2(r[0][1])}:59` : `, during hour${f[1].size > 1 ? 's' : ''} ${ranged(f[1], h => `${p2(h)}:00`, '–')}`; })()}`;
+  const dom = raw[2] === '*' || raw[2] === '?' ? '' : ` on day ${ranged(f[2], String, '–')} of the month`;
+  const mon = raw[3] === '*' ? '' : ` in ${ranged(f[3], n => MONTHS[n - 1])}`;
+  const dow = raw[4] === '*' || raw[4] === '?' ? '' : ` on ${ranged(f[4], n => DAYS[n])}`;
+  const both = dom && dow ? ' (either condition)' : '';
+  return time + dom + (dom && dow ? ' or' : '') + dow + both + mon;
 }
 export function nextCronRuns(expr: string, count: number, from = new Date()): Date[] {
   const [mi, hr, dom, mo, dw] = parseCron(expr);
@@ -184,21 +188,30 @@ export function sqlTokens(sql: string): string[] {
 export function sqlFormat(sql: string, upper = true, indent = '  '): string {
   const toks = sqlTokens(sql); const out: string[] = []; let depth = 0, extra = 0, line = '';
   const BREAK = new Set(['select', 'from', 'where', 'group by', 'order by', 'having', 'limit', 'offset', 'union', 'union all', 'values', 'set', 'left join', 'right join', 'inner join', 'full join', 'cross join', 'join', 'insert into', 'update', 'delete from', 'with']);
-  const flush = () => { if (line.trim()) out.push(indent.repeat(depth + extra) + line.trim()); line = ''; };
+  let lineIndent = 0; // indentation fixed when a line starts, so a "(" opened later on the line doesn't shift it
+  const flush = () => { if (line.trim()) out.push(indent.repeat(lineIndent) + line.trim()); line = ''; };
+  const add = (t: string) => { if (!line.trim()) lineIndent = depth + extra; line += t; };
+  let prevIdent = false; // previous token was a plain identifier (a function name when followed by "(")
   for (let i = 0; i < toks.length; i++) {
     let w = toks[i]; const lower = w.toLowerCase();
     const two = (toks[i + 1] ? `${lower} ${toks[i + 1].toLowerCase()}` : ''), three = toks[i + 2] ? `${two} ${toks[i + 2].toLowerCase()}` : '';
     let kw: string | undefined;
     if (SQL_KW.includes(three)) { kw = three; i += 2; } else if (SQL_KW.includes(two)) { kw = two; i += 1; } else if (SQL_KW.includes(lower)) kw = lower;
-    if (kw) { w = upper ? kw.toUpperCase() : kw; if (BREAK.has(kw)) { flush(); extra = 0; } line += (line ? ' ' : '') + w; if (kw === 'select' || kw === 'set') { flush(); extra = 1; } continue; }
-    if (w === '(') { line += (line && !/[(\s]$/.test(line) ? ' ' : '') + '('; depth++; continue; }
-    if (w === ')') { depth = Math.max(0, depth - 1); line += ')'; continue; }
-    if (w === ',') { line += ','; const top = out.length ? out[out.length - 1] : ''; if (/^\s*(SELECT|select)$/.test(top) || depth === 0) { flush(); } continue; }
-    if (w === ';') { line += ';'; flush(); out.push(''); continue; }
+    if (kw) { w = upper ? kw.toUpperCase() : kw; if (BREAK.has(kw)) { flush(); extra = 0; } add((line ? ' ' : '') + w); if (kw === 'select' || kw === 'set' || kw === 'group by' || kw === 'order by') { flush(); extra = 1; } prevIdent = false; continue; }
+    if (w === '(') { add((line && !/[(\s]$/.test(line) && !prevIdent ? ' ' : '') + '('); depth++; prevIdent = false; continue; }
+    if (w === ')') { depth = Math.max(0, depth - 1); add(')'); prevIdent = false; continue; }
+    if (w === ',') { add(','); const top = out.length ? out[out.length - 1] : ''; if (/^\s*(SELECT|select)$/.test(top) || depth === 0) { flush(); } continue; }
+    if (w === ';') { add(';'); flush(); out.push(''); continue; }
     if (w.startsWith('--') || w.startsWith('/*')) { flush(); out.push(indent.repeat(depth) + w); continue; }
-    line += (line && !line.endsWith('(') && w !== '.' && !line.endsWith('.') ? ' ' : '') + w;
+    add((line && !line.endsWith('(') && w !== '.' && !line.endsWith('.') ? ' ' : '') + w);
+    prevIdent = /^[A-Za-z_][\w$]*$/.test(w);
   }
   flush();
+  // GROUP BY / ORDER BY with a single item stay on one line ("ORDER BY a"); lists get one item per line.
+  for (let i = 0; i < out.length - 1; i++) {
+    const m = out[i].match(/^(\s*)(group by|order by)$/i), next = out[i + 1], after = out[i + 2];
+    if (m && next.startsWith(m[1] + indent) && !next.trimEnd().endsWith(',') && (after === undefined || !after.startsWith(m[1] + indent))) { out[i] = `${out[i]} ${next.trim()}`; out.splice(i + 1, 1); }
+  }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 export function sqlMinify(sql: string): string {
@@ -209,20 +222,34 @@ export function sqlMinify(sql: string): string {
 }
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-const INLINE = new Set(['a', 'b', 'i', 'em', 'strong', 'span', 'code', 'small', 'sub', 'sup', 'u', 'label', 'abbr']);
+const INLINE = new Set(['a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'cite', 'code', 'data', 'dfn', 'em', 'i', 'img', 'kbd', 'label', 'mark', 'q', 's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr']);
 export function htmlFormat(html: string, indent = '  '): string {
   const re = /<!--[\s\S]*?-->|<!doctype[^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+/gi;
-  const out: string[] = []; let d = 0, raw: string | null = null;
+  const out: string[] = []; let d = 0, raw: string | null = null, run = '';
+  // Text and inline elements are collected into one run and written as a single line (whitespace collapsed, as browsers do).
+  const flushRun = () => { const t = run.replace(/\s+/g, ' ').trim(); if (t) out.push(indent.repeat(d) + t); run = ''; };
   for (const m of html.match(re) ?? []) {
-    if (raw) { const close = m.toLowerCase() === `</${raw}>`; if (close) { d--; raw = null; out.push(indent.repeat(d) + m); } else out.push(m.replace(/^\s*\n|\n\s*$/g, '')); continue; }
-    if (!m.startsWith('<')) { const t = m.replace(/\s+/g, ' ').trim(); if (t) out.push(indent.repeat(d) + t); continue; }
-    const tag = m.match(/^<\/?([a-zA-Z0-9-]+)/)?.[1]?.toLowerCase();
+    // <pre>, <textarea>, <script> and <style> are kept exactly as written: whitespace there is significant.
+    if (raw) { if (m.toLowerCase() === `</${raw}>`) { d--; raw = null; out[out.length - 1] += m; } else out[out.length - 1] += m; continue; }
+    const tag = m.startsWith('<') && !m.startsWith('<!') ? m.match(/^<\/?([a-zA-Z0-9-]+)/)?.[1]?.toLowerCase() : undefined;
+    if (!m.startsWith('<') || (tag && INLINE.has(tag))) { run += m; continue; }
+    flushRun();
     if (m.startsWith('</')) { d = Math.max(0, d - 1); out.push(indent.repeat(d) + m); continue; }
     out.push(indent.repeat(d) + m);
-    if (tag && !VOID.has(tag) && !m.endsWith('/>') && !m.startsWith('<!')) { d++; if (tag === 'script' || tag === 'style' || tag === 'pre') raw = tag; }
+    if (tag && !VOID.has(tag) && !m.endsWith('/>')) { d++; if (tag === 'script' || tag === 'style' || tag === 'pre' || tag === 'textarea') raw = tag; }
   }
-  // Re-join simple inline elements: <b>text</b> on one line.
-  return out.join('\n').replace(new RegExp(`<(${[...INLINE].join('|')})([^>]*)>\\s*\\n\\s*([^<\\n]+?)\\s*\\n\\s*</\\1>`, 'gi'), '<$1$2>$3</$1>');
+  flushRun();
+  // Multi-line raw blocks were appended to one entry; split them back into lines for the output.
+  for (let i = 0; i < out.length; i++) if (out[i].includes('\n')) { const parts = out[i].split('\n'); out.splice(i, 1, ...parts); i += parts.length - 1; }
+  // A block element whose only content is one short inline line is written on a single line: <li>One</li>.
+  const lines = out, res: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const open = lines[i].match(/^(\s*)<([a-zA-Z0-9-]+)(\s[^>]*)?>$/), mid = lines[i + 1], close = lines[i + 2];
+    if (open && mid !== undefined && close !== undefined && close.trim() === `</${open[2]}>` && !/^\s*<(?!\/?(?:a|abbr|b|br|code|em|i|img|kbd|mark|small|span|strong|sub|sup|u)\b)/i.test(mid) && open[0].length + mid.trim().length + close.trim().length <= 110 && !['script', 'style', 'pre', 'textarea'].includes(open[2].toLowerCase())) {
+      res.push(`${lines[i]}${mid.trim()}${close.trim()}`); i += 2;
+    } else res.push(lines[i]);
+  }
+  return res.join('\n');
 }
 export function htmlMinify(html: string): string {
   const keep: string[] = [];

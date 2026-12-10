@@ -208,12 +208,11 @@ export const FANCY: Record<string, (s: string) => string> = {
   smallCaps: s => [...s.toLowerCase()].map(ch => 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ'['abcdefghijklmnopqrstuvwxyz'.indexOf(ch)] ?? ch).join(''),
   strike: s => [...s].map(c => (c === '\n' ? c : c + '̶')).join(''),
   underline: s => [...s].map(c => (c === '\n' ? c : c + '̲')).join(''),
-  upsideDown: s => [...s.toLowerCase()].reverse().map(ch => {
-    const from = 'abcdefghijklmnopqrstuvwxyz.,!?\'"()[]{}<>_&;';
-    const to = 'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz˙\'¡¿,„)(][}{><‾⅋؛';
-    const i = from.indexOf(ch);
-    return i >= 0 ? to[i] : ch;
-  }).join(''),
+  upsideDown: s => {
+    const from = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'"()[]{}<>_&;'];
+    const to = [...'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀ꓭƆꓷƎℲ⅁HIſꓘ˥WNOԀῸꓤS⊥∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86˙\'¡¿,„)(][}{><‾⅋؛'];
+    return [...s].reverse().map(ch => { const i = from.indexOf(ch); return i >= 0 ? to[i] : ch; }).join('');
+  },
 };
 
 /** Reverse of FANCY: map any styled letters back to ASCII and drop combining marks. */

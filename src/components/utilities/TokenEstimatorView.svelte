@@ -22,9 +22,17 @@
   let result = $state<UtilityResult | null>(null);
   let running = $state(false);
 
+  // Exact counts from the real BPE encodings; Claude's tokenizer is not public, so its rows are labelled estimates.
+  let exact = $state<{ o200k: number; cl100k: number } | null>(null), exactErr = $state('');
   async function run() {
-    running = true;
+    running = true; exact = null; exactErr = '';
     result = await runUtility(meta.id, { input: toolState.primaryInput });
+    try {
+      const { tokenize } = await import('../../lib/multi-tokenizer');
+      const text = toolState.primaryInput;
+      const [a, b] = await Promise.all([tokenize(text, 'o200k_base'), tokenize(text, 'cl100k_base')]);
+      exact = { o200k: a.count, cl100k: b.count };
+    } catch (e) { exactErr = 'Exact tokenizers could not be loaded — showing the quick estimate only.'; }
     running = false;
   }
 
@@ -45,8 +53,15 @@
     result = null;
   }
 
+  const rowsFor = (d: { approximate: number }) => exact ? [
+    ['GPT-4o, GPT-5 family, o-series', 'o200k_base', exact.o200k.toLocaleString(), 'exact'],
+    ['GPT-4, GPT-3.5', 'cl100k_base', exact.cl100k.toLocaleString(), 'exact'],
+    ['Claude 4.6 and earlier', 'not public', `≈ ${exact.cl100k.toLocaleString()}`, 'estimate'],
+    ['Claude 4.7 and later (Opus 5.5, Sonnet 5.5…)', 'newer, ~30% more tokens', `≈ ${Math.round(exact.cl100k * 1.3).toLocaleString()}`, 'estimate'],
+    ['Rule of thumb', 'characters ÷ 4', d.approximate.toLocaleString(), 'estimate'],
+  ] : [['Rule of thumb', 'characters ÷ 4', d.approximate.toLocaleString(), 'estimate']];
   function summaryText(d: { approximate: number; chars: number; words: number; lines: number }): string {
-    return `Tokens (approx): ${d.approximate.toLocaleString()}\nCharacters: ${d.chars.toLocaleString()}\nWords: ${d.words.toLocaleString()}\nLines: ${d.lines.toLocaleString()}`;
+    return [...rowsFor(d).map(r => `${r[0]} (${r[1]}): ${r[2]} tokens${r[3] === 'estimate' ? ' (estimate)' : ''}`), `Characters: ${d.chars.toLocaleString()}`, `Words: ${d.words.toLocaleString()}`, `Lines: ${d.lines.toLocaleString()}`].join('\n');
   }
 </script>
 
@@ -88,8 +103,8 @@
     <div class="result-panel" role="region" aria-label="Token estimation results">
       <div class="stats-grid">
         <div class="stat">
-          <span class="stat-value">{d.approximate.toLocaleString()}</span>
-          <span class="stat-label">tokens (approx)</span>
+          <span class="stat-value">{exact ? exact.o200k.toLocaleString() : d.approximate.toLocaleString()}</span>
+          <span class="stat-label">{exact ? 'tokens (GPT-4o / GPT-5, exact)' : 'tokens (approx)'}</span>
         </div>
         <div class="stat">
           <span class="stat-value">{d.chars.toLocaleString()}</span>
@@ -104,6 +119,11 @@
           <span class="stat-label">lines</span>
         </div>
       </div>
+      <table class="by-model">
+        <thead><tr><th>Model family</th><th>Tokenizer</th><th>Tokens</th><th></th></tr></thead>
+        <tbody>{#each rowsFor(d) as r}<tr><td>{r[0]}</td><td>{r[1]}</td><td class="num">{r[2]}</td><td class="kind" class:est={r[3] === 'estimate'}>{r[3]}</td></tr>{/each}</tbody>
+      </table>
+      {#if exactErr}<p class="note">{exactErr}</p>{:else if exact}<p class="note">GPT counts are exact. Anthropic hasn’t published Claude’s tokenizer: its rows are estimates (Anthropic says Claude 4.7+ produces about 30% more tokens than earlier models). For an exact Claude count use the token-counting endpoint of the Claude API.</p>{/if}
       <div class="result-actions-row">
         <button class="secondary-btn" onclick={() => { setToolInput('cost-calculator', toolState.primaryInput); openTool('cost-calculator'); }}>
           Use in Cost Calculator →
@@ -148,6 +168,12 @@
     white-space: nowrap;
   }
   .load-full-btn:hover { background: var(--border); }
+  .by-model { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 12.5px; }
+  .by-model th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .by-model td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); color: var(--ink); }
+  .by-model td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .by-model td.kind { font-size: 11px; color: var(--ok); } .by-model td.kind.est { color: var(--warn); }
+  .note { margin: 4px 0 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .field-label {
     display: block;
     font-size: 11px;
