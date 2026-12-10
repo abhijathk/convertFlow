@@ -7,6 +7,7 @@
   import type { Component } from 'svelte';
   import ToolIcon from './toolkit/ToolIcon.svelte';
   import SectionBanner from './toolkit/SectionBanner.svelte';
+  import { TOOL_ABOUT } from '../lib/toolkit/about';
 
   let q = $state('');
   const hits = $derived(searchMeta(ALL_META, q));
@@ -93,6 +94,7 @@
       </div>
       {#if def && View && def.id === meta.id}
         <View {def} variant={def.audience === 'dev' ? 'dev' : 'simple'} />
+        {#if TOOL_ABOUT[meta.id]}<section class="abouttool" aria-label="About {meta.name}"><h3>About this tool</h3><p>{TOOL_ABOUT[meta.id]}</p></section>{/if}
       {:else if loadErr}
         <div class="err" role="alert">{loadErr} <button class="link" onclick={() => { const id = meta.id; selectedToolkitId.set(null); void tick().then(() => selectedToolkitId.set(id)); }}>Retry</button></div>
       {:else}
@@ -140,6 +142,7 @@
   .toolkit { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .wrap { max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; }
   .wrap.wide { max-width: 1600px; }
+  .abouttool { margin: 28px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); max-width: 80ch; } .abouttool h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); } .abouttool p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink-dim); }
   h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; color: var(--ink); }
   .sub { color: var(--ink-dim); margin: 0 0 18px; font-size: 14px; }
   .searchrow { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; }

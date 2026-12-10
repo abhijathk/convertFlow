@@ -53,6 +53,9 @@ export default defineConfig({
       rollupOptions: {
         output: {
           manualChunks(id) {
+            // Rollup's preload helper is imported by every component; left alone it lands inside the first manual
+            // chunk (Monaco, ~1 MB), which would then load on every page. Keep it in its own tiny chunk.
+            if (id.includes('vite/preload-helper') || id.includes('vite/modulepreload-polyfill') || id.includes('commonjsHelpers')) return 'preload';
             if (id.includes('node_modules/js-tiktoken')) {
               return 'tiktoken';
             }

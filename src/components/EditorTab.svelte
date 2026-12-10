@@ -12,7 +12,7 @@
   import { buildExportContent, type ExportFormat } from '../lib/format-convert';
   import { convertState } from '../stores/convertState';
   import { sortLines, dedupeLines, trimTrailingWhitespace, normalizeUnicode, convertCase } from '../lib/text-toolkit';
-  import { setTab, sendToChunk, sendToConvert } from '../stores/shellState';
+  import { setTab, sendToChunk, sendToConvert, shellState } from '../stores/shellState';
   import { openTool } from '../stores/toolkitState';
   import { setToolInput } from '../stores/utilitiesState';
   import { validateJsonl } from '../lib/validate';
@@ -106,9 +106,12 @@
   let availableSplitFormats = $derived(SPLIT_FORMATS.filter(f => f.value !== nativeFormat()));
 
   // ── Lifecycle ──────────────────────────────────────────────────────────
-  onMount(async () => {
+  onMount(() => {
     hydrateEditorState();
-    await loadMonaco();
+    // Monaco is ~1 MB: load it when the Editor tab is first opened, not on every page load.
+    let started = false; const start = () => { if (!started) { started = true; void loadMonaco(); } };
+    const unsub = shellState.subscribe(s => { if (s.activeTab === 'editor') start(); });
+    return unsub;
   });
 
   onDestroy(() => {
