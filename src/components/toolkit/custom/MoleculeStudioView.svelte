@@ -45,8 +45,8 @@
   function sdf3d() { if (!st) return; const n = st.atoms.length, m = st.bonds.length, pad = (v: string, k: number) => v.padStart(k); let s = `molecule\n  convertFlow 3D\n\n${pad(String(n), 3)}${pad(String(m), 3)}  0  0  0  0  0  0  0  0999 V2000\n`; for (const p of st.atoms) s += `${p.x.toFixed(4).padStart(10)}${p.y.toFixed(4).padStart(10)}${p.z.toFixed(4).padStart(10)} ${p.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0\n`; for (const [i, j, o] of st.bonds) s += `${pad(String(i + 1), 3)}${pad(String(j + 1), 3)}${pad(String(o), 3)}  0\n`; download('molecule-3d.mol', s + 'M  END\n'); }
   const tabs: [Tab, string][] = [['draw', 'Draw & properties'], ['view', '3D viewer'], ['stereo', 'Stereochemistry'], ['predict', 'Predictions'], ['batch', 'Batch list']];
   let batchText = $state('CC(=O)Oc1ccccc1C(=O)O aspirin\nCC(=O)Nc1ccc(O)cc1 paracetamol\nCn1cnc2c1c(=O)n(C)c(=O)n2C caffeine\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\nC[C@H](N)C(=O)O L-alanine'), batchRows = $state<string[][]>([]), batchBad = $state<string[]>([]), batchBusy = $state(false);
-  const BHEAD = ['Name', 'Formula', 'Mass', 'logP', 'logS', 'PSA', 'HBD', 'HBA', 'Rot.', 'Stereo', 'Lipinski', 'Drug-likeness', 'SMILES'];
-  async function runBatch() { const items = smilesRows(batchText).slice(0, 500); batchBusy = true; const rows: string[][] = [], bad: string[] = []; for (const it of items) { try { const { a: x } = await analyse(it.smiles); rows.push([it.name || it.smiles, x.formula, x.mass.toFixed(3), x.logP.toFixed(2), x.logS.toFixed(2), x.psa.toFixed(1), String(x.hbd), String(x.hba), String(x.rotatable), String(x.stereocenters), x.lipinski.every(l => l.ok) ? 'pass' : `fail (${x.lipinski.filter(l => !l.ok).length})`, x.druglikeness.toFixed(1), x.smiles]); } catch (e) { bad.push(`${it.smiles}: ${(e as Error).message.split('.')[0]}`); } } batchRows = rows; batchBad = bad; batchBusy = false; }
+  const BHEAD = ['Name', 'Formula', 'Mass', 'cLogP', 'logS', 'TPSA', 'HBD', 'HBA (N+O)', 'Rot.', 'Stereo', 'Lipinski Ro5', 'Veber', 'Drug-likeness', 'SMILES'];
+  async function runBatch() { const items = smilesRows(batchText).slice(0, 500); batchBusy = true; const rows: string[][] = [], bad: string[] = []; for (const it of items) { try { const { a: x } = await analyse(it.smiles); rows.push([it.name || it.smiles, x.formula, x.mass.toFixed(3), x.logP.toFixed(2), x.logS.toFixed(2), x.psa.toFixed(1), String(x.hbd), String(x.hba), String(x.rotatable), String(x.stereocenters), x.ro5Violations <= 1 ? `pass (${x.ro5Violations} violation${x.ro5Violations === 1 ? '' : 's'})` : `fail (${x.ro5Violations} violations)`, x.veberOk ? 'pass' : 'fail', x.druglikeness.toFixed(1), x.smiles]); } catch (e) { bad.push(`${it.smiles}: ${(e as Error).message.split('.')[0]}`); } } batchRows = rows; batchBad = bad; batchBusy = false; }
   const csv = () => [BHEAD, ...batchRows].map(r => r.map(c => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
   const riskCol = (r: string) => (r === 'high' ? 'bad' : r === 'low' ? 'warn' : r === 'none' ? 'ok' : '');
   const f = (v: number | undefined, d = 2) => (v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(d));
@@ -64,7 +64,7 @@
     <div class="info">
       {#if a}{@const d = a}
         <div class="depict">{@html svg}</div>
-        <dl><dt>Formula</dt><dd>{d.formula}</dd><dt>Molar mass</dt><dd>{f(d.mass, 3)} g/mol</dd><dt>Exact mass</dt><dd>{f(d.exactMass, 4)}</dd><dt>Heavy atoms / bonds</dt><dd>{d.heavy} / {d.bonds}</dd><dt>logP</dt><dd>{f(d.logP)}</dd><dt>Solubility logS</dt><dd>{f(d.logS)}</dd><dt>Polar surface area</dt><dd>{f(d.psa, 1)} Å²</dd><dt>H-bond donors / acceptors</dt><dd>{d.hbd} / {d.hba}</dd><dt>Rotatable bonds</dt><dd>{d.rotatable}</dd><dt>Stereocentres</dt><dd>{d.stereocenters}</dd></dl>
+        <dl><dt>Formula</dt><dd>{d.formula}</dd><dt>Molar mass</dt><dd>{f(d.mass, 3)} g/mol</dd><dt>Exact mass</dt><dd>{f(d.exactMass, 4)}</dd><dt>Heavy atoms / bonds</dt><dd>{d.heavy} / {d.bonds}</dd><dt>cLogP (OpenChemLib)</dt><dd>{f(d.logP)}</dd><dt>Solubility logS</dt><dd>{f(d.logS)}</dd><dt>Topological polar surface area</dt><dd>{f(d.psa, 1)} Å²</dd><dt>H-bond donors / acceptors (N + O)</dt><dd>{d.hbd} / {d.hba}</dd><dt>Rotatable bonds</dt><dd>{d.rotatable}</dd><dt>Stereocentres</dt><dd>{d.stereocenters}</dd></dl>
         <div class="row"><button onclick={() => copy(d.smiles, 'SMILES')}>Copy SMILES</button><button onclick={() => mol && copy(mol.toMolfile(), 'MOL file')}>Copy MOL</button><button onclick={() => mol && download('molecule.mol', mol.toMolfile())}>Download .mol</button><button onclick={() => download('molecule.svg', svg, 'image/svg+xml')}>Download SVG</button><span class="dim">{flash}</span></div>
       {:else}<p class="dim">Draw a molecule on the left (or enter a SMILES above) to see its properties.</p>{/if}
     </div>
@@ -100,8 +100,8 @@
   {#if tab === 'predict'}
     <div class="predict">
       {#if a}
-        <div class="cards"><div class="card"><b>{f(a.drugScore, 2)}</b><span>overall drug-score (0–1)</span></div><div class="card"><b>{f(a.druglikeness, 1)}</b><span>drug-likeness</span></div><div class="card"><b>{f(a.logP, 2)}</b><span>logP</span></div><div class="card"><b>{f(a.logS, 2)}</b><span>logS</span></div></div>
-        <h4>Lipinski’s rule of five and relatives</h4>
+        <div class="cards"><div class="card"><b>{f(a.drugScore, 2)}</b><span>overall drug-score (0–1)</span></div><div class="card"><b>{f(a.druglikeness, 1)}</b><span>drug-likeness</span></div><div class="card"><b>{f(a.logP, 2)}</b><span>cLogP</span></div><div class="card"><b>{f(a.logS, 2)}</b><span>logS</span></div></div>
+        <h4>Oral drug-likeness — Lipinski: {a.ro5Violations <= 1 ? 'pass' : 'fail'} ({a.ro5Violations} violation{a.ro5Violations === 1 ? '' : 's'}; up to one is allowed) · Veber: {a.veberOk ? 'pass' : 'fail'}</h4>
         <table><tbody>{#each a.lipinski as r}<tr><td>{r.rule}</td><td>{r.value}</td><td class={r.ok ? 'ok' : 'bad'}>{r.ok ? 'pass' : 'fail'}</td></tr>{/each}</tbody></table>
         <h4>Toxicity risks</h4>
         <table><tbody>{#each a.tox as t}<tr><td>{t.name}</td><td class={riskCol(t.risk)}>{t.risk}</td></tr>{/each}</tbody></table>

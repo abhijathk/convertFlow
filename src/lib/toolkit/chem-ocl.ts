@@ -22,8 +22,15 @@ export async function parseMolecule(text: string): Promise<Mol> {
   catch { throw new ChemError(`Could not read “${t.split('\n')[0].slice(0, 60)}” as a molecule. Check the SMILES (e.g. CC(=O)Oc1ccccc1C(=O)O for aspirin).`); }
 }
 export interface StereoInfo { atoms: { index: number; label: string; cip: 'R' | 'S' }[]; bonds: { a: string; b: string; cip: 'E' | 'Z' }[]; unspecified: number; isomers: number }
-export interface Analysis { formula: string; mass: number; exactMass: number; smiles: string; atoms: number; heavy: number; bonds: number; rings: number; logP: number; logS: number; psa: number; hbd: number; hba: number; rotatable: number; stereocenters: number; druglikeness: number; drugScore: number; lipinski: { rule: string; value: string; ok: boolean }[]; tox: { name: string; risk: string }[]; stereo: StereoInfo }
+export interface Analysis { /** Hill order: C, H, then the other elements alphabetically. */ formula: string; ro5Violations: number; veberOk: boolean; mass: number; exactMass: number; smiles: string; atoms: number; heavy: number; bonds: number; rings: number; logP: number; logS: number; psa: number; hbd: number; hba: number; rotatable: number; stereocenters: number; druglikeness: number; drugScore: number; lipinski: { rule: string; value: string; ok: boolean }[]; tox: { name: string; risk: string }[]; stereo: StereoInfo }
 export async function analyse(text: string): Promise<{ mol: Mol; a: Analysis }> { const mol = await parseMolecule(text); return { mol, a: await analyseMol(mol) }; }
+/** Hill-order formula (C, H, then alphabetical; alphabetical throughout if there is no carbon), with any net charge appended. */
+export function hillFormula(counts: Record<string, number>, charge = 0): string {
+  const els = Object.keys(counts).filter(e => counts[e] > 0), hasC = !!counts.C;
+  const order = hasC ? ['C', ...(counts.H ? ['H'] : []), ...els.filter(e => e !== 'C' && e !== 'H').sort()] : els.sort();
+  const body = order.map(e => e + (counts[e] > 1 ? counts[e] : '')).join('');
+  return charge ? `${body}${Math.abs(charge) > 1 ? Math.abs(charge) : ''}${charge > 0 ? '+' : '−'}` : body;
+}
 export async function analyseMol(mol: Mol): Promise<Analysis> {
   const OCL = await loadOCL(); if (mol.getAllAtoms() === 0) throw new ChemError('Draw or enter a molecule first.'); mol.ensureHelperArrays(OCL.Molecule.cHelperCIP);
   const p = new OCL.MoleculeProperties(mol), f = mol.getMolecularFormula(), heavy = (() => { let n = 0; for (let i = 0; i < mol.getAllAtoms(); i++) if (mol.getAtomicNo(i) > 1) n++; return n; })();
@@ -33,10 +40,15 @@ export async function analyseMol(mol: Mol): Promise<Analysis> {
   stereo.unspecified = Math.max(0, p.stereoCenterCount - stereo.atoms.length); stereo.isomers = 2 ** p.stereoCenterCount;
   const dl = new OCL.DruglikenessPredictor(), druglikeness = dl.assessDruglikeness(mol), types: [number, string][] = [[OCL.ToxicityPredictor.TYPE_MUTAGENIC, 'Mutagenic'], [OCL.ToxicityPredictor.TYPE_TUMORIGENIC, 'Tumorigenic'], [OCL.ToxicityPredictor.TYPE_IRRITANT, 'Irritant'], [OCL.ToxicityPredictor.TYPE_REPRODUCTIVE_EFFECTIVE, 'Reproductive effects']], tp = new OCL.ToxicityPredictor();
   const tox = types.map(([t, name]) => ({ name, risk: ['unknown', 'none', 'low', 'high'][tp.assessRisk(mol, t)] ?? 'unknown' }));
+  const counts: Record<string, number> = {}; let charge = 0;
+  for (let i = 0; i < mol.getAllAtoms(); i++) { const l = mol.getAtomLabel(i); counts[l] = (counts[l] ?? 0) + 1; counts.H = (counts.H ?? 0) + mol.getImplicitHydrogens(i); charge += mol.getAtomCharge(i); }
+  const formula = hillFormula(counts, charge);
   const risks = types.map(([t]) => tp.assessRisk(mol, t)), mass = (() => { try { return molarMass(f.formula).mass; } catch { return mol.getMolweight(); } })();
   let drugScore = NaN; try { drugScore = OCL.DrugScoreCalculator.calculate(p.logP, p.logS, mass, druglikeness, risks); } catch { /* optional */ }
-  return { formula: f.formula, mass, exactMass: f.absoluteWeight, smiles: mol.toSmiles(), atoms: mol.getAllAtoms(), heavy, bonds: mol.getAllBonds(), rings: mol.getRingSet().getSize(), logP: p.logP, logS: p.logS, psa: p.polarSurfaceArea, hbd: p.donorCount, hba: p.acceptorCount, rotatable: p.rotatableBondCount, stereocenters: p.stereoCenterCount, druglikeness, drugScore,
-    lipinski: [{ rule: 'Molecular weight ≤ 500', value: mass.toFixed(1), ok: mass <= 500 }, { rule: 'logP ≤ 5', value: p.logP.toFixed(2), ok: p.logP <= 5 }, { rule: 'H-bond donors ≤ 5', value: String(p.donorCount), ok: p.donorCount <= 5 }, { rule: 'H-bond acceptors ≤ 10', value: String(p.acceptorCount), ok: p.acceptorCount <= 10 }, { rule: 'Polar surface area ≤ 140 Å²', value: p.polarSurfaceArea.toFixed(1), ok: p.polarSurfaceArea <= 140 }, { rule: 'Rotatable bonds ≤ 10', value: String(p.rotatableBondCount), ok: p.rotatableBondCount <= 10 }], tox, stereo };
+  return { formula, mass, exactMass: f.absoluteWeight, smiles: mol.toSmiles(), atoms: mol.getAllAtoms(), heavy, bonds: mol.getAllBonds(), rings: mol.getRingSet().getSize(), logP: p.logP, logS: p.logS, psa: p.polarSurfaceArea, hbd: p.donorCount, hba: p.acceptorCount, rotatable: p.rotatableBondCount, stereocenters: p.stereoCenterCount, druglikeness, drugScore,
+    // Lipinski’s rule of five (poor absorption is likely with more than one violation) and Veber’s oral-bioavailability rules.
+    lipinski: [{ rule: 'Molecular weight ≤ 500 (Lipinski)', value: mass.toFixed(1), ok: mass <= 500 }, { rule: 'cLogP ≤ 5 (Lipinski)', value: p.logP.toFixed(2), ok: p.logP <= 5 }, { rule: 'H-bond donors ≤ 5 (Lipinski)', value: String(p.donorCount), ok: p.donorCount <= 5 }, { rule: 'H-bond acceptors (N + O) ≤ 10 (Lipinski)', value: String(p.acceptorCount), ok: p.acceptorCount <= 10 }, { rule: 'Polar surface area ≤ 140 Å² (Veber)', value: p.polarSurfaceArea.toFixed(1), ok: p.polarSurfaceArea <= 140 }, { rule: 'Rotatable bonds ≤ 10 (Veber)', value: String(p.rotatableBondCount), ok: p.rotatableBondCount <= 10 }],
+    ro5Violations: [mass > 500, p.logP > 5, p.donorCount > 5, p.acceptorCount > 10].filter(Boolean).length, veberOk: p.polarSurfaceArea <= 140 && p.rotatableBondCount <= 10, tox, stereo };
 }
 export interface Atom3 { x: number; y: number; z: number; sym: string; z_no: number }
 export interface Struct3 { atoms: Atom3[]; bonds: [number, number, number][] }
@@ -47,6 +59,18 @@ export async function embed3D(text: string, seed = 1): Promise<Struct3> {
   const m = c ?? mol, fallback = !c; if (fallback) { m.inventCoordinates(); }
   const atoms: Atom3[] = []; for (let i = 0; i < m.getAllAtoms(); i++) atoms.push({ x: m.getAtomX(i), y: m.getAtomY(i), z: fallback ? 0 : m.getAtomZ(i), sym: m.getAtomLabel(i), z_no: m.getAtomicNo(i) });
   const bonds: [number, number, number][] = []; for (let b = 0; b < m.getAllBonds(); b++) bonds.push([m.getBondAtom(0, b), m.getBondAtom(1, b), m.getBondOrder(b)]);
+  // The conformer generator places hydrogens at X-ray (electron-density) distances, e.g. C–H 0.95–0.98 Å, O–H 0.84 Å.
+  // Move each H along its bond to the true internuclear length so distances measured in the viewer are right.
+  if (!fallback) {
+    const piBonds = (i: number) => bonds.filter(([a, b]) => a === i || b === i).reduce((n, [, , o]) => n + (o - 1), 0);
+    for (const [i, j] of bonds) {
+      const [h, x] = atoms[i].sym === 'H' ? [i, j] : atoms[j].sym === 'H' ? [j, i] : [-1, -1]; if (h < 0) continue;
+      const X = atoms[x], H = atoms[h], pi = piBonds(x);
+      const target = X.sym === 'C' ? (pi >= 2 ? 1.06 : pi === 1 ? 1.08 : 1.09) : X.sym === 'N' ? 1.01 : X.sym === 'O' ? 0.96 : X.sym === 'S' ? 1.34 : X.sym === 'P' ? 1.42 : X.sym === 'B' ? 1.19 : X.sym === 'Si' ? 1.48 : 0;
+      const dx = H.x - X.x, dy = H.y - X.y, dz = H.z - X.z, d = Math.hypot(dx, dy, dz); if (!target || !d) continue;
+      const k = target / d; H.x = X.x + dx * k; H.y = X.y + dy * k; H.z = X.z + dz * k;
+    }
+  }
   return { atoms, bonds };
 }
 export const smilesRows = (text: string) => text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(l => { const [smi, ...name] = l.split(/[\s,\t]+/); return { smiles: smi, name: name.join(' ') }; });

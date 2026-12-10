@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ToolDef } from '../../../lib/toolkit/types';
-  import { DOC_KINDS, defaultSpec, totals, moneyFmt, validateSpec, renderDocPdf, docCsv, type DocSpec } from '../../../lib/toolkit/doc-core';
+  import { DOC_KINDS, defaultSpec, totals, moneyFmt, validateSpec, renderDocPdf, docCsv, unsupportedChars, type DocSpec } from '../../../lib/toolkit/doc-core';
 
   let { def }: { def: ToolDef } = $props();
   // One tool, nine document types: remember which one was open last.
@@ -21,6 +21,8 @@
   $effect(() => { try { localStorage.setItem(KEY + kindId, JSON.stringify($state.snapshot(spec))); } catch { /* ignore */ } });
 
   const t = $derived(totals(spec));
+  // Characters no embeddable font can draw (e.g. Chinese, Arabic, Devanagari) — warn before the PDF prints them as “?”.
+  const missing = $derived(unsupportedChars(spec));
   const money = (n: number) => moneyFmt(n, spec.currency || 'USD');
   const CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'INR', 'JPY', 'CNY', 'SGD', 'AED', 'ZAR', 'BRL', 'MXN', 'CHF', 'SEK'];
 
@@ -61,7 +63,7 @@
           <td><input type="text" bind:value={it.desc} aria-label="Description {i + 1}" /></td>
           {#if kind.extraCol}<td><input type="text" bind:value={it.extra} aria-label="{kind.extraCol} {i + 1}" /></td>{/if}
           <td class="n"><input type="number" min="0" step="any" bind:value={it.qty} aria-label="Quantity {i + 1}" /></td>
-          {#if kind.hasRates}<td class="n"><input type="number" step="any" bind:value={it.rate} aria-label="Price {i + 1}" /></td><td class="n amt">{money(it.qty * it.rate)}</td>{/if}
+          {#if kind.hasRates}<td class="n"><input type="number" step="any" bind:value={it.rate} aria-label="Price {i + 1}" /></td><td class="n amt">{money(t.lines[i] ?? 0)}</td>{/if}
           <td><button class="x" onclick={() => removeItem(i)} aria-label="Remove line {i + 1}">×</button></td>
         </tr>
       {/each}
@@ -93,6 +95,7 @@
     <label class="f">Terms<textarea rows="3" bind:value={spec.terms}></textarea></label>
   </div>
 
+  {#if missing.length}<div class="warn" role="status">The PDF font covers Latin, Greek and Cyrillic scripts (and all currency symbols). These characters can’t be drawn and will show as “?”: <b>{missing.slice(0, 20).join(' ')}</b>{missing.length > 20 ? ' …' : ''}. Use a transliteration, or print the on-screen preview to PDF from your browser instead.</div>{/if}
   {#if problems.length}<div class="error" role="alert">{#each problems as p}<div>{p}</div>{/each}</div>{/if}
   <div class="actions">
     <button class="primary" onclick={pdf} disabled={busy}>{busy ? 'Building…' : 'Download PDF'}</button>
@@ -103,6 +106,7 @@
 </div>
 
 <style>
+  .warn { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--ink); border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
   .doc { display: flex; flex-direction: column; gap: 14px; }
   .doc > .f { max-width: 280px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

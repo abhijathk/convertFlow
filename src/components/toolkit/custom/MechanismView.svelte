@@ -5,9 +5,9 @@
   let { def }: { def: unknown } = $props();
   void def;
   let id = $state(MECHANISMS[0].id), step = $state(0), playing = $state(false), speed = $state(2.5), timer = 0, svgs = $state<string[][]>([]), loading = $state(true), types = $state('');
-  const mech = $derived(MECHANISMS.find(m => m.id === id)!), shown = $derived(MECHANISMS.filter(m => !types || m.type === types));
+  const mech = $derived(MECHANISMS.find(m => m.id === id)!), cur = $derived(mech.steps[Math.min(step, mech.steps.length - 1)]), shown = $derived(MECHANISMS.filter(m => !types || m.type === types));
   const kinds = [...new Set(MECHANISMS.map(m => m.type))];
-  $effect(() => { const m = mech; void (async () => { loading = true; const OCL = await loadOCL(); svgs = m.steps.map(s => s.smiles.map(smi => { try { const mol = OCL.Molecule.fromSmiles(smi); return mol.toSVG(230, 170, undefined, { autoCrop: true, autoCropMargin: 6 }); } catch { return ''; } })); step = 0; loading = false; })(); });
+  $effect(() => { const m = mech; step = 0; void (async () => { loading = true; const OCL = await loadOCL(); svgs = m.steps.map(s => s.smiles.map(smi => { try { const mol = OCL.Molecule.fromSmiles(smi); return mol.toSVG(230, 170, undefined, { autoCrop: true, autoCropMargin: 6 }); } catch { return ''; } })); step = 0; loading = false; })(); });
   function stop() { playing = false; clearInterval(timer); }
   function play() { if (playing) return stop(); if (step >= mech.steps.length - 1) step = 0; playing = true; timer = window.setInterval(() => { if (step < mech.steps.length - 1) step++; else stop(); }, speed * 1000); }
   const go = (n: number) => { stop(); step = Math.min(mech.steps.length - 1, Math.max(0, n)); };
@@ -23,7 +23,7 @@
     {#if loading}<span class="dim">Drawing…</span>{:else}
       <div class="mols">{#each svgs[step] ?? [] as s, i}{#if i}<span class="plus">+</span>{/if}<div class="m">{@html s}</div>{/each}</div>
     {/if}
-    <h3>Step {step + 1} of {mech.steps.length}: {mech.steps[step].title}</h3><p>{mech.steps[step].text}</p>
+    <h3>Step {Math.min(step, mech.steps.length - 1) + 1} of {mech.steps.length}: {cur.title}</h3><p>{cur.text}</p>
   </div>
   <div class="ctl"><button onclick={() => go(0)} disabled={step === 0} aria-label="First step">⏮</button><button onclick={() => go(step - 1)} disabled={step === 0}>← Back</button><button class="primary" onclick={play}>{playing ? 'Pause' : 'Play'}</button><button onclick={() => go(step + 1)} disabled={step === mech.steps.length - 1}>Next →</button>
     <label class="spd">Speed <input type="range" min="1" max="6" step="0.5" bind:value={speed} /> {speed}s</label></div>
