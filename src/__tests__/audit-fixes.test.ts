@@ -74,3 +74,15 @@ describe('dataset tools (audit)', () => {
     expect(r.data.rows[0].tokens).toBe(1); expect(r.data.rows[19].tokens).toBe(20); expect(r.data.summary.p95).toBe(19); expect(r.data.tokenMethod).toMatch(/exact/);
   });
 });
+
+describe('design previews (audit)', () => {
+  it('pattern and noise previews keep their data-URI backgrounds inside the style attribute', async () => {
+    for (const [id, mode] of [['pattern-generator', 'svg'], ['noise-generator', 'css'], ['noise-generator', 'svg']] as const) {
+      const { ALL_TOOLS, defaultOpts } = await import('../lib/toolkit/registry');
+      const def = ALL_TOOLS.find(t => t.id === id && t.category === 'design')!;
+      const r = await runTool(def, '', { ...defaultOpts(def), mode }); const html = (r as { html?: string }).html ?? '';
+      const styles = [...html.matchAll(/style="([^"]*)"/g)].map(m => m[1]);
+      expect(styles.some(s => s.includes('background-image') && s.includes('url(&quot;data:image/svg+xml')), `${id} ${mode}`).toBe(true);
+    }
+  });
+});
