@@ -1,0 +1,201 @@
+---
+import '../styles/globals.css';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0e1116" />
+
+  <title>convertFlow — Free JSONL Fine-Tuning Data Converter & RAG Chunker for LLMs</title>
+  <meta name="description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral, Llama fine-tuning. Chunk docs for RAG. 180+ in-browser tools. 100% in-browser, no signup, no upload. Free." />
+  <meta name="keywords" content="JSONL converter, fine-tuning dataset, ChatML to Alpaca, ShareGPT converter, Harmony format, RAG chunking, OpenAI fine-tuning, Anthropic fine-tuning, Mistral fine-tuning, LLM data prep, token counter, JSONL validator, schema migrator, PII detector" />
+  <meta name="author" content="convertFlow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://convertflow.live/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="convertFlow" />
+  <meta property="og:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking, In-Browser" />
+  <meta property="og:description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral fine-tuning. Chunk docs for RAG. 180+ in-browser tools. Free, no signup, runs in your browser." />
+  <meta property="og:url" content="https://convertflow.live/" />
+  <meta property="og:image" content="https://convertflow.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="convertFlow — in-browser LLM dataset prep tool" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking" />
+  <meta name="twitter:description" content="Convert datasets to JSONL for fine-tuning across 14 providers. Chunk docs for RAG. 180+ in-browser tools. Free, in-browser, no signup." />
+  <meta name="twitter:image" content="https://convertflow.live/og-image.png" />
+  <meta name="twitter:image:alt" content="convertFlow — LLM dataset prep tool" />
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/favicon-256.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="/favicon.ico" />
+
+  <!-- PWA: installable + offline app shell -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="convertFlow" />
+
+  <!-- JSON-LD: WebApplication -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "convertFlow",
+    "url": "https://convertflow.live",
+    "description": "Free in-browser tool for preparing LLM fine-tuning datasets (JSONL, ChatML, Alpaca, ShareGPT, Harmony) and chunking documents for RAG. 180+ in-browser tools, multi-provider validation, no signup required.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any (Web Browser)",
+    "browserRequirements": "Requires a modern browser with JavaScript enabled.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "JSONL fine-tuning dataset conversion",
+      "Multi-provider schema validation (OpenAI, Anthropic, Mistral, Llama, and 10 more)",
+      "ChatML / Alpaca / ShareGPT / Harmony format migration",
+      "RAG document chunking with semantic, paragraph, and fixed strategies",
+      "PII detection (31 categories)",
+      "Token counter and cost calculator",
+      "JSONL validator and repair",
+      "Dataset splitter (train/val/test)",
+      "Hugging Face Hub direct push",
+      "100% client-side processing"
+    ],
+    "creator": {
+      "@type": "Organization",
+      "name": "convertFlow"
+    }
+  })} />
+
+  <!-- JSON-LD: FAQPage -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is convertFlow free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. convertFlow is completely free with no signup, no account, and no usage limits. It runs entirely in your browser."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does my data leave the browser?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. All processing happens locally in your browser. Files are never uploaded to a server. The only network calls are optional Hugging Face Hub uploads using your own access token."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which fine-tuning formats does convertFlow support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "convertFlow supports JSONL (ChatML), Alpaca, ShareGPT, Harmony (gpt-oss), JSON, CSV, TSV, Parquet, Markdown, and plain text. It validates against schemas for 14 providers: OpenAI, Anthropic, Google, Meta, Mistral, xAI, DeepSeek, Cohere, Microsoft, Alibaba, IBM, BigCode, TII, and 01.AI."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can convertFlow chunk documents for RAG?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. The Chunk tab splits documents into embedding-ready chunks using fixed-token, paragraph, or semantic strategies. It includes overlap visualization, manual boundary editing, and live embedding cost estimates across providers."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What file formats can I import?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "convertFlow accepts .txt, .md, .json, .jsonl, .csv, .tsv, .docx, .pdf, .xlsx, .png, .jpg, and other image formats (with OCR via tesseract.js). All processing is local."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How is convertFlow different from OpenPipe or Entry Point AI?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "convertFlow is 100% client-side with no signup required. Commercial platforms like OpenPipe and Entry Point AI require accounts and upload your data to their servers. convertFlow keeps everything in your browser."
+        }
+      }
+    ]
+  })} />
+
+  <script is:inline>
+    // Old share links (/#t=…) and the desktop shell go straight to the app.
+    (function () {
+      try {
+        if (location.hash.indexOf('#t=') === 0) { location.replace('/app/' + location.hash); return; }
+        if ('__TAURI_INTERNALS__' in window) { location.replace('/app/'); return; }
+        // The loading animation plays once per session.
+        if (sessionStorage.getItem('dataprep:home-booted')) document.documentElement.setAttribute('data-booted', '');
+        sessionStorage.setItem('dataprep:home-booted', '1');
+      } catch (e) { /* storage blocked: play the animation */ }
+    })();
+  </script>
+  <script is:inline>
+    // Pre-paint boot: apply theme + accessibility attributes before first
+    // render so there is no flash of wrong theme / font size / contrast.
+    (function() {
+      try {
+        var el = document.documentElement;
+        var s = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
+        var legacy = localStorage.getItem('dataprep-theme');
+        var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
+          : (legacy === 'light' || legacy === 'dark') ? legacy
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        el.setAttribute('data-theme', mode);
+        if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
+        if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
+        if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');
+        // Locale + text direction (default UK English) before first paint.
+        var loc = s.locale || 'en-GB';
+        el.setAttribute('lang', loc);
+        el.setAttribute('dir', loc === 'ar' ? 'rtl' : 'ltr');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+</head>
+<body class="home">
+  <slot />
+  <script>
+    // Same offline support as the app: register the service worker in production browsers.
+    if (import.meta.env.PROD && !('__TAURI_INTERNALS__' in window) && 'serviceWorker' in navigator) {
+      addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').then(r => r.update().catch(() => {})).catch(() => { /* best-effort */ }); });
+    }
+  </script>
+  <style is:global>
+    body.home { background: var(--bg); color: var(--ink); font-family: 'IBM Plex Mono', ui-monospace, monospace; margin: 0; min-height: 100vh; overflow-x: hidden; }
+    body.home a { color: inherit; }
+    .boot { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; transition: opacity .45s ease, visibility .45s; }
+    .boot.boot-out { opacity: 0; visibility: hidden; }
+    :root[data-booted] .boot { display: none; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 2px; border: 1px solid var(--border); font: 500 14px 'IBM Plex Mono', monospace; text-decoration: none; cursor: pointer; background: transparent; color: var(--ink); transition: border-color .15s, background .15s, transform .15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
+    body.ready .reveal, :root[data-booted] .reveal { opacity: 1; transform: none; }
+    body.ready .reveal.d1 { transition-delay: .08s; } body.ready .reveal.d2 { transition-delay: .16s; } body.ready .reveal.d3 { transition-delay: .24s; } body.ready .reveal.d4 { transition-delay: .32s; }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; } }
+    :root[data-a11y-motion='reduce'] .reveal { opacity: 1; transform: none; transition: none; }
+  </style>
+</body>
+</html>

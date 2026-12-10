@@ -1,0 +1,266 @@
+---
+import TopBar from '../components/TopBar.svelte';
+import TabStrip from '../components/TabStrip.svelte';
+import StatusBar from '../components/StatusBar.svelte';
+import SupportPanel from '../components/SupportPanel.svelte';
+import CommandPalette from '../components/CommandPalette.svelte';
+import ConvertTab from '../components/ConvertTab.svelte';
+import ChunkTab from '../components/ChunkTab.svelte';
+import EditorTab from '../components/EditorTab.svelte';
+import ToolkitTab from '../components/ToolkitTab.svelte';
+import '../styles/globals.css';
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0e1116" />
+
+  <title>convertFlow app — Convert, Chunk, Editor & Tools</title>
+  <meta name="description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral, Llama fine-tuning. Chunk docs for RAG. 180+ in-browser tools. 100% in-browser, no signup, no upload. Free." />
+  <meta name="keywords" content="JSONL converter, fine-tuning dataset, ChatML to Alpaca, ShareGPT converter, Harmony format, RAG chunking, OpenAI fine-tuning, Anthropic fine-tuning, Mistral fine-tuning, LLM data prep, token counter, JSONL validator, schema migrator, PII detector" />
+  <meta name="author" content="convertFlow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://convertflow.live/app" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="convertFlow" />
+  <meta property="og:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking, In-Browser" />
+  <meta property="og:description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral fine-tuning. Chunk docs for RAG. 180+ in-browser tools. Free, no signup, runs in your browser." />
+  <meta property="og:url" content="https://convertflow.live/app" />
+  <meta property="og:image" content="https://convertflow.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="convertFlow — in-browser LLM dataset prep tool" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking" />
+  <meta name="twitter:description" content="Convert datasets to JSONL for fine-tuning across 14 providers. Chunk docs for RAG. 180+ in-browser tools. Free, in-browser, no signup." />
+  <meta name="twitter:image" content="https://convertflow.live/og-image.png" />
+  <meta name="twitter:image:alt" content="convertFlow — LLM dataset prep tool" />
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/favicon-256.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="/favicon.ico" />
+
+  <!-- PWA: installable + offline app shell -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="convertFlow" />
+
+
+  <script is:inline>
+    // Pre-paint boot: apply theme + accessibility attributes before first
+    // render so there is no flash of wrong theme / font size / contrast.
+    (function() {
+      try {
+        var el = document.documentElement;
+        var s = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
+        var legacy = localStorage.getItem('dataprep-theme');
+        var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
+          : (legacy === 'light' || legacy === 'dark') ? legacy
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        el.setAttribute('data-theme', mode);
+        if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
+        if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
+        if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');
+        // Locale + text direction (default UK English) before first paint.
+        var loc = s.locale || 'en-GB';
+        el.setAttribute('lang', loc);
+        el.setAttribute('dir', loc === 'ar' ? 'rtl' : 'ltr');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div id="app">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <TopBar client:load />
+    <TabStrip client:load />
+
+    <main id="main-content">
+    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel" data-tab="convert">
+      <ConvertTab client:load />
+    </div>
+
+    <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel" data-tab="chunk" hidden>
+      <ChunkTab client:load />
+    </div>
+
+    <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel" data-tab="editor" hidden>
+      <EditorTab client:load />
+    </div>
+
+    <div id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" class="tab-panel" data-tab="tools" hidden>
+      <ToolkitTab client:idle />
+    </div>
+    </main>
+
+    <SupportPanel client:load />
+    <StatusBar client:load />
+    <CommandPalette client:load />
+  </div>
+
+  <script>
+    import { shellState, toggleTheme, openPalette, closePalette, setTab } from '../stores/shellState';
+    import { decodeShareFragment } from '../lib/share-url';
+    import { openFile } from '../stores/editorState';
+    import { wireDesktopExitConfirm } from '../lib/tauri-runtime';
+
+    // Wire Tauri-only behaviour (no-op in browser).
+    wireDesktopExitConfirm();
+
+    // PWA service worker — register only in a real browser production build.
+    // Skipped in dev (avoids caching HMR assets) and in the Tauri desktop
+    // shell (which serves via a custom protocol and manages its own assets).
+    const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    if (import.meta.env.PROD && !isTauri && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          // Pull the latest sw.js on load so a returning visitor picks up a new
+          // release instead of being pinned to a stale cached bundle.
+          reg.update().catch(() => {});
+          // When a new worker finishes installing, let it take over immediately
+          // (it purges old caches on activate + clients.claim). No forced reload
+          // — that would discard unsaved in-browser data; fresh assets are
+          // served network-first on the next navigation.
+          reg.addEventListener('updatefound', () => {
+            const sw = reg.installing;
+            if (!sw) return;
+            sw.addEventListener('statechange', () => {
+              if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                reg.waiting?.postMessage('skipWaiting');
+              }
+            });
+          });
+        }).catch(() => { /* offline support is best-effort */ });
+      });
+    }
+
+    // Sync tab panel visibility with active tab
+    shellState.subscribe((state) => {
+      const panels = document.querySelectorAll<HTMLElement>('.tab-panel');
+      panels.forEach((panel) => {
+        panel.hidden = panel.getAttribute('data-tab') !== state.activeTab;
+      });
+    });
+
+    // Theme is applied by stores/shellState at module load (themeMode setting,
+    // legacy dataprep-theme key migration, and syntax-palette sync included).
+
+    // Restore Editor share fragment
+    const payload = decodeShareFragment(location.hash);
+    if (payload?.tab === 'editor') {
+      openFile(payload.name, payload.content);
+      setTab('editor');
+    }
+
+    // A file dropped outside a drop zone must never navigate the page away
+    // (that would silently discard the whole in-browser dataset). Zones that
+    // do handle drops run first during bubbling; this is only the backstop.
+    window.addEventListener('dragover', (e) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault();
+    });
+
+    // Global keyboard shortcuts (⌘ on Mac, Ctrl on Windows/Linux)
+    document.addEventListener('keydown', (e) => {
+      const mod = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent) ? e.metaKey : e.ctrlKey;
+      if (mod && e.key === 't') { e.preventDefault(); toggleTheme(); }
+      if (mod && e.key === 'k') { e.preventDefault(); openPalette(); }
+      if (e.key === 'Escape') { closePalette(); }
+    });
+  </script>
+
+  <!-- SEO content for search engines -->
+  <div class="sr-only" aria-hidden="true">
+    <h1>convertFlow — Free Browser-Based LLM Dataset Prep Tool</h1>
+    <p>convertFlow is a free, in-browser tool for preparing fine-tuning datasets and RAG document chunks for Large Language Models. No signup, no upload, no account required. Everything runs locally in your browser.</p>
+
+    <h2>What convertFlow Does</h2>
+    <ul>
+      <li><strong>JSONL fine-tuning conversion</strong> — Turn CSV, JSON, plain text, or conversation transcripts into JSONL formats accepted by OpenAI, Anthropic, Mistral, Llama, and 11 other providers.</li>
+      <li><strong>Schema migration</strong> — Convert datasets between ChatML, Alpaca, ShareGPT, and Harmony (gpt-oss) formats with auto-detection and diff preview.</li>
+      <li><strong>RAG document chunking</strong> — Split documents into embedding-ready chunks using fixed-token, paragraph, or semantic strategies. Includes overlap visualization and live embedding cost estimates.</li>
+      <li><strong>180+ bundled tools</strong> — Token counter, cost calculator, JSON/JSONL validator, JSONL repair, dataset splitter, PII detector (31 categories), regex tester, duplicate detector, schema migrator, template expander, conversation formatter, hash generator, encoding tools, timestamp converter, and more.</li>
+      <li><strong>Hugging Face Hub push</strong> — Upload datasets directly to HF from your browser using your own token. No server middleman.</li>
+    </ul>
+
+    <h2>Supported Fine-Tuning Formats</h2>
+    <p>OpenAI ChatML, Anthropic Harmony, Alpaca instruction tuning, ShareGPT conversations, raw JSONL, JSON, CSV, TSV, Parquet, Markdown, plain text.</p>
+
+    <h2>Supported Providers</h2>
+    <p>OpenAI (GPT-4, GPT-4o, GPT-3.5), Anthropic (Claude 3.5, Claude 4), Google (Gemini), Meta (Llama 3.1, Llama 3.3), Mistral (Large 3, Mixtral), xAI (Grok), DeepSeek (V3, R1), Cohere (Command R), Microsoft (Phi-4), Alibaba (Qwen 2.5), IBM (Granite), BigCode (StarCoder), TII (Falcon), 01.AI (Yi).</p>
+
+    <h2>Common Use Cases</h2>
+    <ul>
+      <li>Convert OpenAI fine-tuning JSONL to Anthropic Harmony format</li>
+      <li>Migrate Alpaca instruction datasets to ShareGPT format</li>
+      <li>Split documents into RAG chunks before vector embedding</li>
+      <li>Validate JSONL files against OpenAI, Anthropic, or Mistral schemas</li>
+      <li>Detect and redact PII before training</li>
+      <li>Count tokens across multiple model tokenizers</li>
+      <li>Estimate embedding costs before running on large datasets</li>
+      <li>Repair malformed JSONL files (trailing commas, single quotes, truncated lines)</li>
+    </ul>
+
+    <h2>Why convertFlow</h2>
+    <p>Most fine-tuning data prep tools require signup, upload your data to their servers, or only support OpenAI. convertFlow is the only tool that bundles JSONL conversion, RAG chunking, multi-provider validation, schema migration, and 180+ in-browser tools — all running 100% in your browser with zero data ever leaving your machine.</p>
+
+    <h2>Open the Tool</h2>
+    <p>Use the four tabs above: Convert for fine-tuning data, Chunk for RAG documents, Editor for hand-editing JSONL, Tools for token counting, validation, PDF, images and 180+ other tools. Press ⌘K / Ctrl+K to open the command palette. <a href="/help" tabindex="-1">Read the full guide</a> or <a href="/about" tabindex="-1">learn more</a>.</p>
+  </div>
+</body>
+</html>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  /* The <main> landmark wraps the tab panels for accessibility (2.4.1);
+     it must pass the flex chain through so panels still fill the viewport. */
+  #main-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .tab-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .tab-panel[hidden] { display: none; }
+</style>

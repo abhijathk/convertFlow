@@ -108,6 +108,19 @@ appSettings.subscribe(s => {
   else applyTheme(s.themeMode);
 });
 
+// Text handed over from the home page's drop zone ({ tab: 'convert' | 'chunk', text }), read once per page load.
+if (typeof sessionStorage !== 'undefined') {
+  try {
+    const raw = sessionStorage.getItem('dataprep:handoff-tab');
+    if (raw) {
+      sessionStorage.removeItem('dataprep:handoff-tab');
+      const h = JSON.parse(raw) as { tab?: string; text?: string };
+      if (typeof h.text === 'string' && h.tab === 'convert') shellState.update(s => ({ ...s, pendingConvertSource: h.text!, activeTab: 'convert' }));
+      if (typeof h.text === 'string' && h.tab === 'chunk') shellState.update(s => ({ ...s, pendingChunkSource: h.text!, activeTab: 'chunk' }));
+    }
+  } catch { /* ignore malformed hand-off */ }
+}
+
 export function sendToChunk(content: string) {
   shellState.update(s => ({ ...s, pendingChunkSource: content, activeTab: 'chunk' }));
 }

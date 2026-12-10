@@ -16,7 +16,8 @@
   let k2 = $state('⌘2');
   let k3 = $state('⌘3');
   let k4 = $state('⌘4');
-  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); });
+  let k0 = $state('⌘0');
+  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k0 = shortcut('0'); });
 
   let settingsOpen = $state(false);
   let confirmingClear = $state(false);
@@ -133,6 +134,7 @@
     if (mod && e.key === '2') { e.preventDefault(); setTab('chunk'); }
     if (mod && e.key === '3') { e.preventDefault(); setTab('editor'); }
     if (mod && e.key === '4') { e.preventDefault(); setTab('tools'); }
+    if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); location.href = '/'; }
     if (e.key === 'Escape') settingsOpen = false;
   }
 
@@ -195,6 +197,7 @@
 <svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
 
 <div class="tabstrip">
+  {#if !isDesktop}<a class="home-link" href="/" title="convertFlow home">{$tr('tab.home')} <kbd>{k0}</kbd></a>{/if}
   <!-- role="tablist" wraps ONLY the tabs (WCAG 1.3.1 / 4.1.2 — a tablist may
        not contain non-tab children). Roving tabindex + arrow keys per the
        WAI-ARIA tabs pattern; the action buttons stay ordinary tab stops. -->
@@ -709,6 +712,9 @@
     transition: color 0.1s;
   }
   button[role="tab"]:hover { color: var(--ink); }
+  .home-link { display: flex; align-items: center; gap: 6px; padding: 0 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13px; color: var(--ink-dim); text-decoration: none; }
+  .home-link:hover { color: var(--ink); }
+  .home-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   button[role="tab"].active {
     color: var(--ink);
     font-weight: 700;

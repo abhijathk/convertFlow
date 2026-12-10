@@ -63,6 +63,14 @@ export function setToolInput(id: string, input: string): void {
   }));
 }
 
+// Text handed over from the home page's drop zone to a text-input tool ({ id, text }), read once per page load.
+if (typeof sessionStorage !== 'undefined') {
+  try {
+    const raw = sessionStorage.getItem('dataprep:handoff-tool');
+    if (raw) { sessionStorage.removeItem('dataprep:handoff-tool'); const h = JSON.parse(raw) as { id?: string; text?: string }; if (h.id && typeof h.text === 'string') setToolInput(h.id, h.text); }
+  } catch { /* ignore malformed hand-off */ }
+}
+
 const SELECTED_KEY = 'dataprep:selected-utility-v1';
 
 function loadSelectedUtility(): string {

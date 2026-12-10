@@ -6,12 +6,14 @@
    Bump CACHE_VERSION on every release to invalidate old caches on deploy —
    otherwise a returning visitor keeps serving a stale bundle and the app can
    fail to hydrate (dead header/buttons). Keep this in sync with package.json. */
-const CACHE_VERSION = 'convertflow-v0.2.0';
-const APP_SHELL = '/';
+const CACHE_VERSION = 'convertflow-v0.2.0-home';
+// The home page lives at / and the workspace at /app/; both are cached for offline use.
+const APP_SHELL = '/app/';
+const PRECACHE = ['/', APP_SHELL];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll([APP_SHELL])).then(() => self.skipWaiting()),
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
   );
 });
 
@@ -41,10 +43,12 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(APP_SHELL, copy));
+          // Cache each page under its own path (query/hash ignored) so / and /app/ never overwrite each other.
+          // Redirected responses can't be replayed for a navigation, so they aren't cached.
+          if (res.ok && !res.redirected) caches.open(CACHE_VERSION).then((c) => c.put(url.pathname, copy));
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match(APP_SHELL))),
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match(url.pathname.replace(/\/?$/, '/'))).then((hit) => hit || caches.match(APP_SHELL))),
     );
     return;
   }

@@ -60,6 +60,7 @@ const en: Dict = {
   'tab.editor': 'Editor',
   'tab.utilities': 'Utilities',
   'tab.tools': 'Tools',
+  'tab.home': 'Home',
   'util.catDeveloper': 'Developer',
 
   'top.share': 'share',

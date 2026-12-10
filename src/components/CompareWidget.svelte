@@ -87,7 +87,7 @@
   </div>
 
   <p class="cta">
-    <a href="/">Open in full validator →</a>
+    <a href="/app/">Open in full validator →</a>
     <span class="note">validate schema · exact tokens · share link</span>
   </p>
 </div>

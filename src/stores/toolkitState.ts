@@ -13,8 +13,14 @@ selectedSection.subscribe(v => { try { if (typeof localStorage !== 'undefined') 
 
 /** id of the open consumer tool, or null for the index. */
 export const selectedToolkitId = writable<string | null>(initial());
+const RECENT_KEY = 'dataprep:toolkit-recent';
 selectedToolkitId.subscribe(v => {
-  try { if (typeof localStorage !== 'undefined') v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* ignore */ }
+  try {
+    if (typeof localStorage === 'undefined') return;
+    v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY);
+    // Most recently opened tools first (shown on the home page); ids only.
+    if (v) { const prev: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...prev.filter(x => x !== v)].slice(0, 12))); }
+  } catch { /* ignore */ }
 });
 
 /** Jump to a tool from anywhere in the app (e.g. "analyze this in Token Estimator"). */
