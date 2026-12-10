@@ -1,0 +1,21 @@
+{
+ "benchmarks": [
+  "GSM8K",
+  "MMLU",
+  "HellaSwag",
+  "HumanEval",
+  "ARC",
+  "IFEval"
+ ],
+ "items": {
+  "GSM8K": 1319,
+  "MMLU": 14042,
+  "HellaSwag": 20045,
+  "HumanEval": 164,
+  "ARC": 3548,
+  "IFEval": 541
+ },
+ "records": 223425,
+ "window": 13,
+ "stride": 6
+}

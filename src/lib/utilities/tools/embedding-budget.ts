@@ -13,6 +13,7 @@ export interface EmbedderCostRow {
 export interface EmbeddingBudgetResult {
   totalChars: number;
   totalTokens: number;
+  tokenMethod?: string;
   numChunks: number;
   selectedEmbedderId: string;
   selectedCost: number;
@@ -23,7 +24,7 @@ const embeddingBudget: UtilityToolModule = {
   id: 'embedding-budget',
   name: 'Embedding Budget Estimator',
   category: 'llm',
-  run(payload: UtilityPayload): UtilityResult {
+  async run(payload: UtilityPayload): Promise<UtilityResult> {
     const text = payload.input;
     if (!text.trim()) return { ok: false, error: 'Input is empty.' };
 
@@ -32,7 +33,9 @@ const embeddingBudget: UtilityToolModule = {
     const selectedEmbedderId = (opts['embedderId'] as string) ?? 'openai-text-embedding-3-small';
 
     const totalChars = text.length;
-    const totalTokens = approximateTokens(text);
+    // OpenAI embedding models use cl100k_base, so their count is exact; other providers' tokenizers differ somewhat.
+    let totalTokens = approximateTokens(text), tokenMethod = 'rough estimate (characters ÷ 4)';
+    try { const { countTokens } = await import('../../multi-tokenizer'); totalTokens = await countTokens(text, 'cl100k_base'); tokenMethod = 'exact for OpenAI embeddings (cl100k_base); an estimate for other providers'; } catch { /* fall back */ }
     const numChunks = Math.ceil(totalTokens / chunkSize);
 
     const comparison: EmbedderCostRow[] = embeddersJson.map(e => ({
@@ -53,6 +56,7 @@ const embeddingBudget: UtilityToolModule = {
       selectedEmbedderId,
       selectedCost,
       comparison,
+      tokenMethod,
     };
     return { ok: true, data };
   },

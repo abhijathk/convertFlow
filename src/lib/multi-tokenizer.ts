@@ -163,6 +163,16 @@ export async function tokenize(
   return tokenizeTiktoken(text, tokenizerId as TiktokenId);
 }
 
+/** The tiktoken encoder itself, for callers that count many strings. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function getEncodingSync(id: TiktokenId): Promise<{ encode: (s: string) => number[] }> { return getTiktoken(id); }
+
+/** Exact token count for a tiktoken encoding, without decoding each token (fast enough for large files). */
+export async function countTokens(text: string, id: TiktokenId): Promise<number> {
+  const enc = await getTiktoken(id);
+  return (enc.encode(text) as number[]).length;
+}
+
 /** Reset all cached tokenizers (useful in tests or memory-pressure situations). */
 export function resetTokenizerCache(): void {
   tiktokenCache.clear();

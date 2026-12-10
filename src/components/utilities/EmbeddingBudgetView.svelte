@@ -109,6 +109,7 @@
 {#if result}
   {#if result.ok && result.data}
     {@const d = result.data as EmbeddingBudgetResult}
+    {#if d.tokenMethod}<p class="method-note">Token counts: {d.tokenMethod}</p>{/if}
     <div class="result-panel" role="region" aria-label="Embedding budget results">
       <div class="stat-cards">
         <div class="stat-card">
@@ -154,6 +155,7 @@
 {/if}
 
 <style>
+  .method-note { font-size: 11.5px; color: var(--muted); margin: 0 0 8px; }
   .field-label {
     display: block;
     font-size: 11px;

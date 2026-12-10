@@ -111,6 +111,7 @@
 {#if result}
   {#if result.ok && result.data}
     {@const d = result.data as TokenAnalyzerResult}
+    {#if d.tokenMethod}<p class="method-note">Token counts: {d.tokenMethod}</p>{/if}
     <div class="result-panel" role="region" aria-label="Token analysis results">
       <div class="summary-grid">
         <div class="stat"><span class="stat-value">{d.summary.min.toLocaleString()}</span><span class="stat-label">min</span></div>
@@ -171,6 +172,7 @@
 {/if}
 
 <style>
+  .method-note { font-size: 11.5px; color: var(--muted); margin: 0 0 8px; }
   .sr-only {
     position: absolute; width: 1px; height: 1px;
     padding: 0; margin: -1px; overflow: hidden;

@@ -164,8 +164,8 @@ export function claudeNewTokenizer(name: string): boolean {
 /** Token counts for a model: exact for OpenAI (o200k_base), labelled estimates elsewhere; falls back to characters ÷ 4. */
 export async function countTokens(model: ModelPricing, input: string, output: string): Promise<{ input: number; output: number; method: string }> {
   try {
-    const { tokenize } = await import('../../multi-tokenizer');
-    const count = async (t: string, enc: 'o200k_base' | 'cl100k_base') => (t ? (await tokenize(t, enc)).count : 0);
+    const { countTokens: exact } = await import('../../multi-tokenizer');
+    const count = async (t: string, enc: 'o200k_base' | 'cl100k_base') => (t ? exact(t, enc) : 0);
     if (model.provider === 'OpenAI') return { input: await count(input, 'o200k_base'), output: await count(output, 'o200k_base'), method: 'exact (o200k_base)' };
     if (model.provider === 'Anthropic') { const k = claudeNewTokenizer(model.name) ? 1.3 : 1; return { input: Math.round((await count(input, 'cl100k_base')) * k), output: Math.round((await count(output, 'cl100k_base')) * k), method: k > 1 ? 'estimate (cl100k_base × 1.3 for Claude’s newer tokenizer)' : 'estimate (cl100k_base)' }; }
     return { input: await count(input, 'o200k_base'), output: await count(output, 'o200k_base'), method: 'estimate (o200k_base; this provider’s own tokenizer may differ)' };

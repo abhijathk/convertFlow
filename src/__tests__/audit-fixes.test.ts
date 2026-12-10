@@ -48,3 +48,29 @@ describe('accuracy audit fixes', () => {
     const a = await countTokens(old, txt, ''), b = await countTokens(nu, txt, ''); expect(b.input).toBe(Math.round(a.input * 1.3));
   });
 });
+
+describe('dataset tools (audit)', () => {
+  it('split sizes use largest remainder', async () => {
+    const { splitSizes } = await import('../lib/utilities/tools/dataset-splitter');
+    expect(splitSizes(9, [80, 10, 10])).toEqual([7, 1, 1]); expect(splitSizes(4, [50, 25, 25])).toEqual([2, 1, 1]); expect(splitSizes(10, [80, 10, 10])).toEqual([8, 1, 1]); expect(splitSizes(3, [100, 0, 0])).toEqual([3, 0, 0]);
+  });
+  it('identical examples across splits are reported as leakage', async () => {
+    const m = (await import('../lib/utilities/tools/dataset-splitter')).default;
+    const rows = Array.from({ length: 10 }, (_, i) => JSON.stringify({ q: i < 6 ? 'What is 2+2?' : `Question ${i}` })).join('\n');
+    const r = await m.run({ input: rows, options: { trainPct: 60, valPct: 20, testPct: 20, seed: 's' } }) as { data: { leakage: { trainTestPairs: { ngram: string }[] } } };
+    expect(r.data.leakage.trainTestPairs.some(p => p.ngram === '(identical example)')).toBe(true);
+  });
+  it('contamination check finds real benchmark items and ignores generic phrasing', async () => {
+    const { readFileSync } = await import('node:fs'); const cc = await import('../lib/utilities/tools/contamination-check');
+    cc.setIndex(new Uint8Array(readFileSync('public/data/benchmarks-13gram.bin')));
+    const rows = [JSON.stringify({ messages: [{ role: 'user', content: "Janet’s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four." }] }), JSON.stringify({ text: 'How many apples are left if she has five? What causes rain? Which of the following is true?' })];
+    const r = await cc.checkRows(rows);
+    expect(r.flaggedRows).toBe(1); expect(r.contaminatedRows[0]).toMatchObject({ line: 1, benchmark: 'GSM8K' });
+    expect(r.indexRecords).toBeGreaterThan(200000);
+  });
+  it('token analyzer counts exactly and reports a nearest-rank p95', async () => {
+    const m = (await import('../lib/utilities/tools/token-analyzer')).default;
+    const r = await m.run({ input: Array.from({ length: 20 }, (_, i) => 'word '.repeat(i + 1).trim()).join('\n') }) as { data: { rows: { tokens: number }[]; summary: { p95: number; max: number }; tokenMethod: string } };
+    expect(r.data.rows[0].tokens).toBe(1); expect(r.data.rows[19].tokens).toBe(20); expect(r.data.summary.p95).toBe(19); expect(r.data.tokenMethod).toMatch(/exact/);
+  });
+});

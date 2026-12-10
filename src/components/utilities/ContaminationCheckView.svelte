@@ -73,7 +73,7 @@
     <div class="result-panel" role="region" aria-label="Contamination check results">
       <div class="stats-row">
         <span class="stat-pill">Total rows: {d.totalRows}</span>
-        <span class="stat-pill {contamTotal > 0 ? 'warn' : 'ok'}">Flagged hits: {contamTotal}</span>
+        <span class="stat-pill {d.flaggedRows > 0 ? 'warn' : 'ok'}">Rows with verbatim overlap: {d.flaggedRows}</span>
       </div>
 
       <div class="benchmark-grid">
@@ -98,18 +98,21 @@
               <div class="hit-meta">
                 <span class="hit-line">line {hit.line}</span>
                 <span class="hit-bm">{hit.benchmark}</span>
+                <span class="hit-line">{hit.windows} matching 13-word window{hit.windows === 1 ? '' : 's'}</span>
               </div>
               <div class="hit-ngram">"{hit.ngram}"</div>
             </li>
           {/each}
         </ul>
       {:else}
-        <p class="no-hits">No benchmark contamination detected.</p>
+        <p class="no-hits">No verbatim overlap with any of the six benchmark test sets.</p>
       {/if}
 
       <p class="disclaimer">
-        Uses phrase-matching against representative signatures from MMLU, GSM8K, HellaSwag, HumanEval, IFEval, and ARC.
-        Low false-negative rate for verbatim copies; does not catch paraphrased contamination.
+        Compares every 13-word window of your rows with fingerprints of {d.indexRecords.toLocaleString()} windows from the public evaluation sets
+        of GSM8K (test), MMLU (test), HellaSwag (validation + test), HumanEval, ARC (Challenge + Easy test) and IFEval — the overlap test used for GPT-3.
+        Any copied passage of 18 or more consecutive words is always found; shorter overlaps usually are. Paraphrased or translated
+        contamination is not detected. Text is lower-cased and punctuation ignored. Everything runs in your browser.
       </p>
     </div>
   {:else if !result.ok}

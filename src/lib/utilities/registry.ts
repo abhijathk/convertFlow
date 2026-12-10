@@ -23,7 +23,7 @@ export const TOOLS: UtilityMeta[] = [
   { id: 'pii-redactor', name: 'PII Detector', category: 'validation', autoPrefillEligible: true, description: 'Detect and redact emails, phones, SSNs, credit cards, API keys, and more.' },
   { id: 'schema-migrator', name: 'Schema Migrator', category: 'data', autoPrefillEligible: true, description: 'Convert JSONL between OpenAI, Anthropic, Alpaca, and ShareGPT schemas.' },
   { id: 'jsonl-repair', name: 'JSONL Repair', category: 'data', autoPrefillEligible: true, description: 'Recover malformed JSONL: fix BOM, line endings, trailing commas, single quotes, control chars, and truncated lines.' },
-  { id: 'contamination-check', name: 'Contamination Check', category: 'validation', autoPrefillEligible: true, description: 'Detect overlap with common eval benchmarks (MMLU, GSM8K, HellaSwag, HumanEval, IFEval, ARC).' },
+  { id: 'contamination-check', name: 'Contamination Check', category: 'validation', autoPrefillEligible: true, description: 'Find verbatim overlap with the test sets of GSM8K, MMLU, HellaSwag, HumanEval, ARC and IFEval (13-word windows).' },
   { id: 'tokenizer-inspector', name: 'Tokenizer Inspector', category: 'llm', autoPrefillEligible: true, description: 'Compare token counts and visualise splits across cl100k, o200k, Llama-3, Mistral, and Gemma tokenizers.' },
   { id: 'vram-estimator', name: 'VRAM Estimator', category: 'llm', autoPrefillEligible: false, description: 'GPU memory needed to run or fine-tune a model — weights, KV cache, LoRA/QLoRA/full-FT.' },
   { id: 'dataset-diff', name: 'Dataset Diff', category: 'data', autoPrefillEligible: true, description: 'Compare two JSONL datasets: added, removed, and modified examples.' },

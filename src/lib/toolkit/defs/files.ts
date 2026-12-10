@@ -55,7 +55,7 @@ const compare = ft('file-compare', 'File Compare', 'diff', 'Check whether two fi
   if (at < 0 && a.length !== b.length) at = Math.min(a.length, b.length);
   let diff = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) diff++; diff += Math.abs(a.length - b.length);
   const ha = await digest('SHA-256', a), hb = await digest('SHA-256', b);
-  return { text: at < 0 ? '✓ The files are identical.' : `First difference at byte ${at} (0x${at.toString(16)})\n\n${files[0].name}:\n${hexDump(a, Math.max(0, at - (at % 16)), 32)}\n\n${files[1].name}:\n${hexDump(b, Math.max(0, at - (at % 16)), 32)}`, stats: [['Identical', at < 0 ? 'Yes' : 'No'], ['Size A', human(a.length)], ['Size B', human(b.length)], ['Differing bytes', fmt(diff, 0)], ['SHA-256 A', ha.slice(0, 16) + '…'], ['SHA-256 B', hb.slice(0, 16) + '…']] };
+  return { text: at < 0 ? '✓ The files are identical.' : `First difference at offset ${at} (0x${at.toString(16)}) — byte ${(at + 1).toLocaleString()} counting from 1\n\n${files[0].name}:\n${hexDump(a, Math.max(0, at - (at % 16)), 32)}\n\n${files[1].name}:\n${hexDump(b, Math.max(0, at - (at % 16)), 32)}`, stats: [['Identical', at < 0 ? 'Yes' : 'No'], ['Size A', human(a.length)], ['Size B', human(b.length)], ['Differing bytes', fmt(diff, 0)], ['SHA-256 A', ha.slice(0, 16) + '…'], ['SHA-256 B', hb.slice(0, 16) + '…']] };
 }, { multiple: true, minFiles: 2 });
 const dupFiles = ft('duplicate-files', 'Duplicate Files', 'dedupe', 'Find files with identical contents, even if their names differ.', async files => {
   const by = new Map<string, File[]>(); const bySize = new Map<number, File[]>();

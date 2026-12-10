@@ -90,14 +90,23 @@ function stratifiedSplit(
   for (const bucket of buckets.values()) {
     const shuffled = shuffle(bucket, rng);
     const n = shuffled.length;
-    const trainEnd = Math.floor(n * trainPct / 100);
-    const valEnd   = trainEnd + Math.floor(n * valPct / 100);
+    const [nTrain, nVal] = splitSizes(n, [trainPct, valPct, testPct]);
+    const trainEnd = nTrain, valEnd = nTrain + nVal;
     trainLines.push(...shuffled.slice(0, trainEnd));
     valLines.push(  ...shuffled.slice(trainEnd, valEnd));
     testLines.push( ...shuffled.slice(valEnd));
   }
 
   return { train: trainLines, val: valLines, test: testLines };
+}
+
+/** Split sizes by the largest-remainder method, so rounding never starves the validation set (9 rows at 80/10/10 → 7/1/1). */
+export function splitSizes(n: number, pcts: [number, number, number]): [number, number, number] {
+  const exact = pcts.map(p => (n * p) / 100), base = exact.map(Math.floor) as [number, number, number];
+  let left = n - base.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) { if (left <= 0) break; if (pcts[i] > 0) { base[i]++; left--; } }
+  return base;
 }
 
 // ── Leakage check (13-gram overlap) ─────────────────────────────────────────
@@ -127,8 +136,15 @@ function checkLeakage(
 
   const pairs: LeakageResult['trainTestPairs'] = [];
 
+  // Identical examples (after lower-casing and collapsing whitespace) are leakage too, however short they are.
+  const canon = (l: string) => l.toLowerCase().replace(/\s+/g, ' ').trim();
+  const trainIndex = new Map<string, number>(); trainLines.forEach((l, i) => { const k = canon(l); if (!trainIndex.has(k)) trainIndex.set(k, i + 1); });
+  const exactHit = new Set<number>();
+  evalLines.forEach((l, ei) => { const t = trainIndex.get(canon(l)); if (t !== undefined) { pairs.push({ trainLine: t, testLine: ei + 1, ngram: '(identical example)' }); exactHit.add(ei); } });
+
   let checked = 0;
   outer: for (let ei = 0; ei < evalLines.length; ei++) {
+    if (exactHit.has(ei)) continue;
     const evalGrams = ngrams13(evalLines[ei]);
     if (evalGrams.size === 0) continue;
     for (let ti = 0; ti < trainNgrams.length; ti++) {
@@ -183,8 +199,8 @@ const datasetSplitter: UtilityToolModule = {
 
     if (stratifyBy === 'none') {
       const shuffled = shuffle(lines, rng);
-      const trainEnd = Math.floor(n * trainPct / 100);
-      const valEnd   = trainEnd + Math.floor(n * valPct / 100);
+      const [nTrain, nVal] = splitSizes(n, [trainPct, valPct, testPct]);
+      const trainEnd = nTrain, valEnd = nTrain + nVal;
       trainLines = shuffled.slice(0, trainEnd);
       valLines   = shuffled.slice(trainEnd, valEnd);
       testLines  = shuffled.slice(valEnd);
