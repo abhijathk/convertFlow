@@ -6,7 +6,7 @@
     "dimensions": 1536,
     "pricePerMTokens": 0.02,
     "sourceUrl": "https://developers.openai.com/api/docs/models/text-embedding-3-small",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "openai-text-embedding-3-large",
@@ -15,7 +15,7 @@
     "dimensions": 3072,
     "pricePerMTokens": 0.13,
     "sourceUrl": "https://developers.openai.com/api/docs/models/text-embedding-3-large",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "openai-ada-002",
@@ -24,52 +24,52 @@
     "dimensions": 1536,
     "pricePerMTokens": 0.1,
     "sourceUrl": "https://platform.openai.com/docs/models/ada-002",
-    "lastVerified": "2026-04-24"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "cohere-embed-english-v3",
-    "name": "embed-english-v3",
+    "name": "embed-english-v3 (last public price)",
     "provider": "cohere",
     "dimensions": 1024,
     "pricePerMTokens": 0.1,
     "sourceUrl": "https://docs.cohere.com/docs/cohere-embed",
-    "lastVerified": "2026-04-24"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "cohere-embed-multilingual-v3",
-    "name": "embed-multilingual-v3",
+    "name": "embed-multilingual-v3 (last public price)",
     "provider": "cohere",
     "dimensions": 1024,
     "pricePerMTokens": 0.1,
     "sourceUrl": "https://docs.cohere.com/docs/cohere-embed",
-    "lastVerified": "2026-04-24"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "voyage-large-2",
-    "name": "voyage-large-2",
+    "name": "voyage-large-2 (legacy)",
     "provider": "voyage",
     "dimensions": 1536,
     "pricePerMTokens": 0.12,
     "sourceUrl": "https://docs.voyageai.com/docs/embeddings",
-    "lastVerified": "2026-04-24"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "voyage-code-2",
-    "name": "voyage-code-2",
+    "name": "voyage-code-2 (legacy)",
     "provider": "voyage",
     "dimensions": 1536,
     "pricePerMTokens": 0.12,
     "sourceUrl": "https://docs.voyageai.com/docs/embeddings",
-    "lastVerified": "2026-04-24"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "jina-embeddings-v3",
     "name": "jina-embeddings-v3",
     "provider": "jina",
     "dimensions": 1024,
-    "pricePerMTokens": 0.02,
-    "sourceUrl": "https://jina.ai/embeddings/",
-    "lastVerified": "2026-04-24"
+    "pricePerMTokens": 0.05,
+    "sourceUrl": "https://jina.ai/api-dashboard/pricing",
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "all-minilm-l6-v2",
@@ -96,7 +96,7 @@
     "dimensions": 1024,
     "pricePerMTokens": 0.1,
     "sourceUrl": "https://docs.mistral.ai/inference/pricing",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "codestral-embed",
@@ -105,7 +105,7 @@
     "dimensions": 1024,
     "pricePerMTokens": 0.15,
     "sourceUrl": "https://docs.mistral.ai/inference/pricing",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "google-gemini-embedding-001",
@@ -114,7 +114,7 @@
     "dimensions": 3072,
     "pricePerMTokens": 0.15,
     "sourceUrl": "https://aistudio.google.com/docs/pricing",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
   },
   {
     "id": "voyage-4",
@@ -123,6 +123,33 @@
     "dimensions": 1024,
     "pricePerMTokens": 0.06,
     "sourceUrl": "https://docs.voyageai.com/docs/pricing",
-    "lastVerified": "2026-12-09"
+    "lastVerified": "2026-12-10"
+  },
+  {
+    "id": "voyage-4-large",
+    "name": "voyage-4-large",
+    "provider": "voyage",
+    "dimensions": 1024,
+    "pricePerMTokens": 0.12,
+    "sourceUrl": "https://docs.voyageai.com/docs/pricing",
+    "lastVerified": "2026-12-10"
+  },
+  {
+    "id": "voyage-4-lite",
+    "name": "voyage-4-lite",
+    "provider": "voyage",
+    "dimensions": 1024,
+    "pricePerMTokens": 0.02,
+    "sourceUrl": "https://docs.voyageai.com/docs/pricing",
+    "lastVerified": "2026-12-10"
+  },
+  {
+    "id": "voyage-code-4",
+    "name": "voyage-code-4",
+    "provider": "voyage",
+    "dimensions": 1024,
+    "pricePerMTokens": 0.12,
+    "sourceUrl": "https://docs.voyageai.com/docs/pricing",
+    "lastVerified": "2026-12-10"
   }
 ]

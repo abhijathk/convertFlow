@@ -8,6 +8,8 @@
   import ResultActions from './ResultActions.svelte';
   import FileUploadButton, { TEXT_ACCEPT } from './FileUploadButton.svelte';
   import EditorSelectionButton from './EditorSelectionButton.svelte';
+  import ClaudeExactCount from './ClaudeExactCount.svelte';
+  import { CLAUDE_COUNT_MODELS } from '../../lib/anthropic-count';
 
   interface Props {
     meta: UtilityMeta;
@@ -24,8 +26,9 @@
 
   // Exact counts from the real BPE encodings; Claude's tokenizer is not public, so its rows are labelled estimates.
   let exact = $state<{ o200k: number; cl100k: number } | null>(null), exactErr = $state('');
+  let claude = $state<{ n: number; model: string } | null>(null);
   async function run() {
-    running = true; exact = null; exactErr = '';
+    running = true; exact = null; exactErr = ''; claude = null;
     result = await runUtility(meta.id, { input: toolState.primaryInput });
     try {
       const { tokenize } = await import('../../lib/multi-tokenizer');
@@ -53,13 +56,13 @@
     result = null;
   }
 
-  const rowsFor = (d: { approximate: number }) => exact ? [
+  const rowsFor = (d: { approximate: number }) => [...(claude ? [[CLAUDE_COUNT_MODELS.find(m => m.id === claude!.model)?.name ?? claude.model, 'Anthropic API', claude.n.toLocaleString(), 'exact']] : []), ...(exact ? [
     ['GPT-4o, GPT-5 family, o-series', 'o200k_base', exact.o200k.toLocaleString(), 'exact'],
     ['GPT-4, GPT-3.5', 'cl100k_base', exact.cl100k.toLocaleString(), 'exact'],
     ['Claude 4.6 and earlier', 'not public', `≈ ${exact.cl100k.toLocaleString()}`, 'estimate'],
     ['Claude 4.7 and later (Opus 5.5, Sonnet 5.5…)', 'newer, ~30% more tokens', `≈ ${Math.round(exact.cl100k * 1.3).toLocaleString()}`, 'estimate'],
     ['Rule of thumb', 'characters ÷ 4', d.approximate.toLocaleString(), 'estimate'],
-  ] : [['Rule of thumb', 'characters ÷ 4', d.approximate.toLocaleString(), 'estimate']];
+  ] : [['Rule of thumb', 'characters ÷ 4', d.approximate.toLocaleString(), 'estimate']])];
   function summaryText(d: { approximate: number; chars: number; words: number; lines: number }): string {
     return [...rowsFor(d).map(r => `${r[0]} (${r[1]}): ${r[2]} tokens${r[3] === 'estimate' ? ' (estimate)' : ''}`), `Characters: ${d.chars.toLocaleString()}`, `Words: ${d.words.toLocaleString()}`, `Lines: ${d.lines.toLocaleString()}`].join('\n');
   }
@@ -123,7 +126,8 @@
         <thead><tr><th>Model family</th><th>Tokenizer</th><th>Tokens</th><th></th></tr></thead>
         <tbody>{#each rowsFor(d) as r}<tr><td>{r[0]}</td><td>{r[1]}</td><td class="num">{r[2]}</td><td class="kind" class:est={r[3] === 'estimate'}>{r[3]}</td></tr>{/each}</tbody>
       </table>
-      {#if exactErr}<p class="note">{exactErr}</p>{:else if exact}<p class="note">GPT counts are exact. Anthropic hasn’t published Claude’s tokenizer: its rows are estimates (Anthropic says Claude 4.7+ produces about 30% more tokens than earlier models). For an exact Claude count use the token-counting endpoint of the Claude API.</p>{/if}
+      {#if exactErr}<p class="note">{exactErr}</p>{:else if exact}<p class="note">GPT counts are exact. Anthropic hasn’t published Claude’s tokenizer, so the Claude rows are estimates (Anthropic says Claude 4.7+ produces about 30% more tokens than earlier models) — unless you fetch the exact figure below.</p>{/if}
+      <ClaudeExactCount texts={[toolState.primaryInput]} onresult={(c, m) => (claude = { n: c[0], model: m })} />
       <div class="result-actions-row">
         <button class="secondary-btn" onclick={() => { setToolInput('cost-calculator', toolState.primaryInput); openTool('cost-calculator'); }}>
           Use in Cost Calculator →

@@ -8,6 +8,8 @@
   import ResultActions from './ResultActions.svelte';
   import FileUploadButton, { TEXT_ACCEPT } from './FileUploadButton.svelte';
   import EditorSelectionButton from './EditorSelectionButton.svelte';
+  import ClaudeExactCount from './ClaudeExactCount.svelte';
+  import { claudeApiModel } from '../../lib/anthropic-count';
 
   interface Props {
     meta: UtilityMeta;
@@ -25,6 +27,10 @@
   let outputText = $state('');
   let cachePct = $state(0);
   let selectedModel = $state(MODEL_PRICING[0].id);
+  // Exact counts fetched from Anthropic for the current text and model; cleared when either changes.
+  let exactTokens = $state<{ input: number; output: number } | null>(null);
+  $effect(() => { void toolState.primaryInput; void outputText; void selectedModel; exactTokens = null; });
+  const claudeModel = $derived(claudeApiModel(selectedModel));
 
   const groupedModels = MODEL_PRICING.reduce<Record<string, typeof MODEL_PRICING>>((acc, m) => {
     (acc[m.provider] ??= []).push(m);
@@ -47,7 +53,7 @@
     running = true;
     result = await runUtility(meta.id, {
       input: toolState.primaryInput,
-      options: { outputText, cachePct, model: selectedModel },
+      options: { outputText, cachePct, model: selectedModel, ...(exactTokens ? { exactTokens } : {}) },
     });
     running = false;
   }
@@ -180,6 +186,7 @@
     {@const d = result.data as CostResult}
     <div class="result-panel" role="region" aria-label="Cost calculation results">
       <div class="model-label">{d.model}</div>
+      {#if claudeModel}<ClaudeExactCount texts={[toolState.primaryInput, outputText]} model={claudeModel} fixedModel onresult={c => { exactTokens = { input: c[0], output: c[1] }; void run(); }} />{/if}
       {#if d.tokenMethod}<div class="method">Token counts: {d.tokenMethod}</div>{/if}
       <div class="cost-grid">
         <div class="cost-row">
