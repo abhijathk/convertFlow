@@ -85,7 +85,7 @@
     <div class="chips" role="tablist" aria-label="Sections"><button role="tab" aria-selected={active === 'all'} class:on={active === 'all'} onclick={() => pickSection('all')}>All</button>{#each sections as s (s.cat)}<button role="tab" aria-selected={active === s.cat} class:on={active === s.cat} onclick={() => pickSection(s.cat)}>{CATEGORY_LABELS[s.cat]}</button>{/each}</div>
   {/if}
 <div class="toolkit" bind:this={scroller}>
-  <div class="wrap">
+  <div class="wrap" class:wide={!!meta && def?.id === meta.id && !!def?.wide}>
     {#if meta}
       <div class="topbar">
         <button class="back" onclick={back} aria-label="Back to all tools"><span aria-hidden="true">←</span> All tools</button>
@@ -139,6 +139,7 @@
   .chips { display: none; }
   .toolkit { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .wrap { max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; }
+  .wrap.wide { max-width: 1600px; }
   h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; color: var(--ink); }
   .sub { color: var(--ink-dim); margin: 0 0 18px; font-size: 14px; }
   .searchrow { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; }

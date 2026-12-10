@@ -79,6 +79,8 @@ export interface ToolDef {
   options?: ToolOption[];
   /** The tool draws its own heading (title + description). */
   ownHeader?: boolean;
+  /** Use the full width of the page (large tables and canvases). */
+  wide?: boolean;
   /** The main input is a colour: show a colour picker beside it. */
   colorInput?: boolean;
   /** Merged tools: per-mode overrides, keyed by the value of the `mode` option. */

@@ -160,7 +160,7 @@
   function clearForm() { opts = { ...defaultOpts(def), mode: opts.mode }; err = ''; changed(); }
 </script>
 
-<section class="tool {variant}" class:calc={cl}>
+<section class="tool {variant}" class:calc={cl} class:wide={def.wide}>
   {#if !def.ownHeader}<header>
     {#if variant === 'simple'}<ToolIcon name={def.icon} category={def.category} size={26} />{/if}
     <div>
@@ -292,7 +292,7 @@
 </section>
 
 <style>
-  .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; } .tool.calc { max-width: 1040px; }
+  .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; } .tool.calc { max-width: 1040px; } .tool.wide { max-width: none; }
   .calcgrid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px 28px; align-items: start; } .calcform { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } .calcres { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .calcform .opts { display: flex; flex-direction: column; gap: 9px; } .calcform .opts .fld { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 10px; align-items: center; text-align: right; } .calcform .opts .fld select, .calcform .opts .fld input { width: 100%; box-sizing: border-box; min-width: 0; } .calcform .opts .chk { justify-content: flex-start; } .calcform .opts .fld.sel { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 4px; }
   .calcform .btns { display: flex; gap: 8px; margin-top: 4px; } .calcform .btns button { min-width: 96px; }
