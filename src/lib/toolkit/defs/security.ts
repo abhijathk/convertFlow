@@ -1,4 +1,5 @@
 import { consumer as c, dev, sel, num, txt, chk, fmt, ToolError, readBytes } from '../define';
+import { extraHashes, bip39Gen, cipherTools } from './dev2';
 import type { ToolDef, ToolOutput } from '../types';
 import { randInt, randBytes, bytesToHex, digest, hmac, totp, base32Encode, pem, sshPublicKey, deriveAesKey, toB64 } from '../crypto-core';
 import { combine, member } from '../combine';
@@ -62,9 +63,9 @@ const newTotpSecret = c(S, { id: 'totp-secret', name: 'TOTP Secret Generator', i
 // ── Hashing ──────────────────────────────────────────────────────────────
 const ALGOS = ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512', 'CRC32'];
 const hashGen = dev('developer', {
-  id: 'hash-generator', name: 'Hash Generator', icon: 'hash', live: true, description: 'MD5, SHA-1, SHA-256, SHA-384, SHA-512, CRC32 and HMAC of any text.',
-  example: 'hello world', options: [txt('hmacKey', 'HMAC key (optional)'), chk('upper', 'Uppercase hex')],
-  run: async (s, o) => { const d = utf8(s), key = String(o.hmacKey); const rows: [string, string][] = []; for (const a of ALGOS) { let h = key && a !== 'MD5' && a !== 'CRC32' ? await hmac(a, utf8(key), d) : await digest(a, d); if (o.upper) h = h.toUpperCase(); rows.push([key && a !== 'MD5' && a !== 'CRC32' ? `HMAC-${a}` : a, h]); } return { text: rows.map(([k, v]) => `${k.padEnd(13)} ${v}`).join('\n'), stats: [['Input bytes', String(d.length)]] }; },
+  id: 'hash-generator', name: 'Hash Generator', icon: 'hash', live: true, description: 'MD5, SHA-1, SHA-2, SHA-3, Keccak, BLAKE2, BLAKE3, RIPEMD-160, CRC32, MurmurHash3, FNV, Adler-32 and HMAC of any text.', keywords: ['sha3', 'keccak', 'blake2', 'blake3', 'ripemd160', 'murmurhash', 'fnv', 'adler32', 'md5', 'sha256', 'hmac', 'checksum'],
+  example: 'hello world', options: [txt('hmacKey', 'HMAC key (optional)'), chk('upper', 'Uppercase hex'), chk('more', 'Also show SHA-3, BLAKE, RIPEMD and non-cryptographic hashes', true)],
+  run: async (s, o) => { const d = utf8(s), key = String(o.hmacKey); const rows: [string, string][] = []; for (const a of ALGOS) { let h = key && a !== 'MD5' && a !== 'CRC32' ? await hmac(a, utf8(key), d) : await digest(a, d); if (o.upper) h = h.toUpperCase(); rows.push([key && a !== 'MD5' && a !== 'CRC32' ? `HMAC-${a}` : a, h]); } if (o.more) for (const [k, v] of await extraHashes(d)) rows.push([k, o.upper ? v.toUpperCase() : v]); return { text: rows.map(([k, v]) => `${k.padEnd(21)} ${v}`).join('\n'), stats: [['Input bytes', String(d.length)]] }; },
 });
 const fileTool = (id: string, name: string, icon: string, description: string, runFiles: NonNullable<ToolDef['runFiles']>, extra: Partial<ToolDef> = {}, cat: ToolDef['category'] = S): ToolDef =>
   c(cat, { id, name, icon, description, input: 'files', run: () => '', runFiles, ...extra });
@@ -122,9 +123,9 @@ const strength = c(S, { id: 'password-strength', name: 'Password Strength Checke
 } });
 
 const S0 = { category: S, audience: 'consumer' } as const;
-const passwords = combine({ id: 'password-generator', name: 'Password Generator', description: 'Strong random passwords, memorable passphrases or numeric PINs — made in your browser, never sent anywhere.', icon: 'key', keywords: ['passphrase', 'pin', 'random password'], modeLabel: 'Type', ...S0 }, [member('password', 'Password', passwordGen), member('passphrase', 'Passphrase (words)', passphrase), member('pin', 'PIN (digits)', pin)]);
+const passwords = combine({ id: 'password-generator', name: 'Password Generator', description: 'Strong random passwords, memorable passphrases, numeric PINs or BIP39 recovery phrases — made in your browser, never sent anywhere.', icon: 'key', keywords: ['passphrase', 'pin', 'random password', 'bip39', 'mnemonic', 'seed phrase', 'recovery phrase'], modeLabel: 'Type', ...S0 }, [member('password', 'Password', passwordGen), member('passphrase', 'Passphrase (words)', passphrase), member('pin', 'PIN (digits)', pin), member('bip39', 'BIP39 mnemonic (crypto wallet)', bip39Gen)]);
 const totpTool = combine({ id: 'totp-generator', name: 'TOTP / 2FA Codes', description: 'Generate two-factor codes from a Base32 secret (RFC 6238), or create a new secret and otpauth:// link.', icon: 'clock', keywords: ['totp', '2fa', 'authenticator', 'otp'], ...S0 }, [member('code', 'Get a code from a secret', totpGen), member('new', 'Create a new secret', newTotpSecret)]);
 const fileCrypt = combine({ id: 'file-encryption', name: 'Encrypt / Decrypt File', description: 'Protect any file with a password (AES-256-GCM) or decrypt a .jkenc file. The key never leaves your device.', icon: 'lock', keywords: ['encrypt file', 'decrypt file', 'password'], ...S0 }, [member('encrypt', 'Encrypt', encryptFile), member('decrypt', 'Decrypt', decryptFile)]);
 
-export const securityTools: ToolDef[] = [passwords, strength, secretGen, totpTool, hashGen, fileHash, fileCrypt, keyPair];
+export const securityTools: ToolDef[] = [passwords, strength, secretGen, totpTool, hashGen, fileHash, fileCrypt, keyPair, cipherTools];
 export { fileTool };

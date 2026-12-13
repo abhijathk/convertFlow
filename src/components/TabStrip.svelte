@@ -16,8 +16,12 @@
   let k2 = $state('⌘2');
   let k3 = $state('⌘3');
   let k4 = $state('⌘4');
+  let k5 = $state('⌘5');
+  let a1 = $state('⌥1');
+  let a2 = $state('⌥2');
+  let a3 = $state('⌥3');
   let k0 = $state('⌘0');
-  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k0 = shortcut('0'); });
+  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
 
   let settingsOpen = $state(false);
   let confirmingClear = $state(false);
@@ -130,26 +134,47 @@
 
   function handleKeydown(e: KeyboardEvent) {
     const mod = isMac() ? e.metaKey : e.ctrlKey;
-    if (mod && e.key === '1') { e.preventDefault(); setTab('convert'); }
-    if (mod && e.key === '2') { e.preventDefault(); setTab('chunk'); }
-    if (mod && e.key === '3') { e.preventDefault(); setTab('editor'); }
-    if (mod && e.key === '4') { e.preventDefault(); setTab('tools'); }
+    // ⌘1–⌘4 follow the four main tabs; ⌥1–⌥3 (Alt on Windows/Linux) pick Convert, Chunk or Data Editor inside Data.
+    const alt = e.altKey && !e.shiftKey && (isMac() ? e.metaKey === false : e.ctrlKey === false);
+    if (alt && /^Digit[1-3]$/.test(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setTab(DATA_TABS[Number(e.code.slice(5)) - 1]); return; }
+    if (mod && !e.altKey && e.key === '1') { e.preventDefault(); setTab(lastData); }
+    if (mod && !e.altKey && e.key === '2') { e.preventDefault(); setTab('photo'); }
+    if (mod && !e.altKey && e.key === '3') { e.preventDefault(); setTab('word'); }
+    if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('notepad'); }
+    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('tools'); }
     if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); location.href = '/'; }
     if (e.key === 'Escape') settingsOpen = false;
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'notepad';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
-    { key: 'convert',   label: 'Convert',   kbd: () => k1 },
-    { key: 'chunk',     label: 'Chunk',     kbd: () => k2 },
-    { key: 'editor',    label: 'Editor',    kbd: () => k3 },
-    { key: 'tools',     label: 'Tools',     kbd: () => k4 },
+    { key: 'convert',   label: 'Convert',   kbd: () => a1 },
+    { key: 'chunk',     label: 'Chunk',     kbd: () => a2 },
+    { key: 'editor',    label: 'Data Editor', kbd: () => a3 },
+    { key: 'photo',     label: 'Image Editor', kbd: () => k2 },
+    { key: 'word',      label: 'Word Editor', kbd: () => k3 },
+    { key: 'notepad',   label: 'Notepad',   kbd: () => k4 },
+    { key: 'tools',     label: 'Tools',     kbd: () => k5 },
   ];
 
+  // Convert, Chunk and Data Editor live together under one "Data" tab; the others stay top-level.
+  type DataKey = 'convert' | 'chunk' | 'editor';
+  const DATA_TABS: DataKey[] = ['convert', 'chunk', 'editor'];
+  const SUB_DEFS = TAB_DEFS.filter(t => DATA_TABS.includes(t.key as DataKey));
+  const inData = $derived(DATA_TABS.includes(activeTab as DataKey));
+  let lastData = $state<DataKey>('convert');
+  $effect(() => { if (inData) lastData = activeTab as DataKey; });
+  const TOP_DEFS: { key: TabKey | 'data'; label: string; kbd: () => string }[] = [
+    { key: 'data', label: 'Data', kbd: () => k1 },
+    ...TAB_DEFS.filter(t => !DATA_TABS.includes(t.key as DataKey)),
+  ];
+  const topActive = (key: string) => (key === 'data' ? inData : activeTab === key);
+  const topTarget = (key: string): TabKey => (key === 'data' ? lastData : (key as TabKey));
+
   function handleTablistArrows(e: KeyboardEvent) {
-    const keys: TabKey[] = TAB_DEFS.map(t => t.key);
-    const idx = keys.indexOf(activeTab as TabKey);
+    const keys: (TabKey | 'data')[] = TOP_DEFS.map(t => t.key);
+    const idx = keys.indexOf(inData ? 'data' : (activeTab as TabKey));
     let nextIdx = -1;
     if (e.key === 'ArrowRight') nextIdx = (idx + 1) % keys.length;
     else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + keys.length) % keys.length;
@@ -157,9 +182,18 @@
     else if (e.key === 'End') nextIdx = keys.length - 1;
     if (nextIdx === -1) return;
     e.preventDefault();
-    setTab(keys[nextIdx]);
+    setTab(topTarget(keys[nextIdx]));
     // Move focus to the newly active tab (roving tabindex).
     queueMicrotask(() => document.getElementById(`tab-${keys[nextIdx]}`)?.focus());
+  }
+
+  function handleSubArrows(e: KeyboardEvent) {
+    const idx = DATA_TABS.indexOf(activeTab as DataKey);
+    const next = e.key === 'ArrowRight' ? (idx + 1) % 3 : e.key === 'ArrowLeft' ? (idx + 2) % 3 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTab(DATA_TABS[next]);
+    queueMicrotask(() => document.getElementById(`tab-${DATA_TABS[next]}`)?.focus());
   }
 
   function handleOutsideClick(e: MouseEvent) {
@@ -175,7 +209,7 @@
     { key: 'appearance', label: 'Appearance' },
     { key: 'language',   label: 'Language' },
     { key: 'syntax',     label: 'Syntax' },
-    { key: 'editor',     label: 'Editor' },
+    { key: 'editor',     label: 'Data Editor' },
     { key: 'convert',    label: 'Convert' },
     { key: 'chunk',      label: 'Chunk' },
     { key: 'desktop',    label: 'Desktop', desktopOnly: true },
@@ -197,60 +231,28 @@
 <svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
 
 <div class="tabstrip">
-  {#if !isDesktop}<a class="home-link" href="/" title="convertFlow home">{$tr('tab.home')} <kbd>{k0}</kbd></a>{/if}
+  {#if !isDesktop}<a class="home-link" href="/" title="convertFlow home ({k0})">{$tr('tab.home')}</a>{/if}
   <!-- role="tablist" wraps ONLY the tabs (WCAG 1.3.1 / 4.1.2 — a tablist may
        not contain non-tab children). Roving tabindex + arrow keys per the
        WAI-ARIA tabs pattern; the action buttons stay ordinary tab stops. -->
   <div class="tabs-group" role="tablist" aria-label={$tr('set.tabsAriaLabel')} onkeydown={handleTablistArrows}>
-    {#each TAB_DEFS as td (td.key)}
+    {#each TOP_DEFS as td (td.key)}
       <button
         role="tab"
-        aria-selected={activeTab === td.key}
-        aria-controls="panel-{td.key}"
+        aria-selected={topActive(td.key)}
+        aria-controls="panel-{topTarget(td.key)}"
         id="tab-{td.key}"
-        tabindex={activeTab === td.key ? 0 : -1}
-        class:active={activeTab === td.key}
-        onclick={() => setTab(td.key)}
+        tabindex={topActive(td.key) ? 0 : -1}
+        class:active={topActive(td.key)}
+        onclick={() => setTab(topTarget(td.key))}
+        title="{td.key === 'data' ? 'Data' : $tr('tab.' + td.key)} ({td.kbd()})"
       >
-        {$tr('tab.' + td.key)} <kbd>{td.kbd()}</kbd>
+        {td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}
       </button>
     {/each}
   </div>
 
   <div class="spacer"></div>
-
-  {#if activeTab === 'chunk'}
-    <button
-      class="convert-action-btn"
-      class:active={$chunkStatsOpen}
-      onclick={() => chunkStatsOpen.update(v => !v)}
-      disabled={$chunkState.chunks.length === 0}
-      title={$tr('set.chunkHealthStats')}
-    >{$tr('convert.stats')}</button>
-  {/if}
-
-  {#if activeTab === 'convert'}
-    <button
-      class="convert-action-btn"
-      class:active={$convertViewerOpen}
-      onclick={() => { convertViewerOpen.update(v => !v); convertStatsOpen.set(false); }}
-      disabled={!$convertState.editorContent?.trim()}
-      title={$tr('set.viewChatTranscripts')}
-    >{$tr('convert.view')}</button>
-    <button
-      class="convert-action-btn"
-      class:active={$convertStatsOpen}
-      onclick={() => { convertStatsOpen.update(v => !v); convertViewerOpen.set(false); }}
-      disabled={!$convertState.editorContent?.trim()}
-      title={$tr('set.datasetHealthStats')}
-    >{$tr('convert.stats')}</button>
-    <button
-      class="convert-action-btn"
-      onclick={() => convertHfDialogOpen.set(true)}
-      disabled={!$convertState.editorContent?.trim()}
-      title={$tr('set.pushToHfHub')}
-    >↑ HF Hub</button>
-  {/if}
 
   <!-- Settings -->
   <div class="settings-wrap">
@@ -679,6 +681,49 @@
     {/if}
   </div>
 </div>
+{#if inData}
+  <div class="subtabs" role="tablist" aria-label="Data workspaces" onkeydown={handleSubArrows}>
+    {#each SUB_DEFS as td (td.key)}
+      <button role="tab" id="tab-{td.key}" aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
+        {$tr('tab.' + td.key)}
+      </button>
+    {/each}
+    <div class="spacer"></div>
+  {#if activeTab === 'chunk'}
+      <button
+        class="convert-action-btn"
+        class:active={$chunkStatsOpen}
+        onclick={() => chunkStatsOpen.update(v => !v)}
+        disabled={$chunkState.chunks.length === 0}
+        title={$tr('set.chunkHealthStats')}
+      >{$tr('convert.stats')}</button>
+    {/if}
+
+    {#if activeTab === 'convert'}
+      <button
+        class="convert-action-btn"
+        class:active={$convertViewerOpen}
+        onclick={() => { convertViewerOpen.update(v => !v); convertStatsOpen.set(false); }}
+        disabled={!$convertState.editorContent?.trim()}
+        title={$tr('set.viewChatTranscripts')}
+      >{$tr('convert.view')}</button>
+      <button
+        class="convert-action-btn"
+        class:active={$convertStatsOpen}
+        onclick={() => { convertStatsOpen.update(v => !v); convertViewerOpen.set(false); }}
+        disabled={!$convertState.editorContent?.trim()}
+        title={$tr('set.datasetHealthStats')}
+      >{$tr('convert.stats')}</button>
+      <button
+        class="convert-action-btn"
+        onclick={() => convertHfDialogOpen.set(true)}
+        disabled={!$convertState.editorContent?.trim()}
+        title={$tr('set.pushToHfHub')}
+      >↑ HF Hub</button>
+    {/if}
+
+  </div>
+{/if}
 
 <style>
   .tabstrip {
@@ -696,6 +741,11 @@
     display: flex;
     align-items: stretch;
   }
+  .subtabs .spacer { flex: 1; }
+  .subtabs { display: flex; gap: 4px; align-items: center; height: 34px; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .subtabs button[role="tab"] { height: 24px; padding: 0 12px; margin: 0; border: 1px solid transparent; border-radius: 12px; font-size: 12.5px; }
+  .subtabs button[role="tab"]:hover { background: var(--surface); }
+  .subtabs button[role="tab"].active { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--ink); font-weight: 600; }
   button[role="tab"] {
     background: none;
     border: none;

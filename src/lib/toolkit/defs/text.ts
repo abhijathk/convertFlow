@@ -1,6 +1,7 @@
 import { consumer as c, sel, num, txt, chk, fmt, ToolError } from '../define';
 import { combine, member } from '../combine';
 import type { ToolDef, ToolOutput } from '../types';
+import { asciiBanner, listConverter } from './dev2';
 import {
   CASES, FANCY, perLine, lines, wordList, countSentences, countParagraphs, utf8Bytes,
   topWords, slugify, markdownToHtml, htmlToMarkdown, decodeEntities, diffLines, fancyToPlain, rng,
@@ -341,4 +342,4 @@ const markdownTools = combine({ id: 'markdown-tools', name: 'Markdown Tools', de
 const textEncryption = combine({ id: 'text-encryption', name: 'Encrypt / Decrypt Text', description: 'Protect text with a password (AES-256-GCM) or decrypt it again. Nothing leaves your device.', icon: 'lock', keywords: ['encrypt', 'decrypt', 'password', 'aes'], ...T0 }, [member('encrypt', 'Encrypt', encryptText), member('decrypt', 'Decrypt', decryptText)]);
 
 const latexEditor = c(T, { id: 'latex-editor', name: 'LaTeX Math Editor', icon: 'md', input: 'none', custom: 'latex', keywords: ['latex', 'equation', 'katex', 'math formula', 'mathml', 'formula editor'], description: 'Write maths in LaTeX and see it rendered live. Copy the LaTeX, HTML or MathML, or download a standalone page.', run: () => '' });
-export const textTools: ToolDef[] = [latexEditor, wordCounter, textAnalyzer, caseConverter, textCleaner, findReplace, lineTools, extractors, repeatFinder, whitespaceViz, unicodeInspector, slugGen, lorem, diffTool('text-diff', 'Text Diff', 'Compare two texts line by line and see what changed.'), mdEditor, markdownTools, htmlToMd, fancyAll, fancyPlain, textEncryption];
+export const textTools: ToolDef[] = [latexEditor, wordCounter, textAnalyzer, caseConverter, textCleaner, findReplace, lineTools, extractors, repeatFinder, whitespaceViz, unicodeInspector, slugGen, lorem, diffTool('text-diff', 'Text Diff', 'Compare two texts line by line and see what changed.'), mdEditor, markdownTools, htmlToMd, fancyAll, fancyPlain, textEncryption, asciiBanner, listConverter];

@@ -38,6 +38,16 @@
       {:else if cat === 'utilities'}
         <rect x="86" y="14" width="128" height="142" rx="12" class="card" /><rect x="98" y="26" width="104" height="30" rx="6" class="a3" /><rect x="152" y="36" width="42" height="9" rx="4" class="a" />
         {#each [0, 1, 2] as r}{#each [0, 1, 2] as k}<rect x={100 + k * 36} y={68 + r * 28} width="28" height="20" rx="5" class={r === 2 && k === 2 ? 'a' : 's1'} />{/each}{/each}
+      {:else if cat === 'units'}
+        <rect x="26" y="30" width="248" height="38" rx="8" class="card" />{#each Array.from({ length: 21 }) as _, i}<path d={`M${40 + i * 11} 30v${i % 5 === 0 ? 18 : 10}`} class="line" />{/each}
+        <rect x="26" y="92" width="112" height="44" rx="10" class="a3" /><rect x="162" y="92" width="112" height="44" rx="10" class="a" /><rect x="42" y="108" width="52" height="7" rx="3" class="a" /><rect x="178" y="108" width="52" height="7" rx="3" class="w-fill" />
+        <path d="M144 106h12M152 101l5 5-5 5M156 124h-12M148 119l-5 5 5 5" class="a-line" />
+      {:else if cat === 'print'}
+        <rect x="40" y="18" width="120" height="136" rx="6" class="card" />{#each Array.from({ length: 11 }) as _, i}<path d={`M52 ${34 + i * 11}h96`} class="line" />{/each}<path d="M64 26v120" class="a-line" />
+        <circle cx="222" cy="82" r="52" class="card" />{#each [0, 1, 2, 3, 4, 5] as k}<path d={`M222 82L${222 + 52 * Math.cos((k * Math.PI) / 3)} ${82 + 52 * Math.sin((k * Math.PI) / 3)}`} class="line" />{/each}<path d="M222 82L274 82A52 52 0 0 1 248 127Z" class="a" /><path d="M222 82L196 127A52 52 0 0 1 170 82Z" class="a3" /><circle cx="222" cy="82" r="7" class="w-fill" /><path d="M222 22l-7 -12h14z" class="a" />
+      {:else if cat === 'making'}
+        <path d="M110 40l60-24 60 24v74l-60 26-60-26z" class="card" /><path d="M110 40l60 26 60-26M170 66v74" class="line" /><path d="M170 66l60-26v74l-60 26z" class="a3" /><path d="M110 40l60 26v74l-60-26z" class="a2" />
+        {#each [0, 1, 2, 3, 4] as k}<path d={`M40 ${150 - k * 9}h52`} class={k === 4 ? 'a-line' : 'line'} />{/each}<rect x="50" y="20" width="32" height="20" rx="3" class="a" /><path d="M66 40v52" class="a-line" />
       {:else if cat === 'security'}
         <path d="M150 20l66 24v44c0 36-26 56-66 68-40-12-66-32-66-68V44z" class="card" /><path d="M150 36l50 18v34c0 28-20 44-50 54-30-10-50-26-50-54V54z" class="a3" />
         <rect x="132" y="82" width="36" height="30" rx="6" class="a" /><path d="M138 82v-8a12 12 0 0124 0v8" class="a-line" /><circle cx="150" cy="96" r="4" class="w-fill" />

@@ -1,6 +1,7 @@
 // Financial calculators: mortgage & home, auto, time-value/investing, retirement, tax, debt, and money tools.
 // Estimates only — rates and rules change; every result says what it assumed.
 import { consumer as c, sel, num, txt, chk, ToolError } from '../define';
+import { moneyExtras, moneyAbout } from './everyday';
 import type { ToolDef, ToolOpts, ToolOutput, CalcResult } from '../types';
 import { combine, member } from '../combine';
 import * as F from '../finance-core';
@@ -344,6 +345,6 @@ const currency = calc('x', 'x', [num('amount', 'Amount', 100, 0), txt('from', 'F
   const rate = R[to] / R[from]; return out([[`${money(N(o.amount))} ${from}`, `${money(N(o.amount) * rate, 4)} ${to}`], ['Rate', `1 ${from} = ${rate.toFixed(6)} ${to}`], ['Inverse', `1 ${to} = ${(1 / rate).toFixed(6)} ${from}`], ['Rates dated', rateCache.date]], 'Reference rates from the European Central Bank (daily); not what a bank or card will give you.');
 });
 (currency as { live?: boolean }).live = false;
-export const moneyTools = combine({ id: 'money-tools', name: 'Depreciation, Budget & Currency Converter', description: 'Depreciation schedules (straight-line, declining balance, sum-of-years), a simple budget planner with the 50/30/20 guide, and a currency converter using daily European Central Bank rates.', icon: 'calc', calcLayout: true, countryAware: true, aboutByMode: AB.MONEY, category: U, audience: 'consumer', keywords: ['depreciation calculator', 'budget calculator', 'currency calculator', 'currency converter', 'exchange rate', 'forex'] }, [member('depr', 'Depreciation', depr), member('budget', 'Budget', budget), member('currency', 'Currency converter', currency)]);
+export const moneyTools = combine({ id: 'money-tools', name: 'Depreciation, Budget, Currency & Stocks', description: 'Depreciation schedules (straight-line, declining balance, sum-of-years), a budget planner with the 50/30/20 guide, a currency converter using daily European Central Bank rates, stock profit and average cost basis, and a cash counter.', icon: 'calc', calcLayout: true, countryAware: true, aboutByMode: { ...AB.MONEY, ...moneyAbout }, category: U, audience: 'consumer', keywords: ['depreciation calculator', 'budget calculator', 'currency calculator', 'currency converter', 'exchange rate', 'forex', 'stock profit', 'cost basis', 'average cost', 'cash counter', 'money counter'] }, [member('depr', 'Depreciation', depr), member('budget', 'Budget', budget), member('currency', 'Currency converter', currency), ...moneyExtras]);
 
 export const financeTools: ToolDef[] = [homeFinance, autoFinance, investPlus, retirementTools, taxTools, debtTools, moneyTools];

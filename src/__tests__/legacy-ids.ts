@@ -25,10 +25,7 @@ m('url-tools', { 'url-cleaner': 'clean', 'url-parser': 'parse', 'query-string-bu
 m('semver-tool', { 'semver-calculator': 'calc', 'semver-parser': 'parse' }); m('id-generator', { 'uuid-generator': 'uuid', 'nanoid-generator': 'nanoid' }); m('jwt-tool', { 'jwt-decoder': 'decode', 'jwt-generator': 'generate' });
 m('code-formatter', { 'html-formatter': 'html', 'html-minifier': 'html-min', 'css-formatter': 'css', 'css-minifier': 'css-min', 'xml-formatter': 'xml', 'xml-validator': 'xml-val', 'sql-formatter': 'sql', 'sql-minifier': 'sql-min' });
 L['regex-match-extractor'] = { to: 'regex-tester', set: { mode: 'extract' } };
-const slug = (k: string) => k.toLowerCase().replace(/[^a-z]+/g, '');
-L['length-converter'] = { to: 'unit-converter', fn: o => ({ kind: 'Length', v: o.v, from_length: o.from, to_length: o.to }) };
-L['temperature-converter'] = { to: 'unit-converter', fn: o => ({ kind: 'Temperature', v: o.v, from_temperature: o.from }) };
-L['unit-converter'] = { to: 'unit-converter', fn: o => ({ kind: o.kind, v: o.v, ['from_' + slug(String(o.kind))]: o.from, ['to_' + slug(String(o.kind))]: o.to }) };
+m('convert-length-area-volume', { 'length-converter': 'length' }); m('convert-temperature-heat', { 'temperature-converter': 'temperature' });
 m('percentage-calculator', { 'percentage-calculator': 'calc', 'percentage-change': 'change' }); m('ratio-calculator', { 'aspect-ratio': 'aspect', 'proportion-calculator': 'proportion', 'resolution-calculator': 'resolution' }); L['ratio-calculator'] = { to: 'ratio-calculator', mode: 'ratio' };
 m('math-tools', { 'prime-checker': 'prime', 'gcd-lcm': 'gcd', 'factorial-calculator': 'factorial', 'exponent-calculator': 'power', 'logarithm-calculator': 'log', 'modulo-calculator': 'mod', 'quadratic-solver': 'quadratic', 'fraction-calculator': 'fraction', 'weighted-average': 'wavg' });
 L['scientific-calculator-pro'] = { to: 'scientific-calculator' };
@@ -54,6 +51,7 @@ m('pdf-pages', { 'pdf-extract': 'extract', 'pdf-delete-pages': 'delete', 'pdf-re
 m('pdf-page-size', { 'pdf-crop': 'crop', 'pdf-resize': 'resize', 'pdf-margins': 'margins' }); m('pdf-layout', { 'pdf-nup': 'nup', 'pdf-booklet': 'booklet' }); m('pdf-stamp', { 'pdf-watermark': 'watermark', 'pdf-page-numbers': 'numbers', 'pdf-header-footer': 'headfoot', 'pdf-add-date': 'date', 'pdf-bates': 'bates' });
 m('pdf-clean', { 'pdf-compress': 'compress', 'pdf-flatten': 'flatten', 'pdf-remove-metadata': 'meta', 'pdf-delete-blank': 'blank' }); m('pdf-security', { 'pdf-protect': 'protect', 'pdf-unlock': 'unlock', 'pdf-change-password': 'change', 'pdf-restrict': 'restrict' });
 m('pdf-inspector', { 'pdf-inspector': 'overview', 'pdf-page-counter': 'count', 'pdf-page-dimensions': 'sizes', 'pdf-fonts': 'fonts', 'pdf-structure': 'structure', 'pdf-size-analyzer': 'space', 'pdf-version': 'version', 'pdf-color-space': 'colors', 'pdf-attachments': 'attachments' });
+L['office-to-pdf-help'] = { to: 'text-to-pdf', mode: 'docx' };
 m('pdf-text', { 'pdf-to-text': 'text', 'pdf-word-counter': 'text', 'pdf-to-html': 'html' }); m('text-to-pdf', { 'text-to-pdf': 'text', 'markdown-to-pdf': 'markdown', 'html-to-pdf': 'html' });
 L['zip-browser'] = { to: 'zip-tool', mode: 'extract' }; L['zip-create'] = { to: 'zip-tool', mode: 'create' }; m('file-inspector', { 'file-type-detector': 'detect', 'file-inspector': 'inspect' }); m('file-size-analyzer', { 'file-size-analyzer': 'files', 'folder-inspector': 'folder' });
 

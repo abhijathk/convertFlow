@@ -28,7 +28,10 @@
   let err = $state('');
   let copied = $state(false);
   let files = $state<File[]>([]);
-  let busy = $state(false);
+  let busy = $state(false), prog = $state<{ p: number; label: string } | null>(null);
+  // long-running engines (video, AI models) report progress while this tool is busy
+  $effect(() => { const fn = (p: number, label: string) => { if (busy) prog = { p, label }; }; let off = () => {}; import('../../lib/toolkit/progress').then(m => { m.progressListeners.add(fn); off = () => m.progressListeners.delete(fn); }); return () => off(); });
+  $effect(() => { if (!busy) prog = null; });
   let ticket = 0;
   let audioUrl = $state('');
   // Merged tools: the selected mode can change which input boxes, labels and defaults apply.
@@ -259,8 +262,8 @@
   {/if}
 
   {#if !def.custom && ((!isLive && inputKind !== 'none') || (isFiles && (multi || isDir)))}
-    <div class="row"><button class="primary" onclick={run} disabled={busy}>{busy ? 'Working…' : 'Run'}</button></div>
-  {:else if busy}<p class="priv" style="border:0">Working…</p>{/if}
+    <div class="row"><button class="primary" onclick={run} disabled={busy}>{busy ? 'Working…' : 'Run'}</button>{#if busy && prog}<span class="prog" aria-live="polite">{prog.label}{prog.p > 0 && prog.p < 1 ? ` — ${Math.round(prog.p * 100)}%` : ''}</span>{/if}</div>
+  {:else if busy}<p class="priv" style="border:0">Working…{#if prog} {prog.label}{prog.p > 0 && prog.p < 1 ? ` — ${Math.round(prog.p * 100)}%` : ''}{/if}</p>{/if}
 
   {#if err && !cl}<div class="error" role="alert">{err}</div>{/if}
 
@@ -357,4 +360,5 @@
   .flist small { color: var(--muted); }
   .priv { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
   .dev .priv { display: none; }
+  .prog { margin-left: 10px; font-size: 12px; color: var(--muted); align-self: center; }
 </style>

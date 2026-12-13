@@ -157,9 +157,9 @@
           <button
             class="open-editor-btn"
             onclick={(e) => { e.stopPropagation(); openInEditor(file); }}
-            title="Open {file.name} in Editor tab"
-            aria-label="Open {file.name} in Editor tab"
-          >↗ Editor</button>
+            title="Open {file.name} in Data Editor tab"
+            aria-label="Open {file.name} in Data Editor tab"
+          >↗ Data Editor</button>
           <button
             class="remove-btn"
             onclick={(e) => { e.stopPropagation(); onremove(file.id); }}

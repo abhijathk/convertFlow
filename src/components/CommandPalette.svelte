@@ -5,7 +5,7 @@
   import { convertState, type ExportFormat } from '../stores/convertState';
   import { chunkState, type ChunkStrategy } from '../stores/chunkState';
   import { toggleSplitPane, setSplitPaneFormat, toggleBottomPanel, setBottomPanelTab, openFile as editorOpenFile } from '../stores/editorState';
-  import { shortcut } from '../lib/platform';
+  import { shortcut, isMac } from '../lib/platform';
 
   let selectedIndex = $state(0);
   let query = $derived($paletteQuery);
@@ -16,10 +16,13 @@
   // ── Global (always available) ────────────────────────────────────────────
   const globalActions = [
     { label: 'Toggle theme (light/dark)', shortcut: shortcut('T'), handler: () => toggleTheme() },
-    { label: 'Switch to Convert tab', shortcut: shortcut('1'), handler: () => setTab('convert') },
-    { label: 'Switch to Chunk tab', shortcut: shortcut('2'), handler: () => setTab('chunk') },
-    { label: 'Switch to Editor tab', shortcut: shortcut('3'), handler: () => setTab('editor') },
-    { label: 'Switch to Tools tab', shortcut: shortcut('4'), handler: () => setTab('tools') },
+    { label: 'Switch to Data tab — Convert', shortcut: shortcut('1'), handler: () => setTab('convert') },
+    { label: 'Switch to Data tab — Chunk', shortcut: isMac() ? '⌥2' : 'Alt+2', handler: () => setTab('chunk') },
+    { label: 'Switch to Data tab — Data Editor', shortcut: isMac() ? '⌥3' : 'Alt+3', handler: () => setTab('editor') },
+    { label: 'Switch to Image Editor tab', shortcut: shortcut('2'), handler: () => setTab('photo') },
+    { label: 'Switch to Word Editor tab', shortcut: shortcut('3'), handler: () => setTab('word') },
+    { label: 'Switch to Notepad tab', shortcut: shortcut('4'), handler: () => setTab('notepad') },
+    { label: 'Switch to Tools tab', shortcut: shortcut('5'), handler: () => setTab('tools') },
     { label: 'Open help docs (new tab)', shortcut: '', handler: () => window.open('/help', '_blank') },
     { label: 'Open privacy policy (new tab)', shortcut: '', handler: () => window.open('/privacy', '_blank') },
   ];

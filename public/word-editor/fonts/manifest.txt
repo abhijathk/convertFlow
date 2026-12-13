@@ -1,0 +1,10 @@
+Lato-Bold.ttf
+Lato-BoldItalic.ttf
+Lato-Italic.ttf
+Lato-Regular.ttf
+Lora-Italic.ttf
+Lora.ttf
+OpenSans-Italic.ttf
+OpenSans.ttf
+PlayfairDisplay.ttf
+SourceCodePro.ttf

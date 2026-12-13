@@ -1,4 +1,6 @@
 import { consumer as c, sel, num, txt, chk, ToolError, readBytes, col } from '../define';
+import { imageTools3 } from './images3';
+import { aiImageTools } from './media2';
 import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import { combine, member } from '../combine';
 import { fileTool } from './security';
@@ -9,7 +11,7 @@ import { human } from '../files-core';
 import { imageTools2 } from './images2';
 
 const IMG = 'images' as const;
-const ACCEPT = 'image/*,.svg,.ico,.avif,.webp,.bmp,.gif';
+const ACCEPT = 'image/*,.svg,.ico,.avif,.webp,.bmp,.gif,.heic,.heif';
 const it = (id: string, name: string, icon: string, description: string, runFiles: NonNullable<ToolDef['runFiles']>, extra: Partial<ToolDef> = {}) =>
   fileTool(id, name, icon, description, runFiles, { accept: ACCEPT, ...extra }, IMG);
 const canvasLib = () => import('../canvas');
@@ -20,7 +22,7 @@ const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 
 
 // ── Convert / resize / compress ──────────────────────────────────────────
 const FORMATS: [string, string][] = [['keep', 'Keep each image’s format'], ['png', 'PNG (lossless, transparency)'], ['jpeg', 'JPEG (small photos)'], ['webp', 'WebP (small, transparency)'], ['avif', 'AVIF (smallest, newer browsers)'], ['ico', 'ICO (Windows icon)']];
-const converter = it('image-converter', 'Image Converter, Resizer & Compressor', 'image', 'Convert between PNG, JPEG, WebP, AVIF and ICO; resize to exact sizes or social presets; compress to a target file size; strip metadata; rasterise SVG. Many files at once.', async (files, o) => {
+const converter = it('image-converter', 'Image Converter, Resizer & Compressor', 'image', 'Convert between PNG, JPEG, WebP, AVIF and ICO — including iPhone HEIC photos; resize to exact sizes or social presets; compress to a target file size such as under 100 KB; strip metadata; rasterise SVG. Many files at once.', async (files, o) => {
   const L = await canvasLib(), out: { name: string; blob: Blob }[] = [], lines: string[] = []; let before = 0, after = 0; const used = new Set<string>();
   if (files.length > 200) throw new ToolError('Please convert at most 200 images at a time.');
   for (const f of files) {
@@ -34,17 +36,17 @@ const converter = it('image-converter', 'Image Converter, Resizer & Compressor',
       const th = Number(o.transparent); if (th > 0) { const ctx = L.ctx2d(canvas), d = ctx.getImageData(0, 0, canvas.width, canvas.height), t = 255 - th; for (let i = 0; i < d.data.length; i += 4) { const mn = Math.min(d.data[i], d.data[i + 1], d.data[i + 2]); if (mn >= t) d.data[i + 3] = 0; else if (mn > t - 40) d.data[i + 3] = Math.round(d.data[i + 3] * (t - mn) / 40 * -1 + d.data[i + 3]); } ctx.putImageData(d, 0, 0); }
       let blob: Blob, ext = want === 'jpeg' ? 'jpg' : want;
       if (want === 'ico') { const sizes = String(o.icoSizes).split(/[,\s]+/).map(Number).filter(n => n >= 8 && n <= 256); if (!sizes.length) throw new ToolError('Enter ICO sizes like 16, 32, 48, 256.'); const imgs = []; for (const s of [...new Set(sizes)].sort((a, b) => a - b)) imgs.push({ size: s, png: await L.pngBytes(L.scaleCanvas(L.render(src, planResize(src.w, src.h, { mode: 'fill', w: s, h: s }), {}), s, s)) }); blob = new Blob([encodeIco(imgs) as BlobPart], { type: 'image/x-icon' }); ext = 'ico'; }
-      else if (Number(o.maxKB) > 0 && want !== 'png') blob = (await L.toBlobUnder(canvas, mime, Number(o.maxKB) * 1024)).blob;
+      else if (Number(o.maxKB) > 0) { const r = await L.toBlobTarget(canvas, mime, Number(o.maxKB) * 1024, { shrink: !!o.shrink }); blob = r.blob; plan.w = r.w; plan.h = r.h; }
       else blob = await L.toBlob(canvas, mime, want === 'png' ? undefined : Number(o.quality) / 100);
       let name = `${baseName(f.name)}${o.suffix}.${ext}`; for (let k = 2; used.has(name); k++) name = `${baseName(f.name)}${o.suffix}-${k}.${ext}`; used.add(name);
       out.push({ name, blob }); before += f.size; after += blob.size; lines.push(`${f.name}  →  ${name}   ${plan.w}×${plan.h}   ${formatKB(f.size)} → ${formatKB(blob.size)}${blob.size < f.size ? `  (−${Math.round((1 - blob.size / f.size) * 100)}%)` : ''}`);
-      if (Number(o.maxKB) > 0 && want !== 'png' && blob.size > Number(o.maxKB) * 1024) lines.push(`   ⚠ could not reach ${o.maxKB} KB without destroying quality — try a smaller size`);
+      if (Number(o.maxKB) > 0 && blob.size > Number(o.maxKB) * 1024) lines.push(`   ⚠ could not reach ${o.maxKB} KB${o.shrink ? '' : ' without reducing the dimensions — tick “Allow shrinking”'}`);
     } finally { src.close(); }
   }
   const html = out.length === 1 && out[0].blob.type.startsWith('image/') && out[0].blob.type !== 'image/x-icon' ? imgTag(await blobUrl(out[0].blob), 'Converted image') : undefined;
   return { text: lines.join('\n'), html, files: out, stats: [['Images', String(out.length)], ['Before', formatKB(before)], ['After', formatKB(after)], ['Saved', `${before ? Math.max(0, Math.round((1 - after / before) * 100)) : 0}%`]] };
 }, { multiple: true, options: [
-  sel('format', 'Convert to', FORMATS), num('quality', 'Quality (JPEG / WebP / AVIF)', 85, 1, 100), num('maxKB', 'Compress to under (KB, 0 = off)', 0, 0, 100000),
+  sel('format', 'Convert to', FORMATS), num('quality', 'Quality (JPEG / WebP / AVIF)', 85, 1, 100), num('maxKB', 'Compress to under (KB, 0 = off)', 0, 0, 100000), chk('shrink', 'If needed, shrink the dimensions to reach that size', true),
   sel('resize', 'Resize', [['none', 'Keep size'], ['fit', 'Fit inside width × height'], ['width', 'Set width'], ['height', 'Set height'], ['percent', 'Scale by percent'], ['exact', 'Exact size (stretch)'], ['fill', 'Fill & crop to width × height'], ['preset', 'Social / web preset']]),
   { ...num('w', 'Width (px)', 1920, 1, 16384), showIf: { key: 'resize', is: ['fit', 'width', 'exact', 'fill'] } }, { ...num('h', 'Height (px)', 1080, 1, 16384), showIf: { key: 'resize', is: ['fit', 'height', 'exact', 'fill'] } }, { ...num('pct', 'Percent', 50, 1, 1000), showIf: { key: 'resize', is: 'percent' } },
   { ...sel('preset', 'Preset', Object.entries(PRESETS).map(([k, v]) => [k, v.label] as [string, string])), showIf: { key: 'resize', is: 'preset' } }, { ...chk('noUpscale', 'Never enlarge small images', true), showIf: { key: 'resize', is: ['fit', 'width', 'height', 'percent'] } },
@@ -156,6 +158,5 @@ const palette = it('image-palette', 'Image Color Palette', 'palette', 'Extract t
 }, { options: [num('count', 'Colours', 6, 2, 16), chk('noWhite', 'Ignore white / near-white'), chk('noBlack', 'Ignore black / near-black')] });
 const paletteDesign = { ...palette, category: 'design' } as ToolDef;
 
-const editor = c(IMG, { id: 'image-editor', name: 'Image Editor', icon: 'image', input: 'none', custom: 'imageeditor', keywords: ['photo editor', 'crop', 'rotate', 'resize', 'meme generator', 'add caption', 'redact', 'blur faces', 'pixelate', 'draw', 'annotate screenshot', 'filters'], description: 'Edit photos in your browser: adjust colour, crop and rotate, resize, add text or meme captions, draw arrows, and blur or pixelate private areas — with undo.', run: () => '' });
 
-export const imageTools: ToolDef[] = [editor, converter, meta, base64, icons, sheets, maker, ascii, paletteDesign, ...imageTools2];
+export const imageTools: ToolDef[] = [converter, meta, base64, icons, sheets, maker, ascii, paletteDesign, ...imageTools2, ...imageTools3, aiImageTools];

@@ -1,4 +1,5 @@
 import { consumer as c, sel, num, txt, chk, fmt, ToolError, readBytes, col } from '../define';
+import { pdfTools3, officeToPdfFull } from './pdf3';
 import type { ToolDef } from '../types';
 import * as P from '../pdf-core';
 import { PDFDocument, StandardFonts, rgb, degrees } from '../pdf-core';
@@ -8,7 +9,7 @@ import { fileTool } from './security';
 import { combine, member } from '../combine';
 import { blankPages, fonts, colorSpaces, attachments, structure, sizeAnalyzer } from './pdf-inspect';
 import { protect, unlock, change as changePw, restrict } from './pdf-secure';
-import { pdfTools2, pdfExtraText, officeToPdfMembers } from './pdf2';
+import { pdfTools2, pdfExtraText } from './pdf2';
 
 const PDF = 'pdf' as const;
 type Opts = Record<string, string | number | boolean>;
@@ -96,7 +97,6 @@ const textDoc = (id: string, name: string, desc: string, icon: string, placehold
 const textToPdf = textDoc('text-to-pdf', 'Text to PDF', 'Turn plain text into a clean PDF.', 'lorem', 'Paste your text…', 'Meeting notes\n\nAttendees: Ada, Grace\n\nDecisions:\n- Ship on Friday\n- Review the budget', P.textToBlocks);
 const mdToPdf = textDoc('markdown-to-pdf', 'Markdown to PDF', 'Render Markdown (headings, lists, quotes, code) as a PDF.', 'md', 'Paste Markdown…', '# Project plan\n\nSome **bold** text and a [link](https://example.com).\n\n## Tasks\n\n- Design\n- Build\n- Ship\n\n> Keep it simple.\n\n```\nnpm run build\n```', P.markdownToBlocks);
 const htmlToPdf = textDoc('html-to-pdf', 'HTML to PDF', 'Convert HTML (headings, paragraphs, lists) to a text-based PDF. Complex layouts and CSS are not reproduced.', 'code', 'Paste HTML…', '<h1>Report</h1><p>Hello <b>world</b>.</p><ul><li>One</li><li>Two</li></ul>', s => P.markdownToBlocks(htmlToMarkdown(s)));
-const guide = (id: string, name: string, app: string, steps: string[]): ToolDef => c(PDF, { id, name, icon: 'file', input: 'none', live: true, description: `How to make a PDF from a ${app} file. Conversion needs the original app, so here is the quickest reliable route.`, run: () => ({ text: steps.map((s, i) => `${i + 1}. ${s}`).join('\n') + '\n\nOnce you have the PDF, use the other PDF tools here to merge, compress or edit it.' }) });
 
 const P0 = { category: PDF, audience: 'consumer' } as const;
 const pages = combine({ id: 'pdf-pages', name: 'PDF Pages: Extract, Delete, Reorder…', description: 'Keep, remove, reorder, reverse, duplicate or rotate pages, or pull out odd/even pages.', icon: 'sort', keywords: ['extract pages', 'delete pages', 'reorder', 'reverse', 'duplicate pages', 'rotate', 'odd even', 'organize'], accept: '.pdf,application/pdf', ...P0 }, [
@@ -110,8 +110,6 @@ const security = combine({ id: 'pdf-security', name: 'PDF Password & Permissions
 const pdfInfo = combine({ id: 'pdf-inspector', name: 'PDF Inspector', description: 'Overview and metadata, page sizes, fonts, colour spaces, attachments, structure and what takes up space — or count pages in many PDFs.', icon: 'file', keywords: ['pdf info', 'page count', 'page size', 'fonts', 'attachments', 'pdf version', 'metadata'], ...P0 }, [
   member('overview', 'Overview & metadata', inspector), member('count', 'Count pages (many files)', pageCount), member('sizes', 'Page sizes', pageDims), member('fonts', 'Fonts', fonts), member('colors', 'Colour spaces', colorSpaces), member('attachments', 'Attachments', attachments), member('structure', 'Structure', structure), member('space', 'Size breakdown', sizeAnalyzer), member('version', 'PDF version', version)]);
 const pdfText = combine({ id: 'pdf-text', name: 'PDF to Text, HTML, Markdown, Tables & Excel', description: 'Extract a PDF’s text (with word count and reading time), convert it to HTML or Markdown, or pull tables out as CSV or an Excel workbook.', icon: 'lorem', keywords: ['pdf to text', 'pdf to html', 'pdf to markdown', 'pdf to excel', 'pdf to csv', 'pdf tables', 'pdf word counter', 'extract text'], ...P0 }, [member('text', 'Text', pdfToText), member('html', 'HTML', pdfToHtml), ...pdfExtraText]);
-const toPdf = combine({ id: 'text-to-pdf', name: 'Text, Markdown, HTML, Word & PowerPoint to PDF', description: 'Turn plain text, Markdown, simple HTML, the text of a Word document or a PowerPoint outline into a clean PDF.', icon: 'md', keywords: ['markdown to pdf', 'html to pdf', 'text to pdf', 'docx to pdf', 'word to pdf', 'pptx to pdf', 'powerpoint to pdf'], ...P0 }, [member('text', 'Plain text', textToPdf), member('markdown', 'Markdown', mdToPdf), member('html', 'HTML (simple)', htmlToPdf), ...officeToPdfMembers]);
-const officeHelp = combine({ id: 'office-to-pdf-help', name: 'Word / PowerPoint to PDF Help', description: 'How to make a PDF from a Word or PowerPoint file, then use the other PDF tools.', icon: 'file', keywords: ['docx to pdf', 'pptx to pdf', 'word to pdf'], ...P0 }, [member('docx', 'Word (.docx)', guide('x', 'x', 'Word', ['Open the .docx in Word, Pages, LibreOffice or Google Docs.', 'Choose File → Export / Download → PDF (or Print → Save as PDF).', 'Tick "embed fonts" / "PDF/A" if you need long-term archiving.'])), member('pptx', 'PowerPoint (.pptx)', guide('x', 'x', 'PowerPoint', ['Open the .pptx in PowerPoint, Keynote, LibreOffice Impress or Google Slides.', 'Choose File → Export → PDF. Pick "Handouts" or "Notes pages" if you want several slides per page.', 'To print several slides per sheet later, use PDF N-Up & Booklet here.']))]);
-
-export const pdfTools: ToolDef[] = [merge, split, interleave, pages, pageSize, layout, stamp, clean, security, pdfInfo, pdfText, pdfCompare, toPdf, officeHelp, ...pdfTools2];
+const toPdf = combine({ id: 'text-to-pdf', name: 'Word, PowerPoint, Excel, EPUB & Text to PDF', description: 'Convert Word, PowerPoint, Excel/CSV, EPUB e-books, OpenDocument and RTF files to PDF with their headings, formatting, lists, tables and pictures — or turn plain text, Markdown or HTML into a clean PDF.', icon: 'md', keywords: ['markdown to pdf', 'html to pdf', 'text to pdf', 'docx to pdf', 'word to pdf', 'pptx to pdf', 'powerpoint to pdf', 'excel to pdf', 'xlsx to pdf', 'csv to pdf', 'epub to pdf', 'odt to pdf', 'rtf to pdf', 'ebook to pdf'], ...P0 }, [member('text', 'Plain text', textToPdf), member('markdown', 'Markdown', mdToPdf), member('html', 'HTML (simple)', htmlToPdf), ...officeToPdfFull]);
+export const pdfTools: ToolDef[] = [merge, split, interleave, pages, pageSize, layout, stamp, clean, security, pdfInfo, pdfText, pdfCompare, toPdf, ...pdfTools2, ...pdfTools3];
 export { markdownToHtml };

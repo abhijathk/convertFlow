@@ -57,9 +57,12 @@ type Dict = Record<string, string>;
 const en: Dict = {
   'tab.convert': 'Convert',
   'tab.chunk': 'Chunk',
-  'tab.editor': 'Editor',
-  'tab.utilities': 'Utilities',
+  'tab.editor': 'Data Editor',
+  'tab.utilities': 'Tools',
   'tab.tools': 'Tools',
+  'tab.photo': 'Image Editor',
+  'tab.word': 'Word Editor',
+  'tab.notepad': 'Notepad',
   'tab.home': 'Home',
   'util.catDeveloper': 'Developer',
 

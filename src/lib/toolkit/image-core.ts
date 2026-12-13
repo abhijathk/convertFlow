@@ -79,10 +79,11 @@ export function toAscii(lum: Float32Array, cols: number, rows: number, charset: 
 }
 
 // ── Bytes → typed helpers ────────────────────────────────────────────────
-export function sniffImage(b: Uint8Array): 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp' | 'avif' | 'ico' | 'svg' | null {
+export function sniffImage(b: Uint8Array): 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp' | 'avif' | 'heic' | 'ico' | 'svg' | null {
   const s = (o: number, t: string) => [...t].every((c, i) => b[o + i] === c.charCodeAt(0));
   if (b[0] === 0x89 && s(1, 'PNG')) return 'png'; if (b[0] === 0xff && b[1] === 0xd8) return 'jpeg'; if (s(0, 'RIFF') && s(8, 'WEBP')) return 'webp'; if (s(0, 'GIF8')) return 'gif'; if (s(0, 'BM')) return 'bmp';
-  if (s(4, 'ftyp') && (s(8, 'avif') || s(8, 'avis'))) return 'avif'; if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return 'ico';
+  if (s(4, 'ftyp') && (s(8, 'avif') || s(8, 'avis'))) return 'avif';
+  if (s(4, 'ftyp') && ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'].some(t => s(8, t))) return 'heic'; if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return 'ico';
   const head = new TextDecoder().decode(b.slice(0, 400)).trimStart().toLowerCase(); if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'svg';
   return null;
 }

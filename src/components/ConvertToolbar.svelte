@@ -249,7 +249,7 @@
        get-data-in | synthesize/push | get-data-out. -->
   <div class="actions">
     <button class="import-btn" onclick={onimporttoggle} title="Import files — single, multiple, or a folder">{$tr('toolbar.import')} ↓</button>
-    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Editor tab (⌘3)">↗ {$tr('tab.editor')}</button>
+    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Data Editor tab (⌥3)">↗ {$tr('tab.editor')}</button>
     <button onclick={openInUtilities} disabled={!$convertState.editorContent?.trim()} class="utilities-btn" title="Analyze content in Utilities tab">↗ {$tr('tab.utilities')}</button>
     <span class="group-sep" aria-hidden="true"></span>
     <!-- Generate: Magpie local-LLM synthesis -->
@@ -575,7 +575,9 @@
     margin-bottom: -1px;
     transition: color 0.1s;
     white-space: nowrap;
-    height: 100%;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
   }
 
   .format-tabs button:hover:not(:disabled) { color: var(--ink); }

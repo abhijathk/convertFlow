@@ -221,9 +221,9 @@ describe('utilities', () => {
   const st = async (id: string, o: Record<string, string | number | boolean> = {}) => Object.fromEntries(((await run(id, '', o)).stats ?? []).map(([k, v]) => [k, plain(v)]));
   it('unit conversion', async () => {
     expect((await run('length-converter', '', { v: 1, from: 'mi', to: 'km' })).text).toBe('1 mi = 1.609344 km');
-    expect((await run('temperature-converter', '', { v: 100, from: 'C' })).stats![1][1]).toBe('212');
-    await expect(run('temperature-converter', '', { v: -300, from: 'C' })).rejects.toThrow(/absolute zero/);
-    expect((await run('unit-converter', '', { kind: 'Data size', v: 1, from: 'GiB', to: 'MiB' })).text).toBe('1 GiB = 1024 MiB');
+    expect((await run('temperature-converter', '', { v: 100, from: 'C', to: 'F' })).text).toBe('100 C = 212 F');
+    await expect(run('temperature-converter', '', { v: -300, from: 'C', to: 'F' })).rejects.toThrow(/absolute zero/);
+    expect((await run('convert-data-prefixes', '', { mode: 'data-storage', 'data-storage.v': 1, 'data-storage.from': 'GiB', 'data-storage.to': 'MiB' })).text).toBe('1 GiB = 1024 MiB');
   });
   it('calculator expressions', async () => {
     expect((await run('scientific-calculator', '2*(3+4)^2 / sqrt(16) + 1')).text).toBe('25.5');
@@ -644,11 +644,6 @@ describe('merged tools: new capabilities', () => {
     await expect(r({ mode: 'test', pattern: '(' })).rejects.toThrow(/Invalid pattern/);
     expect(t.html).not.toContain('<script');
     expect((await run('regex-tester', '<b>x</b>', { pattern: 'x', mode: 'test' })).html).toContain('&lt;b&gt;');
-  });
-  it('unit converter handles every kind from dropdowns', async () => {
-    const ud = getTool('unit-converter')!, u = (o: Record<string, string | number | boolean>) => runTool(ud, '', { ...defaultOpts(ud), ...o });
-    expect((await u({ kind: 'Temperature', v: 0, from_temperature: 'C' })).stats![1][1]).toBe('32'); expect((await u({ kind: 'Weight', v: 1, from_weight: 'kg', to_weight: 'g' })).text).toBe('1 kg = 1000 g');
-    expect((await u({ kind: 'Time', v: 2, from_time: 'h', to_time: 'min' })).text).toBe('2 h = 120 min'); expect((await u({ kind: 'Pressure', v: 1, from_pressure: 'atm', to_pressure: 'Pa' })).text).toBe('1 atm = 101325 Pa');
   });
   it('merged option sets only show for their own mode', () => {
     const d = getTool('line-tools')!; const sortOpts = d.options!.filter(o => o.showIf?.is === 'sort'); expect(sortOpts.length).toBeGreaterThan(0); expect(sortOpts.every(o => o.key.startsWith('sort.'))).toBe(true);

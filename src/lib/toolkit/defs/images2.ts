@@ -11,7 +11,7 @@ import * as fx from '../image-fx';
 import { human } from '../files-core';
 
 const IMG = 'images' as const;
-const ACCEPT = 'image/*,.svg,.ico,.avif,.webp,.bmp,.gif';
+const ACCEPT = 'image/*,.svg,.ico,.avif,.webp,.bmp,.gif,.heic,.heif';
 const it = (id: string, name: string, icon: string, description: string, runFiles: NonNullable<ToolDef['runFiles']>, extra: Partial<ToolDef> = {}) => fileTool(id, name, icon, description, runFiles, { accept: ACCEPT, ...extra }, IMG);
 type L = typeof import('../canvas');
 type Cv = import('../canvas').Canvas2D;

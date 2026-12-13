@@ -1,7 +1,7 @@
 export type ToolAudience = 'consumer' | 'dev';
 
 export type ToolCategory =
-  | 'llm' | 'dataprep' | 'text' | 'data' | 'developer' | 'utilities' | 'security'
+  | 'llm' | 'dataprep' | 'text' | 'data' | 'developer' | 'utilities' | 'units' | 'print' | 'making' | 'security'
   | 'business' | 'files' | 'design' | 'pdf' | 'images' | 'media' | 'social' | 'hardware' | 'chemistry' | 'physics' | 'mathlab';
 
 export interface ToolOption {
@@ -109,7 +109,7 @@ export interface ToolDef {
 
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {
   llm: 'AI & LLM', dataprep: 'LLM Dataset Prep',
-  text: 'Text', data: 'Data', developer: 'Developer', utilities: 'Utilities',
+  text: 'Text', data: 'Data', developer: 'Developer', utilities: 'Utilities', units: 'Unit Converters', print: 'Print & Classroom', making: '3D & Making',
   security: 'Security', business: 'Business & Finance', files: 'Files', design: 'Design',
   pdf: 'PDF', images: 'Images', media: 'Media', social: 'Social', hardware: 'Hardware & Electronics', chemistry: 'Chemistry', physics: 'Physics Lab', mathlab: 'Math & Statistics Lab',
 };

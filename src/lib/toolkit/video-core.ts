@@ -9,8 +9,8 @@ export const MAX_INPUT = 500 * 1024 * 1024;
 type FF = import('@ffmpeg/ffmpeg').FFmpeg;
 let instance: Promise<FF> | null = null;
 let logSink: ((l: string) => void) | null = null;
-export const progressListeners = new Set<(p: number, label: string) => void>();
-const emit = (p: number, label: string) => progressListeners.forEach(f => f(p, label));
+import { progressListeners, emitProgress as emit } from './progress';
+export { progressListeners };
 
 export function getFfmpeg(): Promise<FF> {
   if (instance) return instance;
@@ -69,3 +69,24 @@ export function quickProbe(file: File): Promise<{ duration: number; width: numbe
     el.onerror = () => { clearTimeout(t); done(); rej(new ToolError('The browser cannot play this file, so it cannot read it quickly. Try the detailed analysis.')); }; el.src = url;
   });
 }
+
+/**
+ * Run ffmpeg with several input files (and optional extra files such as fonts or subtitle text). `args` refers to the
+ * inputs by the names given; the output is read back from `outName`.
+ */
+export async function runFfmpeg(inputs: { name: string; data: Uint8Array }[], args: string[], outName: string, mime: string, opts: { timeoutMs?: number; minBytes?: number } = {}): Promise<Blob> {
+  const total = inputs.reduce((s, x) => s + x.data.length, 0);
+  if (total > MAX_INPUT) throw new ToolError(`These files add up to ${(total / 1048576).toFixed(0)} MB. The in-browser engine handles up to ${MAX_INPUT / 1048576} MB at a time.`);
+  const ff = await getFfmpeg(), log: string[] = []; logSink = l => { log.push(l); if (log.length > 400) log.shift(); };
+  const dirs = new Set(inputs.map(i => i.name.split('/').slice(0, -1).join('/')).filter(Boolean));
+  try {
+    for (const d of dirs) { try { await ff.createDir(d); } catch { /* exists */ } }
+    emit(0, 'Reading the files'); for (const i of inputs) await ff.writeFile(i.name, i.data);
+    const code = await ff.exec([...args, '-y', outName], opts.timeoutMs ?? 20 * 60 * 1000);
+    if (code !== 0) { const hint = log.filter(l => /error|invalid|unknown|unsupported|not found|does not|No such|matches no streams/i.test(l)).slice(-2).join(' ').slice(0, 240); throw new ToolError(`ffmpeg could not process these files${hint ? `: ${hint}` : '.'}`); }
+    const data = (await ff.readFile(outName)) as Uint8Array; if (data.length < (opts.minBytes ?? 1)) throw new ToolError('The result is empty — check the inputs and times.');
+    return new Blob([data as BlobPart], { type: mime });
+  } finally { logSink = null; for (const i of inputs) { try { await ff.deleteFile(i.name); } catch { /* ignore */ } } try { await ff.deleteFile(outName); } catch { /* ignore */ } emit(1, 'Done'); }
+}
+/** Duration (s) of an audio/video file via ffmpeg's own probe. */
+export async function durationOf(file: File): Promise<number> { const q = await quickProbe(file).catch(() => null); if (q && Number.isFinite(q.duration) && q.duration > 0) return q.duration; const p = await probeWithFfmpeg(file); return p.duration ?? 0; }

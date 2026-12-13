@@ -27,7 +27,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { id: 'chunk-manual',     label: 'Manual boundaries',   depth: 2 },
     { id: 'chunk-overlap',    label: 'Overlap visualizer',  depth: 2 },
     { id: 'chunk-embed',      label: 'Embedding cost',      depth: 2 },
-    { id: 'editor-tab',       label: 'Editor tab' },
+    { id: 'editor-tab',       label: 'Data Editor tab' },
     { id: 'editor-files',     label: 'Multi-file workspace',depth: 2 },
     { id: 'editor-split',     label: 'Split pane + diff',   depth: 2 },
     { id: 'editor-linter',    label: 'Linter + Find',       depth: 2 },
@@ -42,7 +42,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { id: 'utility-sendto',   label: 'Send-to actions',     depth: 2 },
     { id: 'command-palette',  label: 'Command palette' },
     { id: 'settings',         label: 'Settings' },
-    { id: 'share-tour',       label: 'Share + tour' },
+    { id: 'share-tour',       label: 'Share' },
     { id: 'keyboard',         label: 'Keyboard shortcuts' },
     { id: 'privacy',          label: 'Privacy + storage' },
     { id: 'contact',          label: 'Contact' },
@@ -56,10 +56,13 @@ import DocLayout from '../layouts/DocLayout.astro';
 <p>There are four tabs:</p>
 
 <ul>
-  <li><strong>Convert</strong> (<kbd>⌘1</kbd>) — turn conversation data into JSONL, JSON, CSV, TSV, Parquet, Markdown, plain text, Alpaca, or ShareGPT.</li>
-  <li><strong>Chunk</strong> (<kbd>⌘2</kbd>) — split documents into embedding-ready chunks with metadata.</li>
-  <li><strong>Editor</strong> (<kbd>⌘3</kbd>) — multi-file Monaco editor with split-pane preview, linter, cross-file find, token gutter.</li>
-  <li><strong>Tools</strong> (<kbd>⌘4</kbd>) — 180+ in-browser tools: LLM and dataset tools (token estimator, JSONL repair, validator, dataset splitter, PII detector, schema migrator, …) plus text, data, PDF, image, audio/video, developer, security, design and everyday utilities. Everything runs on your device.</li>
+  <li><strong>Data → Convert</strong> (<kbd>⌘1</kbd>, <kbd>⌥1</kbd>) — turn conversation data into JSONL, JSON, CSV, TSV, Parquet, Markdown, plain text, Alpaca, or ShareGPT.</li>
+  <li><strong>Data → Chunk</strong> (<kbd>⌥2</kbd>) — split documents into embedding-ready chunks with metadata.</li>
+  <li><strong>Data → Data Editor</strong> (<kbd>⌥3</kbd>) — multi-file Monaco editor with split-pane preview, linter, cross-file find, token gutter.</li>
+  <li><strong>Image Editor</strong> (<kbd>⌘2</kbd>) — a full photo editor with layers, masks, adjustments, filters and brushes. Runs on your device; opens PSD, PNG, JPEG, WebP and more.</li>
+  <li><strong>Word Editor</strong> (<kbd>⌘3</kbd>) — a word processor for documents: styles, tables, images, comments, and DOCX and PDF files. Runs on your device.</li>
+  <li><strong>Notepad</strong> (<kbd>⌘4</kbd>) — a tabbed text and code editor with syntax colouring, find and replace, macros and session restore.</li>
+  <li><strong>Tools</strong> (<kbd>⌘5</kbd>) — 180+ in-browser tools: LLM and dataset tools (token estimator, JSONL repair, validator, dataset splitter, PII detector, schema migrator, …) plus text, data, PDF, image, audio/video, developer, security, design and everyday utilities. Everything runs on your device.</li>
 </ul>
 
 <div class="callout">
@@ -118,7 +121,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>Forbidden field</strong> — strips disallowed top-level keys.</li>
 </ul>
 
-<p>Each error also has an <strong>↗ editor</strong> button — opens the dataset in the Editor tab and jumps the cursor to the offending line.</p>
+<p>Each error also has an <strong>↗ editor</strong> button — opens the dataset in the Data Editor tab and jumps the cursor to the offending line.</p>
 
 <h3 id="convert-dataset">Dataset panel (multi-file)</h3>
 
@@ -158,7 +161,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>copy</strong> — copy current format output to clipboard.</li>
   <li><strong>download</strong> — single file download (or zip when multiple dataset files).</li>
   <li><strong>↑ HF Hub</strong> — opens a dialog to push the current dataset to a Hugging Face dataset repo. Requires a write token (paste once; optionally remember on this device — stored in localStorage). Creates the repo if it doesn't exist, then commits the file via the Commits API.</li>
-  <li><strong>↗ Editor</strong> — opens the current dataset in the Editor tab.</li>
+  <li><strong>↗ Data Editor</strong> — opens the current dataset in the Data Editor tab.</li>
   <li><strong>↗ Tools</strong> — opens the tool (under AI &amp; LLM / LLM Dataset Prep) with content seeded into JSON Validator, Token Analyzer, Token Estimator, Duplicate Detector.</li>
 </ul>
 
@@ -205,7 +208,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 
 <p>The embedder picker shows live cost: <em>"Embedding cost ≈ $X.XX (Y tokens)"</em> computed across all chunks using the selected embedder's per-1M-token pricing (read from <code>embedders.json</code>). Free / local embedders show no cost.</p>
 
-<h2 id="editor-tab">Editor tab</h2>
+<h2 id="editor-tab">Data Editor tab</h2>
 
 <p>Full Monaco code editor with multi-file workspace, split-pane preview, live linter, cross-file find/replace, and per-record token gutter.</p>
 
@@ -355,7 +358,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 <ul>
   <li><strong>Paste / type</strong> in the textarea — persisted per-tool to localStorage.</li>
   <li><strong>↑ Upload file</strong> — text files up to 100KB load directly; larger files truncate with a warning + <strong>Load full file</strong> button.</li>
-  <li><strong>↳ Use Editor selection</strong> — uses the currently-selected text in the Editor tab as input. Disabled when no selection.</li>
+  <li><strong>↳ Use Editor selection</strong> — uses the currently-selected text in the Data Editor tab as input. Disabled when no selection.</li>
 </ul>
 
 <p><strong>Auto-prefill</strong>: opening an LLM or dataset tool while a file is active in the Editor automatically seeds every eligible tool with that file's content (truncated to 100KB). Editing any field clears the auto-prefilled flag for that tool.</p>
@@ -377,14 +380,14 @@ import DocLayout from '../layouts/DocLayout.astro';
 <p>Available actions depend on the active tab and always include:</p>
 
 <ul>
-  <li>Tab switches (<kbd>⌘1</kbd> – <kbd>⌘4</kbd>) and theme toggle.</li>
+  <li>Tab switches (<kbd>⌘1</kbd> – <kbd>⌘5</kbd>) and theme toggle.</li>
   <li>Open help / privacy docs.</li>
   <li>One launcher per utility tool (<code>Utility: …</code>).</li>
 </ul>
 
 <p><strong>Convert tab</strong> adds: export-format switches (9 formats), calculate-exact-tokens, copy-share-link, toggle CSV/TSV header row.</p>
 <p><strong>Chunk tab</strong> adds: strategy switches (fixed / paragraph / semantic), chunk size presets (256, 512, 1024, 2048), overlap presets (0%, 10%, 15%, 20%).</p>
-<p><strong>Editor tab</strong> adds: new untitled file, toggle split pane, change split format, open Linter / Find panels.</p>
+<p><strong>Data Editor tab</strong> adds: new untitled file, toggle split pane, change split format, open Linter / Find panels.</p>
 
 <h2 id="settings">Settings</h2>
 
@@ -413,7 +416,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>Clear all stored data…</strong> — destructive. Confirms, then removes every <code>dataprep*</code> key from localStorage and reloads the page. Resets to defaults.</li>
 </ul>
 
-<h2 id="share-tour">Share + tour</h2>
+<h2 id="share-tour">Share</h2>
 
 <p><strong>share</strong> button (topbar) copies a shareable URL with the current tab's state encoded in the URL fragment:</p>
 <ul>
@@ -424,25 +427,26 @@ import DocLayout from '../layouts/DocLayout.astro';
 </ul>
 <p>Opening a share URL restores the encoded state automatically.</p>
 
-<p><strong>tour ?</strong> in the topbar runs the guided tour — 6 highlighted steps covering Convert, Chunk, Editor, and the import / dataset features. The tour auto-runs once on first visit (stored as <code>dataprep:tour-seen</code>) and re-opens any time from the link. Edge-aware: tooltips reposition to stay on-screen near the highlighted region.</p>
-
 <h2 id="keyboard">Keyboard shortcuts</h2>
 
 <table>
   <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
   <tbody>
-    <tr><td><kbd>⌘1</kbd> / <kbd>Ctrl+1</kbd></td><td>Switch to Convert</td></tr>
-    <tr><td><kbd>⌘2</kbd> / <kbd>Ctrl+2</kbd></td><td>Switch to Chunk</td></tr>
-    <tr><td><kbd>⌘3</kbd> / <kbd>Ctrl+3</kbd></td><td>Switch to Editor</td></tr>
-    <tr><td><kbd>⌘4</kbd> / <kbd>Ctrl+4</kbd></td><td>Switch to Tools</td></tr>
+    <tr><td><kbd>⌘1</kbd> / <kbd>Ctrl+1</kbd></td><td>Switch to Data (Convert, Chunk, Data Editor)</td></tr>
+    <tr><td><kbd>⌥1</kbd> / <kbd>Alt+1</kbd></td><td>Data → Convert</td></tr>
+    <tr><td><kbd>⌥2</kbd> / <kbd>Alt+2</kbd></td><td>Data → Chunk</td></tr>
+    <tr><td><kbd>⌥3</kbd> / <kbd>Alt+3</kbd></td><td>Data → Data Editor</td></tr>
+    <tr><td><kbd>⌘2</kbd> / <kbd>Ctrl+2</kbd></td><td>Switch to Image Editor</td></tr>
+    <tr><td><kbd>⌘3</kbd> / <kbd>Ctrl+3</kbd></td><td>Switch to Word Editor</td></tr>
+    <tr><td><kbd>⌘4</kbd> / <kbd>Ctrl+4</kbd></td><td>Switch to Notepad</td></tr>
+    <tr><td><kbd>⌘5</kbd> / <kbd>Ctrl+5</kbd></td><td>Switch to Tools</td></tr>
     <tr><td><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></td><td>Open command palette</td></tr>
     <tr><td><kbd>⌘T</kbd> / <kbd>Ctrl+T</kbd></td><td>Toggle theme</td></tr>
     <tr><td><kbd>⌘⏎</kbd> / <kbd>Ctrl+⏎</kbd></td><td>Calculate exact tokens (Convert)</td></tr>
     <tr><td><kbd>?</kbd></td><td>Open this help page (skipped while typing in inputs)</td></tr>
     <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Navigate palette results</td></tr>
     <tr><td><kbd>⏎</kbd></td><td>Execute selected palette action</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Close palette / dismiss tour</td></tr>
-    <tr><td><kbd>← / →</kbd></td><td>Tour: previous / next step</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close the command palette</td></tr>
   </tbody>
 </table>
 

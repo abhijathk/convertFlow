@@ -969,14 +969,14 @@
       <div class="empty-state" aria-hidden="false">
         <div class="empty-card">
           <p class="empty-title">// {$tr('cv.noDataset')}</p>
-          <p class="empty-hint">{$tr('cv.dropHint')} <strong>{$tr('cv.importAction')} ↓</strong>{$tr('cv.dropHintTail')} ({isMac() ? '⌘3' : 'Ctrl+3'})</p>
+          <p class="empty-hint">{$tr('cv.dropHint')} <strong>{$tr('cv.importAction')} ↓</strong>{$tr('cv.dropHintTail')} ({isMac() ? '⌥3' : 'Alt+3'})</p>
           <div class="empty-examples">
             <span class="empty-label">{$tr('cv.tryExample')}</span>
             <button class="empty-example-btn" onclick={() => loadExample('chat-support')}>{$tr('cv.exChatSupport')}</button>
             <button class="empty-example-btn" onclick={() => loadExample('classifier')}>{$tr('cv.exClassifier')}</button>
             <button class="empty-example-btn" onclick={() => loadExample('code-review')}>{$tr('cv.exCodeReview')}</button>
           </div>
-          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–4' : 'Ctrl+1–4'}</kbd> {$tr('cv.switchTabs')}</p>
+          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–5' : 'Ctrl+1–5'}</kbd> {$tr('cv.switchTabs')}</p>
         </div>
       </div>
     {/if}

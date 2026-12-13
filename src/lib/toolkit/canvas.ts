@@ -27,7 +27,12 @@ export async function decodeImage(file: Blob, o: { svgScale?: number; name?: str
   }
   let bmp: ImageBitmap;
   try { bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type: file.type || 'image/' + kind }), { imageOrientation: 'from-image' }); }
-  catch { throw new ToolError(`${o.name ?? 'This file'} could not be decoded. It may be damaged, or in a format this browser cannot read (HEIC/HEIF is not supported by most browsers).`); }
+  catch {
+    if (kind !== 'heic') throw new ToolError(`${o.name ?? 'This file'} could not be decoded. It may be damaged, or in a format this browser cannot read.`);
+    // iPhone HEIC/HEIF: Safari decodes it natively; elsewhere use libheif compiled to WebAssembly.
+    try { const { heicTo } = await import('heic-to'); bmp = await heicTo({ blob: new Blob([bytes as BlobPart], { type: 'image/heic' }), type: 'bitmap', options: { imageOrientation: 'from-image' } }); }
+    catch { throw new ToolError(`${o.name ?? 'This HEIC photo'} could not be decoded. It may be damaged or use an unsupported HEIF variant.`); }
+  }
   if (bmp.width * bmp.height > MAX_PIXELS) { bmp.close(); throw new ToolError(`${o.name ?? 'This image'} is larger than ${MAX_PIXELS / 1e6} megapixels.`); }
   return { w: bmp.width, h: bmp.height, type: file.type || 'image/' + kind, draw: (c, sx, sy, sw, sh, dx, dy, dw, dh) => c.drawImage(bmp, sx, sy, sw, sh, dx, dy, dw, dh), close: () => bmp.close() };
 }
@@ -57,6 +62,22 @@ export async function toBlobUnder(c: Canvas2D, type: string, maxBytes: number): 
   let lo = 0.05, hi = 0.98, best: { blob: Blob; quality: number } | null = null;
   for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2, b = await toBlob(c, type, mid); if (b.size <= maxBytes) { best = { blob: b, quality: mid }; lo = mid; } else hi = mid; }
   return best ?? { blob: await toBlob(c, type, 0.05), quality: 0.05 };
+}
+/**
+ * Reach a target file size: first lower the quality (never below minQuality, to avoid mush), then — if allowed —
+ * shrink the dimensions step by step. PNG has no quality setting, so only shrinking applies.
+ */
+export async function toBlobTarget(c: Canvas2D, type: string, maxBytes: number, o: { shrink: boolean; minQuality?: number } = { shrink: true }): Promise<{ blob: Blob; quality: number; w: number; h: number; reached: boolean }> {
+  const minQ = o.minQuality ?? 0.4; let cur = c;
+  for (let step = 0; step < 12; step++) {
+    let blob: Blob, q = 1;
+    if (type === 'image/png') blob = await toBlob(cur, type);
+    else { let lo = minQ, hi = 0.95, best: Blob | null = null, bq = minQ; for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, b = await toBlob(cur, type, mid); if (b.size <= maxBytes) { best = b; bq = mid; lo = mid; } else hi = mid; } blob = best ?? (await toBlob(cur, type, minQ)); q = best ? bq : minQ; }
+    if (blob.size <= maxBytes || !o.shrink || cur.width <= 16 || cur.height <= 16) return { blob, quality: q, w: cur.width, h: cur.height, reached: blob.size <= maxBytes };
+    const f = Math.max(0.5, Math.min(0.92, Math.sqrt(maxBytes / blob.size) * 0.97));
+    cur = scaleCanvas(cur, Math.max(16, Math.round(cur.width * f)), Math.max(16, Math.round(cur.height * f)));
+  }
+  const blob = await toBlob(cur, type, type === 'image/png' ? undefined : minQ); return { blob, quality: minQ, w: cur.width, h: cur.height, reached: blob.size <= maxBytes };
 }
 
 export const pixels = (c: Canvas2D) => ctx2d(c).getImageData(0, 0, c.width, c.height);

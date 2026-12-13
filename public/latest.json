@@ -1,7 +1,7 @@
 {
   "version": "0.2.0",
   "releaseDate": "2026-05-14",
-  "downloadUrl": "https://convertflow.live/download",
+  "downloadUrl": "https://convertflow.live/",
   "notes": "Desktop UX polish + bug fixes: hides the Download/Help nav items inside the app, fixes the Support button (now opens via the system browser), adds a Support section to Settings, fixes the Convert/Chunk editors being empty (CSP fix), and pins the default theme to dark on platforms where prefers-color-scheme is unreliable.",
   "platforms": {
     "windows-x86_64": {

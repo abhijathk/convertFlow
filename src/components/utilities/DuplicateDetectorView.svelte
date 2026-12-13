@@ -124,7 +124,7 @@
 
       {#if d.duplicates.length > 0}
         <div class="dedup-actions">
-          <button class="secondary-btn" onclick={() => sendUniqueToEditor(d)}>deduped → Editor</button>
+          <button class="secondary-btn" onclick={() => sendUniqueToEditor(d)}>deduped → Data Editor</button>
           <button class="secondary-btn" onclick={() => sendToConvert(buildUniqueOutput(d))}>deduped → Convert</button>
           <button class="secondary-btn" onclick={() => sendToChunk(buildUniqueOutput(d))}>deduped → Chunk</button>
         </div>

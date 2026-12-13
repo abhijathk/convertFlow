@@ -9,8 +9,6 @@
   import { isDesktop } from '../lib/tauri-runtime';
   import { t as tr } from '../lib/i18n';
 
-  const TOUR_KEY = 'dataprep:tour-seen';
-
   const desktop = isDesktop();
 
   async function openSupport() {
@@ -28,14 +26,6 @@
 
   let shareFeedback = $state('');
   let shareTimer: ReturnType<typeof setTimeout> | undefined;
-  let showTour = $state(false);
-
-  onMount(() => {
-    if (!localStorage.getItem(TOUR_KEY)) {
-      showTour = true;
-    }
-  });
-
   function handleKeydown(e: KeyboardEvent) {
     if (e.key !== '?') return;
     if (desktop) return; // no help page in desktop build
@@ -82,9 +72,6 @@
     });
   }
 
-  function startTour() {
-    showTour = true;
-  }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -122,13 +109,7 @@
       class:share-ok={!!shareFeedback}
       title="Share current state as a URL"
     >{shareFeedback ? shareFeedback : $tr('top.share')}</button>
-    <span class="sep" aria-hidden="true">·</span>
-    <button onclick={startTour} aria-label="Start guided tour">{$tr('top.tour')} ?</button>
     {#if !desktop}
-      <span class="sep" aria-hidden="true">·</span>
-      <a href="/download" target="_blank" rel="noopener noreferrer" aria-label="Download desktop app for Windows / macOS / Linux" class="download-link">
-        ↓ {$tr('top.download')}
-      </a>
       <span class="sep" aria-hidden="true">·</span>
       <a href="/help" target="_blank" rel="noopener noreferrer" aria-label="Help and documentation">
         {$tr('top.help')} <kbd>?</kbd>
@@ -145,12 +126,6 @@
     </button>
   </nav>
 </header>
-
-{#if showTour}
-  {#await import('./Tour.svelte') then { default: Tour }}
-    <Tour onclose={() => (showTour = false)} />
-  {/await}
-{/if}
 
 <style>
   .topbar {
@@ -203,14 +178,6 @@
     border-radius: 2px;
   }
   .actions button.share-ok { color: var(--ok); }
-  .actions a.download-link {
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .actions a.download-link:hover {
-    color: var(--ink);
-    text-decoration: none;
-  }
   .actions button.support-link {
     display: inline-flex;
     align-items: center;

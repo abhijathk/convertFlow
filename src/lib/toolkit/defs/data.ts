@@ -1,6 +1,7 @@
 import { consumer as c, dev, sel, num, txt, chk, fmt, ToolError } from '../define';
 import type { ToolDef, ToolOutput } from '../types';
 import { escapeHtml } from '../text-core';
+import { jsonToTypes } from './dev3';
 import {
   parseCsv, toCsv, delimOf, rowsToObjects, inferValue, parseJson, flatten, unflatten, sortKeys, jsonPath, jsonDiff, jsonToTs,
   inferJsonSchema, sqlIdent, sqlVal, nums, mean, percentile, variance,
@@ -319,7 +320,6 @@ const jsonPathTool = J('json-path', 'JSON Path', 'code', 'Query JSON with $.a.b[
 const jsonDiffTool = dev('developer', { id: 'json-diff', name: 'JSON Diff', icon: 'diff', description: 'Compare two JSON documents by path, ignoring key order and formatting.', input: 'two', live: true, inputLabel: 'Original', input2Label: 'Changed', example: '{"a":1,"b":{"c":2},"d":[1,2]}', example2: '{"a":1,"b":{"c":3},"d":[1,2,3],"e":true}',
   run: (a, _o, b = '') => { const d = jsonDiff(parseJson(a), parseJson(b)); return { text: d.map(x => x.kind === 'added' ? `+ ${x.path}: ${JSON.stringify(x.to)}` : x.kind === 'removed' ? `- ${x.path}: ${JSON.stringify(x.from)}` : `~ ${x.path}: ${JSON.stringify(x.from)} → ${JSON.stringify(x.to)}`).join('\n') || 'Identical.', stats: [['Added', String(d.filter(x => x.kind === 'added').length)], ['Removed', String(d.filter(x => x.kind === 'removed').length)], ['Changed', String(d.filter(x => x.kind === 'changed').length)]] }; } });
 const jsonSchema = J('json-schema', 'JSON Schema', 'code', 'Generate a JSON Schema from a sample document.', (s, o) => pretty({ $schema: 'https://json-schema.org/draft/2020-12/schema', ...inferJsonSchema(parseJson(s)) }, o), { options: [num('indent', 'Indent', 2, 1, 8)] });
-const jsonToTypescript = J('json-to-typescript', 'JSON to TypeScript', 'code', 'Generate TypeScript interfaces from JSON.', (s, o) => jsonToTs(parseJson(s), String(o.name) || 'Root'), { options: [txt('name', 'Root type name', 'Root')], filename: 'types.ts' });
 const jsonViewer = J('json-viewer', 'JSON Viewer', 'braces', 'Explore JSON as an expandable tree.', s => {
   const v = parseJson(s);
   const node = (x: unknown, k?: string): string => {
@@ -372,5 +372,5 @@ const sqlGen = { ...sqlInsertGen, id: 'sql-insert-generator', name: 'CSV / JSON 
 
 export const dataTools: ToolDef[] = [
   csvStudio, csvJson, delimConverter, csvAnalyze, csvClean, csvCols, csvSortFilter, csvChart, stats,
-  jsonFmt, jsonFlatten, jsonEsc, jsonPathTool, jsonDiffTool, jsonSchema, jsonToTypescript, yamlTools, sqlGen, mockData,
+  jsonFmt, jsonFlatten, jsonEsc, jsonPathTool, jsonDiffTool, jsonSchema, jsonToTypes, yamlTools, sqlGen, mockData,
 ];

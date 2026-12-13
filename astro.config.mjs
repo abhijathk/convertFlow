@@ -35,7 +35,7 @@ export default defineConfig({
       // into the Node-only path.
       // Tool libraries are loaded lazily; pre-bundling them up front stops the dev server
       // from re-optimising (and reloading the page) the first time a tool needs one.
-      include: ['yaml', 'pdf-lib', '@cantoo/pdf-lib', 'qrcode', 'jsqr', 'jszip', 'gifenc', 'gifuct-js'],
+      include: ['yaml', 'pdf-lib', '@cantoo/pdf-lib', 'qrcode', 'jsqr', 'jszip', 'gifenc', 'gifuct-js', 'xlsx', 'mammoth', 'docx', 'pptxgenjs', 'heic-to', 'lottie-web/build/player/lottie_svg', 'figlet', 'graphql', 'imagetracerjs', '@pdf-lib/fontkit', 'three', 'three/addons/controls/OrbitControls.js', 'three/addons/loaders/STLLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/3MFLoader.js', 'three/addons/loaders/PLYLoader.js', 'three/addons/exporters/STLExporter.js', 'three/addons/exporters/OBJExporter.js', 'three/addons/exporters/GLTFExporter.js', 'three/addons/exporters/PLYExporter.js', 'roughjs', 'perfect-freehand'],
       exclude: ['7z-wasm', 'brotli-wasm', '@bokuweb/zstd-wasm', '@ffmpeg/ffmpeg', '@ffmpeg/util', 'pdfjs-dist', 'parquet-wasm', 'monaco-editor', '@huggingface/transformers', 'onnxruntime-node'],
     },
     ssr: {

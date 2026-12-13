@@ -8,6 +8,9 @@ import ConvertTab from '../components/ConvertTab.svelte';
 import ChunkTab from '../components/ChunkTab.svelte';
 import EditorTab from '../components/EditorTab.svelte';
 import ToolkitTab from '../components/ToolkitTab.svelte';
+import PhotoEditorTab from '../components/PhotoEditorTab.svelte';
+import WordEditorTab from '../components/WordEditorTab.svelte';
+import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
 ---
 
@@ -104,6 +107,18 @@ import '../styles/globals.css';
 
     <div id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" class="tab-panel" data-tab="tools" hidden>
       <ToolkitTab client:load />
+    </div>
+
+    <div id="panel-photo" role="tabpanel" aria-labelledby="tab-photo" class="tab-panel" data-tab="photo" hidden>
+      <PhotoEditorTab client:load />
+    </div>
+
+    <div id="panel-word" role="tabpanel" aria-labelledby="tab-word" class="tab-panel" data-tab="word" hidden>
+      <WordEditorTab client:load />
+    </div>
+
+    <div id="panel-notepad" role="tabpanel" aria-labelledby="tab-notepad" class="tab-panel" data-tab="notepad" hidden>
+      <NotepadTab client:load />
     </div>
     </main>
 

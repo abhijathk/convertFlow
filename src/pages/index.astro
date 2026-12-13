@@ -58,11 +58,11 @@ const FIRST = 24;
       <kbd>⌘K</kbd>
       <ul id="hits" role="listbox" hidden></ul>
     </div>
-    <nav class="actions"><a href="/download" class="dl">↓ download</a><span class="sep">·</span><a href="/help">help <kbd>?</kbd></a><span class="sep">·</span><a href="/support" class="support">☕ support</a></nav>
+    <nav class="actions"><a href="/help">help <kbd>?</kbd></a><span class="sep">·</span><a href="/support" class="support">☕ support</a></nav>
   </header>
   <nav class="tabstrip" aria-label="Workspaces">
-    <a class="on" href="/" aria-current="page">Home <kbd>⌘0</kbd></a>
-    {TABS.map(t => <a href="/app/" data-tab={t.id}>{t.name} <kbd>⌘{t.key}</kbd></a>)}
+    <a class="on" href="/" aria-current="page" title="Home (⌘0)">Home</a>
+    {[{ id: 'convert', name: 'Data', key: '1' }, ...TABS.filter(t => !['convert', 'chunk', 'editor'].includes(t.id))].map(t => <a href="/app/" data-tab={t.id} title={`${t.name} (⌘${t.key})`}>{t.name}</a>)}
   </nav>
 
   <main>
@@ -122,28 +122,53 @@ const FIRST = 24;
 
     <!-- WORKSPACES -->
     <section class="block">
-      <div class="bh"><h2>Four workspaces, one tab</h2><p>Switch with ⌘1–⌘4. Everything you open stays in this browser.</p></div>
+      <div class="bh"><h2>Five workspaces, one tab</h2><p>Switch with ⌘1–⌘5. Inside Data, ⌥1–⌥3 pick Convert, Chunk or Data Editor. Everything you open stays in this browser.</p></div>
       <div class="ws">
-        <a class="wcard" href="/app/" data-tab="convert">
-          <div class="wt"><span class="key">⌘1</span><h3>Convert</h3><span class="go">→</span></div>
+        <div class="wcard datacard wide5">
+          <div class="wt"><span class="key">⌘1</span><h3>Data</h3><span class="dsub">Convert · Chunk · Data Editor — everything for preparing a dataset, in one tab</span></div>
+          <div class="subws">
+            <a class="sub" href="/app/" data-tab="convert">
+          <div class="wt"><h3>Convert</h3><span class="key">⌥1</span></div>
           <p>Map columns to roles once, export to {providerCount} providers’ formats, validated line by line.</p>
           <div class="mock conv"><pre class="pin" set:html={convertHtml}></pre><span class="mid">✳→</span><pre class="pout" set:html={jsonlHtml}></pre></div>
         </a>
-        <a class="wcard" href="/app/" data-tab="chunk">
-          <div class="wt"><span class="key">⌘2</span><h3>Chunk</h3><span class="go">→</span></div>
+            <a class="sub" href="/app/" data-tab="chunk">
+          <div class="wt"><h3>Chunk</h3><span class="key">⌥2</span></div>
           <p>Fixed, paragraph or semantic splits — overlap visible, boundaries draggable, cost estimated.</p>
           <div class="mock chunk"><p set:html={chunkHtml}></p><div class="legend"><span><i class="k0"></i>chunk 1 · 64 tok</span><span><i class="k1"></i>chunk 2 · 61 tok</span><span><i class="k2"></i>chunk 3 · 58 tok</span><span><i class="ov"></i>overlap</span></div></div>
         </a>
-        <a class="wcard" href="/app/" data-tab="editor">
-          <div class="wt"><span class="key">⌘3</span><h3>Editor</h3><span class="go">→</span></div>
+            <a class="sub" href="/app/" data-tab="editor">
+          <div class="wt"><h3>Data Editor</h3><span class="key">⌥3</span></div>
           <p>A JSONL editor that knows what a training example should look like — and tells you when it doesn’t.</p>
           <div class="mock edit">{EDIT_LINES.map(([l, ok, msg], i) => <div class={`ln ${ok ? '' : 'bad'}`}><span class="no">{i + 1}</span><span class="st">{ok ? '✓' : '✗'}</span><code>{l}</code>{msg && <span class="msg">{msg}</span>}</div>)}</div>
         </a>
+          </div>
+        </div>
+
+        <a class="wcard" href="/app/" data-tab="photo">
+          <div class="wt"><span class="key">⌘2</span><h3>Image Editor</h3><span class="go">→</span></div>
+          <p>A full photo editor: layers and masks, 16 adjustment types, filters, a real brush engine, text and vector shapes, and PSD, PNG, JPEG and WebP files — all on your device.</p>
+          <div class="mock shot"><div class="shot-window"><img class="lt" src="/home/image-editor-light.webp" width="551" height="224" alt="The Image Editor: layers, adjustments and tools around a photo" loading="lazy" decoding="async" /><img class="dk" src="/home/image-editor-dark.webp" width="551" height="224" alt="The Image Editor: layers, adjustments and tools around a photo" loading="lazy" decoding="async" /></div></div>
+        </a>
+
+        <a class="wcard" href="/app/" data-tab="word">
+          <div class="wt"><span class="key">⌘3</span><h3>Word Editor</h3><span class="go">→</span></div>
+          <p>A word processor for real documents: styles, headings, tables, images and comments, with DOCX and PDF files — all on your device.</p>
+          <div class="mock shot"><div class="shot-window"><img class="lt" src="/home/word-editor-light.webp" width="551" height="224" alt="The Word Editor: a document with pages, comments and a toolbar" loading="lazy" decoding="async" /><img class="dk" src="/home/word-editor-dark.webp" width="551" height="224" alt="The Word Editor: a document with pages, comments and a toolbar" loading="lazy" decoding="async" /></div></div>
+        </a>
+
+        <a class="wcard" href="/app/" data-tab="notepad">
+          <div class="wt"><span class="key">⌘4</span><h3>Notepad</h3><span class="go">→</span></div>
+          <p>A tabbed text and code editor: syntax colouring for dozens of languages, find and replace with regular expressions, multi-cursor style edits, macros, split view and session restore — all on your device.</p>
+          <div class="mock np" aria-hidden="true"><div class="nt"><b>main.rs</b><i>list.md</i><i>notes.txt</i></div><div class="nb"><span>1</span><code><u>fn</u> main() {</code><span>2</span><code>    <s>println!</s>(<em>"hello"</em>);</code><span>3</span><code>}</code></div></div>
+        </a>
+
         <a class="wcard" href="/app/" data-tab="tools">
-          <div class="wt"><span class="key">⌘4</span><h3>Tools</h3><span class="go">→</span></div>
+          <div class="wt"><span class="key">⌘5</span><h3>Tools</h3><span class="go">→</span></div>
           <p>{toolCount} focused tools in {sectionCount} sections — from token pricing to PDF signing to a physics lab.</p>
           <div class="mock tools">{sections.slice(0, 16).map(s => <span style={`--c:${s.accent}`} title={s.label}><ToolIcon category={s.id} size={16} /></span>)}</div>
         </a>
+
       </div>
     </section>
 
@@ -185,7 +210,7 @@ const FIRST = 24;
         <div class="wire"><i>×</i></div>
         <div class="srv"><s>a server</s><small>never involved</small></div>
       </div>
-      <div class="pcopy"><h2>Private by construction.</h2><ul><li>No account, no upload endpoint, no tracking of what you open.</li><li>Install it and it keeps working offline.</li><li>Your data stays in standard formats you can take anywhere.</li></ul><div class="cta"><a class="btn primary" href="/app/" data-tab="convert">Open convertFlow →</a><a class="btn" href="/download">Desktop app</a></div></div>
+      <div class="pcopy"><h2>Private by construction.</h2><ul><li>No account, no upload endpoint, no tracking of what you open.</li><li>Once loaded, it keeps working offline.</li><li>Your data stays in standard formats you can take anywhere.</li></ul><div class="cta"><a class="btn primary" href="/app/" data-tab="convert">Open convertFlow →</a></div></div>
     </section>
   </main>
 
@@ -200,12 +225,14 @@ const FIRST = 24;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const index: Hit[] = JSON.parse($('idx').textContent!);
   const lite: { id: string; n: string; a: string; s: string }[] = JSON.parse($('lite').textContent!), byId = new Map(lite.map(t => [t.id, t]));
+  document.querySelectorAll<HTMLElement>('.wcard, .sub').forEach(c => { const k = c.querySelector('.key'); if (k && !c.title) c.title = 'Shortcut ' + k.textContent; });
+  document.querySelectorAll<HTMLElement>('.wcard, .sub').forEach(c => { const k = c.querySelector('.key'); if (k && !c.title) c.title = 'Shortcut ' + k.textContent; });
   wireLinks(document.querySelector('main')!); wireLinks(document.querySelector('.tabstrip')!);
   finishBoot(1250);
 
   // ── Search + shortcuts ───────────────────────────────────────────
   const q = $<HTMLInputElement>('q'), hits = $<HTMLUListElement>('hits'); let sel = 0, found: Hit[] = [];
-  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); q.focus(); q.select(); } else if (mod && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'chunk', 'editor', 'tools'][Number(e.key) - 1]); } });
+  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); q.focus(); q.select(); } else if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'notepad', 'tools'][Number(e.key) - 1]); } });
   const render = () => { found = search(index, q.value, 8); hits.hidden = !found.length; q.setAttribute('aria-expanded', String(!hits.hidden)); hits.innerHTML = found.map((h, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><i style="background:${h.a}"></i><b>${esc(h.n)}</b><span>${esc(h.s)}</span></li>`).join(''); };
   q.addEventListener('input', () => { sel = 0; render(); });
   q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, found.length - 1); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openApp('tools', found[sel].id); else if (e.key === 'Escape') { q.value = ''; render(); q.blur(); } });
@@ -255,7 +282,7 @@ const FIRST = 24;
     if (['docx', 'pptx', 'doc'].includes(ext)) return { kind: 'Office document', list: [{ label: 'Chunk → RAG chunks', tab: 'chunk' }, T('text-to-pdf'), T('file-inspector'), T('file-hash')] };
     if (['xlsx', 'xls', 'parquet'].includes(ext)) return { kind: 'spreadsheet', list: [{ label: 'Convert → fine-tuning JSONL', tab: 'convert' }, T('csv-studio'), T('file-inspector'), T('file-hash')] };
     if (ext === 'svg') return { kind: 'vector image', list: [T('svg-tools'), T('image-converter'), T('icon-generator'), T('image-base64')] };
-    if (type.startsWith('image/') || ['heic', 'png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return { kind: 'image', list: [T('image-editor'), T('image-converter'), T('image-metadata'), T('background-remover')] };
+    if (type.startsWith('image/') || ['heic', 'png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return { kind: 'image', list: [{ label: 'Image Editor (open the photo there)', tab: 'photo' }, T('image-converter'), T('image-metadata'), T('background-remover')] };
     if (type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg'].includes(ext)) return { kind: 'audio', list: [T('audio-editor'), T('audio-inspector'), T('audio-joiner'), T('file-hash')] };
     if (type.startsWith('video/') || ['mp4', 'mov', 'webm'].includes(ext)) return { kind: 'video', list: [T('video-editor'), T('file-inspector'), T('file-hash'), T('hex-viewer')] };
     if (['zip', 'tar', 'gz', 'tgz', '7z', 'rar'].includes(ext)) return { kind: 'archive', list: [T('archive-tool'), T('zip-tool'), T('file-inspector'), T('file-hash')] };
@@ -379,7 +406,21 @@ const FIRST = 24;
   .t { padding: 3px 8px; border-radius: 3px; background: color-mix(in srgb, var(--c) 20%, var(--bg)); color: color-mix(in srgb, var(--c) 80%, var(--ink)); }
   .arr { color: var(--c); transition: transform .2s; } .rc:hover .arr { transform: translateX(3px); } .rc small { font-size: 12px; color: var(--muted); line-height: 1.5; }
 
-  .ws { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ws { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }  .wide5 { grid-column: 1 / -1; }
+  .wt .key { display: none; }
+  .datacard { display: flex; flex-direction: column; gap: 14px; } .datacard .wt { align-items: baseline; } .datacard .dsub { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .subws { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .sub { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-decoration: none; color: inherit; transition: border-color .12s, transform .12s; } .sub:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .sub .wt { display: flex; align-items: center; gap: 8px; } .sub .wt h3 { margin: 0; font-size: 14px; } .sub .wt .key { margin-left: auto; order: 2; } .sub p { margin: 0; font-size: 12px; color: var(--ink-dim); line-height: 1.55; } .sub .mock { margin-top: 2px; overflow: hidden; max-height: 170px; }
+  @media (max-width: 900px) { .subws { grid-template-columns: 1fr; } }
+  .mock.shot { position: relative; padding: 22px 0 0 22px; height: 224px; min-height: 224px; overflow: hidden; display: block; background: radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--accent) 18%, var(--bg)), var(--bg) 68%); } .shot-window { width: 112%; border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--border)); border-radius: 8px 0 0 0; overflow: hidden; box-shadow: 0 12px 32px #0003; transition: transform .25s ease; } .wcard:hover .shot-window { transform: translateY(-4px); } .mock.shot img { width: 100%; height: auto; display: block; } @media (prefers-reduced-motion: reduce) { .shot-window { transition: none; } .wcard:hover .shot-window { transform: none; } } .mock.shot .lt { display: none; } :root[data-theme='light'] .mock.shot .lt { display: block; } :root[data-theme='light'] .mock.shot .dk { display: none; }
+  .mock.wd { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 8px; min-height: 96px; } .wd .wr { display: grid; gap: 4px; align-content: start; } .wd .wr i { height: 14px; border-radius: 3px; background: var(--surface); border: 1px solid var(--border); } .wd .wr i:first-child { background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
+  .wd .pg { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 10px 14px; display: grid; gap: 6px; align-content: start; } .wd .pg b { height: 8px; width: 40%; background: var(--ink-dim); border-radius: 2px; } .wd .pg span { height: 5px; border-radius: 2px; background: var(--border); } .wd .w1 { width: 92%; } .wd .w2 { width: 78%; } .wd .w3 { width: 86%; }
+  .mock.np { padding: 8px; min-height: 96px; display: grid; gap: 6px; align-content: start; } .np .nt { display: flex; gap: 4px; font-size: 10.5px; } .np .nt b, .np .nt i { font-style: normal; font-weight: 500; padding: 3px 9px; border-radius: 3px 3px 0 0; background: var(--surface); color: var(--ink-dim); border: 1px solid var(--border); border-bottom: 0; } .np .nt b { color: var(--ink); border-top: 2px solid var(--accent); }
+  .np .nb { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; font-size: 11.5px; color: var(--muted); } .np .nb code { color: var(--ink-dim); } .np u { text-decoration: none; color: var(--accent); } .np s { text-decoration: none; color: #7fb2c9; } .np em { font-style: normal; color: #8ab56b; }
+  .mock.photo { display: grid; grid-template-columns: 34px 1fr 120px; gap: 10px; padding: 8px; min-height: 110px; } .photo .tb { display: grid; gap: 4px; align-content: start; } .photo .tb i { font-style: normal; text-align: center; font-size: 12px; padding: 4px 0; border-radius: 3px; background: var(--surface); color: var(--ink-dim); } .photo .tb i:first-child { background: color-mix(in srgb, var(--accent) 25%, var(--surface)); color: var(--accent); }
+  .photo .cv { position: relative; border-radius: 4px; background: repeating-conic-gradient(color-mix(in srgb, var(--ink) 7%, var(--bg)) 0 25%, var(--bg) 0 50%) 0 0 / 14px 14px; overflow: hidden; } .photo .cv span { position: absolute; border-radius: 4px; } .photo .l1 { inset: 14% 38% 30% 8%; background: linear-gradient(135deg, #7c9cff, #ff7eb3); } .photo .l2 { inset: 34% 8% 12% 34%; background: linear-gradient(135deg, #ffb27c, #e0a84e); opacity: .9; } .photo .l3 { inset: 8% 12% 56% 52%; background: linear-gradient(135deg, #2a9d8f, #7cffd4); opacity: .85; }
+  .photo .lp { display: grid; gap: 4px; align-content: start; font-size: 10.5px; } .photo .lp b { color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; font-size: 9.5px; } .photo .lp u { text-decoration: none; padding: 5px 7px; border-radius: 3px; background: var(--surface); color: var(--ink-dim); border: 1px solid var(--border); }
   .wcard { display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); text-decoration: none; transition: border-color .2s; } .wcard:hover { border-color: var(--accent); } .wcard:hover .go { color: var(--accent); transform: translateX(3px); }
   .wt { display: flex; align-items: center; gap: 10px; } .wt h3 { margin: 0; font-size: 20px; font-weight: 600; } .key { font-size: 11px; color: var(--accent); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 3px; padding: 1px 6px; } .go { margin-left: auto; color: var(--muted); transition: transform .15s, color .15s; }
   .wcard > p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-dim); }

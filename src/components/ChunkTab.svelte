@@ -983,7 +983,7 @@
         <EditorIsland
           bind:this={editorRef}
           mode="markdown"
-          placeholder={`// ${$tr('chunk.dropOrImport')} ↓ · ${$tr('chunk.handEditHint')} (⌘3)`}
+          placeholder={`// ${$tr('chunk.dropOrImport')} ↓ · ${$tr('chunk.handEditHint')} (⌥3)`}
           ariaLabel={$tr('chunk.sourceDocViewer')}
           editable={false}
           onchange={handleEditorChange}
