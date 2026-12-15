@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { shellState, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
+  import TopBar from './TopBar.svelte';
+  import { shellState, navigateHome, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
   import { convertState } from '../stores/convertState';
   import { chunkState } from '../stores/chunkState';
   import { isMac, shortcut } from '../lib/platform';
@@ -142,7 +143,7 @@
     if (mod && !e.altKey && e.key === '3') { e.preventDefault(); setTab('word'); }
     if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('notepad'); }
     if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('tools'); }
-    if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); location.href = '/'; }
+    if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); navigateHome(); }
     if (e.key === 'Escape') settingsOpen = false;
   }
 
@@ -169,6 +170,10 @@
     { key: 'data', label: 'Data', kbd: () => k1 },
     ...TAB_DEFS.filter(t => !DATA_TABS.includes(t.key as DataKey)),
   ];
+  $effect(()=>{
+    const id=inData?'data':activeTab;
+    requestAnimationFrame(()=>document.getElementById('tab-'+id)?.scrollIntoView({block:'nearest',inline:'nearest'}));
+  });
   const topActive = (key: string) => (key === 'data' ? inData : activeTab === key);
   const topTarget = (key: string): TabKey => (key === 'data' ? lastData : (key as TabKey));
 
@@ -182,9 +187,9 @@
     else if (e.key === 'End') nextIdx = keys.length - 1;
     if (nextIdx === -1) return;
     e.preventDefault();
-    setTab(topTarget(keys[nextIdx]));
-    // Move focus to the newly active tab (roving tabindex).
-    queueMicrotask(() => document.getElementById(`tab-${keys[nextIdx]}`)?.focus());
+    setTab(topTarget(keys[nextIdx]), () => {
+      queueMicrotask(() => document.getElementById(`tab-${keys[nextIdx]}`)?.focus());
+    });
   }
 
   function handleSubArrows(e: KeyboardEvent) {
@@ -230,12 +235,16 @@
 
 <svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
 
+<TopBar>
 <div class="tabstrip">
-  {#if !isDesktop}<a class="home-link" href="/" title="convertFlow home ({k0})">{$tr('tab.home')}</a>{/if}
+  {#if !isDesktop}<a class="home-link" href="/" onclick={navigateHome} title="convertFlow home ({k0})" aria-label={$tr('tab.home')}>
+    <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>
+    <span>{$tr('tab.home')}</span>
+  </a>{/if}
   <!-- role="tablist" wraps ONLY the tabs (WCAG 1.3.1 / 4.1.2 — a tablist may
        not contain non-tab children). Roving tabindex + arrow keys per the
        WAI-ARIA tabs pattern; the action buttons stay ordinary tab stops. -->
-  <div class="tabs-group" role="tablist" aria-label={$tr('set.tabsAriaLabel')} onkeydown={handleTablistArrows}>
+  <div class="tabs-group" role="tablist" tabindex="-1" aria-label={$tr('set.tabsAriaLabel')} onkeydown={handleTablistArrows}>
     {#each TOP_DEFS as td (td.key)}
       <button
         role="tab"
@@ -252,8 +261,8 @@
     {/each}
   </div>
 
-  <div class="spacer"></div>
-
+</div>
+  {#snippet settings()}
   <!-- Settings -->
   <div class="settings-wrap">
     <button
@@ -680,72 +689,148 @@
       </div>
     {/if}
   </div>
-</div>
+  {/snippet}
+</TopBar>
 {#if inData}
-  <div class="subtabs" role="tablist" aria-label="Data workspaces" onkeydown={handleSubArrows}>
-    {#each SUB_DEFS as td (td.key)}
-      <button role="tab" id="tab-{td.key}" aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
-        {$tr('tab.' + td.key)}
-      </button>
-    {/each}
-    <div class="spacer"></div>
-  {#if activeTab === 'chunk'}
-      <button
-        class="convert-action-btn"
-        class:active={$chunkStatsOpen}
-        onclick={() => chunkStatsOpen.update(v => !v)}
-        disabled={$chunkState.chunks.length === 0}
-        title={$tr('set.chunkHealthStats')}
-      >{$tr('convert.stats')}</button>
-    {/if}
+  <div class="subtabs aqua-chrome">
+    <div class="data-tabs" role="tablist" tabindex="-1" aria-label="Data workspaces" onkeydown={handleSubArrows}>
+      {#each SUB_DEFS as td (td.key)}
+        <button role="tab" id="tab-{td.key}" aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
+          {$tr('tab.' + td.key)}
+        </button>
+      {/each}
+    </div>
+    {#if activeTab === 'convert' || activeTab === 'chunk'}
+      <div class="data-actions">
+        {#if activeTab === 'chunk'}
+          <button
+            class="convert-action-btn"
+            class:active={$chunkStatsOpen}
+            onclick={() => chunkStatsOpen.update(v => !v)}
+            disabled={$chunkState.chunks.length === 0}
+            title={$tr('set.chunkHealthStats')}
+          >{$tr('convert.stats')}</button>
+        {/if}
 
-    {#if activeTab === 'convert'}
-      <button
-        class="convert-action-btn"
-        class:active={$convertViewerOpen}
-        onclick={() => { convertViewerOpen.update(v => !v); convertStatsOpen.set(false); }}
-        disabled={!$convertState.editorContent?.trim()}
-        title={$tr('set.viewChatTranscripts')}
-      >{$tr('convert.view')}</button>
-      <button
-        class="convert-action-btn"
-        class:active={$convertStatsOpen}
-        onclick={() => { convertStatsOpen.update(v => !v); convertViewerOpen.set(false); }}
-        disabled={!$convertState.editorContent?.trim()}
-        title={$tr('set.datasetHealthStats')}
-      >{$tr('convert.stats')}</button>
-      <button
-        class="convert-action-btn"
-        onclick={() => convertHfDialogOpen.set(true)}
-        disabled={!$convertState.editorContent?.trim()}
-        title={$tr('set.pushToHfHub')}
-      >↑ HF Hub</button>
+        {#if activeTab === 'convert'}
+          <button
+            class="convert-action-btn"
+            class:active={$convertViewerOpen}
+            onclick={() => { convertViewerOpen.update(v => !v); convertStatsOpen.set(false); }}
+            disabled={!$convertState.editorContent?.trim()}
+            title={$tr('set.viewChatTranscripts')}
+          >{$tr('convert.view')}</button>
+          <button
+            class="convert-action-btn"
+            class:active={$convertStatsOpen}
+            onclick={() => { convertStatsOpen.update(v => !v); convertViewerOpen.set(false); }}
+            disabled={!$convertState.editorContent?.trim()}
+            title={$tr('set.datasetHealthStats')}
+          >{$tr('convert.stats')}</button>
+          <button
+            class="convert-action-btn"
+            onclick={() => convertHfDialogOpen.set(true)}
+            disabled={!$convertState.editorContent?.trim()}
+            title={$tr('set.pushToHfHub')}
+          >↑ HF Hub</button>
+        {/if}
+      </div>
     {/if}
-
   </div>
 {/if}
 
 <style>
   .tabstrip {
     display: flex;
-    align-items: stretch;
-    height: 36px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 0 8px 0 16px;
-    gap: 0;
-    flex-shrink: 0;
-    position: relative;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
   }
-  .tabs-group {
+  .home-link svg { display: none; }
+  .tabstrip > :first-child { margin-inline-start: auto; }
+  .tabstrip > :last-child { margin-inline-end: auto; }
+  .tabs-group { display: flex; gap: 2px; }
+  .tabstrip .home-link, .tabstrip button[role="tab"] {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 14px;
+    min-height: 35px;
+    text-decoration: none;
+    font: 500 13px var(--aqua-font);
+    border: 0;
+    border-radius: 24px;
+    color: var(--ink-dim);
+    transition: background-color var(--cf-duration), color var(--cf-duration);
+  }
+  .tabstrip :is(.home-link, button[role="tab"]):hover {
+    color: var(--ink);
+    background: var(--cf-surface-high);
+  }
+  .tabstrip button[role="tab"].active {
+    background: var(--cf-primary-container);
+    color: var(--cf-on-primary-container);
+    font-weight: 600;
+  }
+  @media (max-width: 950px) {
+    .tabstrip { grid-area: 2/1/3/-1; padding: 0; }
+  }
+  @media (max-width: 550px) {
+    .tabstrip .home-link, .tabstrip button[role="tab"] {
+      padding-inline: clamp(3px, 1.45vw, 8px);
+      font-size: clamp(11px, 3.15vw, 13px);
+      min-height: 32px;
+    }
+  }
+  @media (max-width: 375px) {
+    .home-link svg { display: block; }
+    .home-link span { display: none; }
+    .tabstrip, .tabs-group { gap: 0; }
+    .tabstrip .home-link, .tabstrip button[role="tab"] {
+      min-width: 32px;
+      padding-inline: clamp(3px, calc(5vw - 13px), 6px);
+      justify-content: center;
+    }
+  }
+  .subtabs {
     display: flex;
-    align-items: stretch;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 12px;
+    gap: 4px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
   }
-  .subtabs .spacer { flex: 1; }
-  .subtabs { display: flex; gap: 4px; align-items: center; height: 34px; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  .subtabs button[role="tab"] { height: 24px; padding: 0 12px; margin: 0; border: 1px solid transparent; border-radius: 12px; font-size: 12.5px; }
-  .subtabs button[role="tab"]:hover { background: var(--surface); }
-  .subtabs button[role="tab"].active { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--ink); font-weight: 600; }
+  .data-tabs, .data-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .subtabs button[role="tab"] {
+    justify-content: center;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 18px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .subtabs button[role="tab"]:hover { background: var(--cf-surface-high); }
+  .subtabs button[role="tab"].active {
+    background: var(--cf-primary-container);
+    color: var(--cf-on-primary-container);
+    font-weight: 600;
+  }
+  @media (max-width: 560px) {
+    .subtabs { padding: 4px 6px; justify-content: center; }
+    .data-tabs, .data-actions { justify-content: center; }
+    .subtabs button[role="tab"] { min-height: 34px; }
+  }
   button[role="tab"] {
     background: none;
     border: none;
@@ -758,37 +843,18 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: -1px;
+    margin-bottom: 0;
     transition: color 0.1s;
   }
   button[role="tab"]:hover { color: var(--ink); }
-  .home-link { display: flex; align-items: center; gap: 6px; padding: 0 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13px; color: var(--ink-dim); text-decoration: none; }
-  .home-link:hover { color: var(--ink); }
-  .home-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  button[role="tab"].active {
-    color: var(--ink);
-    font-weight: 700;
-    border-bottom-color: var(--accent);
-  }
-  kbd {
-    font-family: inherit;
-    font-size: 11px;
-    /* Full-opacity accent — 0.7 opacity dropped these below 4.5:1 (WCAG 1.4.3) */
-    color: var(--accent);
-  }
-
-  @media (max-width: 600px) {
-    button[role="tab"] kbd { display: none; }
-    button[role="tab"] { padding: 0 10px; }
-  }
-
-  .spacer { flex: 1; }
 
   .convert-action-btn {
     background: none;
     border: 1px solid color-mix(in srgb, var(--syntax-key) 40%, transparent);
-    border-radius: 3px;
-    padding: 3px 9px;
+    border-radius: 16px;
+    padding: 4px 12px;
+    min-height: 30px;
+    white-space: nowrap;
     cursor: pointer;
     font-family: inherit;
     font-size: 12px;
@@ -815,17 +881,22 @@
   }
 
   .settings-btn {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
     background: none;
-    border: none;
+    border-radius: 50%;
+    border: 0;
     cursor: pointer;
-    font-size: 15px;
     color: var(--ink-dim);
-    padding: 0 8px;
-    line-height: 36px;
-    transition: color 0.1s;
+    padding: 0;
   }
-  .settings-btn:hover,
-  .settings-btn.open { color: var(--ink); }
+  .settings-btn svg { width: 18px; height: 18px; stroke-width: 1.65; }
+  .settings-btn:hover, .settings-btn.open {
+    color: var(--accent);
+    background: var(--cf-surface-high);
+  }
 
   .settings-popover {
     position: absolute;
@@ -835,14 +906,14 @@
     inset-inline-end: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--cf-radius-16);
     padding: 0;
-    width: 420px;
+    width: min(470px, calc(100vw - 24px));
     max-height: 70vh;
     z-index: 200;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    box-shadow: var(--cf-elevation-3);
     display: grid;
-    grid-template-columns: 108px 1fr;
+    grid-template-columns: 116px minmax(0, 1fr);
     grid-template-rows: 1fr auto;
     overflow: hidden;
   }
@@ -880,6 +951,7 @@
   }
 
   .settings-content {
+    overflow-wrap: anywhere;
     grid-column: 2;
     grid-row: 1;
     overflow-y: auto;
@@ -985,6 +1057,7 @@
     text-align: right;
   }
   .select-input {
+    min-width: 0;
     flex: 1;
     max-width: 150px;
     background: var(--bg);
@@ -1000,7 +1073,6 @@
   .setting-row-header span { color: var(--ink); }
   .two-selects { display: flex; gap: 6px; }
   .two-selects .select-input { flex: 1; max-width: none; }
-  .range-input { width: 100%; accent-color: var(--accent); }
   .font-preview {
     padding: 4px 8px;
     background: var(--bg);

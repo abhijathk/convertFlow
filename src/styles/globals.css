@@ -299,16 +299,6 @@ html[data-a11y-motion="reduce"] *::after {
 }
 
 @media (max-width: 600px) {
-  /* TopBar collapses: hide text labels, show compact icons */
-  .topbar .actions .sep {
-    display: none !important;
-  }
-
-  .topbar .actions button kbd,
-  .topbar .actions a kbd {
-    display: none !important;
-  }
-
   /* Toolbar format tabs: scroll horizontally */
   .format-tabs {
     overflow-x: auto;
@@ -379,15 +369,6 @@ input[type="range"]::-moz-range-thumb {
 
 /* ── Ultra-narrow phones (<480px) ── */
 @media (max-width: 480px) {
-  .tabstrip {
-    padding: 0 4px 0 8px;
-  }
-
-  .topbar {
-    padding: 0 8px;
-    gap: 6px;
-  }
-
   .cmd-center {
     padding: 0 6px;
   }

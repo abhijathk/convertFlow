@@ -1,0 +1,390 @@
+import type { JSONContent } from '@tiptap/core';
+import {
+  FootnoteReferenceRun,
+  EndnoteReferenceRun,
+  CommentRangeStart,
+  CommentRangeEnd,
+  CommentReference,
+  Header,
+  UnderlineType,
+  BorderStyle,
+  Footer,
+  PageNumber,
+  PageBreak,
+  InsertedTextRun,
+  LineNumberRestartFormat,
+  DeletedTextRun,
+  type ParagraphChild,
+  type ICommentOptions,
+  Document,
+  ExternalHyperlink,
+  ImageRun,
+  TextWrappingType,
+  LevelFormat,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
+
+type Layout = {
+  privateExport?: boolean;
+  paper: string;
+  landscape: boolean;
+  margin: number;
+  bottomMargin?: number;
+  leftMargin?: number;
+  rightMargin?: number;
+  header?: string;
+  footer?: string;
+  numbered?: boolean;
+  columns?: number;
+  startNumber?: number;
+  pageBorder?: boolean;
+  differentFirst?: boolean;
+  differentEven?: boolean;
+  evenHeader?: string;
+  evenFooter?: string;
+  firstHeader?: string;
+  firstFooter?: string;
+  design?: string;
+  lineNumbers?: boolean;
+  paperColor?: string;
+};
+
+function textRun(node: JSONContent, id: number, hideAuthor = false) {
+  const mark = (name: string) => node.marks?.find((m) => m.type === name);
+  const style = mark('textStyle')?.attrs;
+  const color = style?.color;
+  const rgb = color?.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+  const change = mark('revision')?.attrs;
+  const effect = mark('typography')?.attrs;
+  const underline =
+    effect?.decoration === 'Double underline'
+      ? UnderlineType.DOUBLE
+      : effect?.decoration === 'Dotted underline'
+        ? UnderlineType.DOTTED
+        : effect?.decoration === 'Wavy underline'
+          ? UnderlineType.WAVE
+          : undefined;
+  const opts = {
+    smallCaps: effect?.caps === 'Small caps' || undefined,
+    allCaps: effect?.caps === 'All caps' || undefined,
+    doubleStrike: effect?.decoration === 'Double strikethrough' || undefined,
+    characterSpacing: effect?.tracking ? Math.round(effect.tracking * 20) : undefined,
+    emboss: effect?.effect === 'Emboss' || undefined,
+    imprint: effect?.effect === 'Engrave' || undefined,
+    vanish: effect?.hidden || undefined,
+    shading: effect?.shading ? { fill: effect.shade.slice(1) } : undefined,
+    border: effect?.border ? { style: BorderStyle.SINGLE, size: 4 } : undefined,
+    superScript: mark('script')?.attrs?.position === 'sup',
+    subScript: mark('script')?.attrs?.position === 'sub',
+    text: node.text || '',
+    break: node.type === 'hardBreak' ? 1 : 0,
+    bold: !!mark('bold'),
+    italics: !!mark('italic'),
+    strike: !!mark('strike'),
+    underline: underline
+      ? { type: underline, color: effect?.decorationColor?.slice(1) }
+      : mark('underline')
+        ? {}
+        : undefined,
+    highlight: mark('highlight') ? ('yellow' as const) : undefined,
+    font: style?.fontFamily,
+    size: style?.fontSize?.endsWith('pt') ? Math.round(parseFloat(style.fontSize) * 2) : undefined,
+    color: rgb
+      ? rgb
+          .slice(1)
+          .map((c: string) => Number(c).toString(16).padStart(2, '0'))
+          .join('')
+      : color?.match(/^#[0-9a-f]{6}$/i)
+        ? color.slice(1)
+        : undefined,
+    style: mark('link') ? 'Hyperlink' : undefined,
+  };
+  if (change) {
+    const rev = {
+      ...opts,
+      id,
+      author: hideAuthor ? 'Writer' : change.author || 'Writer',
+      date: change.date || new Date().toISOString(),
+    };
+    return change.kind === 'insert' ? new InsertedTextRun(rev) : new DeletedTextRun(rev);
+  }
+  const run = new TextRun(opts);
+  const link = mark('link')?.attrs?.href;
+  return /^(https?:\/\/|mailto:)/i.test(link) ? new ExternalHyperlink({ link, children: [run] }) : run;
+}
+
+export async function wordBlob(doc: JSONContent, page: Layout) {
+  let changeId = 0;
+  const notes: ICommentOptions[] = [];
+  function runs(nodes: JSONContent[]) {
+    const children: ParagraphChild[] = [];
+    let active: string | undefined;
+    function finish() {
+      if (active) children.push(new CommentRangeEnd(notes.length - 1), new CommentReference(notes.length - 1));
+      active = undefined;
+    }
+    for (const node of nodes) {
+      const attrs = node.marks?.find((m) => m.type === 'comment')?.attrs;
+      if (active !== attrs?.key) {
+        finish();
+        if (attrs?.key) {
+          active = attrs.key;
+          children.push(new CommentRangeStart(notes.length));
+          notes.push({
+            id: notes.length,
+            author: 'Writer',
+            resolved: attrs.resolved,
+            children: [
+              new Paragraph(attrs.note),
+              ...(attrs.replies || []).map((reply: string) => new Paragraph(reply)),
+            ],
+          });
+        }
+      }
+      if (node.type === 'noteReference') {
+        const Run = node.attrs?.kind === 'endnote' ? EndnoteReferenceRun : FootnoteReferenceRun;
+        children.push(new Run({ children: [new Paragraph(node.attrs?.note || '')] }));
+      } else children.push(textRun(node, changeId++, page.privateExport));
+    }
+    finish();
+    return children;
+  }
+  const [width, height] = page.paper === 'Letter' ? [12240, 15840] : [11906, 16838];
+  const margin = Math.round(page.margin * 1440),
+    left = Math.round((page.leftMargin ?? page.margin) * 1440),
+    right = Math.round((page.rightMargin ?? page.margin) * 1440);
+  const columns = page.columns || 1;
+  const available = (((page.landscape ? height : width) - left - right) / 15 - (columns - 1) * 36) / columns;
+  const config: Array<{
+    reference: string;
+    levels: { level: number; format: 'decimal'; text: string; start: number }[];
+  }> = [];
+  async function blocks(nodes: JSONContent[] = [], depth = 0): Promise<(Paragraph | Table)[]> {
+    const result: (Paragraph | Table)[] = [];
+    for (const node of nodes) {
+      const content = node.content || [];
+      if (node.type === 'pageBreak') {
+        result.push(new Paragraph({ children: [new PageBreak()] }));
+      } else if (node.type === 'table') {
+        const rows: TableRow[] = [];
+        for (const row of content) {
+          const cells: TableCell[] = [];
+          for (const cell of row.content || []) {
+            const children = await blocks(cell.content);
+            if (!(children.at(-1) instanceof Paragraph)) children.push(new Paragraph(''));
+            const fill =
+              cell.attrs?.shade?.slice(1) ||
+              (node.attrs?.look === 'bands' && rows.length % 2
+                ? 'E2EDF7'
+                : node.attrs?.look === 'ledger' && !cells.length
+                  ? 'F9EACD'
+                  : undefined);
+            cells.push(
+              new TableCell({
+                children,
+                columnSpan: cell.attrs?.colspan,
+                rowSpan: cell.attrs?.rowspan,
+                shading: fill ? { fill } : undefined,
+                verticalAlign: cell.attrs?.vertical === 'middle' ? 'center' : cell.attrs?.vertical,
+              }),
+            );
+          }
+          rows.push(
+            new TableRow({
+              children: cells,
+              tableHeader: row.content?.every((c) => c.type === 'tableHeader') || undefined,
+            }),
+          );
+        }
+        result.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+      } else if (node.type === 'image') {
+        const src = node.attrs?.src || '';
+        const type = src.match(/^data:image\/(png|jpeg|gif|webp);base64,/i)?.[1].toLowerCase();
+        if (!type) throw Error('Unsupported image');
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const wrap = node.attrs?.wrap;
+        const floating = wrap === 'left' || wrap === 'right';
+        const w = Math.min(available * (floating ? 0.6 : 1), Number(node.attrs?.width) || img.naturalWidth),
+          h = (w * img.naturalHeight) / img.naturalWidth;
+        let data = src;
+        if (type === 'webp') {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext('2d')!.drawImage(img, 0, 0);
+          data = canvas.toDataURL();
+        }
+        result.push(
+          new Paragraph({
+            children: [
+              new ImageRun({
+                type: type === 'jpeg' ? 'jpg' : type === 'webp' ? 'png' : type,
+                data,
+                transformation: { width: w, height: h },
+                floating: floating
+                  ? {
+                      horizontalPosition: { relative: 'column', align: wrap },
+                      verticalPosition: { relative: 'paragraph', offset: 0 },
+                      allowOverlap: false,
+                      wrap: { type: TextWrappingType.SQUARE },
+                      margins: {
+                        top: 0,
+                        bottom: 76200,
+                        left: wrap === 'right' ? 114300 : 0,
+                        right: wrap === 'left' ? 114300 : 0,
+                      },
+                    }
+                  : undefined,
+                altText: {
+                  name: node.attrs?.alt || 'Picture',
+                  title: node.attrs?.alt || '',
+                  description: node.attrs?.alt || '',
+                },
+              }),
+            ],
+          }),
+        );
+      } else if (node.type === 'orderedList' || node.type === 'bulletList') {
+        const level = Math.min(depth, 8);
+        const reference = 'list' + config.length;
+        const ordered = node.type === 'orderedList';
+        if (ordered)
+          config.push({
+            reference,
+            levels: [
+              { level, format: LevelFormat.DECIMAL, text: '%' + (level + 1) + '.', start: node.attrs?.start || 1 },
+            ],
+          });
+        for (const item of content) {
+          const [first, ...rest] = item.content || [];
+          result.push(
+            new Paragraph({
+              children: runs(first?.content || []),
+              numbering: ordered ? { level, reference } : undefined,
+              bullet: ordered ? undefined : { level },
+            }),
+          );
+          result.push(...(await blocks(rest, depth + 1)));
+        }
+      } else if (node.type === 'taskList') {
+        // Tick boxes as plain characters, so every Word processor shows them the same way.
+        for (const item of content) {
+          const [first, ...rest] = item.content || [];
+          result.push(
+            new Paragraph({
+              children: [new TextRun((item.attrs?.checked ? '\u2611 ' : '\u2610 ')), ...runs(first?.content || [])],
+              indent: { left: Math.min(depth, 8) * 360 },
+            }),
+          );
+          result.push(...(await blocks(rest, depth + 1)));
+        }
+      } else if (node.type === 'blockquote' || node.type === 'referenceList') {
+        result.push(...(await blocks(content, depth)));
+      } else {
+        const align = node.attrs?.textAlign,
+          block = node.attrs?.blockStyle;
+        result.push(
+          new Paragraph({
+            children: runs(content),
+            keepNext: block?.keepNext,
+            keepLines: block?.keepLines,
+            widowControl: block?.widows,
+            pageBreakBefore: block?.pageBefore,
+            bidirectional: block?.direction === 'Right to left' || undefined,
+            shading: block?.background ? { fill: block.fill.slice(1) } : undefined,
+            indent:
+              node.attrs?.indent || node.attrs?.rightIndent || block?.firstLine
+                ? {
+                    left: Math.round((node.attrs?.indent || 0) * 360),
+                    right: Math.round((node.attrs?.rightIndent || 0) * 360),
+                    firstLine: block?.firstLine > 0 ? Math.round(block.firstLine * 20) : undefined,
+                    hanging: block?.firstLine < 0 ? -Math.round(block.firstLine * 20) : undefined,
+                  }
+                : undefined,
+            spacing:
+              node.attrs?.spacing || block
+                ? {
+                    line: node.attrs?.spacing ? Math.round(node.attrs.spacing * 240) : undefined,
+                    before: block ? block.before * 20 : undefined,
+                    after: block ? block.after * 20 : undefined,
+                  }
+                : undefined,
+            alignment: align === 'justify' ? 'both' : align || undefined,
+            heading: node.type === 'heading' ? (('Heading' + node.attrs?.level) as 'Heading1') : undefined,
+            thematicBreak: node.type === 'horizontalRule',
+          }),
+        );
+      }
+    }
+    return result;
+  }
+  const children = await blocks(doc.content);
+  const size = { width, height, orientation: page.landscape ? ('landscape' as const) : ('portrait' as const) };
+  const border = { style: BorderStyle.SINGLE, size: 8, color: '768192', space: 12 };
+  const headers =
+    page.header || page.differentFirst || page.differentEven
+      ? {
+          even: page.differentEven ? new Header({ children: [new Paragraph(page.evenHeader || '')] }) : undefined,
+          default: new Header({ children: [new Paragraph(page.header || '')] }),
+          first: page.differentFirst ? new Header({ children: [new Paragraph(page.firstHeader || '')] }) : undefined,
+        }
+      : undefined;
+  function footer(text: string | undefined, numbered?: boolean) {
+    return new Footer({
+      children: [
+        new Paragraph({
+          alignment: 'right',
+          children: [
+            new TextRun(text || ''),
+            ...(numbered ? [new TextRun({ children: ['  ', PageNumber.CURRENT] })] : []),
+          ],
+        }),
+      ],
+    });
+  }
+  const footers =
+    page.footer || page.numbered || page.differentFirst || page.differentEven
+      ? {
+          first: page.differentFirst ? footer(page.firstFooter) : undefined,
+          default: footer(page.footer, page.numbered),
+          even: page.differentEven ? footer(page.evenFooter, page.numbered) : undefined,
+        }
+      : undefined;
+  return Packer.toBlob(
+    new Document({
+      creator: 'convertFlow Writer',
+      background: /^#[0-9a-f]{6}$/i.test(page.paperColor ?? '') && page.paperColor!.toLowerCase() !== '#ffffff' ? { color: page.paperColor!.slice(1) } : undefined,
+      evenAndOddHeaderAndFooters: page.differentEven,
+      comments: notes.length ? { children: notes } : undefined,
+      numbering: { config },
+      sections: [
+        {
+          children,
+          headers,
+          footers,
+          properties: {
+            titlePage: page.differentFirst || undefined,
+            column: { count: columns, space: 540 },
+            lineNumbers: page.lineNumbers ? { countBy: 1, restart: LineNumberRestartFormat.CONTINUOUS } : undefined,
+            page: {
+              size,
+              pageNumbers: page.startNumber ? { start: page.startNumber } : undefined,
+              borders: page.pageBorder
+                ? { pageBorderTop: border, pageBorderLeft: border, pageBorderBottom: border, pageBorderRight: border }
+                : undefined,
+              margin: { top: margin, right, bottom: Math.round((page.bottomMargin ?? page.margin) * 1440), left },
+            },
+          },
+        },
+      ],
+    }),
+  );
+}

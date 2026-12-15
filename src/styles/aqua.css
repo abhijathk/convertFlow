@@ -1,0 +1,48 @@
+@import '../../ConvertFlow-UI-Kit/css/tokens.css';
+
+@font-face {
+  font-family: 'Aqua Inter';
+  src: url('/fonts/Inter-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Aqua Inter';
+  src: url('/fonts/Inter-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Aqua Inter';
+  src: url('/fonts/Inter-SemiBold.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}
+
+:root {
+  --aqua-font: 'Aqua Inter', var(--cf-font);
+}
+
+/* Restrict shell palette aliases to the app navigation and its dialogs. */
+.aqua-chrome {
+  --surface: var(--cf-surface);
+  --bg: var(--cf-surface-low);
+  --accent: var(--cf-primary);
+  --accent-ink: var(--cf-on-primary);
+  --ok: var(--cf-success);
+  --err: var(--cf-error);
+  --syntax-key: var(--cf-primary);
+  font-family: var(--aqua-font);
+  color: var(--ink);
+  accent-color: var(--accent);
+}
+html:not([data-a11y-contrast="high"]) .aqua-chrome {
+  --ink: var(--cf-on-surface);
+  --ink-dim: var(--cf-on-surface-variant);
+  --muted: var(--cf-on-surface-variant);
+  --border: var(--cf-outline-variant);
+}
+.aqua-chrome :focus-visible {
+  outline: 2px solid var(--cf-focus);
+  outline-offset: -2px;
+}

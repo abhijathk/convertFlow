@@ -1,0 +1,78 @@
+---
+import '../styles/aqua.css';
+import '../styles/writer.css';
+---
+<!doctype html>
+<html lang="en">
+<head>
+<script is:inline>
+  document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+</script>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Writer · convertFlow</title></head>
+<body>
+<section id="backstage">
+  <div id="rail">
+    <div class="word-brand"><span>W</span>Word Editor</div>
+  </div>
+  <div class="desk">
+    <section class="welcome">
+      <div class="overline">YOUR WORKSPACE</div>
+      <h1>Good ideas start here.</h1>
+      <p>Create a new document or pick up where you left off.</p>
+      <div class="start"><button id="blank">New document</button><button id="browse">Open a file</button></div>
+      <div class="file-heading"><h2>Start with a template</h2><button id="browseTemplates">Browse all templates →</button></div>
+      <div id="templates"></div>
+      <div class="file-heading"><h2 id="draftHeading">Recent documents</h2><button id="openRecent">All drafts →</button></div>
+      <input id="draftFilter" type="search" hidden placeholder="Search saved drafts" aria-label="Search saved drafts"/>
+      <p id="draftEmpty" hidden>No drafts match this search.</p>
+      <div id="recent"></div>
+    </section>
+  </div>
+</section>
+<header>
+  <div class="top">
+    <div id="quick"><label><input type="checkbox" checked id="auto"/> AutoSave</label></div>
+    <input id="title" aria-label="Document title" value="Document1" maxlength="120"/>
+    <small id="state" role="status">Opening…</small>
+    <button hidden id="live" title="End live editing"></button><button id="lookup">Search commands and help</button>
+  </div>
+  <div class="tabs"><nav aria-label="Ribbon"></nav>
+    <button id="history" title="Version history" aria-label="Version history"></button>
+    <button id="comments" title="Comments" aria-label="Comments">Comments</button>
+    <select id="mode" aria-label="Editing mode"><option>Editing</option><option>Reviewing</option><option>Viewing</option></select>
+    <button id="download" aria-label="Download" title="Download"></button>
+    <button id="collapse" aria-label="Collapse ribbon"></button>
+  </div>
+  <div id="bar" role="toolbar" aria-label="Formatting"></div>
+</header>
+<section id="search" hidden aria-label="Find and replace">
+  <input id="query" type="search" placeholder="Find in document" aria-label="Find"/>
+  <output id="count"></output><button id="prev" aria-label="Previous match">↑</button><button id="next" aria-label="Next match">↓</button>
+  <label><input type="checkbox" id="exact"/> Match case</label>
+  <label><input type="checkbox" id="whole"/> Whole words</label>
+  <input id="replacement" placeholder="Replace with" aria-label="Replace with"/>
+  <button id="replace">Replace</button><button id="all">Replace all</button><button id="dismiss" aria-label="Close search">×</button>
+</section>
+<div id="work">
+  <div id="lockedNotice" role="status" hidden>Text locked · Select the text and use Review → Unlock text</div>
+  <aside><div class="tabs-heading">Document tabs<button id="addTab" aria-label="Add document tab" title="Add document tab"></button><button id="closeOutline" aria-label="Close navigation"></button></div><div id="sections"></div><strong>Document outline</strong><div id="outline"></div></aside>
+  <main>
+    <div id="ruler" role="group" aria-label="Page ruler"></div>
+    <article><div id="pageHeader"></div><div id="body"></div><div id="pageFooter"></div></article>
+  </main>
+  <section id="review" hidden><div class="heading">Comments<button id="closeNotes" aria-label="Close comments">×</button></div>
+    <button id="addNote">+ Add comment</button><div id="notes"></div>
+  </section>
+</div>
+<footer><button id="pages" title="Go to page"></button><button id="stats" title="Word count"></button><span id="changes"></span><button id="focus">Focus</button><div id="zoom"></div></footer>
+<dialog><form method="dialog"><button aria-label="Close">×</button></form><h2></h2><div id="content"></div></dialog>
+<dialog id="leaveWriter" aria-labelledby="leaveTitle">
+  <h2 id="leaveTitle">Save changes before leaving?</h2>
+  <p id="leaveStatus" role="status"></p>
+  <label>Document name<input id="leaveName" maxlength="120" required /></label>
+  <div><button id="stay">Cancel</button><button id="keepDraft">Keep autosaved draft</button><button id="saveAndLeave">Save and continue</button></div>
+</dialog>
+<input hidden type="file" id="open" accept=".cfwriter,.txt,.md,.docx,.html,.htm"/>
+<input hidden type="file" id="image" accept="image/png,image/jpeg,image/webp"/>
+<script src="../lib/writer.ts"></script>
+</body></html>

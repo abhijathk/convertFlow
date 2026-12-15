@@ -1,0 +1,530 @@
+Area,Group,Feature,Command,Catalog evidence,Proposed route,Browser baseline,Acceptance evidence,Independent Writer workflow evidence
+File,Backstage,New,file.new,Registered,Rebuild independently,Untested,,"Chrome created blank, meeting notes and project proposal documents."
+File,Backstage,Open,file.open,Registered,Rebuild independently,Untested,,
+File,Backstage,Save,file.save,Registered,Rebuild independently,Untested,,"Chrome verified save before leaving, cancellation, storage failure, retry and reopening from browser storage."
+File,Backstage,Save As,file.saveAs,Registered,Rebuild independently,Untested,,Chrome created a separate named draft and reopened the original.
+File,Backstage,Print,file.print,Registered,Rebuild independently,Untested,,"Chrome generated two PDF pages separated by a manual break. Verified first and even page headers, footers and number 6 on page two after starting at 5."
+File,Backstage,Print Markup,file.printMarkup,Registered,Rebuild independently,Untested,,
+File,Backstage,Close,file.close,Registered,Rebuild independently,Untested,,Intentionally omitted from the web app. Back to document keeps the current draft.
+File,Backstage,Info,file.info,Registered,Rebuild independently,Untested,,Chrome opened document details and renamed a local draft.
+File,Backstage,Properties,file.properties,Registered,Rebuild independently,Untested,,
+File,Backstage,Export PDF,file.exportPdf,Registered,Rebuild independently,Untested,,Chrome generated PDF output through the browser print path.
+File,Backstage,Export Image,file.exportPng,Registered,Rebuild independently,Untested,,
+File,Backstage,Options,file.options,Registered,Rebuild independently,Untested,,"Chrome opened seven categories and verified search, Cancel, reset and persistence across reloads."
+File,Options,Numerals,view.numeral,Registered,Rebuild independently,Untested,,
+File,Options,Reset Default Formatting,defaults.reset,Registered,Rebuild independently,Untested,,
+File,Backstage,Share,file.share,Registered,Rebuild independently,Untested,,Two Chrome editors exchanged invite and reply codes and synchronized a single tab both ways. Unit test covers concurrent edits. No cloud replication.
+File,Backstage,Protect Document,file.protect,Registered,Rebuild independently,Untested,,Tested password recovery and tamper rejection for Writer downloads only.
+File,Backstage,Inspect Document,file.inspect,Registered,Rebuild independently,Untested,,Chrome opened the current-tab inspector through Info.
+File,Backstage,Check Accessibility,file.accessibility,Registered,Rebuild independently,Untested,,Review opens a check of the current tab. Unit test located skipped and empty headings and generic link text.
+File,Backstage,Check Compatibility,file.compatibility,Registered,Rebuild independently,Untested,,
+File,Backstage,Version History,file.versions,Registered,Rebuild independently,Untested,,Chrome saved a named version and reopened a copy after reload.
+File,Backstage,Recover Unsaved,file.recover,Registered,Rebuild independently,Untested,,All drafts found a locally saved draft by title. Unsaved data recovery is not implemented.
+File,Backstage,New from Template,file.newFromTemplate,Registered,Rebuild independently,Untested,,Chrome created a document using the project proposal template.
+File,Backstage,Save as Template,file.saveTemplate,Registered,Rebuild independently,Untested,,
+File,Backstage,Personal Templates,file.listTemplates,Registered,Rebuild independently,Untested,,
+Quick Access,Toolbar,Undo,edit.undo,Registered,Rebuild independently,Untested,,Automated test undid text in one tab without affecting another tab.
+Quick Access,Toolbar,Undo List,edit.undoTo,Registered,Rebuild independently,Untested,,
+Quick Access,Toolbar,Redo,edit.redo,Registered,Rebuild independently,Untested,,Automated test restored text after switching tabs and undoing.
+Quick Access,Toolbar,Repeat,edit.repeat,Registered,Rebuild independently,Untested,,
+Quick Access,Toolbar,AutoSave,file.autosave,Registered,Rebuild independently,Untested,,
+Title Bar,Search,Search (Tell Me),tools.search,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Paste,edit.paste,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Paste Keep Text Only,edit.pasteText,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Paste Merge Formatting,edit.pasteMerge,Registered,Rebuild independently,Untested,,Unit test retained semantic bold and paragraphs while removing inline fonts and colors.
+Home,Clipboard,Paste Special,edit.pasteSpecial,Registered,Rebuild independently,Untested,,Chrome opened the menu and selected the clipboard pane. OS clipboard permissions still apply.
+Home,Clipboard,Cut,edit.cut,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Copy,edit.copy,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Format Painter,edit.formatPainter,Registered,Rebuild independently,Untested,,
+Home,Clipboard,Copy Formatting,edit.copyFormat,Registered,Rebuild independently,Untested,,Unit test copied bold from a selection boundary.
+Home,Clipboard,Paste Formatting,edit.pasteFormat,Registered,Rebuild independently,Untested,,Unit test replaced italic with bold while preserving a target comment.
+Home,Clipboard,Clipboard Pane,edit.clipboardPane,Registered,Rebuild independently,Untested,,Chrome added selected text to a document-local list. This stores up to 12 manually added snippets.
+Home,Font,Font,format.font,Registered,Rebuild independently,Untested,,
+Home,Font,Font Size,format.size,Registered,Rebuild independently,Untested,,
+Home,Font,Increase Font Size,format.growFont,Registered,Rebuild independently,Untested,,
+Home,Font,Decrease Font Size,format.shrinkFont,Registered,Rebuild independently,Untested,,
+Home,Font,Change Case,format.changeCase,Registered,Rebuild independently,Untested,,
+Home,Font,Clear All Formatting,format.clear,Registered,Rebuild independently,Untested,,
+Home,Font,Set As Default (Font dialog),format.setDefault,Registered,Rebuild independently,Untested,,
+Home,Font,Bold,format.bold,Registered,Rebuild independently,Untested,,Chrome toggled bold on and off for selected text and checked the active mark.
+Home,Font,Italic,format.italic,Registered,Rebuild independently,Untested,,Chrome toggled italic on and off for selected text and checked the active mark.
+Home,Font,Underline,format.underline,Registered,Rebuild independently,Untested,,Chrome toggled underline on and off for selected text and checked the active mark.
+Home,Font,Double Underline,format.doubleUnderline,Registered,Rebuild independently,Untested,,Chrome opened the preselected decoration from command search.
+Home,Font,Underline Color,format.underlineColor,Registered,Rebuild independently,Untested,,
+Home,Font,Strikethrough,format.strikethrough,Registered,Rebuild independently,Untested,,Chrome toggled strikethrough on and off for selected text and checked the active mark.
+Home,Font,Subscript,format.subscript,Registered,Rebuild independently,Untested,,Chrome toggled subscript on and off for selected text and checked the active mark.
+Home,Font,Superscript,format.superscript,Registered,Rebuild independently,Untested,,Chrome toggled superscript on and off for selected text and checked the active mark.
+Home,Font,Text Effects Outline,format.outline,Registered,Rebuild independently,Untested,,
+Home,Font,Text Effects Shadow,format.shadow,Registered,Rebuild independently,Untested,,
+Home,Font,Text Effects and Typography,format.textEffects,Registered,Rebuild independently,Untested,,
+Home,Font,Text Highlight Color,format.highlight,Registered,Rebuild independently,Untested,,Chrome toggled text highlight color on and off for selected text and checked the active mark.
+Home,Font,Font Color,format.color,Registered,Rebuild independently,Untested,,
+Home,Font,Character Shading,format.shading,Registered,Rebuild independently,Untested,,
+Home,Font,Font Dialog,format.fontDialog,Registered,Rebuild independently,Untested,,
+Home,Font,Double Strikethrough,format.doubleStrikethrough,Registered,Rebuild independently,Untested,,
+Home,Font,Small Caps,format.smallCaps,Registered,Rebuild independently,Untested,,
+Home,Font,Emphasis Mark,format.emphasisMark,Registered,Rebuild independently,Untested,,
+Home,Font,All Caps,format.allCaps,Registered,Rebuild independently,Untested,,
+Home,Font,Hidden,format.hidden,Registered,Rebuild independently,Untested,,
+Home,Font,Emboss,format.emboss,Registered,Rebuild independently,Untested,,
+Home,Font,Engrave,format.engrave,Registered,Rebuild independently,Untested,,
+Home,Font,Character Spacing,format.spacing,Registered,Rebuild independently,Untested,,
+Home,Font,Character Scale,format.scale,Registered,Rebuild independently,Untested,,
+Home,Font,Character Position,format.position,Registered,Rebuild independently,Untested,,
+Home,Font,Character Border,format.border,Registered,Rebuild independently,Untested,,
+Home,Font,Phonetic Guide,format.phonetic,Registered,Rebuild independently,Untested,,
+Home,Font,Enclose Characters,format.enclose,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Bullets,para.bullets,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Numbering,para.numbering,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Multilevel List,para.multilevel,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Define New Multilevel List,list.define,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Multilevel List Library,list.multilevelPreset,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Change List Level,para.listLevel,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Restart Numbering,para.restartNumbering,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Define New Bullet,para.defineBullet,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Define New Number Format,para.defineNumber,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Set Numbering Value,para.setNumberingValue,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Decrease Indent,para.outdent,Registered,Rebuild independently,Untested,,Chrome applied decrease indent to a heading and checked its paragraph attributes.
+Home,Paragraph,Increase Indent,para.indent,Registered,Rebuild independently,Untested,,Chrome applied increase indent to a heading and checked its paragraph attributes.
+Home,Paragraph,Sort,para.sort,Registered,Rebuild independently,Untested,,Tested sorting selected paragraphs with formatting.
+Home,Paragraph,Show/Hide Marks,view.marks,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Align Left,para.alignLeft,Registered,Rebuild independently,Untested,,Chrome applied align left to a heading and checked its paragraph attributes.
+Home,Paragraph,Center,para.alignCenter,Registered,Rebuild independently,Untested,,Chrome applied center to a heading and checked its paragraph attributes.
+Home,Paragraph,Align Right,para.alignRight,Registered,Rebuild independently,Untested,,Chrome applied align right to a heading and checked its paragraph attributes.
+Home,Paragraph,Justify,para.justify,Registered,Rebuild independently,Untested,,Chrome applied justify to a heading and checked its paragraph attributes.
+Home,Paragraph,Distributed,para.distribute,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Line Spacing,para.lineSpacing,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Add Space Before,para.addSpaceBefore,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Remove Space After,para.removeSpaceAfter,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Shading,para.shading,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Borders,para.borders,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Horizontal Line,insert.horizontalLine,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Paragraph Dialog,para.dialog,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Set As Default (Paragraph dialog),para.setDefault,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Tabs,para.tabs,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Keep with Next,para.keepNext,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Keep Lines Together,para.keepLines,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Page Break Before,para.pageBreakBefore,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Widow/Orphan Control,para.widowControl,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Outline Level,para.outlineLevel,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Hanging Indent,para.hangingIndent,Registered,Rebuild independently,Untested,,Dragged a hanging indent in Chrome and verified the negative first line offset in a Word round trip.
+Home,Paragraph,Right-to-Left Text Direction,para.rtl,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Left-to-Right Text Direction,para.ltr,Registered,Rebuild independently,Untested,,
+Home,Paragraph,Asian Typography,para.asianTypography,Registered,Rebuild independently,Untested,,
+Home,Styles,Styles Gallery,para.style,Registered,Rebuild independently,Untested,,
+Home,Styles,Normal,para.normal,Registered,Rebuild independently,Untested,,
+Home,Styles,Heading 1,para.heading1,Registered,Rebuild independently,Untested,,
+Home,Styles,Heading 2,para.heading2,Registered,Rebuild independently,Untested,,
+Home,Styles,Heading 3,para.heading3,Registered,Rebuild independently,Untested,,
+Home,Styles,Create a Style,styles.create,Registered,Rebuild independently,Untested,,
+Home,Styles,Modify Style,styles.modify,Registered,Rebuild independently,Untested,,
+Home,Styles,New Documents Based on This Template,styles.setDefault,Registered,Rebuild independently,Untested,,
+Home,Styles,Update Style to Match,styles.updateToMatch,Registered,Rebuild independently,Untested,,
+Home,Styles,Delete Style,styles.delete,Registered,Rebuild independently,Untested,,
+Home,Styles,Styles Pane,styles.pane,Registered,Rebuild independently,Untested,,
+Home,Styles,Style Inspector,styles.inspector,Registered,Rebuild independently,Untested,,
+Home,Styles,Manage Styles,styles.manage,Registered,Rebuild independently,Untested,,
+Home,Styles,Apply Styles,styles.apply,Registered,Rebuild independently,Untested,,
+Home,Styles,Character Style,format.charStyle,Registered,Rebuild independently,Untested,,
+Home,Editing,Find,edit.find,Registered,Rebuild independently,Untested,,Tested case sensitivity and matches across styled text.
+Home,Editing,Find Next,edit.findNext,Registered,Rebuild independently,Untested,,
+Home,Editing,Find Previous,edit.findPrevious,Registered,Rebuild independently,Untested,,
+Home,Editing,Advanced Find,edit.advancedFind,Registered,Rebuild independently,Untested,,Chrome matched two standalone occurrences of one while skipping stone. Unit test covers Unicode boundaries across styled spans.
+Home,Editing,Replace,edit.replace,Registered,Rebuild independently,Untested,,
+Home,Editing,Replace All,edit.replaceAll,Registered,Rebuild independently,Untested,,Chrome replaced two occurrences in one paragraph.
+Home,Editing,Go To,edit.goto,Registered,Rebuild independently,Untested,,Chrome opened page navigation on a single-page document. Other destination types remain open.
+Home,Editing,Select All,select.all,Registered,Rebuild independently,Untested,,
+Home,Editing,Select Objects,select.objects,Registered,Rebuild independently,Untested,,
+Home,Editing,Select Similar Formatting,select.similar,Registered,Rebuild independently,Untested,,
+Home,Voice,Dictate,tools.dictate,Gap,Investigate,Untested,,
+Home,Editor,Editor,review.editor,Registered,Rebuild independently,Untested,,
+Insert,Pages,Cover Page,insert.coverPage,Registered,Rebuild independently,Untested,,
+Insert,Pages,Blank Page,insert.blankPage,Registered,Rebuild independently,Untested,,
+Insert,Pages,Page Break,insert.pageBreak,Registered,Rebuild independently,Untested,,Chrome verified the second page after inserting a manual break.
+Insert,Tables,Insert Table,insert.table,Registered,Rebuild independently,Untested,,
+Insert,Tables,Draw Table,table.draw,Registered,Rebuild independently,Untested,,
+Insert,Tables,Convert Text to Table,table.fromText,Registered,Rebuild independently,Untested,,Tested padding uneven text rows.
+Insert,Tables,Excel Spreadsheet,insert.spreadsheet,Registered,Rebuild independently,Untested,,
+Insert,Tables,Quick Tables,table.quick,Registered,Rebuild independently,Untested,,
+Insert,Illustrations,Pictures,insert.picture,Registered,Rebuild independently,Untested,,
+Insert,Illustrations,Online Pictures,insert.onlinePicture,Gap,Investigate,Untested,,
+Insert,Illustrations,Shapes,insert.shape,Registered,Rebuild independently,Untested,,
+Insert,Illustrations,Icons,insert.icon,Registered,Rebuild independently,Untested,,
+Insert,Illustrations,3D Models,insert.model3d,Gap,Investigate,Untested,,
+Insert,Illustrations,SmartArt,insert.smartArt,Registered,Rebuild independently,Untested,,Chrome inserted and edited a process diagram. Word export is a picture.
+Insert,Illustrations,Chart,insert.chart,Registered,Rebuild independently,Untested,,
+Insert,Illustrations,Screenshot,insert.screenshot,Gap,Investigate,Untested,,
+Insert,Illustrations,Drawing Canvas,insert.canvas,Registered,Rebuild independently,Untested,,Chrome inserted a canvas and drew pen and rectangle strokes directly inside it.
+Insert,Add-ins,Get Add-ins,addins.get,Gap,Investigate,Untested,,
+Insert,Media,Online Video,insert.video,Gap,Investigate,Untested,,
+Insert,Links,Link,insert.link,Registered,Rebuild independently,Untested,,
+Insert,Links,Remove Link,insert.removeLink,Registered,Rebuild independently,Untested,,
+Insert,Links,Bookmark,insert.bookmark,Registered,Rebuild independently,Untested,,
+Insert,Links,Cross-reference,insert.crossReference,Registered,Rebuild independently,Untested,,
+Insert,Comments,Comment,review.newComment,Registered,Rebuild independently,Untested,,Chrome added a comment and reply and restored the thread after reload.
+Insert,Header & Footer,Header,insert.header,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Footer,insert.footer,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Page Number,insert.pageNumber,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Edit Header,insert.editHeader,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Edit Footer,insert.editFooter,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Remove Header,insert.removeHeader,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Remove Footer,insert.removeFooter,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Format Page Numbers,layout.pageNumberFormat,Registered,Rebuild independently,Untested,,Verified custom starting numbers in Chrome PDF and Writer DOCX.
+Insert,Header & Footer,Close Header and Footer,insert.closeHeader,Registered,Rebuild independently,Untested,,
+Insert,Header & Footer,Different First Page,layout.differentFirstPage,Registered,Rebuild independently,Untested,,Chrome reopened the first header and footer from a Word file.
+Insert,Header & Footer,Different Odd & Even,layout.differentOddEven,Registered,Rebuild independently,Untested,,Chrome printed custom even-page labels and reopened them from a Word file.
+Insert,Header & Footer,Link to Previous,layout.linkToPrevious,Registered,Rebuild independently,Untested,,
+Insert,Text,Text Box,insert.textBox,Registered,Rebuild independently,Untested,,
+Insert,Text,Quick Parts,insert.quickParts,Registered,Rebuild independently,Untested,,
+Insert,Text,AutoText,insert.autoText,Registered,Rebuild independently,Untested,,
+Insert,Text,Document Property,insert.docProperty,Registered,Rebuild independently,Untested,,
+Insert,Text,Field,insert.field,Registered,Rebuild independently,Untested,,
+Insert,Text,WordArt,insert.wordArt,Registered,Rebuild independently,Untested,,
+Insert,Text,Drop Cap,insert.dropCap,Registered,Rebuild independently,Untested,,
+Insert,Text,Signature Line,insert.signatureLine,Registered,Rebuild independently,Untested,,
+Insert,Text,Date & Time,insert.dateTime,Registered,Rebuild independently,Untested,,
+Insert,Text,Object,insert.object,Registered,Rebuild independently,Untested,,
+Insert,Text,Text from File,insert.textFromFile,Registered,Rebuild independently,Untested,,
+Insert,Symbols,Equation,insert.equation,Registered,Rebuild independently,Untested,,Chrome inserted a rendered fraction and reopened it.
+Insert,Symbols,Ink Equation,insert.inkEquation,Gap,Investigate,Untested,,
+Insert,Symbols,Symbol,insert.symbol,Registered,Rebuild independently,Untested,,
+Insert,Symbols,Nonbreaking Space,text.nbsp,Registered,Rebuild independently,Untested,,
+Insert,Symbols,Nonbreaking Hyphen,text.nbHyphen,Registered,Rebuild independently,Untested,,
+Insert,Symbols,Optional Hyphen,text.optionalHyphen,Registered,Rebuild independently,Untested,,
+Draw,Tools,Select,draw.select,Registered,Rebuild independently,Untested,,
+Draw,Tools,Lasso Select,draw.lasso,Registered,Rebuild independently,Untested,,"Chrome selected, moved and resized a pencil stroke using a pointer lasso."
+Draw,Tools,Eraser,draw.eraser,Registered,Rebuild independently,Untested,,"Verified alpha at the erased location, undo, redo and persistence in Chrome."
+Draw,Pens,Pen,draw.pen,Registered,Rebuild independently,Untested,,"Chrome drew directly on the page and verified undo, redo, erase and reload."
+Draw,Pens,Pencil,draw.pencil,Registered,Rebuild independently,Untested,,Chrome verified visible pencil strokes after saving and reloading.
+Draw,Pens,Highlighter,draw.highlighter,Registered,Rebuild independently,Untested,,Verified color ink in Chrome on the same surface as pen strokes.
+Draw,Pens,Add Pen,draw.addPen,Registered,Rebuild independently,Untested,,
+Draw,Convert,Ink to Shape,draw.inkToShape,Registered,Rebuild independently,Untested,,"Automated freehand tests cover straight lines, rectangles, ellipses and leaving ambiguous strokes unchanged. Chrome activated recognition for Pen."
+Draw,Convert,Ink to Math,draw.inkToMath,Gap,Investigate,Untested,,
+Draw,Insert,Drawing Canvas,insert.canvas,Registered,Rebuild independently,Untested,,Chrome inserted a canvas and drew pen and rectangle strokes directly inside it.
+Draw,Replay,Ink Replay,draw.replay,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Themes,design.theme,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Style Set,design.styleSet,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Colors,design.themeColors,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Fonts,design.themeFonts,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Paragraph Spacing,design.paragraphSpacing,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Effects,design.effects,Registered,Rebuild independently,Untested,,
+Design,Document Formatting,Set as Default,design.setDefault,Registered,Rebuild independently,Untested,,
+Design,Page Background,Watermark,design.watermark,Registered,Rebuild independently,Untested,,
+Design,Page Background,Page Color,design.pageColor,Registered,Rebuild independently,Untested,,
+Design,Page Background,Page Borders,design.pageBorders,Registered,Rebuild independently,Untested,,Verified border in the preview and the DOCX import. One border preset.
+Layout,Page Setup,Margins,layout.margins,Registered,Rebuild independently,Untested,,Dragged all four edges in Chrome. Automated test round-tripped four distinct margins through DOCX.
+Layout,Page Setup,Orientation,layout.orientation,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Size,layout.size,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Columns,layout.columns,Registered,Rebuild independently,Untested,,Chrome switched between one and three columns. Unit test round trips three columns in Writer DOCX. Multi-column preview remains continuous.
+Layout,Page Setup,Breaks,layout.break,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Line Numbers,layout.lineNumbers,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Hyphenation,layout.hyphenation,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Fit One Page,layout.fitOnePage,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Page Setup Dialog,layout.pageSetup,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Set As Default (Page Setup dialog),layout.setDefault,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Vertical Alignment,layout.verticalAlign,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Document Grid,layout.documentGrid,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Section Direction,layout.sectionRtl,Registered,Rebuild independently,Untested,,
+Layout,Page Setup,Text Direction,layout.textDirection,Registered,Rebuild independently,Untested,,
+Layout,Paragraph,Indent,para.indents,Registered,Rebuild independently,Untested,,Tested selected paragraphs and a heading with different indentation and spacing.
+Layout,Paragraph,Spacing,para.spacing,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Position,arrange.position,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Wrap Text,arrange.wrap,Registered,Rebuild independently,Untested,,Chrome floated a picture on the right and reopened it on the same side in a Writer DOCX. Inline and left wrapping are also available.
+Layout,Arrange,Bring Forward,arrange.bringForward,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Send Backward,arrange.sendBackward,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Selection Pane,arrange.selectionPane,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Align,arrange.align,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Group,arrange.group,Registered,Rebuild independently,Untested,,
+Layout,Arrange,Rotate,arrange.rotate,Registered,Rebuild independently,Untested,,
+References,Table of Contents,Table of Contents,references.toc,Registered,Rebuild independently,Untested,,Chrome inserted contents from a heading.
+References,Table of Contents,Add Text,references.addText,Registered,Rebuild independently,Untested,,
+References,Table of Contents,Update Table,references.updateToc,Registered,Rebuild independently,Untested,,Chrome refreshed a generated list after changing a heading.
+References,Table of Contents,Remove Table of Contents,references.removeToc,Registered,Rebuild independently,Untested,,Unit test removed the generated list without deleting the heading or body.
+References,Footnotes,Insert Footnote,references.footnote,Registered,Rebuild independently,Untested,,"Native DOCX footnote text round trip, including two footnotes separated by an endnote."
+References,Footnotes,Insert Endnote,references.endnote,Registered,Rebuild independently,Untested,,Native DOCX endnote test checks separate numbering from footnotes.
+References,Footnotes,Next Footnote,references.nextFootnote,Registered,Rebuild independently,Untested,,Chrome moved the selection to the footnote marker.
+References,Footnotes,Show Notes,references.notes,Registered,Rebuild independently,Untested,,Chrome inserted both kinds of notes and verified their text in Show notes.
+References,Footnotes,Footnote Options,references.noteOptions,Registered,Rebuild independently,Untested,,
+References,Research,Researcher,references.researcher,Registered,Rebuild independently,Untested,,
+References,Citations,Insert Citation,references.citation,Registered,Rebuild independently,Untested,,Chrome inserted a source citation at the caret.
+References,Citations,Manage Sources,references.sources,Registered,Rebuild independently,Untested,,"Chrome added an author, title and year and inserted a citation."
+References,Citations,Style,references.citationStyle,Registered,Rebuild independently,Untested,,Chrome converted a numbered reference to author and year.
+References,Citations,Bibliography,references.bibliography,Registered,Rebuild independently,Untested,,Unit test updated an existing bibliography after a source edit.
+References,Captions,Insert Caption,references.caption,Registered,Rebuild independently,Untested,,
+References,Captions,Insert Table of Figures,references.tableOfFigures,Registered,Rebuild independently,Untested,,Automated test matched generated rows against marked text. Page locators remain open.
+References,Captions,Update Table of Figures,references.updateFigures,Registered,Rebuild independently,Untested,,
+References,Captions,Cross-reference,insert.crossReference,Registered,Rebuild independently,Untested,,
+References,Index,Mark Entry,references.markEntry,Registered,Rebuild independently,Untested,,
+References,Index,Insert Index,references.index,Registered,Rebuild independently,Untested,,Automated test matched generated rows against marked text. Page locators remain open.
+References,Index,Update Index,references.updateIndex,Registered,Rebuild independently,Untested,,
+References,Table of Authorities,Mark Citation,references.markCitation,Registered,Rebuild independently,Untested,,
+References,Table of Authorities,Insert Table of Authorities,references.tableOfAuthorities,Registered,Rebuild independently,Untested,,Automated test matched generated rows against marked text. Page locators remain open.
+References,Table of Authorities,Update Table,references.updateAuthorities,Registered,Rebuild independently,Untested,,
+References,Fields,Update Fields,references.updateFields,Registered,Rebuild independently,Untested,,Unit test updated generated contents and bibliography together.
+Mailings,Create,Envelopes,mailings.envelopes,Registered,Rebuild independently,Untested,,
+Mailings,Create,Labels,mailings.labels,Registered,Rebuild independently,Untested,,
+Mailings,Start Mail Merge,Start Mail Merge,mailings.start,Registered,Rebuild independently,Untested,,
+Mailings,Start Mail Merge,Select Recipients,mailings.recipients,Registered,Rebuild independently,Untested,,Chrome loaded two recipients from pasted CSV.
+Mailings,Start Mail Merge,Edit Recipient List,mailings.editRecipients,Registered,Rebuild independently,Untested,,
+Mailings,Start Mail Merge,Filter Recipients,mailings.filterRecipients,Registered,Rebuild independently,Untested,,
+Mailings,Start Mail Merge,Sort Recipients,mailings.sortRecipients,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Highlight Merge Fields,mailings.highlightFields,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Address Block,mailings.addressBlock,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Greeting Line,mailings.greetingLine,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Insert Merge Field,mailings.insertField,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Rules,mailings.rules,Registered,Rebuild independently,Untested,,
+Mailings,Write & Insert Fields,Match Fields,mailings.matchFields,Registered,Rebuild independently,Untested,,
+Mailings,Preview Results,Preview Results,mailings.preview,Registered,Rebuild independently,Untested,,Chrome verified record navigation and search in the plain text preview.
+Mailings,Preview Results,Next Record,mailings.next,Registered,Rebuild independently,Untested,,
+Mailings,Preview Results,Previous Record,mailings.previous,Registered,Rebuild independently,Untested,,
+Mailings,Preview Results,First Record,mailings.first,Registered,Rebuild independently,Untested,,Chrome returned from record 2 to record 1.
+Mailings,Preview Results,Last Record,mailings.last,Registered,Rebuild independently,Untested,,Chrome navigated to the final record from Preview.
+Mailings,Preview Results,Go to Record,mailings.goToRecord,Registered,Rebuild independently,Untested,,
+Mailings,Preview Results,Find Recipient,mailings.findRecipient,Registered,Rebuild independently,Untested,,Chrome found the second recipient by city in Preview.
+Mailings,Preview Results,Check for Errors,mailings.checkErrors,Registered,Rebuild independently,Untested,,Chrome detected a missing merge field. Unit tests cover absent columns and blank cells.
+Mailings,Finish,Finish & Merge,mailings.finish,Registered,Rebuild independently,Untested,,Tested local CSV merge with quoted values and unchanged template.
+Mailings,Finish,Print Documents,mailings.printDocuments,Registered,Rebuild independently,Untested,,
+Review,Proofing,Spelling & Grammar,review.spelling,Registered,Rebuild independently,Untested,,
+Review,Proofing,Thesaurus,review.thesaurus,Registered,Rebuild independently,Untested,,
+Review,Proofing,Word Count,review.wordCount,Registered,Rebuild independently,Untested,,Chrome compared selected and current-tab words and characters. Unit test covers Unicode code points and blank paragraphs.
+Review,Speech,Read Aloud,review.readAloud,Registered,Rebuild independently,Untested,,
+Review,Accessibility,Check Accessibility,file.accessibility,Registered,Rebuild independently,Untested,,Review opens a check of the current tab. Unit test located skipped and empty headings and generic link text.
+Review,Accessibility,Alt Text,view.altTextPane,Registered,Rebuild independently,Untested,,
+Review,Language,Translate,review.translate,Gap,Investigate,Untested,,
+Review,Language,Language,review.language,Registered,Rebuild independently,Untested,,Chrome opened language preferences through Review. Spelling dictionaries depend on the browser.
+Review,Comments,New Comment,review.newComment,Registered,Rebuild independently,Untested,,Chrome added a comment and reply and restored the thread after reload.
+Review,Comments,Delete,review.deleteComment,Registered,Rebuild independently,Untested,,
+Review,Comments,Delete All Comments in Document,review.deleteComment,Registered,Rebuild independently,Untested,,
+Review,Comments,Delete All Resolved Comments,review.deleteComment,Registered,Rebuild independently,Untested,,Chrome resolved and removed a comment from the current tab.
+Review,Comments,Previous,review.previousComment,Registered,Rebuild independently,Untested,,
+Review,Comments,Next,review.nextComment,Registered,Rebuild independently,Untested,,Chrome selected a local comment with Next comment.
+Review,Comments,Show Comments,review.comments,Registered,Rebuild independently,Untested,,Chrome showed saved comments in a reopened version.
+Review,Comments,Resolve,review.resolveComment,Registered,Rebuild independently,Untested,,Chrome resolved a thread and reopened it.
+Review,Comments,Reply,review.reply,Registered,Rebuild independently,Untested,,
+Review,Tracking,Track Changes,review.trackChanges,Registered,Rebuild independently,Untested,,Tested text insertions plus splits and joins of top-level paragraphs.
+Review,Tracking,Display for Review,review.markup,Registered,Rebuild independently,Untested,,
+Review,Tracking,Show Markup,review.showMarkup,Registered,Rebuild independently,Untested,,
+Review,Tracking,Reviewing Pane,review.changes,Registered,Rebuild independently,Untested,,
+Review,Tracking,Track Changes Options,review.trackingOptions,Registered,Rebuild independently,Untested,,
+Review,Changes,Accept,review.accept,Registered,Rebuild independently,Untested,,Tested accepting and undoing a tracked replacement.
+Review,Changes,Reject,review.reject,Registered,Rebuild independently,Untested,,Tested rejecting a tracked replacement.
+Review,Changes,Accept All,review.acceptAll,Registered,Rebuild independently,Untested,,Automated test accepted a tracked paragraph break and a join.
+Review,Changes,Reject All,review.rejectAll,Registered,Rebuild independently,Untested,,Chrome rejected a tracked insertion.
+Review,Changes,Previous Change,review.previousChange,Registered,Rebuild independently,Untested,,
+Review,Changes,Next Change,review.nextChange,Registered,Rebuild independently,Untested,,
+Review,Compare,Compare,review.compare,Registered,Rebuild independently,Untested,,
+Review,Compare,Combine,review.combine,Registered,Rebuild independently,Untested,,
+Review,Protect,Block Authors,review.blockAuthors,Gap,Investigate,Untested,,
+Review,Protect,Restrict Editing,review.restrict,Registered,Rebuild independently,Untested,,"Chrome blocked deletion of locked text, then allowed it after unlocking. This is an editing guard. Local copy owners may unlock text. A test with two peers confirmed that only permitted changes reached the host."
+Review,Ink,Hide Ink,review.hideInk,Registered,Rebuild independently,Untested,,
+View,Views,Read Mode,view.readMode,Registered,Rebuild independently,Untested,,
+View,Views,Print Layout,view.printLayout,Registered,Rebuild independently,Untested,,
+View,Views,Web Layout,view.webLayout,Registered,Rebuild independently,Untested,,
+View,Views,Outline,view.outline,Registered,Rebuild independently,Untested,,
+View,Views,Draft,view.draft,Registered,Rebuild independently,Untested,,
+View,Immersive,Focus,view.focus,Registered,Rebuild independently,Untested,,
+View,Immersive,Immersive Reader,view.immersive,Registered,Rebuild independently,Untested,,
+View,Page Movement,Vertical,view.vertical,Registered,Rebuild independently,Untested,,
+View,Page Movement,Side to Side,view.sideToSide,Registered,Rebuild independently,Untested,,
+View,Show,Ruler,view.ruler,Registered,Rebuild independently,Untested,,"Chrome verified both scales at 75%, 100%, 150% and 200%, horizontal scrolling, the left window edge and both margin handles."
+View,Show,Gridlines,view.gridlines,Registered,Rebuild independently,Untested,,
+View,Show,Navigation Pane,view.navigationPane,Registered,Rebuild independently,Untested,,
+View,Zoom,Zoom,view.zoom,Registered,Rebuild independently,Untested,,
+View,Zoom,100%,view.zoom100,Registered,Rebuild independently,Untested,,
+View,Zoom,One Page,view.onePage,Registered,Rebuild independently,Untested,,Chrome checked that a single page fit inside the viewport.
+View,Zoom,Multiple Pages,view.multiplePages,Registered,Rebuild independently,Untested,,
+View,Zoom,Page Width,view.pageWidth,Registered,Rebuild independently,Untested,,
+View,Zoom,Zoom In,view.zoomIn,Registered,Rebuild independently,Untested,,
+View,Zoom,Zoom Out,view.zoomOut,Registered,Rebuild independently,Untested,,
+View,Dark Mode,Switch Modes,view.darkMode,Registered,Rebuild independently,Untested,,
+View,Window,New Window,view.newWindow,Registered,Rebuild independently,Untested,,
+View,Window,Arrange All,view.arrangeAll,Registered,Rebuild independently,Untested,,
+View,Window,Split,view.split,Registered,Rebuild independently,Untested,,
+View,Window,View Side by Side,view.sideBySide,Registered,Rebuild independently,Untested,,
+View,Window,Synchronous Scrolling,view.syncScroll,Registered,Rebuild independently,Untested,,
+View,Window,Switch Windows,view.switchWindows,Registered,Rebuild independently,Untested,,
+View,Macros,Macros,tools.macros,Registered,Rebuild independently,Untested,,Chrome replayed a saved Bold and Italic sequence on a different selection. Restricted to recorded Home formatting buttons.
+View,Macros,Record Macro,tools.recordMacro,Registered,Rebuild independently,Untested,,Chrome recorded two actions and saved a named macro.
+View,SharePoint,Properties,file.properties,Registered,Rebuild independently,Untested,,
+Read Mode,View,Column Width,view.readColumnWidth,Registered,Rebuild independently,Untested,,
+Read Mode,View,Page Color,view.readPageColor,Registered,Rebuild independently,Untested,,
+Read Mode,View,Layout,view.readLayout,Gap,Investigate,Untested,,
+Developer,Controls,Rich Text Content Control,developer.richText,Registered,Rebuild independently,Untested,,
+Developer,Controls,Plain Text Content Control,developer.plainText,Registered,Rebuild independently,Untested,,
+Developer,Controls,Picture Content Control,developer.picture,Registered,Rebuild independently,Untested,,
+Developer,Controls,Building Block Gallery Content Control,developer.buildingBlock,Registered,Rebuild independently,Untested,,
+Developer,Controls,Check Box Content Control,developer.checkBox,Registered,Rebuild independently,Untested,,Chrome inserted a checkbox and restored its state after reload.
+Developer,Controls,Combo Box Content Control,developer.comboBox,Registered,Rebuild independently,Untested,,
+Developer,Controls,Drop-Down List Content Control,developer.dropDown,Registered,Rebuild independently,Untested,,
+Developer,Controls,Date Picker Content Control,developer.datePicker,Registered,Rebuild independently,Untested,,
+Developer,Controls,Repeating Section Content Control,developer.repeatingSection,Registered,Rebuild independently,Untested,,
+Developer,Controls,Design Mode,developer.designMode,Registered,Rebuild independently,Untested,,
+Developer,Controls,Properties,developer.properties,Registered,Rebuild independently,Untested,,
+Table Design,Table Style Options,Table Style Options,table.look,Registered,Rebuild independently,Untested,,
+Table Design,Table Styles,Table Styles,table.style,Registered,Rebuild independently,Untested,,
+Table Design,Table Styles,New Table Style,table.newStyle,Registered,Rebuild independently,Untested,,
+Table Design,Table Styles,Modify Table Style,table.modifyStyle,Registered,Rebuild independently,Untested,,
+Table Design,Table Styles,Delete Table Style,table.deleteStyle,Registered,Rebuild independently,Untested,,
+Table Design,Table Styles,Shading,table.shading,Registered,Rebuild independently,Untested,,
+Table Design,Borders,Borders,table.borders,Registered,Rebuild independently,Untested,,
+Table Design,Borders,Border Painter,table.borderPainter,Registered,Rebuild independently,Untested,,
+Table Layout,Table,Select Table,table.selectTable,Registered,Rebuild independently,Untested,,
+Table Layout,Table,Select Row,table.selectRow,Registered,Rebuild independently,Untested,,Unit test selected both cells of a two-column row.
+Table Layout,Table,Select Column,table.selectColumn,Registered,Rebuild independently,Untested,,Unit test selected all three cells of a column.
+Table Layout,Table,Select Cell,table.selectCell,Registered,Rebuild independently,Untested,,Unit test selected one cell after a column selection.
+Table Layout,Table,View Gridlines,table.viewGridlines,Registered,Rebuild independently,Untested,,
+Table Layout,Table,Properties,table.properties,Registered,Rebuild independently,Untested,,
+Table Layout,Table,Alt Text,table.altText,Registered,Rebuild independently,Untested,,
+Table Layout,Table,Table Direction,table.rtl,Registered,Rebuild independently,Untested,,
+Table Layout,Draw,Draw Table,table.draw,Registered,Rebuild independently,Untested,,
+Table Layout,Draw,Eraser,table.eraser,Registered,Rebuild independently,Untested,,
+Table Layout,Rows & Columns,Delete Cells,table.deleteCells,Registered,Rebuild independently,Untested,,
+Table Layout,Rows & Columns,Delete Rows,table.deleteRow,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after delete rows.
+Table Layout,Rows & Columns,Delete Columns,table.deleteColumn,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after delete columns.
+Table Layout,Rows & Columns,Delete Table,table.deleteTable,Registered,Rebuild independently,Untested,,"Chrome merged a selected row, checked the span, split it back to cells and removed the table."
+Table Layout,Rows & Columns,Insert Above,table.insertRowAbove,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after insert above.
+Table Layout,Rows & Columns,Insert Below,table.insertRowBelow,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after insert below.
+Table Layout,Rows & Columns,Insert Left,table.insertColumnLeft,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after insert left.
+Table Layout,Rows & Columns,Insert Right,table.insertColumnRight,Registered,Rebuild independently,Untested,,Chrome verified row and column counts after insert right.
+Table Layout,Merge,Merge Cells,table.merge,Registered,Rebuild independently,Untested,,"Chrome merged a selected row, checked the span, split it back to cells and removed the table."
+Table Layout,Merge,Split Cells,table.split,Registered,Rebuild independently,Untested,,"Chrome merged a selected row, checked the span, split it back to cells and removed the table."
+Table Layout,Merge,Split Table,table.splitTable,Registered,Rebuild independently,Untested,,
+Table Layout,Cell Size,AutoFit,table.autofit,Registered,Rebuild independently,Untested,,
+Table Layout,Cell Size,Row Height,table.rowHeight,Registered,Rebuild independently,Untested,,
+Table Layout,Cell Size,Column Width,table.columnWidth,Registered,Rebuild independently,Untested,,
+Table Layout,Cell Size,Distribute Rows,table.distributeRows,Registered,Rebuild independently,Untested,,
+Table Layout,Cell Size,Distribute Columns,table.distributeColumns,Registered,Rebuild independently,Untested,,
+Table Layout,Alignment,Alignment,table.cellAlign,Registered,Rebuild independently,Untested,,
+Table Layout,Alignment,Text Direction,table.textDirection,Registered,Rebuild independently,Untested,,
+Table Layout,Alignment,Cell Margins,table.cellMargins,Registered,Rebuild independently,Untested,,
+Table Layout,Data,Sort,table.sort,Registered,Rebuild independently,Untested,,
+Table Layout,Data,Repeat Header Rows,table.repeatHeader,Registered,Rebuild independently,Untested,,
+Table Layout,Data,Convert to Text,table.toText,Registered,Rebuild independently,Untested,,
+Table Layout,Data,Formula,table.formula,Registered,Rebuild independently,Untested,,
+Equation,Tools,Equation,insert.equation,Registered,Rebuild independently,Untested,,Chrome inserted a rendered fraction and reopened it.
+Equation,Tools,Ink Equation,insert.inkEquation,Gap,Investigate,Untested,,
+Equation,Conversions,Unicode,equation.inputFormat,Registered,Rebuild independently,Untested,,
+Equation,Conversions,LaTeX,equation.inputFormat,Registered,Rebuild independently,Untested,,
+Equation,Conversions,Convert,equation.convert,Registered,Rebuild independently,Untested,,
+Equation,Conversions,Normal Text,equation.normalText,Registered,Rebuild independently,Untested,,
+Equation,Symbols,Symbols,equation.insertSymbol,Registered,Rebuild independently,Untested,,
+Equation,Structures,Fraction,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Script,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Radical,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Integral,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Large Operator,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Bracket,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Function,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Accent,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Limit and Log,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Operator,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Structures,Matrix,equation.insertStructure,Registered,Rebuild independently,Untested,,
+Equation,Equation Options,Change to Inline / Display,equation.display,Registered,Rebuild independently,Untested,,
+Equation,Equation Options,Justification,equation.justify,Registered,Rebuild independently,Untested,,
+Equation,Equation Options,Equation Number (#),equation.number,Registered,Rebuild independently,Untested,,
+Equation,Equation Options,Structure Commands,equation.structure,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Promote to Heading 1,outline.promoteToHeading1,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Promote,outline.promote,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Outline Level,outline.level,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Demote,outline.demote,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Demote to Body Text,outline.demoteToBody,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Move Up,outline.moveUp,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Move Down,outline.moveDown,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Expand,outline.expand,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Collapse,outline.collapse,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Show Level,outline.showLevel,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Show Text Formatting,outline.showFormatting,Registered,Rebuild independently,Untested,,
+Outlining,Outline Tools,Show First Line Only,outline.firstLineOnly,Registered,Rebuild independently,Untested,,
+Outlining,Close,Close Outline View,outline.close,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Remove Background,picture.removeBackground,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Corrections,picture.corrections,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Color,picture.color,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Artistic Effects,picture.effects,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Transparency,picture.transparency,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Compress Pictures,picture.compress,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Change Picture,picture.change,Registered,Rebuild independently,Untested,,
+Picture Format,Adjust,Reset Picture,picture.reset,Registered,Rebuild independently,Untested,,
+Picture Format,Picture Styles,Picture Styles,picture.style,Registered,Rebuild independently,Untested,,
+Picture Format,Picture Styles,Picture Border,picture.border,Registered,Rebuild independently,Untested,,
+Picture Format,Accessibility,Alt Text,picture.altText,Registered,Rebuild independently,Untested,,
+Shape Format,Accessibility,Alt Text,object.altText,Registered,Rebuild independently,Untested,,
+Picture Format,Size,Crop,picture.crop,Registered,Rebuild independently,Untested,,
+Picture Format,Size,Size,picture.size,Registered,Rebuild independently,Untested,,
+Picture Format,Size,Rotation,arrange.rotation,Registered,Rebuild independently,Untested,,
+SmartArt Design,Create Graphic,Add Shape,smartArt.addShape,Registered,Rebuild independently,Untested,,
+SmartArt Design,Create Graphic,Promote,smartArt.promote,Registered,Rebuild independently,Untested,,
+SmartArt Design,Create Graphic,Demote,smartArt.demote,Registered,Rebuild independently,Untested,,
+SmartArt Design,Create Graphic,Text Pane,smartArt.textPane,Registered,Rebuild independently,Untested,,
+SmartArt Design,Layouts,Layouts,smartArt.layout,Registered,Rebuild independently,Untested,,
+SmartArt Design,SmartArt Styles,Change Colors,smartArt.colors,Registered,Rebuild independently,Untested,,
+SmartArt Design,Reset,Reset Graphic,smartArt.reset,Registered,Rebuild independently,Untested,,
+Chart Design,Type,Change Chart Type,chart.type,Registered,Rebuild independently,Untested,,
+Chart Design,Data,Edit Data,chart.editData,Registered,Rebuild independently,Untested,,
+Chart Design,Chart Layouts,Chart Title,chart.title,Registered,Rebuild independently,Untested,,
+Chart Design,Chart Layouts,Legend,chart.legend,Registered,Rebuild independently,Untested,,
+Chart Design,Chart Layouts,Data Labels,chart.dataLabels,Registered,Rebuild independently,Untested,,
+Shape Format,Shape Styles,Shape Fill,shape.fill,Registered,Rebuild independently,Untested,,
+Shape Format,Shape Styles,Shape Fill Gradient,shape.fill,Registered,Rebuild independently,Untested,,
+Shape Format,Shape Styles,Format Shape Pane,view.formatShapePane,Registered,Rebuild independently,Untested,,
+Shape Format,Shape Styles,Shape Outline,shape.outline,Registered,Rebuild independently,Untested,,
+Shape Format,Shape Styles,Shape Effects,shape.effects,Registered,Rebuild independently,Untested,,
+Shape Format,WordArt Styles,WordArt Quick Styles,wordArt.style,Registered,Rebuild independently,Untested,,
+Shape Format,WordArt Styles,Text Fill,wordArt.textFill,Registered,Rebuild independently,Untested,,
+Shape Format,WordArt Styles,Text Outline,wordArt.textOutline,Registered,Rebuild independently,Untested,,
+Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform,Registered,Rebuild independently,Untested,,
+Shape Format,Text,Text Direction,shape.textDirection,Registered,Rebuild independently,Untested,,
+Shape Format,Text,Align Text,shape.alignText,Registered,Rebuild independently,Untested,,
+Shape Format,Text,Create Link,shape.link,Registered,Rebuild independently,Untested,,
+Header & Footer,Navigation,Go to Header,insert.editHeader,Registered,Rebuild independently,Untested,,
+Header & Footer,Navigation,Go to Footer,insert.editFooter,Registered,Rebuild independently,Untested,,
+Header & Footer,Navigation,Previous Section,hf.previous,Registered,Rebuild independently,Untested,,
+Header & Footer,Navigation,Next Section,hf.next,Registered,Rebuild independently,Untested,,
+Header & Footer,Position,Header from Top,hf.position,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Type Text,text.insert,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,New Paragraph,text.newParagraph,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Line Break,text.lineBreak,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Column Break,text.columnBreak,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Tab,text.tab,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Tab Character,text.insertTab,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Backspace,text.backspace,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Delete,text.delete,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Delete Previous Word,text.deleteWordBack,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Delete Next Word,text.deleteWordForward,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Move Paragraph Up,para.moveUp,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Move Paragraph Down,para.moveDown,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Promote,para.promote,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Demote,para.demote,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Toggle Unicode Character,text.toggleUnicode,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Spike,edit.spike,Registered,Rebuild independently,Untested,,
+Editing,Keyboard,Insert Spike,edit.insertSpike,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Word Left,caret.wordLeft,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Word Right,caret.wordRight,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Line Start,caret.home,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Line End,caret.end,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Paragraph Up,caret.paraUp,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Paragraph Down,caret.paraDown,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Document Start,caret.docStart,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Document End,caret.docEnd,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Page Up,caret.pageUp,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Page Down,caret.pageDown,Registered,Rebuild independently,Untested,,
+Editing,Navigation,Go Back,edit.goBack,Registered,Rebuild independently,Untested,,
+Editing,Selection,Select Word,select.word,Registered,Rebuild independently,Untested,,
+Editing,Selection,Select Sentence,select.sentence,Registered,Rebuild independently,Untested,,
+Editing,Selection,Select Paragraph,select.paragraph,Registered,Rebuild independently,Untested,,
+Editing,Selection,Extend Selection (F8),select.extend,Registered,Rebuild independently,Untested,,
+Editing,Selection,Column Selection,select.column,Registered,Rebuild independently,Untested,,
+Editing,Fields,Show Field Codes,view.fieldCodes,Registered,Rebuild independently,Untested,,
+Editing,Fields,Toggle Field Codes,fields.toggleCode,Registered,Rebuild independently,Untested,,
+Editing,Fields,Edit Field Code,fields.setCode,Registered,Rebuild independently,Untested,,
+Editing,Fields,Unlink Fields,fields.unlink,Registered,Rebuild independently,Untested,,
+Editing,Fields,Lock Fields,fields.lock,Registered,Rebuild independently,Untested,,
+Editing,Fields,Unlock Fields,fields.unlock,Registered,Rebuild independently,Untested,,
+Editing,Fields,Next Field,fields.next,Registered,Rebuild independently,Untested,,
+Editing,Fields,Previous Field,fields.previous,Registered,Rebuild independently,Untested,,
+Tools,Proofing,AutoCorrect Options,tools.autocorrect,Registered,Rebuild independently,Untested,,Chrome checked optional paragraph capitalization. Browser support is narrower than the desktop dialog.
+Tools,Proofing,Set Proofing Language,review.language,Registered,Rebuild independently,Untested,,Chrome opened language preferences through Review. Spelling dictionaries depend on the browser.
+Tools,Customize,Customize Ribbon,tools.customizeRibbon,Registered,Rebuild independently,Untested,,Chrome hid Bold and restored all tools. Search remains available.
+Tools,Customize,Customize Keyboard,tools.customizeKeyboard,Registered,Rebuild independently,Untested,,Chrome bound a shortcut to Underline and applied it to selected text. Nine configurable slots.
+Tools,Protection,Encrypt with Password,file.encrypt,Registered,Rebuild independently,Untested,,
+Tools,Templates,Templates and Add-ins,tools.templates,Registered,Rebuild independently,Untested,,
+Tools,Views,Full Screen View,view.fullScreenView,Registered,Rebuild independently,Untested,,

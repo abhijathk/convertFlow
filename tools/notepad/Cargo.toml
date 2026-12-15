@@ -1,0 +1,42 @@
+[package]
+name = "notepad-clone"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "notepad-clone"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", features = ["persistence"] }
+chrono = "0.4"
+rfd = "0.15"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+encoding_rs = "0.8"
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+arboard = "3"
+trash = "5"
+winit = "0.30"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "HtmlCanvasElement", "Blob", "Url", "HtmlAnchorElement", "BlobPropertyBag", "HtmlInputElement", "FileReader", "File", "FileList", "Event", "EventTarget", "Element", "HtmlElement", "Node"] }
+js-sys = "0.3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

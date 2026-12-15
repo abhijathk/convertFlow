@@ -147,8 +147,28 @@ export function consumePendingConvertSource(): string | null {
   return source;
 }
 
-export function setTab(tab: Tab) {
-  shellState.update(s => ({ ...s, activeTab: tab }));
+// The Writer frame is same-origin. It can defer a menu action until a local save completes.
+function requestNavigation(proceed: () => void) {
+  if (typeof document !== 'undefined' && get(shellState).activeTab === 'word') {
+    const frame = document.querySelector<HTMLIFrameElement>('#panel-word iframe');
+    const request = new CustomEvent('cf-before-switch', {cancelable: true, detail: {proceed}});
+    if (frame?.contentWindow?.dispatchEvent(request) === false) return;
+  }
+  proceed();
+}
+
+export function navigateHome(event?: MouseEvent) {
+  if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
+  event?.preventDefault();
+  requestNavigation(() => location.assign('/'));
+}
+
+export function setTab(tab: Tab, onSwitch?: () => void) {
+  if (get(shellState).activeTab === tab) { onSwitch?.(); return; }
+  requestNavigation(() => {
+    shellState.update(s => ({ ...s, activeTab: tab }));
+    onSwitch?.();
+  });
 }
 
 export function toggleTheme() {

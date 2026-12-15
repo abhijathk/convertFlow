@@ -7,5 +7,5 @@
     }
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "src-tauri"]
+  "exclude": ["dist", "src-tauri", "functions"]
 }

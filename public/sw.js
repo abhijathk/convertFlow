@@ -6,7 +6,7 @@
    Bump CACHE_VERSION on every release to invalidate old caches on deploy —
    otherwise a returning visitor keeps serving a stale bundle and the app can
    fail to hydrate (dead header/buttons). Keep this in sync with package.json. */
-const CACHE_VERSION = 'convertflow-v0.2.0-editor-load';
+const CACHE_VERSION = 'convertflow-v0.2.0-writer-standalone-1';
 // The home page lives at / and the workspace at /app/; both are cached for offline use.
 const APP_SHELL = '/app/';
 const PRECACHE = ['/', APP_SHELL];
@@ -55,8 +55,7 @@ self.addEventListener('fetch', (event) => {
 
   // Large editor binaries are versioned with the service worker. Reuse them
   // without downloading tens of megabytes again on every subsequent launch.
-  if (/^\/image-editor\/app\/photocraft-web-[^/]+\.part-/.test(url.pathname) ||
-      url.pathname === '/word-editor/word-editor_bg.wasm.bin') {
+  if (/^\/image-editor\/app\/photocraft-web-[^/]+\.part-/.test(url.pathname)) {
     event.respondWith(caches.open(CACHE_VERSION).then(async (cache) => {
       const cached = await cache.match(req);
       if (cached) return cached;

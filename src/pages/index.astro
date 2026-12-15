@@ -52,18 +52,21 @@ const FIRST = 24;
 
   <header class="topbar">
     <a href="/" class="brand"><Logo size={15} />convertFlow</a>
-    <div class="cmd">
-      <span class="gt" aria-hidden="true">&gt;</span>
-      <input id="q" type="text" placeholder={`search ${toolCount} tools…`} autocomplete="off" spellcheck="false" aria-label="Search tools" role="combobox" aria-expanded="false" aria-controls="hits" />
-      <kbd>⌘K</kbd>
-      <ul id="hits" role="listbox" hidden></ul>
-    </div>
-    <nav class="actions"><a href="/help">help <kbd>?</kbd></a><span class="sep">·</span><a href="/support" class="support">☕ support</a></nav>
-  </header>
-  <nav class="tabstrip" aria-label="Workspaces">
+    <nav class="tabstrip" aria-label="Workspaces">
     <a class="on" href="/" aria-current="page" title="Home (⌘0)">Home</a>
     {[{ id: 'convert', name: 'Data', key: '1' }, ...TABS.filter(t => !['convert', 'chunk', 'editor'].includes(t.id))].map(t => <a href="/app/" data-tab={t.id} title={`${t.name} (⌘${t.key})`}>{t.name}</a>)}
   </nav>
+    <nav class="actions"><button class="search-trigger" id="showSearch" aria-haspopup="dialog" aria-label="Search tools" title="Search tools (Ctrl / ⌘ K)"><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg></button><a href="/help">help <kbd>?</kbd></a><span class="sep">·</span><a href="/support" class="support">☕ support</a></nav>
+  </header>
+  <dialog id="homeSearch" aria-label="Search tools">
+    <div class="cmd">
+      <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+      <input id="q" type="text" placeholder={`Search ${toolCount} tools…`} autocomplete="off" spellcheck="false" aria-label="Search tools" role="combobox" aria-expanded="false" aria-controls="hits" />
+      <button id="hideSearch" aria-label="Close search">Esc</button>
+    </div>
+    <ul id="hits" role="listbox" hidden></ul>
+    <div id="searchHint">Type a tool name or keyword</div>
+  </dialog>
 
   <main>
     <!-- HERO: headline + the flow router (drop a file, see where it goes) -->
@@ -231,13 +234,21 @@ const FIRST = 24;
   finishBoot(1250);
 
   // ── Search + shortcuts ───────────────────────────────────────────
+  const homeSearch=$<HTMLDialogElement>('homeSearch');
+  function openSearch(){if(!homeSearch.open)homeSearch.showModal();q.focus();q.select()}
+  $('showSearch').onclick=openSearch;
+  $('hideSearch').onclick=()=>homeSearch.close();
+  homeSearch.onpointerdown=e=>{if(e.target===homeSearch)homeSearch.close()};
+  homeSearch.onclose=()=>{q.value='';sel=0;render();filter()};
   const q = $<HTMLInputElement>('q'), hits = $<HTMLUListElement>('hits'); let sel = 0, found: Hit[] = [];
-  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); q.focus(); q.select(); } else if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'notepad', 'tools'][Number(e.key) - 1]); } });
-  const render = () => { found = search(index, q.value, 8); hits.hidden = !found.length; q.setAttribute('aria-expanded', String(!hits.hidden)); hits.innerHTML = found.map((h, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><i style="background:${h.a}"></i><b>${esc(h.n)}</b><span>${esc(h.s)}</span></li>`).join(''); };
+  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); openSearch(); } else if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'notepad', 'tools'][Number(e.key) - 1]); } });
+  const render = () => { found = search(index, q.value, 12); $('searchHint').textContent=found.length?'↑↓ Navigate · Enter to open':q.value.trim()?'No matching tools':'Type a tool name or keyword';
+    if(found.length)q.setAttribute('aria-activedescendant','hit-'+sel);else q.removeAttribute('aria-activedescendant');
+     hits.hidden = !found.length; q.setAttribute('aria-expanded', String(!hits.hidden)); hits.innerHTML = found.map((h, i) => `<li id="hit-${i}" role="option" aria-selected="${i === sel}" data-i="${i}"><i style="background:${h.a}"></i><b>${esc(h.n)}</b><span>${esc(h.s)}</span></li>`).join(''); };
   q.addEventListener('input', () => { sel = 0; render(); });
-  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, found.length - 1); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openApp('tools', found[sel].id); else if (e.key === 'Escape') { q.value = ''; render(); q.blur(); } });
-  q.addEventListener('blur', () => setTimeout(() => (hits.hidden = true), 150));
-  hits.addEventListener('mousedown', e => { const li = (e.target as HTMLElement).closest('li'); if (li) openApp('tools', found[Number(li.dataset.i)].id); });
+  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.max(0,Math.min(sel + 1, found.length - 1)); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openApp('tools', found[sel].id); else if (e.key === 'Escape') { homeSearch.close(); } });
+  q.addEventListener('keydown',()=>hits.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'}));
+  hits.addEventListener('click', e => { const li = (e.target as HTMLElement).closest('li'); if (li) openApp('tools', found[Number(li.dataset.i)].id); });
 
   // ── Continue strip: recent tools (recorded by the app) + pins ───────
   const read = (k: string): string[] => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v.filter(id => byId.has(id)) : []; } catch { return []; } };
@@ -344,17 +355,27 @@ const FIRST = 24;
   .b7 p { margin: 0; font-size: 11.5px; color: var(--muted); }
 
   /* app chrome */
-  .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 40px; padding: 0 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-  .topbar .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; text-decoration: none; color: var(--ink); } .topbar .brand :global(svg) { color: var(--accent); }
-  .cmd { position: relative; flex: 0 1 420px; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); } .cmd:focus-within { border-color: var(--accent); }
-  .gt { color: var(--accent); font-size: 12px; } .cmd input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 12.5px 'IBM Plex Mono', monospace; }
-  .topbar kbd, .tabstrip kbd { color: var(--accent); font: 11px 'IBM Plex Mono', monospace; }
-  #hits { position: absolute; top: calc(100% + 4px); left: -1px; right: -1px; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  .topbar { position: sticky; top: 0; z-index: 30; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; min-height:46px; padding: 0 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+  .topbar .brand { justify-self:start;display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; text-decoration: none; color: var(--ink); } .topbar .brand :global(svg) { color: var(--accent); }
+  #homeSearch { padding:0; margin:12dvh auto auto; width:min(600px,94vw);max-height:72dvh;border:1px solid var(--border);border-radius:10px;box-shadow:0 20px 70px #0006;background:var(--surface);color:var(--ink);overflow:hidden}
+  #homeSearch[open]{display:flex;flex-direction:column}
+  #homeSearch::backdrop { background:#06090e80;backdrop-filter:blur(3px) }
+  .cmd { display:flex; align-items:center;gap:10px; min-height:52px;padding:0 12px;border-bottom:1px solid var(--border);color:var(--accent)}
+  .cmd input { flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:13px 'IBM Plex Mono',monospace }
+  #hideSearch {font:11px 'IBM Plex Mono',monospace;padding:3px 7px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--ink-dim);cursor:pointer}
+  .search-trigger{display:grid;place-items:center;width:32px;height:32px;background:none;color:var(--ink-dim);border:none;border-radius:5px;cursor:pointer}
+  .search-trigger:hover {background:var(--surface);color:var(--accent)}
+  #searchHint{padding:10px 14px;font-size:12px;color:var(--ink-dim)}
+  .topbar kbd {color:var(--accent);font:11px 'IBM Plex Mono',monospace}
+  #hits {margin:0;padding:4px;list-style:none;overflow-y:auto}
   #hits :global(li) { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 10px; padding: 7px 8px; font-size: 12.5px; border-radius: 2px; cursor: pointer; } #hits :global(li i) { width: 7px; height: 7px; border-radius: 50%; } #hits :global(li span) { color: var(--muted); font-size: 11px; }
   #hits :global(li[aria-selected='true']), #hits :global(li:hover) { background: var(--bg); }
-  .actions { display: flex; align-items: center; gap: 8px; font-size: 12px; } .actions a { color: var(--ink-dim); text-decoration: none; white-space: nowrap; } .actions a:hover { color: var(--ink); } .actions .dl { color: var(--accent); font-weight: 500; } .actions .support { color: var(--accent); padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 3px; } .actions .sep { color: var(--muted); }
-  .tabstrip { display: flex; align-items: stretch; height: 36px; padding: 0 8px 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
-  .tabstrip a { display: flex; align-items: center; gap: 6px; padding: 0 12px; margin-bottom: -1px; font-size: 13px; color: var(--ink-dim); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; } .tabstrip a:hover { color: var(--ink); } .tabstrip a.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+  .actions {justify-self:end; display: flex; align-items: center; gap: 8px; font-size: 12px; } .actions a { color: var(--ink-dim); text-decoration: none; white-space: nowrap; } .actions a:hover { color: var(--ink); } .actions .dl { color: var(--accent); font-weight: 500; } .actions .support { color: var(--accent); padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 3px; } .actions .sep { color: var(--muted); }
+  .tabstrip {display:flex;align-self:stretch;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .tabstrip a:first-child{margin-inline-start:auto}
+  .tabstrip a:last-child{margin-inline-end:auto}
+  @media(max-width:900px){.topbar{grid-template-columns:1fr auto;grid-template-rows:42px 38px;row-gap:0}.tabstrip{grid-area:2/1/3/-1}}
+  .tabstrip a { display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; color: var(--ink-dim); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; } .tabstrip a:hover { color: var(--ink); } .tabstrip a.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
 
   main { overflow-x: clip; max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px) 40px; }
   .live { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); display: inline-block; flex: none; }
@@ -466,5 +487,5 @@ const FIRST = 24;
 
   @media (max-width: 1100px) { .recipes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 980px) { .hero, .ws, .labs, .priv { grid-template-columns: 1fr; } .nums { grid-template-columns: repeat(3, 1fr); } .nums div:nth-child(4) { border-left: 0; } .nums div:nth-child(n+4) { border-top: 1px solid var(--border); } .actions a:not(.support), .actions .sep { display: none; } }
-  @media (max-width: 640px) { .actions { display: none; } .cmd { flex: 1; } .topbar kbd { display: none; } .recipes { grid-template-columns: 1fr; } .rbody { grid-template-columns: 1fr; gap: 12px; } .wires { display: none; } .outs { height: auto; } .in { min-height: 0; } .nums { grid-template-columns: 1fr 1fr; } .nums div { border-left: 0 !important; border-top: 1px solid var(--border); } .nums div:nth-child(-n+2) { border-top: 0; } .nums div:nth-child(even) { border-left: 1px solid var(--border) !important; } .lab { grid-template-columns: 1fr; } .tools { grid-template-columns: repeat(6, 1fr); } .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .topbar{padding:0 8px}.tabstrip a{padding:0 5px;font-size:11.5px} .topbar kbd { display: none; } .recipes { grid-template-columns: 1fr; } .rbody { grid-template-columns: 1fr; gap: 12px; } .wires { display: none; } .outs { height: auto; } .in { min-height: 0; } .nums { grid-template-columns: 1fr 1fr; } .nums div { border-left: 0 !important; border-top: 1px solid var(--border); } .nums div:nth-child(-n+2) { border-top: 0; } .nums div:nth-child(even) { border-left: 1px solid var(--border) !important; } .lab { grid-template-columns: 1fr; } .tools { grid-template-columns: repeat(6, 1fr); } .grid { grid-template-columns: 1fr; } }
 </style>

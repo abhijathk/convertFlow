@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Notepad</title>
   <style>
-    @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-    :root { --bg: #0e1116; --ink: #e6e1d7; --dim: #a39d8f; --accent: #e0a84e; --border: #242933; }
-    :root[data-theme="light"] { --bg: #f6f5ef; --ink: #1a1d21; --dim: #57606a; --accent: #8c5408; --border: #e2dfd5; }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; font: 13px/1.6 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+    :root { --bg: #12181f; --ink: #edf5f7; --dim: #a9bcc6; --accent: #50e0e0; --border: #40515d; }
+    :root[data-theme="light"] { --bg: #f4f8fa; --ink: #10212b; --dim: #52646f; --accent: #007e87; --border: #cfdce2; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; font: 14px/1.5 Inter, system-ui, sans-serif; }
     canvas { display: block; width: 100%; height: 100%; }
     #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--dim); pointer-events: none; }
     .spin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin .9s linear infinite; }
@@ -17,10 +16,10 @@
   </style>
 </head>
 <body>
-  <div id="loading"><div class="spin"></div><div>Loading Notepad…</div></div>
+  <div id="loading"><div class="spin"></div><div id="loading-label">Loading Notepad…</div></div>
   <canvas id="editor_canvas"></canvas>
   <script type="module">
-    import init, { start, set_dark } from "./pkg/notepad_clone.js";
+    import init, { start, set_dark } from "./pkg/notepad_clone.js?v=aqua-notepad-fullwidth-2";
     // Light/dark follows convertFlow: ?theme=light|dark on load, then {type:'cf-theme'} messages from the page.
     let dark = new URLSearchParams(location.search).get('theme') !== 'light';
     const paint = () => document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -30,7 +29,27 @@
       if (e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
       dark = e.data.theme !== 'light'; paint(); if (ready) set_dark(dark);
     });
-    await init();
+    const response = await fetch('./pkg/notepad_clone_bg.wasm?v=aqua-notepad-fullwidth-2');
+    if (!response.ok || !response.body) throw new Error('Notepad download failed');
+    const total = response.headers.has('content-encoding') ? 0 : Number(response.headers.get('content-length'));
+    let received = 0, last = -1;
+    const report = (progress) => {
+      const label = document.getElementById('loading-label');
+      if (label) label.textContent = progress === null ? 'Preparing Notepad…' : `Loading Notepad… ${progress}%`;
+      if (window.parent !== window) window.parent.postMessage({ type: 'cf-notepad-progress', progress }, location.origin);
+    };
+    const stream = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        if (total > 0) {
+          const progress = Math.min(100, Math.floor(received / total * 100));
+          if (progress !== last) { last = progress; report(progress); }
+        }
+        controller.enqueue(chunk);
+      },
+      flush() { report(null); }
+    }));
+    await init({ module_or_path: new Response(stream, { headers: { 'Content-Type': 'application/wasm' } }) });
     set_dark(dark); ready = true;
     await start(document.getElementById("editor_canvas"));
     document.getElementById("loading").remove();

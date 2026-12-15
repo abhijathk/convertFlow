@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { openPalette, closePalette, shellState, paletteQuery } from '../stores/shellState';
+  import brandMark from '../../ConvertFlow-UI-Kit/icons/brand.svg?url';
+  import type { Snippet } from 'svelte';
+  let { children, settings }: { children:Snippet; settings:Snippet } = $props();
+  import { openPalette, shellState, navigateHome } from '../stores/shellState';
   import { shortcut } from '../lib/platform';
   import { getActiveFile } from '../stores/editorState';
   import { convertState } from '../stores/convertState';
@@ -76,46 +78,31 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<header class="topbar">
-  <a href="/" class="brand">convertFlow</a>
+<header class="topbar aqua-chrome">
+  <a href="/" class="brand" onclick={navigateHome} aria-label="convertFlow home">
+    <img src={brandMark} alt="" width="29" height="29" />
+    <span>convert<span class="flow">Flow</span></span>
+  </a>
 
-  <div class="cmd-center">
-    <div class="cmd-input" class:open={$shellState.paletteOpen}>
-      <span class="cmd-icon" aria-hidden="true">&gt;</span>
-      <input
-        type="text"
-        class="cmd-input-field"
-        placeholder={$tr('top.commandPlaceholder')}
-        value={$paletteQuery}
-        oninput={(e) => paletteQuery.set(e.currentTarget.value)}
-        onfocus={() => openPalette()}
-        onclick={() => openPalette()}
-        onkeydown={(e) => { if (e.key === 'Escape') { closePalette(); (e.currentTarget as HTMLInputElement).blur(); } }}
-        autocomplete="off"
-        spellcheck="false"
-        aria-label="Command palette ({kK})"
-        aria-expanded={$shellState.paletteOpen}
-        role="combobox"
-        aria-controls="palette-results"
-      />
-      <kbd>{kK}</kbd>
-    </div>
-  </div>
-
-  <nav class="actions">
-    <button
-      onclick={copyShare}
-      aria-label="Copy share link for current tab"
-      class:share-ok={!!shareFeedback}
-      title="Share current state as a URL"
-    >{shareFeedback ? shareFeedback : $tr('top.share')}</button>
+  {@render children()}
+  <nav class="actions" aria-label="Workspace actions">
+    <button class="search-trigger" onclick={openPalette} aria-label="Search commands and tools ({kK})" aria-haspopup="dialog" aria-expanded={$shellState.paletteOpen} title="Search commands and tools ({kK})">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+    </button>
+    <button onclick={copyShare} class:share-ok={!!shareFeedback} aria-label="Copy share link for current tab" title={$tr('top.share')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+        <path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4"/>
+      </svg>
+    </button>
+    <span class="share-feedback" role="status">{shareFeedback}</span>
     {#if !desktop}
-      <span class="sep" aria-hidden="true">·</span>
-      <a href="/help" target="_blank" rel="noopener noreferrer" aria-label="Help and documentation">
-        {$tr('top.help')} <kbd>?</kbd>
+      <a href="/help" target="_blank" rel="noopener noreferrer" aria-label="Help and documentation" title="{$tr('top.help')} (?)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5.1 2.1C13 12 12 12.3 12 14m0 3h.01"/>
+        </svg>
       </a>
     {/if}
-    <span class="sep" aria-hidden="true">·</span>
     <button class="support-link" onclick={openSupport} aria-label="Support convertFlow — opens the support page" title="Support convertFlow">
       <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Z"/>
@@ -124,154 +111,114 @@
       </svg>
       <span>{$tr('top.support')}</span>
     </button>
+    {@render settings()}
   </nav>
 </header>
 
 <style>
   .topbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
-    height: 40px;
-    padding: 0 16px;
-    background: var(--bg);
+    min-height: 54px;
+    padding: 0 18px;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
-    gap: 12px;
+    column-gap: 12px;
   }
   .brand {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink);
-    letter-spacing: 0.01em;
-    text-decoration: none;
-    flex-shrink: 0;
-  }
-  .brand:hover { color: var(--accent); }
-
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--ink-dim);
-    flex-shrink: 0;
-  }
-  .actions button,
-  .actions a {
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: var(--ink-dim);
-    font-family: inherit;
-    font-size: 12px;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .actions button:hover,
-  .actions a:hover { color: var(--ink); }
-  .actions button:focus-visible,
-  .actions a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
-  .actions button.share-ok { color: var(--ok); }
-  .actions button.support-link {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    color: var(--accent);
-    font-weight: 500;
-    padding: 3px 9px;
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    border-radius: 3px;
-    transition: background 0.1s, color 0.1s;
+    justify-self: start;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 18px;
+    letter-spacing: -.045em;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 8px;
   }
-  .actions button.support-link:hover {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
-  }
-  kbd {
-    color: var(--accent);
-    font-family: inherit;
-    font-size: 11px;
-  }
-  .sep { color: var(--muted); user-select: none; }
-
-  .cmd-center {
-    flex: 1;
-    display: flex;
-    justify-content: center;
-    min-width: 0;
-    padding: 0 16px;
-  }
-  .cmd-input {
+  .flow, .brand:hover { color: var(--accent); }
+  .actions {
+    position: relative;
+    justify-self: end;
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 4px 10px;
-    width: 100%;
-    max-width: 420px;
-    cursor: text;
-    transition: border-color 0.1s;
-    font-family: inherit;
-  }
-  .cmd-input:hover { border-color: var(--ink-dim); }
-  .cmd-input:focus-within { border-color: var(--accent); }
-  .cmd-input.open {
-    border-color: var(--accent);
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-color: transparent;
-  }
-  .cmd-icon { color: var(--accent); font-size: 13px; line-height: 1; }
-  .cmd-input-field {
-    flex: 1;
-    background: none;
-    border: none;
-    outline: none;
-    color: var(--ink);
-    font-family: inherit;
-    font-size: 12px;
-    padding: 0;
-    min-width: 0;
-  }
-  .cmd-input-field::placeholder { color: var(--muted); }
-  .cmd-input-field:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
-  .cmd-input kbd {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 1px 5px;
-    font-size: 10px;
+    gap: 3px;
     color: var(--ink-dim);
+    font-size: 13px;
   }
-
-  @media (max-width: 600px) {
-    .center-area { display: none; }
-    .actions .sep:not(:first-of-type) { display: none; }
-    .actions button,
-    .actions a {
-      min-width: 44px;
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .actions .sep { display: none; }
-    .actions {
-      gap: 0;
-    }
-    .actions button kbd,
-    .actions a kbd { display: none; }
+  .actions button, .actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 0;
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    color: inherit;
+    border-radius: 50%;
+    font: inherit;
+    text-decoration: none;
+    transition: background-color var(--cf-duration), color var(--cf-duration);
+  }
+  .actions svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+  .actions :is(button, a):hover, .actions .search-trigger[aria-expanded=true] {
+    background: var(--cf-surface-high);
+    color: var(--accent);
+  }
+  .actions button.share-ok { color: var(--ok); }
+  .share-feedback:not(:empty) {
+    position: absolute;
+    z-index: 210;
+    inset-block-start: calc(100% + 7px);
+    inset-inline-start: 0;
+    background: var(--cf-inverse-surface);
+    color: var(--cf-inverse-on-surface);
+    box-shadow: var(--cf-elevation-2);
+    border-radius: 10px;
+    padding: 9px 13px;
+    white-space: nowrap;
+  }
+  .actions button.support-link {
+    background: var(--cf-primary-container);
+    color: var(--cf-on-primary-container);
+    width: auto;
+    height: 33px;
+    padding: 0 14px;
+    margin: 0 5px;
+    gap: 6px;
+    border-radius: 24px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .actions .support-link svg { stroke-width: 1.25; }
+  .actions button.support-link:hover { background: var(--accent); color: var(--accent-ink); }
+  @media (max-width: 1150px) {
+    .actions button.support-link { width: 36px; height: 36px; padding: 0; margin: 0; }
+    .support-link span { display: none; }
+  }
+  @media (max-width: 950px) {
+    .topbar { grid-template-columns: 1fr auto; grid-template-rows: 46px 40px; padding: 0 10px; }
+  }
+  @media (max-width: 440px) {
+    .topbar { padding: 0 6px; column-gap: 4px; }
+    .brand { font-size: 16px; gap: 6px; }
+    .brand img { width: 25px; height: 25px; }
+    .actions { gap: 0; }
+  }
+  @media (max-width: 335px) {
+    .brand > span { display: none; }
   }
 </style>

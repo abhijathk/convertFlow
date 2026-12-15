@@ -1,0 +1,3620 @@
+import { ribbonOverflow } from './writer-ribbon';
+import { lockedText, toggleLock } from './writer-lock';
+import { Lock, LockOpen } from 'lucide';
+import { personalize } from './writer-personal';
+import { PanelTopOpen, CircleDot, ListVideo } from 'lucide';
+import {
+  NoteReference,
+  documentNotes,
+  Reference,
+  ReferenceList,
+  insertList,
+  refreshLists,
+  citation,
+  type Kind,
+} from './writer-references';
+import { BookmarkPlus, Scale, RefreshCw, ListX } from 'lucide';
+import { selectTablePart, applyFormat, readFormat, mergeClipboardHTML, textStatistics } from './writer-editing';
+import { readPreferences, writePreferences, type Preferences } from './writer-preferences';
+import { PageInk, pageDrawing, inkPictures } from './writer-page-ink';
+import { insertCanvas } from './writer-ink';
+import { Accessibility, Languages, RectangleVertical, ScanLine, MousePointer2, Lasso, Play, PencilLine } from 'lucide';
+import { createRuler } from './writer-ruler';
+import { DocumentTabs, joinSections, type Sections } from './writer-tabs';
+import { Ellipsis, PanelsTopLeft } from 'lucide';
+import {
+  Typography,
+  BlockFormat,
+  formatCommands,
+  formatDialog,
+  moveSection,
+  sortParagraphs,
+  textTable,
+} from './writer-format';
+import {
+  ArrowDownAZ,
+  ArrowUpAZ,
+  LetterText as CaptionText,
+  ChevronsUp,
+  ChevronsDown,
+  Heading1,
+  Heading2,
+  Heading3,
+  TableProperties,
+  FileSpreadsheet,
+  WrapText,
+  SquareArrowOutUpRight,
+} from 'lucide';
+import {
+  AArrowDown,
+  AArrowUp,
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  ArrowDown,
+  ArrowUp,
+  Baseline,
+  Bold,
+  BookOpen,
+  Braces,
+  Calendar,
+  CaseSensitive,
+  ChartColumn,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Circle,
+  Clipboard,
+  Clock,
+  Code,
+  Columns2,
+  Copy,
+  Download,
+  Eye,
+  File,
+  FileDiff,
+  FileDigit,
+  FilePenLine,
+  FilePlus,
+  Focus,
+  FolderOpen,
+  Grid2x2,
+  Highlighter,
+  History,
+  House,
+  ImagePlus,
+  IndentDecrease,
+  IndentIncrease,
+  Info,
+  Italic,
+  Keyboard,
+  LetterText,
+  Link,
+  List,
+  ListOrdered,
+  Mail,
+  MessageSquare,
+  MessageSquarePlus,
+  Mic,
+  Minus,
+  Omega,
+  Paintbrush,
+  Palette,
+  PanelBottom,
+  PanelLeft,
+  PanelTop,
+  PenTool,
+  Pencil,
+  Eraser,
+  MoveUpRight,
+  Pilcrow,
+  Plus,
+  Printer,
+  Quote,
+  Redo2,
+  RemoveFormatting,
+  Replace,
+  RotateCcw,
+  Ruler,
+  Save,
+  SaveAll,
+  Scissors,
+  Search,
+  Settings,
+  Shapes,
+  Sigma,
+  SpellCheck,
+  SpellCheck2,
+  Square,
+  Strikethrough,
+  Subscript,
+  Superscript,
+  Table,
+  TableCellsMerge,
+  TableCellsSplit,
+  TableOfContents,
+  Text,
+  TextQuote,
+  TextSelect,
+  Trash2,
+  Underline,
+  Undo2,
+  Users,
+  X,
+  createElement,
+} from 'lucide';
+import { lineIcons } from './writer-icons';
+import { pageView } from './writer-pages';
+import { ScriptMark, Revision, tracking, edits, decide, ParagraphLayout, PageBreak } from './writer-marks';
+import { mergeProblems, dictate, mergeDocument, parseRows } from './writer-extras';
+import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from './writer-review';
+import { Editor, type JSONContent } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
+import { EMOJI, goalLabel, minutesLabel, qrDataUrl, readability } from './writer-writing';
+import { htmlToMarkdown, markdownToHtml } from './toolkit/text-core';
+import TextAlign from '@tiptap/extension-text-align';
+import { TextStyleKit } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import {
+  WriterTableView,
+  Field,
+  Formula,
+  TableAppearance,
+  fieldDialog,
+  listFields,
+  equationDialog,
+  portableContent,
+} from './writer-fields';
+import { Picture, graphicDialog, photoDialog } from './writer-graphics';
+import {
+  FileLock2,
+  BookTemplate,
+  Network,
+  Crop,
+  SlidersHorizontal,
+  SquareCheck,
+  TextCursorInput,
+  CalendarDays,
+  ListFilter,
+  AtSign,
+  ListChecks,
+  RectangleHorizontal,
+  PaintBucket,
+  Grid3x3,
+  Rows3,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
+  FileSearch,
+  BookMarked,
+  BookOpenText,
+  AudioLines,
+  StopCircle,
+  SquareDashed,
+  CopyPlus,
+  ClipboardCheck,
+} from 'lucide';
+import { TableKit } from '@tiptap/extension-table';
+import DOMPurify from 'dompurify';
+
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const title = el<HTMLInputElement>('title'),
+  status = el('state'),
+  bar = el('bar'),
+  dialog = document.querySelector('dialog')!;
+
+let prefs = readPreferences();
+let hostTheme = 'dark';
+const region = () => (prefs.region === 'Automatic' ? undefined : prefs.region);
+const theme = (mode: string) => {
+  hostTheme = mode;
+  if (prefs.theme !== 'Follow convertFlow') mode = prefs.theme.toLowerCase();
+  document.documentElement.dataset.theme = mode === 'light' ? 'light' : 'dark';
+};
+theme(new URLSearchParams(location.search).get('theme') || 'dark');
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.source === parent && e.data?.type === 'cf-theme') theme(e.data.theme);
+});
+const defaultPage = {
+  paper: prefs.defaultPaper,
+  landscape: false,
+  margin: 1,
+  bottomMargin: 1,
+  leftMargin: 1,
+  rightMargin: 1,
+  header: '',
+  footer: '',
+  numbered: false,
+  differentFirst: false,
+  differentEven: false,
+  evenHeader: '',
+  evenFooter: '',
+  firstHeader: '',
+  firstFooter: '',
+  pageBorder: false,
+  startNumber: 1,
+  design: 'Modern',
+  paperColor: '#ffffff',
+  columns: 1,
+  pageless: prefs.defaultView === 'Pageless',
+  textWidth: 'Medium',
+  ...fxDefaults,
+  citationStyle: 'Numbered',
+  sources: [] as { author: string; title: string; year: string }[],
+};
+let page = { ...defaultPage };
+type Draft = {
+  sections?: Sections;
+  page?: typeof defaultPage;
+  id: string;
+  title: string;
+  body: JSONContent;
+  updated: number;
+  revision: number;
+};
+let id = crypto.randomUUID() as string,
+  revision = 0,
+  dirty = false,
+  timer = 0,
+  editor: Editor;
+const db = new Promise<IDBDatabase>((resolve, reject) => {
+  const req = indexedDB.open('convertflow-writer', 2);
+  req.onblocked = () => {
+    status.textContent = 'Close other Writer tabs to enable saving';
+  };
+  req.onupgradeneeded = () => {
+    if (!req.result.objectStoreNames.contains('drafts'))
+      req.result.createObjectStore('drafts', { keyPath: 'id' }).createIndex('updated', 'updated');
+    req.result.createObjectStore('versions', { autoIncrement: true }).createIndex('source', 'source');
+  };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+let lockTimer = 0;
+let queue = Promise.resolve(true);
+function save() {
+  clearTimeout(timer);
+  queue = queue.then(async () => {
+    if (!dirty) return true;
+    const snapshot = sections.snapshot(editor);
+    const draft: Draft = {
+      id,
+      page,
+      title: title.value || 'Untitled document',
+      body: snapshot.items[snapshot.current].body,
+      sections: snapshot,
+      updated: Date.now(),
+      revision: revision + 1,
+    };
+    dirty = false;
+    try {
+      const tx = (await db).transaction('drafts', 'readwrite'),
+        store = tx.objectStore('drafts');
+      await new Promise<void>((resolve, reject) => {
+        const check = store.get(id);
+        check.onsuccess = () => {
+          if ((check.result?.revision || 0) !== revision) {
+            tx.abort();
+            return;
+          }
+          store.put(draft);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+      revision = draft.revision;
+      if (!dirty) status.textContent = 'Saved locally';
+      return true;
+    } catch {
+      dirty = true;
+      status.textContent = 'Unsaved · download a copy';
+      return false;
+    }
+  });
+  return queue;
+}
+function changed() {
+  dirty = true;
+  status.textContent = 'Saving…';
+  clearTimeout(timer);
+  if (autosave.checked) timer = window.setTimeout(save, parseFloat(prefs.delay) * 1000 || 500);
+  else status.textContent = 'Edited';
+}
+title.oninput = changed;
+window.addEventListener('beforeunload', (e) => {
+  if (dirty || status.textContent === 'Saving…') {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && autosave.checked) void save();
+});
+function button(parent: HTMLElement, label: string, run: () => unknown, icon?: typeof Bold) {
+  const b = document.createElement('button');
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  if (icon) {
+    const svg = createElement(icon);
+    svg.setAttribute('aria-hidden', 'true');
+    b.append(svg);
+  } else b.textContent = label;
+  b.onmousedown = (e) => e.preventDefault();
+  b.onclick = () => {
+    popup.remove();
+    run();
+  };
+  parent.append(b);
+  return b;
+}
+const popup = document.createElement('div');
+popup.id = 'popup';
+function menu(anchor: HTMLElement, items: Record<string, () => unknown>) {
+  popup.replaceChildren();
+  for (const [label, run] of Object.entries(items)) button(popup, label, run);
+  document.body.append(popup);
+  const r = (anchor.closest('.overflowed') ? el('ribbonMore') : anchor).getBoundingClientRect();
+  popup.style.left = Math.max(0, Math.min(r.left, innerWidth - popup.offsetWidth - 6)) + 'px';
+  popup.style.top = r.bottom + 'px';
+  popup.style.maxHeight = Math.max(80, innerHeight - r.bottom - 8) + 'px';
+  popup.querySelector('button')?.focus();
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!popup.contains(e.target as Node)) popup.remove();
+});
+function modal(label: string) {
+  popup.remove();
+  dialog.querySelector('h2')!.textContent = label;
+  const content = el('content');
+  content.replaceChildren();
+  content.className = '';
+  dialog.showModal();
+  return content;
+}
+function message(text: string) {
+  modal('Writer').textContent = text;
+}
+const outline = document.querySelector('aside')!;
+outline.hidden = true;
+function toggleOutline() {
+  outline.hidden = !outline.hidden;
+}
+let sharing: ReturnType<typeof import('./writer-live').openSession> | undefined;
+function disconnect() {
+  sharing?.stop();
+  sharing = undefined;
+  el('live').hidden = true;
+}
+el('live').onclick = disconnect;
+window.addEventListener('pagehide', disconnect);
+async function collaborate() {
+  if (sharing?.isLive()) return disconnect();
+  const target = editor;
+  const box = modal('Live editing');
+  box.textContent = 'Saving your draft…';
+  try {
+    const { openSession } = await import('./writer-live');
+    if (!(await save()) || dirty) throw Error();
+    if (!dialog.open || editor !== target || dialog.querySelector('h2')?.textContent !== 'Live editing') return;
+    const session = openSession({
+      editor,
+      box,
+      joinCopy(doc) {
+        if (dirty || !dialog.open || target !== editor) throw Error();
+        sharing = undefined;
+        mount(doc, 'Shared document');
+        sharing = session;
+        return editor;
+      },
+      status(label) {
+        el('live').textContent = label;
+        el('live').hidden = !label;
+      },
+      connected() {
+        dialog.close();
+        returnToEditor();
+      },
+    });
+    sharing = session;
+    dialog.addEventListener(
+      'close',
+      () => {
+        if (!session.isLive()) session.stop();
+      },
+      { once: true },
+    );
+  } catch {
+    box.textContent = 'Could not prepare the connection. Check local saving and browser support for WebRTC.';
+  }
+}
+
+const sections = new DocumentTabs();
+function refreshTab(edit = true) {
+  pageInk.choose('');
+  popup.remove();
+  search.hidden = true;
+  document.querySelector('main')!.scrollTop = 0;
+  showNotes();
+  sync();
+  update();
+  renderTabs();
+  if (edit && editor.isEditable) changed();
+}
+function renderTabs() {
+  const root = el('sections');
+  root.replaceChildren();
+  const names = sections.names;
+  for (const [index, name] of names.entries()) {
+    const entry = document.createElement('div');
+    root.append(entry);
+    const go = button(entry, name, () => {
+      if (index === sections.index) return;
+      disconnect();
+      sections.activate(editor, index);
+      refreshTab(false);
+    });
+    go.className = 'sheet-name';
+    go.setAttribute('aria-current', String(index === sections.index));
+    if (index !== sections.index || !editor.isEditable) continue;
+    const options = button(
+      entry,
+      'Tab options',
+      () => {
+        const actions: Record<string, () => unknown> = {
+          Rename: () =>
+            textInput(
+              'Rename tab',
+              (value) => {
+                sections.rename(value);
+                refreshTab();
+              },
+              name,
+            ),
+          Duplicate: () => {
+            disconnect();
+            sections.create(editor, true);
+            refreshTab();
+          },
+        };
+        if (index > 0)
+          actions['Move up'] = () => {
+            sections.move(-1);
+            refreshTab();
+          };
+        if (index < names.length - 1)
+          actions['Move down'] = () => {
+            sections.move(1);
+            refreshTab();
+          };
+        if (names.length > 1)
+          actions['Delete tab'] = () => {
+            if (confirm('Delete this tab and all its contents?')) {
+              disconnect();
+              sections.remove(editor);
+              refreshTab();
+            }
+          };
+        menu(options, actions);
+      },
+      Ellipsis,
+    );
+  }
+  el('addTab').hidden = !editor.isEditable;
+}
+el('addTab').onclick = () => {
+  disconnect();
+  sections.create(editor);
+  refreshTab();
+};
+el('addTab').append(createElement(Plus));
+el('closeOutline').append(createElement(X));
+el('closeOutline').onclick = toggleOutline;
+
+const focusMode = focusTyping;
+el('focus').onclick = focusMode;
+function update() {
+  paginate();
+  if (page.lineNumbers) paintLineNumbers(article, el('body'), true);
+  const count = edits(editor).size;
+  el('changes').textContent =
+    (mode.value === 'Reviewing' ? 'Tracking changes  ' : '') + (count ? count + ' pending' : '');
+  const text = editor.getText().trim();
+  const wordTotal = text ? text.split(/\s+/u).length : 0;
+  const words = goalLabel(wordTotal, wordGoal()),
+    chars = text.length + ' characters';
+  el('stats').textContent =
+    prefs.stats === 'None'
+      ? ''
+      : prefs.stats === 'Words'
+        ? words
+        : prefs.stats === 'Characters'
+          ? chars
+          : words + ' · ' + chars;
+  const list = el('outline');
+  list.replaceChildren();
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'heading' && node.textContent) {
+      const b = button(list, node.textContent, () =>
+        editor
+          .chain()
+          .focus()
+          .setTextSelection(pos + 1)
+          .scrollIntoView()
+          .run(),
+      );
+      b.style.paddingLeft = 8 + (node.attrs.level - 1) * 12 + 'px';
+    }
+  });
+  if (!list.children.length)
+    list.append(Object.assign(document.createElement('p'), { textContent: 'Add headings to navigate your document.' }));
+}
+function clean(html: string) {
+  const root = DOMPurify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['video', 'audio', 'source', 'style', 'iframe', 'object', 'embed', 'link'],
+  });
+  root.querySelectorAll('img').forEach((img) => {
+    if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(img.src)) img.remove();
+  });
+  const div = document.createElement('div');
+  div.append(root);
+  return div.innerHTML;
+}
+function mount(
+  content: JSONContent | string = '',
+  name = 'Document1',
+  draft?: Draft,
+  layout = draft?.page ?? defaultPage,
+  parts = draft?.sections,
+) {
+  window.speechSynthesis?.cancel();
+  disconnect();
+  editor?.destroy();
+  snippets.length = 0;
+  page = {
+    ...defaultPage,
+    ...layout,
+    bottomMargin: layout.bottomMargin ?? layout.margin,
+    leftMargin: layout.leftMargin ?? layout.margin,
+    rightMargin: layout.rightMargin ?? layout.margin,
+  };
+  applyPage();
+  recipients = allRecipients = [];
+  mode.value = 'Editing';
+  bar.inert = false;
+  title.readOnly = false;
+  for (const key of ['quick', 'lookup', 'addNote', 'replace', 'all', 'notes']) el(key).inert = false;
+  copiedMarks = [];
+  selectTab('Home');
+  search.hidden = true;
+  review.hidden = true;
+  query.value = '';
+  el<HTMLInputElement>('replacement').value = '';
+  id = draft?.id || crypto.randomUUID();
+  revision = draft?.revision || 0;
+  title.value = name;
+  editor = new Editor({
+    element: el('body'),
+    content,
+    extensions: [
+      PageInk,
+      NoteReference,
+      Reference,
+      ReferenceList,
+      lockedText(() => {
+        const notice = el('lockedNotice');
+        notice.hidden = false;
+        clearTimeout(lockTimer);
+        lockTimer = window.setTimeout(() => (notice.hidden = true), 3000);
+      }),
+      Typography,
+      BlockFormat,
+      ScriptMark,
+      Revision,
+      tracking(
+        () => mode.value === 'Reviewing',
+        () => prefs.name,
+      ),
+      ParagraphLayout,
+      PageBreak,
+      CommentMark,
+      FocusBlock,
+      StarterKit.configure({ link: { openOnClick: false } }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      TextStyleKit,
+      Highlight,
+      Field,
+      Formula,
+      TableAppearance,
+      Picture.configure({ allowBase64: true }),
+      TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+    ],
+    editorProps: {
+      attributes: {
+        'aria-label': 'Document body',
+        spellcheck: String(prefs.spelling),
+        lang: prefs.language === 'Automatic' ? navigator.language : prefs.language,
+      },
+      transformPastedHTML: clean,
+      handleTextInput(view, from, to, text) {
+        const { state } = view,
+          at = state.doc.resolve(from);
+        if (!at.parent.isTextblock || at.parent.type.spec.code) return false;
+        // "@" at the start of a word opens Quick Insert; the "@" stays unless something is chosen.
+        if (text === '@' && from === to && (at.parentOffset === 0 || /\s$/.test(at.parent.textBetween(0, at.parentOffset)))) {
+          view.dispatch(state.tr.insertText('@', from, to));
+          queueMicrotask(() => quickInsert(true));
+          return true;
+        }
+        if (!prefs.replace && from !== to) {
+          view.dispatch(state.tr.insertText(text, to, to));
+          return true;
+        }
+        if (prefs.autocorrect && text === '-' && at.nodeBefore?.text?.endsWith('-')) {
+          view.dispatch(state.tr.insertText('—', from - 1, to));
+          return true;
+        }
+        if (prefs.capitalize && at.parentOffset === 0 && text.toUpperCase() !== text) {
+          view.dispatch(state.tr.insertText(text.toUpperCase(), from, to));
+          return true;
+        }
+        return false;
+      },
+    },
+    onUpdate() {
+      changed();
+      update();
+      showNotes();
+      locate(0, false);
+    },
+    onTransaction() {
+      if (editor && !editor.isDestroyed) sync();
+    },
+  });
+  sections.reset(editor, parts);
+  rememberDocument();
+  renderTabs();
+  outline.hidden = sections.names.length === 1;
+  const viewport = document.querySelector('main')!;
+  viewport.scrollTop = viewport.scrollLeft = 0;
+  if (viewport.clientWidth >= 800) zoom(parseInt(prefs.zoom) || 100);
+  if (viewport.clientWidth < 800)
+    zoom(
+      page.pageless
+        ? 100
+        : Math.floor(((viewport.clientWidth - 44) * 100) / parseFloat(article.style.getPropertyValue('--paper-width'))),
+    );
+  status.textContent = draft ? 'Saved locally' : 'New document';
+  update();
+  sync();
+  if (content && !draft) changed();
+  if (backstage.hidden) editor.commands.focus('start');
+}
+async function switchTo(
+  content: JSONContent | string = '',
+  name?: string,
+  draft?: Draft,
+  layout = draft?.page ?? defaultPage,
+  parts = draft?.sections,
+) {
+  if (!(await save()) || dirty) {
+    message('Could not switch safely. Download your changes first or try saving again.');
+    return;
+  }
+  dialog.close();
+  showWorkspace(false);
+  mount(content, name, draft, layout, parts);
+}
+const backstage = el('backstage'),
+  mode = el<HTMLSelectElement>('mode'),
+  autosave = el<HTMLInputElement>('auto');
+const rail = el('rail');
+function showWorkspace(open: boolean) {
+  if (open) pageInk.choose('');
+  backstage.hidden = !open;
+  document
+    .querySelectorAll<HTMLElement>('body > header, body > footer, #work, #search')
+    .forEach((node) => (node.inert = open));
+}
+function returnToEditor() {
+  showWorkspace(false);
+  editor.commands.focus();
+}
+async function library(all = false) {
+  showWorkspace(true);
+  el('blank').focus({ preventScroll: true });
+  const content = el('recent');
+  el('draftHeading').textContent = all ? 'All drafts' : 'Recent documents';
+  el('openRecent').textContent = all ? 'Recent documents →' : 'All drafts →';
+  const filter = el<HTMLInputElement>('draftFilter');
+  filter.hidden = !all;
+  filter.value = '';
+  el('draftEmpty').hidden = true;
+  el('recent').hidden = false;
+  if (all) filter.focus();
+  else el('blank').closest('.desk')!.scrollTop = 0;
+  const entries = document.createElement('div');
+  content.replaceChildren(entries);
+  const match = (row: HTMLElement) => row.title.toLowerCase().includes(filter.value.trim().toLowerCase());
+  function filterRows() {
+    for (const row of Array.from(entries.children) as HTMLElement[]) row.hidden = !match(row);
+    const none = !!filter.value && !entries.querySelector('button:not([hidden])');
+    el('draftEmpty').hidden = !none;
+    content.hidden = none;
+  }
+  filter.oninput = filterRows;
+  const limit = all || prefs.recent === 'All' ? Infinity : Number(prefs.recent);
+  if (!limit) {
+    entries.textContent = 'Choose All drafts to see documents saved on this device.';
+    return;
+  }
+  try {
+    if (!(await save())) {
+      entries.textContent = 'Unable to save the current document.';
+      return;
+    }
+    const req = (await db).transaction('drafts').objectStore('drafts').index('updated').openCursor(null, 'prev');
+    req.onsuccess = () => {
+      if (!entries.isConnected) return;
+      const c = req.result;
+      if (!c) {
+        if (filter.value) filterRows();
+        if (!entries.children.length) entries.textContent = 'Documents saved on this device will appear here.';
+        return;
+      }
+      const d: Draft = c.value;
+      const row = button(entries, d.title, () => (d.id === id ? returnToEditor() : switchTo(d.body, d.title, d)));
+      const date = new Date(d.updated),
+        today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      const when = date >= today ? 'Today' : date >= yesterday ? 'Yesterday' : date.toLocaleDateString(region());
+      row.replaceChildren();
+      const icon = document.createElement('span'),
+        details = document.createElement('span'),
+        time = document.createElement('time');
+      icon.textContent = 'W';
+      details.append(
+        Object.assign(document.createElement('b'), { textContent: d.title }),
+        Object.assign(document.createElement('small'), { textContent: 'On this device' }),
+      );
+      time.textContent = when;
+      time.dateTime = date.toISOString();
+      time.title = date.toLocaleString(region());
+      row.append(icon, details, time);
+      if (filter.value) row.hidden = !match(row);
+      if (entries.childElementCount < limit) c.continue();
+    };
+  } catch {
+    content.textContent = 'Local storage unavailable';
+  }
+}
+el('blank').onclick = () => switchTo();
+el('browse').onclick = () => el('open').click();
+const templates: Record<string, string> = {
+  'Blank document': '',
+  'Project proposal':
+    '<h1>Project proposal</h1><p>Prepared by · Date</p><h2>Overview</h2><p>Describe the opportunity and who will benefit.</p><h2>Objectives</h2><ul><li>Define success measures</li></ul><h2>Scope and deliverables</h2><p></p><h2>Timeline and budget</h2><p></p><h2>Next steps</h2><p></p>',
+  'Studio handbook':
+    '<h1>Studio handbook</h1><p>A guide to our shared workspace</p><h2>Getting started</h2><p>Welcome to the studio. Start with a tour of the space and meet the team.</p><h2>Working together</h2><p>Reserve a desk and leave it ready for the next person.</p>',
+  Letter:
+    '<h1>Your name</h1><p>Address · Phone · Email</p><p>' +
+    new Date().toLocaleDateString(region()) +
+    '</p><p>Dear recipient,</p><p>Write your letter here.</p><p>Sincerely,</p><p>Your name</p>',
+  Résumé:
+    '<h1>Your name</h1><p>City · Email · Phone</p><h2>Profile</h2><p>Professional summary</p><h2>Experience</h2><p><strong>Role · Company</strong></p><p>Describe your results.</p><h2>Education</h2><p>Degree · School</p>',
+  Report:
+    '<h1>Annual report</h1><p>Prepared by</p><h2>Summary</h2><p></p><h2>Findings</h2><p></p><h2>Recommendations</h2><p></p>',
+  'Meeting notes':
+    '<h1>Meeting notes</h1><p>Date · Attendees</p><h2>Agenda</h2><p></p><h2>Decisions</h2><p></p><h2>Next steps</h2><p></p>',
+};
+el('blank').prepend(createElement(Plus));
+el('browse').prepend(createElement(FolderOpen));
+el('openRecent').onclick = () => library(el('draftFilter').hidden === true);
+function openTemplate(name: string) {
+  return switchTo(templates[name], templates[name] ? name : 'Document1');
+}
+for (const [name, description] of [
+  ['Blank document', 'Start from scratch'],
+  ['Project proposal', 'Plan and present'],
+  ['Meeting notes', 'Capture the essentials'],
+]) {
+  const card = button(el('templates'), name, () => openTemplate(name));
+  const paper = document.createElement('span');
+  paper.dataset.preview = name;
+  paper.setAttribute('aria-hidden', 'true');
+  paper.append(...Array.from({ length: 3 }, () => document.createElement('i')));
+  card.replaceChildren(
+    paper,
+    Object.assign(document.createElement('b'), { textContent: name }),
+    Object.assign(document.createElement('small'), { textContent: description }),
+  );
+}
+el('browseTemplates').onclick = () => {
+  const box = modal('Browse all templates');
+  for (const name of Object.keys(templates)) button(box, name, () => openTemplate(name));
+  button(box, 'Personal templates', myTemplates);
+};
+function download(blob: Blob, ext: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (title.value || 'Document') + '.' + ext;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function exportHtml() {
+  const template = document.createElement('template');
+  template.innerHTML = editor.getHTML();
+  template.content
+    .querySelectorAll('[data-writer-note]')
+    .forEach((span) => span.replaceWith(...Array.from(span.childNodes)));
+  for (const picture of inkPictures(editor.getJSON())) {
+    const img = document.createElement('img');
+    img.src = picture.attrs!.src;
+    img.alt = picture.attrs!.alt;
+    template.content.append(img);
+  }
+  const notes = documentNotes(editor);
+  const noteList = document.createElement('section');
+  template.content.querySelectorAll('sup[data-note-kind]').forEach((marker, i) => {
+    const note = notes[i];
+    if (!note) return;
+    marker.textContent = String(note.number) + (note.kind === 'endnote' ? 'e' : '');
+    noteList.append(Object.assign(document.createElement('p'), { textContent: marker.textContent + '. ' + note.note }));
+  });
+  if (notes.length) template.content.append(noteList);
+  return template.innerHTML;
+}
+async function protect() {
+  const { seal, passwordDialog } = await import('./writer-package');
+  const box = modal('Protect a Writer copy');
+  const target = editor;
+  passwordDialog(box, true, async (password) => {
+    const blob = await seal(
+      { title: title.value, body: target.getJSON(), sections: sections.snapshot(target), page },
+      password,
+    );
+    if (dialog.open && target === editor && box.querySelector('input[type=password]')) {
+      download(blob, 'cfwriter');
+      dialog.close();
+    }
+  });
+}
+async function openProtected(file: File) {
+  const { unseal, checkDocument, passwordDialog } = await import('./writer-package');
+  const box = modal('Open protected Writer file');
+  passwordDialog(box, false, async (password) => {
+    const { title: name, body, page: layout, sections: parts } = await unseal(await file.arrayBuffer(), password);
+    if (parts) {
+      if (!Array.isArray(parts.items) || !Number.isInteger(parts.current) || !parts.items[parts.current]) throw Error();
+      for (const part of parts.items) {
+        if (typeof part.name !== 'string') throw Error();
+        checkDocument(part.body);
+        editor.schema.nodeFromJSON(part.body).check();
+      }
+    }
+    checkDocument(body);
+    editor.schema.nodeFromJSON(body).check();
+    if (
+      typeof name !== 'string' ||
+      !layout ||
+      !['Letter', 'A4'].includes(layout.paper) ||
+      typeof layout.margin !== 'number' ||
+      !Number.isFinite(layout.margin) ||
+      layout.margin < 0 ||
+      layout.margin > 2 ||
+      [layout.leftMargin, layout.rightMargin, layout.bottomMargin].some(
+        (v) => v != null && (!Number.isFinite(v) || v < 0.25 || v > 2),
+      ) ||
+      ![1, 2, 3].includes(layout.columns) ||
+      (layout.startNumber != null &&
+        (!Number.isInteger(layout.startNumber) || layout.startNumber < 1 || layout.startNumber > 9999)) ||
+      !Array.isArray(layout.sources) ||
+      !/^#[0-9a-f]{6}$/i.test(layout.paperColor)
+    )
+      throw Error();
+    if (dialog.open && box.querySelector('input[type=password]'))
+      await switchTo(
+        body,
+        name,
+        undefined,
+        { ...defaultPage, ...layout, landscape: !!layout.landscape, numbered: !!layout.numbered },
+        parts,
+      );
+  });
+}
+async function myTemplates() {
+  const box = modal('Personal templates');
+  const input = document.createElement('input');
+  input.placeholder = 'Template name';
+  input.maxLength = 90;
+  box.append(input);
+  button(box, 'Save current document as template', async () => {
+    if (!input.value.trim()) return;
+    try {
+      const tx = (await db).transaction('versions', 'readwrite');
+      tx.objectStore('versions').add({
+        source: 'templates',
+        name: input.value.trim(),
+        page,
+        body: editor.getJSON(),
+        sections: sections.snapshot(editor),
+        updated: Date.now(),
+      });
+      tx.oncomplete = () => void myTemplates();
+      tx.onabort = () => message('Unable to save this template.');
+    } catch {
+      message('Unable to save this template.');
+    }
+  });
+  const hint = document.createElement('p');
+  hint.textContent = 'Templates include comments and field values. Open a template to start a new copy.';
+  box.append(hint);
+  try {
+    const req = (await db)
+      .transaction('versions')
+      .objectStore('versions')
+      .index('source')
+      .openCursor('templates', 'prev');
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const item = cursor.value,
+        key = cursor.primaryKey,
+        wrap = document.createElement('div');
+      wrap.className = 'template-entry';
+      button(wrap, item.name, () => switchTo(item.body, item.name, undefined, item.page, item.sections));
+      button(
+        wrap,
+        'Delete template',
+        async () => {
+          if (!confirm('Remove this template?')) return;
+          const tx = (await db).transaction('versions', 'readwrite');
+          tx.objectStore('versions').delete(key);
+          tx.oncomplete = () => wrap.remove();
+        },
+        Trash2,
+      );
+      box.append(wrap);
+      cursor.continue();
+    };
+  } catch {
+    hint.textContent = 'Template storage unavailable.';
+  }
+}
+
+const downloads = {
+  'Protected Writer copy (.cfwriter)': protect,
+  'Word document (.docx)': async () => {
+    if (
+      !confirm(
+        'Download a Word copy? Tabs become sections. Comments and inline text revisions are included. Paragraph breaks export as shown without revision markers. Fields and equations become text. Diagrams become pictures. Page drawings are appended as images at the end of each tab. Formatting may change.',
+      )
+    )
+      return;
+    try {
+      const target = editor;
+      const { wordBlob } = await import('./writer-docx');
+      if (target !== editor) return;
+      const snapshot = sections.snapshot(editor);
+      for (const part of snapshot.items) {
+        const images = inkPictures(part.body);
+        if (images.length) part.body = { ...part.body, content: [...(part.body.content || []), ...images] };
+      }
+      const blob = await wordBlob(portableContent(joinSections(snapshot)), {
+        ...page,
+        privateExport: prefs.privateExport,
+      });
+      if (target === editor) download(blob, 'docx');
+    } catch {
+      message('Word export failed. Download HTML to preserve your work.');
+    }
+  },
+  'Current tab (.html)': () =>
+    download(
+      new Blob(
+        [
+          '<!doctype html><meta charset="utf-8"><style>img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #aaa}</style>',
+          exportHtml(),
+        ],
+        { type: 'text/html' },
+      ),
+      'html',
+    ),
+  'Current tab (.txt)': () => download(new Blob([editor.getText()], { type: 'text/plain' }), 'txt'),
+  'Print current tab / Save PDF': () => window.print(),
+};
+el('download').prepend(createElement(Download));
+el('download').onclick = () => menu(el('download'), downloads);
+for (const kind of ['open', 'image']) {
+  const input = el<HTMLInputElement>(kind);
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    dialog.close();
+    try {
+      if (kind === 'image') {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error();
+        const target = editor;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (target === editor)
+            editor
+              .chain()
+              .focus()
+              .setImage({ src: String(reader.result), alt: file.name })
+              .run();
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (/\.cfwriter$/i.test(file.name)) {
+        await openProtected(file);
+        return;
+      }
+      const name = file.name.replace(/\.[^.]+$/, '');
+      if (/\.docx$/i.test(file.name)) {
+        const arrayBuffer = await file.arrayBuffer();
+        const { readWriterFile } = await import('./writer-import');
+        const own = await readWriterFile(arrayBuffer);
+        if (own) {
+          await switchTo(own.body, name, undefined, { ...defaultPage, ...own.layout });
+          return;
+        }
+        if (
+          !confirm(
+            'Open a simplified copy? Some formatting, comments and tracked edits may change. Keep the original file.',
+          )
+        )
+          return;
+        const mammoth = await import('mammoth');
+        const result = await mammoth.convertToHtml({ arrayBuffer });
+        await switchTo(clean(result.value), name);
+      } else if (/\.html?$/i.test(file.name)) await switchTo(clean(await file.text()), name);
+      else if (/\.(txt|md)$/i.test(file.name))
+        await switchTo(
+          {
+            type: 'doc',
+            content: (await file.text())
+              .split(/\r?\n/)
+              .map((text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })),
+          },
+          name,
+        );
+      else message('Choose a DOCX, HTML, TXT or Markdown file.');
+    } catch {
+      message('Unable to read this file. Check its format or try another copy.');
+    }
+  };
+}
+const chain = () => editor.chain().focus();
+const states: Array<() => void> = [];
+function link() {
+  const url = prompt('Link address (leave blank to remove)', editor.getAttributes('link').href || 'https://');
+  if (url === null) return;
+  const c = chain().extendMarkRange('link');
+  if (!url) c.unsetLink().run();
+  else if (/^(https?:\/\/|mailto:)/i.test(url)) {
+    if (editor.state.selection.empty && !editor.isActive('link'))
+      chain()
+        .insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href: url } }] })
+        .run();
+    else c.setLink({ href: url }).run();
+  } else message('Use an https, http or mailto link.');
+}
+const search = el('search'),
+  query = el<HTMLInputElement>('query'),
+  whole = el<HTMLInputElement>('whole'),
+  exact = el<HTMLInputElement>('exact');
+let hits: ReturnType<typeof matches> = [],
+  index = 0;
+function locate(step = 0, select = true) {
+  if (search.hidden) return;
+  hits = matches(editor, query.value, exact.checked, whole.checked);
+  index = hits.length ? (index + step + hits.length) % hits.length : 0;
+  el('count').textContent = hits.length ? index + 1 + ' / ' + hits.length : '0 matches';
+  if (select && hits.length) editor.chain().setTextSelection(hits[index]).scrollIntoView().run();
+}
+function find() {
+  search.hidden = false;
+  const { from, to } = editor.state.selection;
+  if (to > from) query.value = editor.state.doc.textBetween(from, to);
+  index = 0;
+  locate();
+  query.focus();
+  query.select();
+}
+function replace(all: boolean) {
+  if (!hits.length) return;
+  const tr = editor.state.tr;
+  const value = el<HTMLInputElement>('replacement').value;
+  for (const hit of (all ? hits : [hits[index]]).slice().reverse()) {
+    tr.insertText(value, hit.from, hit.to);
+  }
+  editor.view.dispatch(tr);
+  locate();
+}
+query.oninput =
+  whole.onchange =
+  exact.onchange =
+    () => {
+      index = 0;
+      locate();
+    };
+query.onkeydown = (e) => {
+  if (e.key === 'Enter') locate(e.shiftKey ? -1 : 1);
+};
+el('prev').onclick = () => locate(-1);
+el('next').onclick = () => locate(1);
+el('replace').onclick = () => replace(false);
+el('all').onclick = () => replace(true);
+el('dismiss').onclick = () => {
+  search.hidden = true;
+  editor.commands.focus();
+};
+
+const review = el('review');
+function showNotes() {
+  if (review.hidden) return;
+  const list = el('notes');
+  list.replaceChildren();
+  const data = comments(editor);
+  if (!data.size) list.textContent = 'Select text and add a note to revisit it later.';
+  for (const [key, item] of data) {
+    const card = document.createElement('div');
+    const go = button(card, item.text, () => chain().setTextSelection(item).scrollIntoView().run());
+    go.className = 'quote';
+    card.append(Object.assign(document.createElement('p'), { textContent: item.note }));
+    for (const reply of item.replies || [])
+      card.append(Object.assign(document.createElement('p'), { className: 'reply', textContent: reply }));
+    function revise(fields: Record<string, unknown>) {
+      const tr = editor.state.tr;
+      editor.state.doc.descendants((node, pos) => {
+        const mark = node.marks.find((m) => m.type.name === 'comment' && m.attrs.key === key);
+        if (mark) tr.addMark(pos, pos + node.nodeSize, mark.type.create({ ...mark.attrs, ...fields }));
+      });
+      editor.view.dispatch(tr);
+    }
+    if (item.resolved) card.classList.add('resolved');
+    else
+      button(card, 'Reply', () =>
+        textInput('Reply', (text) => {
+          if (text.trim()) revise({ replies: [...(item.replies || []), text.trim()] });
+        }),
+      );
+    button(card, item.resolved ? 'Reopen' : 'Resolve', () => revise({ resolved: !item.resolved }));
+    button(card, 'Edit note', () =>
+      textInput(
+        'Edit comment',
+        (note) => {
+          if (!note.trim()) return;
+          revise({ note });
+        },
+        item.note,
+      ),
+    );
+    button(card, 'Remove', () => {
+      const tr = editor.state.tr;
+      editor.state.doc.descendants((node, pos) => {
+        const mark = node.marks.find((m) => m.type.name === 'comment' && m.attrs.key === key);
+        if (mark) tr.removeMark(pos, pos + node.nodeSize, mark);
+      });
+      editor.view.dispatch(tr);
+    });
+    list.append(card);
+  }
+}
+function toggleNotes() {
+  review.hidden = !review.hidden;
+  showNotes();
+}
+function annotate() {
+  const { from, to } = editor.state.selection;
+  if (from === to || !editor.state.doc.textBetween(from, to).trim()) return message('Select some text to comment on.');
+  if (editor.state.doc.rangeHasMark(from, to, editor.schema.marks.comment))
+    return message('This selection already contains a comment.');
+  const box = modal('Add a local comment');
+  const note = document.createElement('textarea');
+  note.placeholder = 'Write a note…';
+  note.maxLength = 2000;
+  box.append(note);
+  button(box, 'Add comment', () => {
+    if (!note.value.trim()) return;
+    dialog.close();
+    chain()
+      .setTextSelection({ from, to })
+      .setMark('comment', { note: note.value.trim(), key: crypto.randomUUID() })
+      .run();
+    review.hidden = false;
+    showNotes();
+  });
+  note.focus();
+}
+el('comments').prepend(createElement(MessageSquare));
+el('comments').onclick = el('closeNotes').onclick = toggleNotes;
+el('addNote').onclick = annotate;
+
+async function versions() {
+  const box = modal('Version history');
+  box.append(
+    Object.assign(document.createElement('p'), {
+      textContent: 'Keep named versions in this browser. Opening a version creates a separate copy.',
+    }),
+  );
+  const input = document.createElement('input');
+  input.placeholder = 'Version name';
+  input.maxLength = 80;
+  box.append(input);
+  const source = id;
+  button(box, 'Save version', async () => {
+    try {
+      if (!revision) changed();
+      if (!(await save()) || dirty || source !== id) throw Error();
+      const store = (await db).transaction('versions', 'readwrite');
+      store.objectStore('versions').add({
+        source,
+        name: input.value.trim() || 'Snapshot',
+        title: title.value,
+        body: editor.getJSON(),
+        sections: sections.snapshot(editor),
+        updated: Date.now(),
+        page,
+      });
+      store.oncomplete = () => {
+        if (dialog.open && source === id) void versions();
+      };
+      store.onabort = () => message('Unable to store this version. Download a copy.');
+    } catch {
+      message('Unable to save this version. Download a copy.');
+    }
+  });
+  try {
+    const req = (await db).transaction('versions').objectStore('versions').index('source').openCursor(source, 'prev');
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const v = cursor.value;
+      button(box, v.name + ' · ' + new Date(v.updated).toLocaleString(region()) + ' · Open copy', () =>
+        switchTo(v.body, v.title + ' (copy)', undefined, v.page, v.sections),
+      );
+      cursor.continue();
+    };
+  } catch {
+    box.append('Version storage unavailable.');
+  }
+}
+el('history').append(createElement(History));
+el('history').onclick = versions;
+function applyPage() {
+  const [w, h] = page.paper === 'Letter' ? [816, 1056] : [794, 1123];
+  article.classList.toggle('pageless', page.pageless);
+  article.dataset.width = page.textWidth;
+  el('work').classList.toggle('continuous', page.pageless);
+  el('pageHeader').textContent = page.header;
+  el('pageFooter').textContent = page.footer;
+  article.dataset.even = String(page.differentEven);
+  el('pageHeader').dataset.even = page.evenHeader;
+  el('pageFooter').dataset.even = page.evenFooter;
+  article.dataset.first = String(page.differentFirst);
+  article.dataset.border = String(page.pageBorder);
+  article.dataset.start = String(page.startNumber);
+  el('pageHeader').dataset.first = page.firstHeader;
+  el('pageFooter').dataset.first = page.firstFooter;
+  el('pageFooter').dataset.numbered = String(page.numbered);
+  paginate();
+  article.style.backgroundColor = page.paperColor;
+  article.dataset.watermark = page.watermark ? 'on' : '';
+  article.style.setProperty('--watermark', watermarkImage(page.watermark, page.watermarkColor, page.watermarkLayout));
+  article.dataset.hyphens = String(page.hyphenate);
+  article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
+  paintLineNumbers(article, el('body'), page.lineNumbers);
+  article.dataset.design = page.design;
+  article.style.setProperty('--columns', page.columns === 1 ? 'auto' : String(page.columns));
+  article.style.setProperty('--left-margin', page.leftMargin + 'in');
+  article.style.setProperty('--right-margin', page.rightMargin + 'in');
+  refreshRuler();
+  article.style.setProperty('--paper-width', (page.landscape ? h : w) + 'px');
+  article.style.setProperty('--paper-height', (page.landscape ? w : h) + 'px');
+  article.style.setProperty('--bottom-margin', page.bottomMargin + 'in');
+  article.style.setProperty('--margin', page.margin + 'in');
+  let rules = document.querySelector<HTMLStyleElement>('#print-page');
+  if (!rules) {
+    rules = document.createElement('style');
+    rules.id = 'print-page';
+    document.head.append(rules);
+  }
+  const literal = (text: string) =>
+    '"' + String(text).replace(/[\\"\n\r\f]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"';
+  const start = Number(page.startNumber) || 1;
+  function furniture(header: string, footer: string, numbered: boolean) {
+    return (
+      '@top-left { content: ' +
+      literal(header) +
+      ' } @bottom-right { content: ' +
+      literal(footer) +
+      (numbered ? ' "  " counter(page)' : '') +
+      ' }'
+    );
+  }
+  const margins = [page.margin, page.rightMargin, page.bottomMargin, page.leftMargin].map((n) => n + 'in').join(' ');
+  rules.textContent =
+    '@page { size: ' +
+    page.paper +
+    ' ' +
+    (page.landscape ? 'landscape' : 'portrait') +
+    '; margin: ' +
+    margins +
+    '; ' +
+    furniture(page.header, page.footer, page.numbered) +
+    ' }' +
+    (page.differentEven ? '@page :left { ' + furniture(page.evenHeader, page.evenFooter, page.numbered) + ' }' : '') +
+    '@page :first { counter-increment: page ' +
+    start +
+    '; ' +
+    (page.differentFirst ? furniture(page.firstHeader, page.firstFooter, false) : '') +
+    ' }';
+}
+function pageSetup() {
+  const box = modal('Page setup');
+  function pick(label: string, options: string[], current: string) {
+    const field = document.createElement('label'),
+      select = document.createElement('select');
+    options.forEach((v) => select.add(new Option(v, v)));
+    select.value = current;
+    field.append(label, select);
+    box.append(field);
+    return select;
+  }
+  const paper = pick('Paper', ['A4', 'Letter'], page.paper);
+  const direction = pick('Orientation', ['Portrait', 'Landscape'], page.landscape ? 'Landscape' : 'Portrait');
+  const columns = pick('Columns', ['1', '2', '3'], String(page.columns));
+  const unit = refreshRuler.isInches() ? 'in' : 'cm';
+  const factor = unit === 'in' ? 1 : 2.54;
+  function lengthInput(label: string, n: number) {
+    const field = document.createElement('label'),
+      input = document.createElement('input');
+    input.type = 'number';
+    input.min = String(0.25 * factor);
+    input.max = String(2 * factor);
+    input.step = 'any';
+    input.value = String(+(n * factor).toFixed(5));
+    label += ' (' + unit + ')';
+    input.required = true;
+    field.append(label, input);
+    box.append(field);
+    return input;
+  }
+  const margin = lengthInput('Top margin', page.margin),
+    bottom = lengthInput('Bottom margin', page.bottomMargin);
+  const left = lengthInput('Left margin', page.leftMargin);
+  const right = lengthInput('Right margin', page.rightMargin);
+  const view = pick('View', ['Pages', 'Pageless'], page.pageless ? 'Pageless' : 'Pages');
+  const width = pick('Pageless width', ['Narrow', 'Medium', 'Wide', 'Full'], page.textWidth);
+  button(box, 'Apply', () => {
+    if (![margin, bottom, left, right].every((i) => i.reportValidity())) return;
+    page = {
+      ...page,
+      columns: Number(columns.value),
+      bottomMargin: +bottom.value / factor,
+      leftMargin: +left.value / factor,
+      rightMargin: +right.value / factor,
+      pageless: view.value === 'Pageless',
+      textWidth: width.value,
+      paper: paper.value,
+      landscape: direction.value === 'Landscape',
+      margin: Number(margin.value) / factor,
+    };
+    applyPage();
+    changed();
+    dialog.close();
+  });
+}
+function focusTyping() {
+  const enabled = document.body.classList.toggle('typing');
+  el('focus').textContent = enabled ? 'Exit focus' : 'Focus';
+  document.body.classList.toggle('focus', enabled);
+  editor.view.dispatch(editor.state.tr);
+  editor.commands.focus();
+}
+const nav = document.querySelector('nav')!;
+const actions = new Map<string, () => unknown>();
+const article = document.querySelector('article')!;
+const pageInk = pageDrawing(article, () => editor);
+let pageStarts = [0];
+const paginate = pageView(article, el('pages'), (ranges) => {
+  pageStarts = ranges.map(([top]) => top);
+  refreshRuler.setPages(ranges);
+  pageInk.setPages(ranges);
+});
+const refreshRuler = createRuler(
+  el('ruler'),
+  article,
+  () => editor,
+  () => page,
+  layout,
+);
+let panel = bar,
+  group = bar,
+  row = bar,
+  tabName = 'Home';
+const tabs = new Map<string, HTMLElement>();
+function tab(name: string) {
+  tabName = name;
+  panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.hidden = true;
+  bar.append(panel);
+  tabs.set(name, panel);
+  button(nav, name, () => selectTab(name));
+}
+function selectTab(name: string) {
+  if (name !== 'Draw' && pageInk.active()) pageInk.choose('');
+  el('collapse').setAttribute('aria-label', 'Collapse ribbon');
+  bar.hidden = false;
+  el('collapse').replaceChildren(createElement(ChevronUp));
+  for (const [key, node] of tabs) node.hidden = key !== name;
+  nav.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', b.title === name));
+  overflow.fit();
+}
+function section(name: string) {
+  group = document.createElement('div');
+  group.className = 'group';
+  group.dataset.label = name;
+  panel.append(group);
+  line();
+}
+function line() {
+  row = document.createElement('div');
+  row.className = 'line';
+  group.append(row);
+}
+function tool(name: string, icon: typeof Bold, run: () => unknown, active?: () => boolean, kind = '') {
+  const b = button(row, name, run, icon);
+  if (kind) {
+    b.append(name);
+    b.className = kind;
+  }
+  const tabKey = tabName,
+    panelForTool = panel;
+  actions.set(tabKey + ' / ' + name, () => {
+    if (panelForTool.hidden || bar.hidden) selectTab(tabKey);
+    run();
+  });
+  if (active) states.push(() => b.setAttribute('aria-pressed', String(active())));
+  return b;
+}
+function big(name: string, icon: typeof Bold, run: () => unknown) {
+  return tool(name, icon, run, undefined, 'big');
+}
+function small(name: string, icon: typeof Bold, run: () => unknown) {
+  return tool(name, icon, run, undefined, 'small');
+}
+function choice(name: string, values: string[], run: (v: string) => unknown) {
+  const s = document.createElement('select');
+  s.title = name;
+  s.setAttribute('aria-label', name);
+  values.forEach((v) => s.add(new Option(v, v)));
+  s.onchange = () => run(s.value);
+  const tabKey = tabName;
+  actions.set(tabKey + ' / ' + name, () => {
+    selectTab(tabKey);
+    const target = overflow.reveal(s);
+    target.focus();
+    if (target instanceof HTMLSelectElement && target.showPicker) {
+      try {
+        target.showPicker();
+      } catch {
+        /* Keyboard focus remains on the native control. */
+      }
+    }
+  });
+  row.append(s);
+  return s;
+}
+function textInput(label: string, insert: (text: string) => unknown, value = '') {
+  const box = modal(label),
+    input = document.createElement('textarea');
+  input.value = value;
+  input.setAttribute('aria-label', label);
+  box.append(input);
+  button(box, 'Apply', () => {
+    dialog.close();
+    insert(input.value);
+  });
+  input.focus();
+}
+function write(text: string) {
+  chain().insertContent({ type: 'text', text }).run();
+}
+function selection() {
+  const { from, to } = editor.state.selection;
+  return editor.state.doc.textBetween(from, to, '\n');
+}
+function caseText(fn: (s: string) => string) {
+  if (!selection()) return message('Select text first.');
+  write(fn(selection()));
+}
+function layout(fields: Partial<typeof page>) {
+  page = { ...page, ...fields };
+  applyPage();
+  changed();
+  sync();
+}
+function listOrIndent(n: number) {
+  if (editor.isActive('listItem'))
+    return n === 1 ? chain().sinkListItem('listItem').run() : chain().liftListItem('listItem').run();
+  const type = editor.isActive('heading') ? 'heading' : 'paragraph';
+  chain()
+    .updateAttributes(type, { indent: Math.max(0, Math.min(12, (editor.getAttributes(type).indent || 0) + n)) })
+    .run();
+}
+function table() {
+  const box = modal('Insert table');
+  const fields = ['Rows', 'Columns'].map((label) => {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = '50';
+    input.value = '3';
+    input.setAttribute('aria-label', label);
+    box.append(label, input);
+    return input;
+  });
+  button(box, 'Insert table', () => {
+    if (!fields.every((f) => f.value && f.reportValidity())) return;
+    dialog.close();
+    chain().insertTable({ rows: +fields[0].value, cols: +fields[1].value, withHeaderRow: true }).run();
+    selectTab('Table Layout');
+  });
+}
+function image() {
+  el('image').click();
+}
+function fileAction(box: HTMLElement, name: string, icon: typeof Bold, act: () => unknown) {
+  const b = button(
+    box,
+    name,
+    () => {
+      dialog.close();
+      act();
+    },
+    icon,
+  );
+  b.className = 'file-action';
+  b.append(name);
+}
+function documentName(copy: boolean) {
+  const box = modal(copy ? 'Save as' : 'Rename document');
+  const field = document.createElement('input');
+  field.maxLength = 120;
+  field.value = copy ? title.value + ' (copy)' : title.value;
+  field.setAttribute('aria-label', 'Document name');
+  box.append(field);
+  const action = button(
+    box,
+    copy ? 'Save a local copy' : 'Rename',
+    async () => {
+      const name = field.value.trim();
+      if (!name) return field.focus();
+      action.disabled = true;
+      if (copy) {
+        const before = id;
+        const snapshot = sections.snapshot(editor);
+        await switchTo(snapshot.items[snapshot.current].body, name, undefined, page, snapshot);
+        if (id === before) return;
+      } else {
+        title.value = name;
+        changed();
+      }
+      if (!(await saveNow()) || dirty)
+        return message('Could not save your changes. Export a local copy to keep your work.');
+      dialog.close();
+      if (!backstage.hidden) void library();
+    },
+    copy ? CopyPlus : Save,
+  );
+  action.className = 'file-action';
+  action.append(copy ? 'Save a local copy' : 'Rename');
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter') action.click();
+  };
+  if (copy) {
+    fileAction(box, 'Download a protected copy', FileLock2, protect);
+    fileAction(box, 'Save as a template', BookTemplate, myTemplates);
+  }
+  field.focus();
+  field.select();
+}
+function wordCount() {
+  const box = modal('Word count');
+  const selected = selection();
+  const total = textStatistics(editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n'));
+  const part = textStatistics(selected);
+  const table = document.createElement('table');
+  table.className = 'word-count';
+  const head = table.createTHead().insertRow();
+  for (const title of ['Measure', ...(selected ? ['Selection'] : []), 'Current tab']) {
+    head.append(Object.assign(document.createElement('th'), { textContent: title }));
+  }
+  const body = table.createTBody();
+  ['Words', 'Characters', 'Without spaces', 'Nonempty paragraphs'].forEach((label, i) => {
+    const row = body.insertRow();
+    row.insertCell().textContent = label;
+    if (selected) row.insertCell().textContent = part[i].toLocaleString();
+    row.insertCell().textContent = total[i].toLocaleString();
+  });
+  box.append(table);
+  const r = readability(selected || editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n'));
+  if (r.words) {
+    const stats = document.createElement('table');
+    stats.className = 'word-count';
+    stats.createCaption().textContent = selected ? 'Writing statistics for the selection' : 'Writing statistics';
+    for (const [label, value] of [
+      ['Reading time', minutesLabel(r.readingMinutes)],
+      ['Speaking time', minutesLabel(r.speakingMinutes)],
+      ['Sentences', String(r.sentences)],
+      ['Words per sentence', String(r.averageSentence)],
+      ['Reading ease (0–100)', r.ease + ' · ' + r.band],
+      ['Grade level', String(r.grade)],
+      ['Sentences over 25 words', String(r.longSentences)],
+      ['Possible passive voice', String(r.passive)],
+    ]) {
+      const row = stats.createTBody().insertRow();
+      row.insertCell().textContent = label;
+      row.insertCell().textContent = value;
+    }
+    box.append(stats);
+  }
+  button(box, 'Set word goal…', setWordGoal);
+}
+el('stats').onclick = wordCount;
+function watermarkDialog() {
+  const box = modal('Watermark');
+  const text = Object.assign(document.createElement('input'), { type: 'text', maxLength: 40, value: page.watermark });
+  text.setAttribute('aria-label', 'Watermark text');
+  text.placeholder = 'DRAFT, CONFIDENTIAL…';
+  const color = Object.assign(document.createElement('input'), { type: 'color', value: page.watermarkColor });
+  color.setAttribute('aria-label', 'Watermark colour');
+  const layoutBox = document.createElement('select');
+  layoutBox.setAttribute('aria-label', 'Layout');
+  for (const name of ['Diagonal', 'Horizontal']) layoutBox.add(new Option(name, name));
+  layoutBox.value = page.watermarkLayout;
+  box.append('Text', text, 'Colour', color, 'Layout', layoutBox);
+  button(box, 'Apply', () => {
+    dialog.close();
+    layout({ watermark: text.value.trim(), watermarkColor: color.value, watermarkLayout: layoutBox.value as 'Diagonal' | 'Horizontal' });
+  });
+  button(box, 'Remove watermark', () => {
+    dialog.close();
+    layout({ watermark: '' });
+  });
+  text.focus();
+}
+function pageColorDialog() {
+  const box = modal('Page color');
+  const color = Object.assign(document.createElement('input'), { type: 'color', value: page.paperColor });
+  color.setAttribute('aria-label', 'Page colour');
+  box.append(color);
+  button(box, 'Apply', () => {
+    dialog.close();
+    layout({ paperColor: color.value });
+  });
+  button(box, 'No color', () => {
+    dialog.close();
+    layout({ paperColor: '#ffffff' });
+  });
+}
+const goalKey = 'cf-writer-word-goal';
+function wordGoal(): number {
+  try {
+    return Math.max(0, Number(localStorage.getItem(goalKey)) || 0);
+  } catch {
+    return 0;
+  }
+}
+function setWordGoal() {
+  const box = modal('Word goal');
+  const input = Object.assign(document.createElement('input'), { type: 'number', min: '0', max: '1000000', value: String(wordGoal() || 500) });
+  input.setAttribute('aria-label', 'Words to write');
+  box.append('Words to write (0 for no goal)', input);
+  button(box, 'Set goal', () => {
+    try {
+      localStorage.setItem(goalKey, String(Math.max(0, Math.floor(Number(input.value)) || 0)));
+    } catch {
+      /* The goal only lasts for this visit when storage is blocked. */
+    }
+    dialog.close();
+    update();
+  });
+  input.select();
+}
+actions.set('Review / Word goal', setWordGoal);
+function insertText(text: string) {
+  chain().insertContent(text).run();
+}
+function emojiPicker() {
+  const box = modal('Emoji');
+  for (const [name, list] of EMOJI) {
+    box.append(Object.assign(document.createElement('h3'), { textContent: name }));
+    const grid = document.createElement('div');
+    grid.className = 'emoji-grid';
+    for (const e of list)
+      button(grid, e, () => {
+        dialog.close();
+        insertText(e);
+      });
+    box.append(grid);
+  }
+}
+async function qrCode() {
+  const box = modal('QR code');
+  const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 1000, value: selection() });
+  input.setAttribute('aria-label', 'Text or link');
+  input.placeholder = 'Text or link';
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  box.append(input, note);
+  button(box, 'Insert', async () => {
+    const value = input.value.trim();
+    if (!value) return void (note.textContent = 'Type the text or link the QR code should hold.');
+    try {
+      const src = await qrDataUrl(value, 360);
+      dialog.close();
+      chain().insertContent({ type: 'image', attrs: { src, alt: 'QR code: ' + value.slice(0, 80) } }).run();
+    } catch {
+      note.textContent = 'That is too much text for a QR code.';
+    }
+  });
+  input.focus();
+}
+function copyMarkdown() {
+  const { from, to } = editor.state.selection;
+  const slice = from === to ? editor.getHTML() : editor.view.serializeForClipboard(editor.state.selection.content()).dom.innerHTML;
+  const md = htmlToMarkdown(slice);
+  navigator.clipboard
+    .writeText(md)
+    .then(() => (status.textContent = 'Copied as Markdown'))
+    .catch(() => message('Your browser blocked clipboard access. Select the text and copy it yourself.'));
+}
+async function pasteMarkdown() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) return message('The clipboard is empty.');
+    chain().insertContent(clean(markdownToHtml(text))).run();
+  } catch {
+    const box = modal('Paste Markdown');
+    const area = Object.assign(document.createElement('textarea'), { rows: 10 });
+    area.setAttribute('aria-label', 'Markdown');
+    area.placeholder = 'Paste Markdown here';
+    box.append(area);
+    button(box, 'Insert', () => {
+      dialog.close();
+      chain().insertContent(clean(markdownToHtml(area.value))).run();
+    });
+    area.focus();
+  }
+}
+function quickInsert(typed: boolean) {
+  const box = modal('Quick insert');
+  const items: [string, () => unknown][] = [
+    ['Today’s date', () => insertText(new Date().toLocaleDateString(undefined, { dateStyle: 'long' }))],
+    ['Checklist', () => chain().toggleTaskList().run()],
+    ['Heading 1', () => chain().setHeading({ level: 1 }).run()],
+    ['Heading 2', () => chain().setHeading({ level: 2 }).run()],
+    ['Bulleted list', () => chain().toggleBulletList().run()],
+    ['Numbered list', () => chain().toggleOrderedList().run()],
+    ['Table (3 × 3)', () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()],
+    ['Code block', () => chain().toggleCodeBlock().run()],
+    ['Divider', () => chain().setHorizontalRule().run()],
+    ['Page break', () => pageBreak()],
+    ['Emoji…', emojiPicker],
+    ['QR code…', qrCode],
+  ];
+  const grid = document.createElement('div');
+  grid.className = 'emoji-grid quick';
+  for (const [name, run] of items)
+    button(grid, name, () => {
+      dialog.close();
+      if (typed) {
+        const { from } = editor.state.selection;
+        if (editor.state.doc.textBetween(Math.max(0, from - 1), from) === '@') editor.chain().focus().deleteRange({ from: from - 1, to: from }).run();
+      }
+      run();
+    });
+  box.append(grid);
+}
+
+function shortcuts() {
+  const box = modal('Keyboard shortcuts');
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  const keys = {
+    'Save locally': 'S',
+    Undo: 'Z',
+    Redo: 'Shift + Z',
+    'Paste without formatting': 'Shift + V',
+    'Copy formatting': 'Alt + C',
+    'Paste formatting': 'Alt + V',
+    Bold: 'B',
+    Italic: 'I',
+    Underline: 'U',
+    Find: 'F',
+    'Next match': 'G',
+    'Previous match': 'Shift + G',
+    'Word count': 'Shift + C',
+    Comment: 'Alt + M',
+    'Keyboard shortcuts': '/',
+  };
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'Filter shortcuts';
+  input.setAttribute('aria-label', input.placeholder);
+  const list = document.createElement('dl');
+  list.className = 'file-properties';
+  box.append(input, list);
+  function render() {
+    list.replaceChildren();
+    for (const [name, key] of Object.entries(keys)) {
+      if (!(name + ' ' + key).toLowerCase().includes(input.value.toLowerCase())) continue;
+      list.append(
+        Object.assign(document.createElement('dt'), { textContent: name }),
+        Object.assign(document.createElement('dd'), { textContent: mod + ' + ' + key }),
+      );
+    }
+    if (!list.children.length) list.textContent = 'No matching shortcuts.';
+  }
+  input.oninput = render;
+  render();
+  input.focus();
+}
+function info() {
+  const box = modal('Document info');
+  const text = editor.getText().trim();
+  const data = [
+    ['Document', title.value],
+    ['Saved', revision ? 'On this device' : 'New draft'],
+    ['Current tab', sections.names[sections.index]],
+    ['Words', String(text ? text.split(/\s+/u).length : 0)],
+    ['Characters', String(text.length)],
+    ['Comments', String(comments(editor).size)],
+    ['Pending changes', String(edits(editor).size)],
+    ['Layout', page.pageless ? 'Pageless' : page.paper + ' · ' + (page.landscape ? 'Landscape' : 'Portrait')],
+  ];
+  const details = document.createElement('dl');
+  details.className = 'file-properties';
+  for (const [term, value] of data)
+    details.append(
+      Object.assign(document.createElement('dt'), { textContent: term }),
+      Object.assign(document.createElement('dd'), { textContent: value }),
+    );
+  box.append(details);
+  fileAction(box, 'Rename document', PencilLine, () => documentName(false));
+  fileAction(box, 'Inspect current tab', FileSearch, inspectDocument);
+  fileAction(box, 'Check accessibility', Accessibility, checkAccessibility);
+}
+formatCommands((name, paragraph, key, value) => {
+  const title = paragraph ? 'Paragraph settings' : 'Font effects';
+  actions.set('Home / ' + title + ' / ' + name, () =>
+    formatDialog(editor, modal(title), () => dialog.close(), paragraph, key, value),
+  );
+});
+function commandSearch() {
+  const box = modal('Search commands and help');
+  const input = document.createElement('input'),
+    results = document.createElement('div');
+  input.type = 'search';
+  input.placeholder = 'Find a tool';
+  box.append(input, results);
+  function render() {
+    results.replaceChildren();
+    for (const [name, act] of actions)
+      if (name.toLowerCase().includes(input.value.toLowerCase()))
+        button(results, name, () => {
+          dialog.close();
+          act();
+        });
+    if (!results.children.length) results.textContent = 'No matching tools.';
+  }
+  input.oninput = render;
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') results.querySelector('button')?.click();
+  };
+  render();
+  input.focus();
+}
+// Compare document content independently of the current tab, caret, zoom and automatic recovery writes.
+let checkpoint: { name: string; items: Sections['items']; page: typeof page };
+function rememberDocument() {
+  checkpoint = { name: title.value, items: sections.snapshot(editor).items, page: structuredClone(page) };
+}
+function hasEdits() {
+  if (title.value !== checkpoint.name || JSON.stringify(page) !== JSON.stringify(checkpoint.page)) return true;
+  const items = sections.snapshot(editor).items;
+  return (
+    items.length !== checkpoint.items.length ||
+    items.some((item, i) => {
+      const original = checkpoint.items[i];
+      return (
+        item.name !== original.name ||
+        (item.body !== original.body && JSON.stringify(item.body) !== JSON.stringify(original.body))
+      );
+    })
+  );
+}
+async function saveNow() {
+  if (!revision) changed();
+  if (!(await save()) || dirty) return false;
+  rememberDocument();
+  return true;
+}
+const leave = el<HTMLDialogElement>('leaveWriter');
+window.addEventListener('cf-before-switch', (event) => {
+  if (window.parent === window) return;
+  if (leave.open) {
+    event.preventDefault();
+    return;
+  }
+  const proceed = () => {
+    disconnect();
+    (event as CustomEvent<{ proceed: () => void }>).detail.proceed();
+  };
+  if (!hasEdits()) {
+    if (dirty || status.textContent === 'Saving…') {
+      event.preventDefault();
+      void save().then((saved) => {
+        if (saved && !dirty) proceed();
+        else message('Unable to save. Export a copy before switching.');
+      });
+    } else disconnect();
+    return;
+  }
+  event.preventDefault();
+  const name = el<HTMLInputElement>('leaveName'),
+    keep = el<HTMLButtonElement>('keepDraft'),
+    saveButton = el<HTMLButtonElement>('saveAndLeave'),
+    cancel = el<HTMLButtonElement>('stay'),
+    note = el('leaveStatus');
+  const stored = revision > 0 && !dirty && status.textContent !== 'Saving…';
+  note.textContent = stored
+    ? 'Your edits are already saved on this device. Keep the draft or save it with a new name.'
+    : 'Save this document on this device before switching workspaces.';
+  name.value = title.value;
+  keep.hidden = !stored;
+  keep.disabled = cancel.disabled = saveButton.disabled = name.disabled = false;
+  name.oninput = () => {
+    keep.disabled = name.value !== title.value;
+  };
+  let saving = false;
+  leave.oncancel = (e) => {
+    if (saving) e.preventDefault();
+  };
+  cancel.onclick = () => leave.close();
+  keep.onclick = () => {
+    if (!stored || dirty || name.value !== title.value) return;
+    rememberDocument();
+    leave.close();
+    proceed();
+  };
+  saveButton.onclick = async () => {
+    if (!name.value.trim()) {
+      name.focus();
+      return;
+    }
+    saving = true;
+    keep.disabled = cancel.disabled = saveButton.disabled = name.disabled = true;
+    if (title.value !== name.value.trim()) {
+      title.value = name.value.trim();
+      changed();
+    }
+    note.textContent = 'Saving…';
+    if (await saveNow()) {
+      leave.close();
+      proceed();
+      return;
+    }
+    saving = false;
+    note.textContent = 'Could not save. Cancel to stay in Writer and export a copy, or try again.';
+    keep.hidden = true;
+    cancel.disabled = saveButton.disabled = name.disabled = false;
+  };
+  name.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      saveButton.click();
+    }
+  };
+  leave.showModal();
+  name.select();
+});
+
+function railItem(name: string, icon: typeof Bold, act: () => unknown) {
+  actions.set('File / ' + name, act);
+
+  const b = button(rail, name, act, icon);
+  if (name === 'Home') b.setAttribute('aria-current', 'page');
+  if (name === 'Settings') b.className = 'file-settings';
+  b.append(name);
+}
+function railGroup(text: string) {
+  const label = document.createElement('div');
+  label.className = 'file-group';
+  label.textContent = text;
+  rail.append(label);
+}
+button(rail, 'Back to document', returnToEditor, ChevronLeft).append('Back to document');
+railGroup('DOCUMENT');
+railItem('Home', House, library);
+railItem('New', FilePlus, () => switchTo());
+railItem('Open', FolderOpen, () => el('open').click());
+railItem('Info', Info, info);
+railItem('Version history', History, versions);
+railGroup('SAVE & EXPORT');
+railItem('Save', Save, async () => {
+  if ((await saveNow()) && !dirty) returnToEditor();
+  else message('Unable to save on this device. Use Export to download your changes.');
+});
+railItem('Save as', SaveAll, () => documentName(true));
+railItem('Export', Download, () => {
+  const box = modal('Export');
+  for (const [name, act] of Object.entries(downloads)) {
+    if (name.startsWith('Protected') || name.startsWith('Print')) continue;
+    fileAction(box, name, Download, act);
+  }
+  fileAction(box, 'Save current tab as PDF', Printer, printDocument);
+});
+function printDocument() {
+  returnToEditor();
+  window.print();
+}
+railItem('Print / PDF', Printer, printDocument);
+function applyPreferences(next: Preferences) {
+  const old = prefs;
+  prefs = next;
+  theme(hostTheme);
+  document.body.dataset.motion = prefs.motion;
+  document.body.classList.toggle('print-backgrounds', prefs.backgrounds);
+  document.body.style.setProperty('--interface-size', String(parseInt(prefs.scale) / 100 || 1));
+  article.classList.toggle('marks', prefs.marks);
+  article.classList.toggle('grid', prefs.grid);
+  article.classList.toggle('dark-paper', prefs.darkPage);
+  article.dataset.paper = prefs.paper;
+  article.dataset.numerals = prefs.numerals;
+  el('ruler').hidden = !prefs.ruler;
+  el('vertical-ruler').hidden = !prefs.vertical;
+  horizontalButton.setAttribute('aria-pressed', String(prefs.ruler));
+  verticalButton.setAttribute('aria-pressed', String(prefs.vertical));
+  refreshRuler.units(prefs.units === 'Inches');
+  autosave.checked = prefs.autosave;
+  if (!prefs.autosave) clearTimeout(timer);
+  else if (dirty && prefs !== old) void save();
+  defaultPage.paper = prefs.defaultPaper;
+  defaultPage.pageless = prefs.defaultView === 'Pageless';
+  editor.view.dom.spellcheck = prefs.spelling;
+  editor.view.dom.lang = prefs.language === 'Automatic' ? navigator.language : prefs.language;
+  if (old.zoom !== prefs.zoom) zoom(parseInt(prefs.zoom));
+  if ((old.recent !== prefs.recent || old.region !== prefs.region) && !backstage.hidden) void library();
+  sync();
+  update();
+}
+async function options(initial = 'General') {
+  const box = modal('Options');
+  try {
+    const { settingsPanel } = await import('./writer-settings');
+    if (dialog.open && dialog.querySelector('h2')?.textContent === 'Options')
+      settingsPanel(
+        box,
+        {
+          ...prefs,
+          autosave: autosave.checked,
+          spelling: editor.view.dom.spellcheck,
+          ruler: !el('ruler').hidden,
+          vertical: !el('vertical-ruler').hidden,
+          marks: article.classList.contains('marks'),
+          grid: article.classList.contains('grid'),
+          units: refreshRuler.isInches() ? 'Inches' : 'Centimeters',
+        },
+        (next) => {
+          applyPreferences(next);
+          return writePreferences(next);
+        },
+        initial,
+      );
+  } catch {
+    box.textContent = 'Options could not load. Close and try again.';
+  }
+}
+railItem('Settings', Settings, options);
+actions.set('File / Options', options);
+actions.set('File / Share', collaborate);
+actions.set('File / All drafts', () => library(true));
+actions.set('File / Rename', () => documentName(false));
+actions.set('File / Protected copy', protect);
+actions.set('File / Personal templates', myTemplates);
+actions.set('File / Inspect document', inspectDocument);
+function inspectDocument() {
+  const box = modal('Inspect document');
+  box.append(comments(editor).size + ' comments · ' + edits(editor).size + ' pending changes');
+  showAccessibility(box);
+}
+function showAccessibility(box: HTMLElement) {
+  const issues = accessibilityIssues(editor);
+  const summary = document.createElement('p');
+  summary.textContent = issues.length
+    ? 'Select an issue to locate it in the current tab.'
+    : 'No issues found in the checks for headings, pictures, links, tables and form fields.';
+  box.append(summary);
+  for (const issue of issues)
+    button(box, issue.label, () => {
+      dialog.close();
+      returnToEditor();
+      const node = editor.state.doc.nodeAt(issue.from);
+      if (issue.image || node?.type.name === 'formField') chain().setNodeSelection(issue.from).scrollIntoView().run();
+      else if (node?.type.name === 'table')
+        chain()
+          .setTextSelection(issue.from + 4)
+          .scrollIntoView()
+          .run();
+      else chain().setTextSelection({ from: issue.from, to: issue.to }).scrollIntoView().run();
+    });
+}
+function checkAccessibility() {
+  showAccessibility(modal('Check accessibility'));
+}
+actions.set('File / Check accessibility', checkAccessibility);
+actions.set('Tools / AutoCorrect options', () => options('Proofing'));
+button(nav, 'File', library);
+el('lookup').prepend(createElement(Search));
+el('lookup').onclick = commandSearch;
+const quick = el('quick');
+button(quick, 'Save locally', saveNow, Save);
+button(quick, 'Undo', () => chain().undo().run(), Undo2);
+button(quick, 'Redo', () => chain().redo().run(), Redo2);
+button(quick, 'Print', () => window.print(), Printer);
+actions.set('Quick access / Undo', () => chain().undo().run());
+actions.set('Quick access / Redo', () => chain().redo().run());
+actions.set('Quick access / AutoSave', () => autosave.click());
+for (const [name, run] of Object.entries(downloads)) actions.set('File / Export / ' + name, run);
+el('collapse').append(createElement(ChevronUp));
+for (const [id, svg] of [
+  ['prev', ArrowUp],
+  ['next', ArrowDown],
+  ['dismiss', X],
+  ['closeNotes', X],
+] as const)
+  el(id).replaceChildren(createElement(svg));
+el('collapse').onclick = () => {
+  bar.hidden = !bar.hidden;
+  el('collapse').setAttribute('aria-label', bar.hidden ? 'Expand ribbon' : 'Collapse ribbon');
+  el('collapse').replaceChildren(createElement(bar.hidden ? ChevronDown : ChevronUp));
+};
+autosave.onchange = () => {
+  if (!autosave.checked) clearTimeout(timer);
+  else void save();
+};
+mode.onchange = () => {
+  editor.setEditable(mode.value !== 'Viewing', false);
+  const reading = mode.value === 'Viewing';
+  bar.inert = reading;
+  article
+    .querySelectorAll<HTMLInputElement>('.writer-field input,.writer-field select')
+    .forEach((field) => (field.disabled = reading));
+  for (const id of ['quick', 'lookup', 'addNote', 'replace', 'all', 'notes']) el(id).inert = reading;
+  title.readOnly = reading;
+  refreshRuler();
+  renderTabs();
+  update();
+  editor.commands.focus();
+};
+const clear = () => chain().unsetAllMarks().clearNodes().run();
+tab('Home');
+section('Clipboard');
+async function pasteAs(kind: 'source' | 'merge' | 'plain') {
+  const target = editor;
+  const state = target.state;
+  try {
+    let html = '',
+      text = '';
+    if (kind !== 'plain' && navigator.clipboard.read) {
+      const [item] = await navigator.clipboard.read();
+      if (item?.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+      if (item?.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+    } else text = await navigator.clipboard.readText();
+    if (
+      target !== editor ||
+      !editor.isEditable ||
+      !editor.state.doc.eq(state.doc) ||
+      !editor.state.selection.eq(state.selection)
+    )
+      return;
+    editor.view.focus();
+    if (html) {
+      const safe = clean(html);
+      if (safe && editor.view.pasteHTML(kind === 'merge' ? mergeClipboardHTML(safe) : safe)) return;
+    }
+    if (text) editor.view.pasteText(text);
+    else message('Copy text or formatted content first.');
+  } catch {
+    message('Clipboard access is unavailable. Use Ctrl or ⌘ + V to paste, or add Shift for plain text.');
+  }
+}
+big('Paste', Clipboard, () => pasteAs('source'));
+const snippets: string[] = [];
+function clipboardPane() {
+  const box = modal('Clipboard pane');
+  const note = document.createElement('p');
+  note.textContent = 'Keep up to 12 plain text selections while this document is open. Choose one to paste it.';
+  box.append(note);
+  const selected = selection();
+  const add = button(box, 'Add selected text', () => {
+    snippets.unshift(selected);
+    snippets.splice(12);
+    clipboardPane();
+  });
+  add.disabled = !selected || snippets.includes(selected);
+  if (!snippets.length) return;
+  button(box, 'Clear all', () => {
+    snippets.length = 0;
+    clipboardPane();
+  });
+  snippets.forEach((text, i) => {
+    const item = document.createElement('div');
+    item.className = 'template-entry';
+    box.append(item);
+    button(item, text.slice(0, 90), () => {
+      dialog.close();
+      editor.view.focus();
+      editor.view.pasteText(text);
+    });
+    button(
+      item,
+      'Remove item ' + (i + 1),
+      () => {
+        snippets.splice(i, 1);
+        clipboardPane();
+      },
+      Trash2,
+    );
+  });
+}
+const pasteOptions = {
+  'Clipboard pane': clipboardPane,
+  'Keep source formatting': () => pasteAs('source'),
+  'Merge formatting': () => pasteAs('merge'),
+  'Keep text only': () => pasteAs('plain'),
+  'Copy formatting': copyFormatting,
+  'Paste formatting': pasteFormatting,
+};
+const pasteMenu = tool('Paste special', ChevronDown, () => menu(pasteMenu, pasteOptions));
+pasteMenu.setAttribute('aria-haspopup', 'menu');
+for (const [name, run] of Object.entries(pasteOptions)) actions.set('Home / ' + name, run);
+const clip = document.createElement('div');
+row.append(clip);
+row = clip;
+small('Cut', Scissors, () => {
+  editor.commands.focus();
+  document.execCommand('cut');
+});
+small('Copy', Copy, () => {
+  editor.commands.focus();
+  document.execCommand('copy');
+});
+let copiedMarks: ReturnType<typeof readFormat> | undefined;
+function copyFormatting() {
+  copiedMarks = readFormat(editor);
+  painter.setAttribute('aria-pressed', 'true');
+}
+function pasteFormatting() {
+  if (!copiedMarks) return message('Copy formatting first.');
+  applyFormat(editor, copiedMarks);
+  editor.commands.focus();
+  copiedMarks = undefined;
+  painter.setAttribute('aria-pressed', 'false');
+}
+const painter = small('Format', Paintbrush, () => (copiedMarks ? pasteFormatting() : copyFormatting()));
+painter.title = 'Format painter · Copy formatting, select text, then apply';
+actions.set('Home / Format painter', () => painter.click());
+section('Font');
+const font = choice(
+  'Font',
+  [
+    'Inter',
+    'Arial',
+    'Georgia',
+    'Times New Roman',
+    'Verdana',
+    'Courier New',
+    'Plex',
+    'Trebuchet MS',
+    'Palatino',
+    'Tahoma',
+    'Helvetica',
+    'Garamond',
+  ],
+  (v) => chain().setFontFamily(v).run(),
+);
+const sizes = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '64', '72'];
+const size = choice('Font size (pt)', sizes, (v) =>
+  chain()
+    .setFontSize(v + 'pt')
+    .run(),
+);
+function resizeFont(by: number) {
+  chain()
+    .setFontSize(sizes[Math.max(0, Math.min(sizes.length - 1, size.selectedIndex + by))] + 'pt')
+    .run();
+}
+tool('Increase font size', AArrowUp, () => resizeFont(1));
+tool('Decrease font size', AArrowDown, () => resizeFont(-1));
+const casing = tool('Change case', CaseSensitive, () =>
+  menu(casing, {
+    UPPERCASE: () => caseText((s) => s.toUpperCase()),
+    lowercase: () => caseText((s) => s.toLowerCase()),
+    'Title Case': () => caseText((s) => s.replace(/\b\w/g, (x) => x.toUpperCase())),
+  }),
+);
+tool('Clear formatting', RemoveFormatting, clear);
+line();
+for (const [name, svg] of [
+  ['Bold', Bold],
+  ['Italic', Italic],
+  ['Underline', Underline],
+  ['Strike', Strikethrough],
+] as const) {
+  tool(
+    name === 'Strike' ? 'Strikethrough' : name,
+    svg,
+    () => chain().toggleMark(name.toLowerCase()).run(),
+    () => editor.isActive(name.toLowerCase()),
+  );
+}
+for (const [position, svg] of [
+  ['sub', Subscript],
+  ['sup', Superscript],
+] as const)
+  tool(
+    position === 'sub' ? 'Subscript' : 'Superscript',
+    svg,
+    () => chain().toggleMark('script', { position }).run(),
+    () => editor.isActive('script', { position }),
+  );
+tool(
+  'Highlight',
+  Highlighter,
+  () => chain().toggleHighlight().run(),
+  () => editor.isActive('highlight'),
+);
+const color = document.createElement('input');
+color.type = 'color';
+color.title = 'Text color';
+color.setAttribute('aria-label', color.title);
+const picker = document.createElement('label');
+picker.className = 'colorPicker';
+picker.title = color.title;
+picker.append(createElement(Baseline), color);
+row.append(picker);
+actions.set('Home / Font color', () => {
+  selectTab('Home');
+  color.click();
+});
+color.onchange = () => {
+  chain().setColor(color.value).run();
+  picker.style.setProperty('--ink', color.value);
+};
+tool('Font effects', SquareArrowOutUpRight, () => formatDialog(editor, modal('Font effects'), () => dialog.close()));
+section('Paragraph');
+tool(
+  'Bullet list',
+  List,
+  () => chain().toggleBulletList().run(),
+  () => editor.isActive('bulletList'),
+);
+tool(
+  'Numbered list',
+  ListOrdered,
+  () => chain().toggleOrderedList().run(),
+  () => editor.isActive('orderedList'),
+);
+tool('Decrease indent', IndentDecrease, () => listOrIndent(-1));
+tool('Increase indent', IndentIncrease, () => listOrIndent(1));
+tool(
+  'Show paragraph marks',
+  Pilcrow,
+  () => {
+    article.classList.toggle('marks');
+    sync();
+  },
+  () => article.classList.contains('marks'),
+);
+line();
+for (const [align, icon] of Object.entries({
+  left: AlignLeft,
+  center: AlignCenter,
+  right: AlignRight,
+  justify: AlignJustify,
+}))
+  tool(
+    'Align ' + align,
+    icon,
+    () => chain().setTextAlign(align).run(),
+    () => editor.isActive({ textAlign: align }),
+  );
+const spacing = tool('Line spacing', lineIcons.spacing, () =>
+  menu(
+    spacing,
+    Object.fromEntries(
+      ['1', '1.15', '1.5', '2', '2.5', '3'].map((v) => [
+        v,
+        () =>
+          chain()
+            .updateAttributes(editor.isActive('heading') ? 'heading' : 'paragraph', { spacing: v })
+            .run(),
+      ]),
+    ),
+  ),
+);
+tool('Paragraph settings', SquareArrowOutUpRight, () =>
+  formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true),
+);
+section('Styles');
+function setStyle(v: string) {
+  if (v === 'Normal') chain().setParagraph().run();
+  else
+    chain()
+      .setHeading({ level: Number(v.slice(-1)) as 1 })
+      .run();
+}
+for (const name of ['Normal', 'Heading 1', 'Heading 2']) {
+  const b = button(row, name, () => setStyle(name));
+  b.className = 'styleCard';
+  b.prepend(Object.assign(document.createElement('span'), { textContent: 'AaBbCc' }));
+  actions.set('Home / ' + name, () => setStyle(name));
+}
+const style = choice(
+  'Paragraph style',
+  ['Normal', ...Array.from({ length: 6 }, (_, i) => 'Heading ' + (i + 1))],
+  setStyle,
+);
+for (const option of Array.from(style.options)) actions.set('Home / ' + option.value, () => setStyle(option.value));
+section('Editing');
+small('Find', Search, find);
+line();
+small('Replace', Replace, find);
+function goToPage() {
+  if (page.pageless) return message('Switch off Pageless in View to navigate by page.');
+  const box = modal('Go to page');
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '1';
+  input.max = String(pageStarts.length);
+  input.value = '1';
+  input.required = true;
+  input.setAttribute('aria-label', 'Page number');
+  box.append('Page 1–' + input.max, input);
+  const go = button(box, 'Go to page', () => {
+    if (!input.reportValidity()) return;
+    const scroller = article.closest('main')!;
+    const top = article.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    dialog.close();
+    scroller.scrollTop =
+      top + pageStarts[Number(input.value) - 1] * (Number(article.style.zoom) || 1) - el('ruler').offsetHeight - 10;
+  });
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') go.click();
+  };
+  input.select();
+}
+el('pages').onclick = goToPage;
+actions.set('Home / Go to page', goToPage);
+actions.set('Home / Advanced find', find);
+actions.set('Home / Find next', () => (search.hidden ? find() : locate(1)));
+actions.set('Home / Find previous', () => (search.hidden ? find() : locate(-1)));
+line();
+small('Select all', TextSelect, () => chain().selectAll().run());
+section('Write');
+big('Checklist', ListChecks, () => chain().toggleTaskList().run());
+small('Emoji', Smile, emojiPicker);
+small('QR code', QrCode, qrCode);
+small('Quick insert', AtSign, () => quickInsert(false));
+small('Copy as Markdown', CopyIcon, copyMarkdown);
+small('Paste Markdown', ClipboardPaste, pasteMarkdown);
+small('Code block', FileCode2, () => chain().toggleCodeBlock().run());
+section('Voice');
+big('Dictate', Mic, () => dictate(modal('Dictate'), write));
+section('Proofing');
+big('Editor', SpellCheck2, () => {
+  const box = modal('Editor');
+  const text = editor.getText();
+  const repeated = Array.from(text.matchAll(/\b([A-Za-z]+)\s+\1\b/gi), (match) => match[0]);
+  const long = text.split(/[.!?]+/).filter((s) => s.trim().split(/\s+/).length > 30);
+  box.append(
+    Object.assign(document.createElement('p'), {
+      textContent: repeated.length + ' repeated words · ' + long.length + ' sentences over 30 words',
+    }),
+  );
+  for (const issue of new Set([...repeated, ...long]))
+    button(box, issue.trim().slice(0, 80), () => {
+      dialog.close();
+      search.hidden = false;
+      query.value = issue.trim().split('\n')[0];
+      index = 0;
+      locate();
+    });
+  button(box, 'Enable browser spellcheck', () => {
+    editor.view.dom.spellcheck = true;
+    dialog.close();
+    editor.commands.focus();
+  });
+});
+function sync() {
+  positionLineFocus();
+  pageInk.refresh();
+  refreshRuler();
+  const level = editor.getAttributes('heading').level;
+  style.value = level ? 'Heading ' + level : 'Normal';
+  const attrs = editor.getAttributes('textStyle');
+  font.value = attrs.fontFamily || 'Inter';
+  size.value = attrs.fontSize?.replace('pt', '') || (level ? '' : '12');
+  states.forEach((fn) => fn());
+  for (const [name, type] of [
+    ['Table Layout', 'table'],
+    ['Table Design', 'table'],
+    ['Picture Format', 'image'],
+  ]) {
+    const b = nav.querySelector<HTMLButtonElement>('[title="' + name + '"]')!;
+    b.hidden = !editor.isActive(type);
+    if (b.hidden && b.classList.contains('selected')) selectTab('Home');
+  }
+}
+function pageBreak() {
+  chain()
+    .insertContent([{ type: 'pageBreak' }, { type: 'paragraph' }])
+    .run();
+  const target = editor;
+  requestAnimationFrame(() => {
+    if (target !== editor) return;
+    const bounds = target.view.coordsAtPos(target.state.selection.head);
+    const scroller = article.closest('main')!;
+    const viewport = scroller.getBoundingClientRect();
+    if (bounds.bottom > viewport.bottom || bounds.top < viewport.top + 20) {
+      scroller.scrollTop += bounds.top - viewport.top - 130;
+    }
+  });
+}
+function insertNote(kind: string) {
+  textInput(kind, (text) => {
+    if (!text.trim()) return;
+    chain()
+      .insertContent({
+        type: 'noteReference',
+        attrs: { kind: kind === 'Footnote' ? 'footnote' : 'endnote', note: text.trim() },
+      })
+      .run();
+  });
+}
+function manageNotes() {
+  const box = modal('Footnotes and endnotes');
+  const notes = documentNotes(editor);
+  if (!notes.length) box.textContent = 'Insert a footnote or endnote from References.';
+  for (const item of notes) {
+    const row = document.createElement('div');
+    row.className = 'template-entry';
+    box.append(row);
+    const original = editor.state.doc.nodeAt(item.pos);
+    function valid() {
+      if (editor.state.doc.nodeAt(item.pos) === original) return true;
+      message('The note moved. Open the notes list again.');
+      return false;
+    }
+    button(row, item.kind + ' ' + item.number + ' · ' + item.note, () => {
+      if (!valid()) return;
+      dialog.close();
+      chain().setNodeSelection(item.pos).scrollIntoView().run();
+    });
+    button(
+      row,
+      'Edit ' + item.kind + ' ' + item.number,
+      () =>
+        textInput(
+          'Edit note',
+          (text) => {
+            if (text.trim() && valid())
+              editor.view.dispatch(
+                editor.state.tr.setNodeMarkup(item.pos, undefined, { kind: item.kind, note: text.trim() }),
+              );
+          },
+          item.note,
+        ),
+      PencilLine,
+    );
+    button(
+      row,
+      'Delete ' + item.kind + ' ' + item.number,
+      () => {
+        if (!valid()) return;
+        editor.view.dispatch(editor.state.tr.delete(item.pos, item.pos + 1));
+        manageNotes();
+      },
+      Trash2,
+    );
+  }
+}
+function visitFootnote() {
+  const items = documentNotes(editor).filter((n) => n.kind === 'footnote');
+  const target = items.find((item) => item.pos > editor.state.selection.from) ?? items[0];
+  if (target) chain().setNodeSelection(target.pos).scrollIntoView().run();
+  else message('This tab has no footnotes.');
+}
+function pagePart(kind: 'header' | 'footer') {
+  textInput(kind === 'header' ? 'Header' : 'Footer', (text) => layout({ [kind]: text }), page[kind]);
+}
+function pageNumbers() {
+  layout({ numbered: !page.numbered });
+}
+function draw(kind: string) {
+  selectTab('Draw');
+  if (kind === 'Drawing canvas') insertCanvas(editor);
+  pageInk.choose(kind === 'Rectangle' ? 'Rectangle' : kind === 'Edit drawing' ? 'Lasso' : 'Pen');
+}
+tab('Insert');
+section('Pages');
+big('New tab', PanelsTopLeft, () => {
+  outline.hidden = false;
+  disconnect();
+  sections.create(editor);
+  refreshTab();
+});
+big('Page break', lineIcons.pageBreak, pageBreak);
+big('Blank page', File, () => {
+  editor.commands.focus('end');
+  pageBreak();
+});
+section('Tables');
+big('Table', Table, table);
+big('Text to table', FileSpreadsheet, () =>
+  textInput(
+    'Tab or comma separated text',
+    (text) => {
+      if (!text.trim()) return;
+      try {
+        chain().insertContent(textTable(text)).run();
+      } catch {
+        message('Choose fewer rows or columns.');
+      }
+    },
+    selection(),
+  ),
+);
+section('Illustrations');
+big('Pictures', ImagePlus, image);
+big('Shapes', Shapes, () => draw('Rectangle'));
+big('Chart', ChartColumn, () => graphicDialog(editor, modal('Chart'), () => dialog.close(), 'Columns'));
+big('Diagram', Network, () => graphicDialog(editor, modal('Diagram'), () => dialog.close(), 'Process'));
+section('Links');
+big('Link', Link, link);
+big('Comment', MessageSquarePlus, annotate);
+section('Header & Footer');
+big('Header', PanelTop, () => pagePart('header'));
+big('Footer', PanelBottom, () => pagePart('footer'));
+big('Page options', FilePenLine, () => {
+  const box = modal('Headers and page numbers');
+  function field(name: string, value: string | boolean, type = 'text') {
+    const label = document.createElement('label'),
+      input = document.createElement('input');
+    input.type = type;
+    if (typeof value === 'boolean') input.checked = value;
+    else input.value = value;
+    label.append(name, input);
+    box.append(label);
+    return input;
+  }
+  const numbered = field('Show page numbers', page.numbered, 'checkbox');
+  const start = field('Start at', String(page.startNumber), 'number');
+  start.min = '1';
+  start.max = '9999';
+  start.required = true;
+  const first = field('Different first page', page.differentFirst, 'checkbox');
+  const header = field('First page header', page.firstHeader),
+    footer = field('First page footer', page.firstFooter);
+  const even = field('Different odd and even pages', page.differentEven, 'checkbox');
+  const evenHeader = field('Even page header', page.evenHeader),
+    evenFooter = field('Even page footer', page.evenFooter);
+  const refresh = () => {
+    evenHeader.disabled = evenFooter.disabled = !even.checked;
+    header.disabled = footer.disabled = !first.checked;
+    start.disabled = !numbered.checked;
+  };
+  first.onchange = even.onchange = numbered.onchange = refresh;
+  refresh();
+  button(box, 'Apply', () => {
+    if (!start.reportValidity()) return;
+    layout({
+      numbered: numbered.checked,
+      startNumber: start.disabled ? page.startNumber : Number(start.value),
+      differentFirst: first.checked,
+      differentEven: even.checked,
+      evenHeader: evenHeader.value,
+      evenFooter: evenFooter.value,
+      firstHeader: header.value,
+      firstFooter: footer.value,
+      pageless: false,
+    });
+    dialog.close();
+  });
+});
+big('Page number', FileDigit, pageNumbers);
+for (const name of ['Format page numbers', 'Different first page', 'Different odd and even pages'])
+  actions.set('Insert / ' + name, actions.get('Insert / Page options')!);
+actions.set('Insert / Remove header', () => layout({ header: '', evenHeader: '', firstHeader: '' }));
+actions.set('Insert / Remove footer', () => layout({ footer: '', evenFooter: '', firstFooter: '' }));
+section('Text');
+big('Date', Calendar, () => write(new Date().toLocaleDateString(region())));
+big('Time', Clock, () => write(new Date().toLocaleTimeString()));
+big('Horizontal rule', Minus, () => chain().setHorizontalRule().run());
+section('Symbols');
+small('Nonbreaking space', Space, () => insertText('\u00a0'));
+small('Nonbreaking hyphen', Minus, () => insertText('\u2011'));
+small('Optional hyphen', Scissors, () => insertText('\u00ad'));
+big('Symbol', Omega, () => {
+  const box = modal('Symbols');
+  box.className = 'symbols';
+  for (const s of '©®™€£¥§¶±×÷∞≈≠≤≥√∑∫π∆αβγδελΩµ°•…→←↑↓✓✕★')
+    button(box, s, () => {
+      dialog.close();
+      write(s);
+    });
+});
+big('Equation', Sigma, () => equationDialog(editor, modal('Equation'), () => dialog.close()));
+tab('Draw');
+section('Tools');
+pageInk.buttons.set(
+  '',
+  big('Select', MousePointer2, () => {
+    pageInk.choose('');
+    editor.view.focus();
+  }),
+);
+pageInk.buttons.set(
+  'Lasso',
+  big('Lasso select', Lasso, () => pageInk.choose('Lasso')),
+);
+section('Ink');
+for (const [name, svg] of [
+  ['Pen', PenTool],
+  ['Pencil', Pencil],
+  ['Eraser', Eraser],
+  ['Arrow', MoveUpRight],
+  ['Highlighter', Highlighter],
+  ['Line', Minus],
+  ['Rectangle', Square],
+  ['Ellipse', Circle],
+] as const)
+  pageInk.buttons.set(
+    name,
+    big(name, svg, () => {
+      selectTab('Draw');
+      pageInk.choose(pageInk.active() === name ? '' : name);
+    }),
+  );
+const snapButton = big('Ink to shape', Shapes, () => {
+  snapButton.setAttribute('aria-pressed', String(pageInk.toggleShapes()));
+  if (snapButton.getAttribute('aria-pressed') === 'true' && !['Pencil', 'Pen'].includes(pageInk.active()))
+    pageInk.choose('Pen');
+});
+snapButton.title = 'Straighten pen and pencil lines, rectangles and ellipses';
+snapButton.setAttribute('aria-pressed', 'false');
+section('Stroke');
+row.append(pageInk.color);
+line();
+row.append(pageInk.size);
+pageInk.choose('');
+section('Page');
+big('Clear ink', Trash2, pageInk.clear);
+big('Ink replay', Play, pageInk.replay);
+section('Canvas');
+big('Drawing canvas', Shapes, () => draw('Drawing canvas'));
+big('Edit drawing', PenTool, () => draw('Edit drawing'));
+tab('Design');
+section('Document formatting');
+for (const [name, svg] of [
+  ['Modern', Text],
+  ['Classic', LetterText],
+  ['Book', BookOpen],
+  ['Typewriter', Keyboard],
+] as const)
+  big(name, svg, () => layout({ design: name }));
+section('Advanced formatting');
+big('Font effects', Baseline, () => formatDialog(editor, modal('Font effects'), () => dialog.close()));
+big('Paragraph settings', Pilcrow, () => formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true));
+section('Page background');
+big('Watermark', Stamp, watermarkDialog);
+big('Page color', Palette, pageColorDialog);
+const borderButton = big('Page borders', SquareDashed, () => layout({ pageBorder: !page.pageBorder, pageless: false }));
+states.push(() => borderButton.setAttribute('aria-pressed', String(page.pageBorder)));
+for (const [name, paperColor] of [
+  ['White', '#ffffff'],
+  ['Ivory', '#fffaf0'],
+  ['Mist', '#eef4f9'],
+])
+  big(name, Palette, () => layout({ paperColor }));
+section('Styles');
+big('Quote', Quote, () => chain().toggleBlockquote().run());
+big('Code block', Code, () => chain().toggleCodeBlock().run());
+tab('Layout');
+section('Page setup');
+big('Margins', lineIcons.margin, pageSetup);
+big('Orientation', lineIcons.orientation, () => layout({ landscape: !page.landscape }));
+big('Size', lineIcons.paperSize, pageSetup);
+const columnMenu = big('Columns', Columns2, () =>
+  menu(columnMenu, {
+    'One column': () => layout({ columns: 1, pageless: false }),
+    'Two columns': () => layout({ columns: 2, pageless: false }),
+    'Three columns': () => layout({ columns: 3, pageless: false }),
+  }),
+);
+big('Breaks', lineIcons.pageBreak, pageBreak);
+const numbersButton = big('Line numbers', ListOrdered, () => layout({ lineNumbers: !page.lineNumbers }));
+states.push(() => numbersButton.setAttribute('aria-pressed', String(page.lineNumbers)));
+const hyphenButton = big('Hyphenation', Scissors, () => layout({ hyphenate: !page.hyphenate }));
+states.push(() => hyphenButton.setAttribute('aria-pressed', String(page.hyphenate)));
+const directionButton = big('Text direction', Languages, () => layout({ rtl: !page.rtl }));
+states.push(() => directionButton.setAttribute('aria-pressed', String(page.rtl)));
+section('Paragraph');
+big('Indent left', IndentDecrease, () => listOrIndent(-1));
+big('Indent right', IndentIncrease, () => listOrIndent(1));
+tab('References');
+section('Contents');
+function addList(kind: Kind, empty: string) {
+  if (!insertList(editor, kind, page)) message(empty);
+}
+function refreshReferences(kind?: Kind) {
+  if (!refreshLists(editor, page, kind)) message('No fields need updating in this tab.');
+}
+big('Table of contents', TableOfContents, () =>
+  addList('Contents', 'Apply a heading style to at least one paragraph first.'),
+);
+big('Update table', RefreshCw, () => refreshReferences('Contents'));
+big('Remove contents', ListX, () => {
+  if (!refreshLists(editor, page, 'Contents', true)) message('No generated contents in this tab.');
+});
+big('Outline', PanelLeft, toggleOutline);
+section('Notes');
+big('Footnote', FileDigit, () => insertNote('Footnote'));
+big('Next footnote', ArrowDown, visitFootnote);
+big('Show notes', BookOpen, manageNotes);
+big('Endnote', FilePenLine, () => insertNote('Endnote'));
+section('Citations');
+big('Citation', TextQuote, sourceManager);
+big('Sources', BookMarked, sourceManager);
+const citationMenu = big('Citation style', BookOpen, () =>
+  menu(
+    citationMenu,
+    Object.fromEntries(
+      ['Numbered', 'Author and year'].map((citationStyle) => [
+        citationStyle,
+        () => {
+          layout({ citationStyle });
+          refreshLists(editor, page);
+        },
+      ]),
+    ),
+  ),
+);
+big('Bibliography', BookOpenText, () => {
+  if (!page.sources.length) return sourceManager();
+  addList('Bibliography', 'Add a source first.');
+});
+section('Figures');
+big('Caption', lineIcons.caption, () =>
+  textInput('Caption', (text) => {
+    if (!text.trim()) return;
+    chain()
+      .insertContent({
+        type: 'paragraph',
+        content: [{ type: 'text', text, marks: [{ type: 'reference', attrs: { kind: 'Figures' } }] }],
+      })
+      .run();
+  }),
+);
+big('Table of figures', ListOrdered, () => addList('Figures', 'Insert a caption first.'));
+section('Index');
+function markEntry(kind: Kind) {
+  if (!selection().trim()) return message('Select the entry in the document first.');
+  chain().setMark('reference', { kind }).run();
+}
+big('Mark entry', BookmarkPlus, () => markEntry('Index'));
+big('Insert index', List, () => addList('Index', 'Mark index entries first.'));
+big('Mark citation', BookMarked, () => markEntry('Authorities'));
+big('Table of authorities', Scale, () => addList('Authorities', 'Mark a legal citation first.'));
+section('Fields');
+big('Update fields', RefreshCw, () => refreshReferences());
+actions.set('References / Update table of figures', () => refreshReferences('Figures'));
+actions.set('References / Update index', () => refreshReferences('Index'));
+actions.set('References / Update authorities', () => refreshReferences('Authorities'));
+actions.set('References / Update bibliography', () => refreshReferences('Bibliography'));
+function sourceManager() {
+  const box = modal('Sources');
+  const inputs = ['Author', 'Title', 'Year'].map((name) => {
+    const field = document.createElement('input');
+    field.placeholder = name;
+    field.setAttribute('aria-label', name);
+    return field;
+  });
+  let editing = -1;
+  const submit = button(box, 'Add source', () => {
+    if (inputs.some((input) => !input.value.trim())) return message('Enter an author, title and year.');
+    const [author, title, year] = inputs.map((field) => field.value.trim());
+    const sources = page.sources.slice();
+    sources[editing < 0 ? sources.length : editing] = { author, title, year };
+    layout({ sources });
+    refreshLists(editor, page);
+    sourceManager();
+  });
+  for (const [index, source] of page.sources.entries()) {
+    const row = document.createElement('div');
+    row.className = 'template-entry';
+    box.append(row);
+    button(row, 'Cite [' + (index + 1) + '] ' + source.author + ' · ' + source.title, () => {
+      dialog.close();
+      chain()
+        .insertContent({
+          type: 'text',
+          text: citation(page, index),
+          marks: [{ type: 'reference', attrs: { kind: 'Citation', source: index, key: crypto.randomUUID() } }],
+        })
+        .run();
+    });
+    button(
+      row,
+      'Edit source ' + (index + 1),
+      () => {
+        editing = index;
+        [source.author, source.title, source.year].forEach((v, i) => (inputs[i].value = v));
+        submit.textContent = 'Save source';
+        inputs[0].focus();
+      },
+      PencilLine,
+    );
+  }
+  box.append(...inputs, submit);
+  button(box, 'Free text citation', () => insertNote('Source citation'));
+}
+tab('Mailings');
+let recipients: Record<string, string>[] = [],
+  allRecipients: Record<string, string>[] = [];
+section('Start mail merge');
+big('Recipients', Users, () => {
+  const box = modal('Recipients');
+  const input = document.createElement('textarea');
+  input.placeholder = 'Paste CSV or tab-separated data, including headings.';
+  const csv = document.createElement('input');
+  csv.type = 'file';
+  csv.accept = '.csv,.tsv,.txt';
+  csv.onchange = async () => {
+    if (csv.files?.[0]) input.value = await csv.files[0].text();
+  };
+  box.append(csv, input);
+  button(box, 'Use recipients', () => {
+    const rows = parseRows(input.value);
+    if (!rows.length) return message('Check the column names and number of fields in each row.');
+    recipients = allRecipients = rows;
+    dialog.close();
+  });
+});
+big('Insert field', Braces, () => {
+  if (!recipients.length) return message('Choose recipients first.');
+  const box = modal('Insert field');
+  for (const field of Object.keys(recipients[0]))
+    button(box, field, () => {
+      dialog.close();
+      write('«' + field + '»');
+    });
+});
+big('Sort & filter', ListFilter, () => {
+  if (!recipients.length) return message('Choose recipients first.');
+  const box = modal('Sort and filter recipients');
+  const field = document.createElement('select'),
+    direction = document.createElement('select'),
+    filter = document.createElement('input');
+  Object.keys(recipients[0]).forEach((name) => field.add(new Option(name, name)));
+  for (const option of ['Original order', 'Ascending', 'Descending']) direction.add(new Option(option, option));
+  filter.placeholder = 'Contains (optional)';
+  const count = document.createElement('p');
+  box.append('Column', field, 'Sort', direction, filter, count);
+  function rows() {
+    const list = allRecipients.filter((r) => r[field.value].toLowerCase().includes(filter.value.toLowerCase()));
+    if (direction.selectedIndex)
+      list.sort(
+        (a, b) =>
+          a[field.value].localeCompare(b[field.value], undefined, { numeric: true }) *
+          (direction.selectedIndex === 1 ? 1 : -1),
+      );
+    count.textContent = list.length + ' of ' + allRecipients.length + ' recipients';
+    return list;
+  }
+  field.onchange = filter.oninput = rows;
+  rows();
+  button(box, 'Apply', () => {
+    const selected = rows();
+    if (selected.length) {
+      recipients = selected;
+      dialog.close();
+    }
+  });
+  button(box, 'Reset', () => {
+    recipients = allRecipients;
+    dialog.close();
+  });
+});
+section('Results');
+big('Check for errors', ListChecks, () => {
+  if (!recipients.length) return message('Choose recipients first.');
+  const issues = mergeProblems(editor.getText(), recipients);
+  const box = modal('Check for errors');
+  for (const textContent of issues.length
+    ? issues
+    : ['All merge fields have values for ' + recipients.length + ' recipients.'])
+    box.append(Object.assign(document.createElement('p'), { textContent }));
+});
+function previewResults(focus: 'record' | 'search' = 'record') {
+  if (!recipients.length) return message('Choose recipients first.');
+  const box = modal('Preview results');
+  const pre = document.createElement('pre');
+  const record = document.createElement('input');
+  record.type = 'number';
+  record.min = '1';
+  record.max = String(recipients.length);
+  record.setAttribute('aria-label', 'Go to record');
+  const find = document.createElement('input');
+  find.placeholder = 'Find recipient';
+  find.type = 'search';
+  find.setAttribute('aria-label', find.placeholder);
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  box.append(find, status, 'Record ', record, pre);
+  const template = editor.getText();
+  let index = 0;
+  function show(next: number) {
+    index = Math.max(0, Math.min(recipients.length - 1, next));
+    record.value = String(index + 1);
+    status.textContent = 'Record ' + record.value + ' of ' + recipients.length;
+    pre.textContent = template.replace(/«([^»]+)»/g, (m, k) =>
+      Object.hasOwn(recipients[index], k) ? recipients[index][k] : m,
+    );
+  }
+  record.onchange = () => show(record.value && record.validity.valid ? Number(record.value) - 1 : index);
+  function seek(start: number) {
+    const text = find.value.toLowerCase();
+    for (let i = 0; i < recipients.length; i++) {
+      const next = (start + i) % recipients.length;
+      if (Object.values(recipients[next]).some((v) => v.toLowerCase().includes(text))) return show(next);
+    }
+    status.textContent = 'No matching recipient.';
+  }
+  find.oninput = () => seek(0);
+  find.onkeydown = (e) => {
+    if (e.key === 'Enter') seek(index + 1);
+  };
+  const nav = document.createElement('div');
+  nav.className = 'record-nav';
+  box.append(nav);
+  button(nav, 'First', () => show(0));
+  button(nav, 'Previous', () => show(index - 1));
+  button(nav, 'Next', () => show(index + 1));
+  button(nav, 'Last', () => show(recipients.length - 1));
+  show(0);
+  (focus === 'record' ? record : find).focus();
+}
+big('Preview', Eye, () => previewResults());
+big('Find recipient', Search, () => previewResults('search'));
+actions.set('Mailings / Go to record', previewResults);
+big('Finish merge', Mail, () => {
+  if (!recipients.length) return message('Choose recipients first.');
+  if (confirm('Create a new document with ' + recipients.length + ' copies?'))
+    void switchTo(mergeDocument(editor.getJSON(), recipients), title.value + ' merged', undefined, page);
+});
+tab('Review');
+section('Share');
+big('Live editing', Users, collaborate);
+section('Proofing');
+big('Word count', lineIcons.wordCount, wordCount);
+big('Spelling', SpellCheck, () => {
+  editor.view.dom.spellcheck = !editor.view.dom.spellcheck;
+  message('Browser spellcheck ' + (editor.view.dom.spellcheck ? 'on' : 'off'));
+});
+big('Language', Languages, () => options('Language'));
+section('Protect');
+function lockSelection(lock: boolean) {
+  if (sharing?.isLive())
+    return message('Disconnect before changing locks. Both editors receive existing locks when joining.');
+  if (!toggleLock(editor, lock))
+    message(
+      'Select the text to ' +
+        (lock ? 'lock' : 'unlock') +
+        ' first. Text locks prevent edits in Writer. Anyone with a local copy can unlock the text.',
+    );
+}
+big('Lock text', Lock, () => lockSelection(true));
+big('Unlock text', LockOpen, () => lockSelection(false));
+section('Accessibility');
+big('Check accessibility', Accessibility, checkAccessibility);
+big('Alt text', lineIcons.alt, editAltText);
+section('Comments');
+big('Add comment', MessageSquarePlus, annotate);
+big('Comments', MessageSquare, toggleNotes);
+function visitComment(direction: number) {
+  const notes = [...comments(editor).values()];
+  if (!notes.length) return message('There are no comments in this tab.');
+  const { from } = editor.state.selection;
+  const index =
+    direction > 0 ? notes.findIndex((n) => n.from > from) : notes.map((n) => n.from < from).lastIndexOf(true);
+  const next = index >= 0 ? index : direction > 0 ? 0 : notes.length - 1;
+  review.hidden = false;
+  showNotes();
+  chain().setTextSelection(notes[next]).scrollIntoView().run();
+  el('notes').children[next]?.scrollIntoView({ block: 'nearest' });
+}
+function clearComments(resolvedOnly: boolean) {
+  const entries = [...comments(editor).values()].filter((note) => !resolvedOnly || note.resolved);
+  if (!entries.length) return message('No matching comments in this tab.');
+  if (!confirm('Delete ' + entries.length + ' comments from this tab?')) return;
+  const tr = editor.state.tr;
+  for (const note of entries) tr.removeMark(note.from, note.to, editor.schema.marks.comment);
+  editor.view.dispatch(tr);
+}
+big('Previous comment', ArrowUp, () => visitComment(-1));
+big('Next comment', ArrowDown, () => visitComment(1));
+const deleteOptions = {
+  'Delete resolved comments': () => clearComments(true),
+  'Delete all comments in tab': () => clearComments(false),
+};
+const deleteComments = big('Delete comments', Trash2, () => menu(deleteComments, deleteOptions));
+for (const [name, run] of Object.entries(deleteOptions)) actions.set('Review / ' + name, run);
+section('Listen');
+big('Read aloud', AudioLines, () => {
+  if (!window.speechSynthesis) return message('Speech playback is unavailable in this browser.');
+  speechSynthesis.cancel();
+  const source = selection() || editor.getText();
+  const utterance = new SpeechSynthesisUtterance(
+    prefs.skipCitations ? source.replace(/\[\d+(?:[,– -]+\d+)*\]/g, '') : source,
+  );
+  utterance.rate = parseFloat(prefs.speed) || 1;
+  if (prefs.language !== 'Automatic') utterance.lang = prefs.language;
+  speechSynthesis.speak(utterance);
+});
+big('Stop', StopCircle, () => window.speechSynthesis?.cancel());
+section('Tracking');
+big('Track changes', FileDiff, () => {
+  mode.value = mode.value === 'Reviewing' ? 'Editing' : 'Reviewing';
+  mode.dispatchEvent(new Event('change'));
+});
+big('Previous change', ChevronLeft, () => {
+  const list = [...edits(editor).values()].reverse();
+  const target = list.find((r) => r.from < editor.state.selection.from) ?? list[0];
+  if (target) chain().setTextSelection(target).scrollIntoView().run();
+  else message('No pending changes.');
+});
+big('Next change', ChevronRight, () => {
+  const list = [...edits(editor).values()];
+  const target = list.find((r) => r.from > editor.state.selection.from) ?? list[0];
+  if (target) chain().setTextSelection(target).scrollIntoView().run();
+  else message('No pending changes.');
+});
+section('Changes');
+big('Accept', Check, () => decide(editor, true, false));
+big('Reject', X, () => decide(editor, false, false));
+big('Accept all', CheckCheck, () => decide(editor, true, true));
+big('Reject all', lineIcons.rejectAll, () => decide(editor, false, true));
+section('History');
+big('Versions', History, versions);
+tab('Outlining');
+section('Heading level');
+for (const [level, icon] of [
+  [1, Heading1],
+  [2, Heading2],
+  [3, Heading3],
+] as const)
+  big('Level ' + level, icon, () => chain().setHeading({ level }).run());
+big('Body text', CaptionText, () => chain().setParagraph().run());
+function levelChange(delta: number) {
+  const level = editor.getAttributes('heading').level || 7;
+  if (level + delta > 6) chain().setParagraph().run();
+  else
+    chain()
+      .setHeading({ level: Math.max(1, level + delta) as 1 })
+      .run();
+}
+big('Promote', ChevronsUp, () => levelChange(-1));
+big('Demote', ChevronsDown, () => levelChange(1));
+section('Sections');
+for (const [label, icon, delta] of [
+  ['Move up', ArrowUp, -1],
+  ['Move down', ArrowDown, 1],
+] as const)
+  big(label, icon, () => {
+    if (!moveSection(editor, delta))
+      message('Place the cursor in a heading with an adjacent section of the same level.');
+  });
+big('Headings', PanelLeft, toggleOutline);
+section('Sort paragraphs');
+for (const [label, icon, down] of [
+  ['Ascending', ArrowDownAZ, false],
+  ['Descending', ArrowUpAZ, true],
+] as const)
+  big(label, icon, () => {
+    if (!sortParagraphs(editor, down)) message('Select at least two ordinary paragraphs to sort.');
+  });
+tab('Developer');
+section('Fillable fields');
+for (const [kind, icon] of [
+  ['Text', TextCursorInput],
+  ['Checkbox', SquareCheck],
+  ['Date', CalendarDays],
+  ['Number', FileDigit],
+  ['Email', AtSign],
+  ['Dropdown', ListFilter],
+  ['Combo box', ListChecks],
+] as const) {
+  big(kind, icon, () => fieldDialog(editor, modal('Add ' + kind.toLowerCase() + ' field'), () => dialog.close(), kind));
+}
+section('Manage');
+big('Fields', ClipboardCheck, () => listFields(editor, modal('Document fields'), () => dialog.close()));
+big('Properties', Settings, () => {
+  if (!editor.isActive('formField')) return message('Select a field using Fields first.');
+  const attrs = editor.getAttributes('formField');
+  fieldDialog(editor, modal('Field properties'), () => dialog.close(), attrs.kind, attrs);
+});
+big('Clear values', RemoveFormatting, () => {
+  if (!confirm('Clear the values of all fields?')) return;
+  const tr = editor.state.tr;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'formField') tr.setNodeMarkup(pos, undefined, { ...node.attrs, value: '' });
+  });
+  editor.view.dispatch(tr);
+});
+big('Check form', ListChecks, () => {
+  const invalid = article.querySelectorAll<HTMLInputElement>('.writer-field :invalid');
+  message(
+    invalid.length
+      ? 'Check these fields — ' + Array.from(invalid, (n) => n.getAttribute('aria-label')).join(', ')
+      : 'No missing required values or invalid entries.',
+  );
+});
+tab('View');
+section('Page display');
+big('Document tabs', PanelsTopLeft, toggleOutline);
+big('Pageless', RectangleHorizontal, () => layout({ pageless: !page.pageless }));
+big('Text width', lineIcons.fitWidth, pageSetup);
+
+section('Views');
+big('Focus', Focus, focusMode);
+let focusFrame = 0;
+function positionLineFocus() {
+  if (!article.classList.contains('line-focus') || focusFrame) return;
+  focusFrame = requestAnimationFrame(() => {
+    focusFrame = 0;
+    if (!editor || editor.isDestroyed) return;
+    const rect = article.getBoundingClientRect();
+    const caret = editor.view.coordsAtPos(editor.state.selection.head);
+    const scale = Number(article.style.zoom) || 1;
+    article.style.setProperty('--line-start', (caret.top - rect.top) / scale - 4 + 'px');
+    article.style.setProperty('--line-end', (caret.bottom - rect.top) / scale + 2 + 'px');
+  });
+}
+new ResizeObserver(positionLineFocus).observe(article);
+const lineFocus = big('Line focus', ScanLine, () => {
+  const enabled = article.classList.toggle('line-focus');
+  lineFocus.setAttribute('aria-pressed', String(enabled));
+  positionLineFocus();
+  editor.commands.focus();
+});
+
+big('Navigation pane', PanelLeft, toggleOutline);
+const horizontalButton = big('Ruler', Ruler, () => {
+  el('ruler').hidden = !el('ruler').hidden;
+  horizontalButton.setAttribute('aria-pressed', String(!el('ruler').hidden));
+  refreshRuler();
+});
+horizontalButton.setAttribute('aria-pressed', 'true');
+const verticalButton = big('Vertical ruler', Ruler, () => {
+  const side = el('vertical-ruler');
+  side.hidden = !side.hidden;
+  verticalButton.setAttribute('aria-pressed', String(!side.hidden));
+  refreshRuler();
+});
+verticalButton.setAttribute('aria-pressed', 'true');
+verticalButton.querySelector('svg')!.style.transform = 'rotate(90deg)';
+big('Gridlines', Grid2x2, () => article.classList.toggle('grid'));
+section('Zoom');
+function zoom(value: number) {
+  const n = Math.min(250, Math.max(25, value));
+  article.style.zoom = String(n / 100);
+  refreshRuler();
+  paginate();
+  slider.value = String(n);
+  percent.textContent = n + '%';
+}
+const zoomBox = el('zoom'),
+  slider = document.createElement('input'),
+  percent = document.createElement('span');
+slider.type = 'range';
+slider.min = '25';
+slider.max = '250';
+slider.setAttribute('aria-label', 'Zoom');
+slider.oninput = () => zoom(+slider.value);
+button(zoomBox, 'Zoom out', () => zoom(+slider.value - 10), Minus);
+zoomBox.append(slider);
+button(zoomBox, 'Zoom in', () => zoom(+slider.value + 10), Plus);
+zoomBox.append(percent);
+actions.set('View / Zoom in', () => zoom(+slider.value + 10));
+actions.set('View / Zoom out', () => zoom(+slider.value - 10));
+zoom(100);
+big('100%', lineIcons.resetZoom, () => zoom(100));
+big('Go to page', FileSearch, goToPage);
+big('One page', RectangleVertical, () => {
+  if (page.pageless) layout({ pageless: false });
+  const viewport = document.querySelector('main')!;
+  const width = parseFloat(article.style.getPropertyValue('--paper-width'));
+  const height = parseFloat(article.style.getPropertyValue('--paper-height'));
+  zoom(
+    Math.floor(
+      Math.min((viewport.clientWidth - 44) / width, (viewport.clientHeight - el('ruler').offsetHeight - 30) / height) *
+        100,
+    ),
+  );
+  editor.commands.scrollIntoView();
+});
+big('Page width', lineIcons.fitWidth, () =>
+  zoom(
+    Math.round(
+      ((document.querySelector('main')!.clientWidth - 44) /
+        parseFloat(article.style.getPropertyValue('--paper-width'))) *
+        100,
+    ),
+  ),
+);
+section('Help');
+big('Keyboard shortcuts', Keyboard, shortcuts);
+const personal = personalize(tabs, actions, modal, () => dialog.close());
+section('Customize');
+big('Customize ribbon', PanelTopOpen, personal.ribbon);
+big('Customize keyboard', Keyboard, personal.keyboard);
+section('Macros');
+big('Record macro', CircleDot, personal.record);
+big('Macros', ListVideo, personal.library);
+tab('Table Layout');
+section('Rows & columns');
+big('Above', lineIcons.above, () => chain().addRowBefore().run());
+big('Below', lineIcons.below, () => chain().addRowAfter().run());
+big('Before', lineIcons.before, () => chain().addColumnBefore().run());
+big('After', lineIcons.after, () => chain().addColumnAfter().run());
+section('Cells');
+big('Merge cells', TableCellsMerge, () => chain().mergeCells().run());
+big('Split cell', TableCellsSplit, () => chain().splitCell().run());
+big('Header row', PanelTop, () => chain().toggleHeaderRow().run());
+big('Header column', PanelLeft, () => chain().toggleHeaderColumn().run());
+section('Delete');
+big('Delete row', lineIcons.removeRow, () => chain().deleteRow().run());
+big('Delete column', lineIcons.removeColumn, () => chain().deleteColumn().run());
+big('Delete table', Trash2, () => chain().deleteTable().run());
+section('Data');
+big('Table to text', WrapText, () => {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const table = $from.node(depth);
+    if (table.type.name !== 'table') continue;
+    const converted: JSONContent[] = [];
+    table.forEach((row) => {
+      const values: string[] = [];
+      row.forEach((cell) => values.push(cell.textContent));
+      const text = values.join('\t');
+      converted.push({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
+    });
+    chain()
+      .insertContentAt({ from: $from.before(depth), to: $from.after(depth) }, converted)
+      .run();
+    return;
+  }
+});
+big('Select table', TableProperties, () => {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--)
+    if ($from.node(depth).type.name === 'table') {
+      chain().setNodeSelection($from.before(depth)).run();
+      return;
+    }
+});
+big('Select row', Rows3, () => selectTablePart(editor, 'row'));
+big('Select column', Columns2, () => selectTablePart(editor, 'column'));
+big('Select cell', SquareDashed, () => selectTablePart(editor, 'cell'));
+section('Vertical alignment');
+for (const [name, value, icon] of [
+  ['Top', 'top', AlignVerticalJustifyStart],
+  ['Middle', 'middle', AlignVerticalJustifyCenter],
+  ['Bottom', 'bottom', AlignVerticalJustifyEnd],
+] as const)
+  big(name, icon, () => chain().setCellAttribute('vertical', value).run());
+tab('Table Design');
+section('Style');
+for (const [label, look, icon] of [
+  ['Plain', 'plain', Table],
+  ['Banded rows', 'bands', Rows3],
+  ['Accent', 'accent', PaintBucket],
+  ['Ledger', 'ledger', Grid3x3],
+] as const)
+  big(label, icon, () => chain().updateAttributes('table', { look }).run());
+section('Borders');
+for (const [label, edges, icon] of [
+  ['All borders', 'all', Grid3x3],
+  ['Horizontal', 'horizontal', Rows3],
+  ['No borders', 'none', SquareDashed],
+] as const)
+  big(label, icon, () => chain().updateAttributes('table', { edges }).run());
+section('Cell');
+big('Shading', PaintBucket, () => {
+  const box = modal('Cell shading'),
+    color = document.createElement('input');
+  color.type = 'color';
+  color.value = '#f8e1ba';
+  box.append(color);
+  button(box, 'Apply', () => {
+    dialog.close();
+    chain().setCellAttribute('shade', color.value).run();
+  });
+  button(box, 'Clear', () => {
+    dialog.close();
+    chain().setCellAttribute('shade', null).run();
+  });
+});
+tab('Picture Format');
+section('Adjust');
+function adjustments() {
+  void photoDialog(editor, modal('Picture adjustments'), () => dialog.close()).catch(() =>
+    message('Could not load this picture.'),
+  );
+}
+big('Crop & rotate', Crop, adjustments);
+big('Corrections', SlidersHorizontal, adjustments);
+big('Reset picture', RotateCcw, () => {
+  const a = editor.getAttributes('image');
+  if (a.original) chain().updateAttributes('image', { src: a.original, original: null }).run();
+});
+big('Edit graphic', Network, () =>
+  editor.getAttributes('image').ink
+    ? draw('Edit drawing')
+    : graphicDialog(editor, modal('Edit graphic'), () => dialog.close(), 'Edit'),
+);
+
+section('Wrap text');
+for (const [name, wrap, icon] of [
+  ['In line', 'inline', AlignCenter],
+  ['Float left', 'left', AlignLeft],
+  ['Float right', 'right', AlignRight],
+] as const) {
+  tool(
+    name,
+    icon,
+    () => chain().updateAttributes('image', { wrap }).run(),
+    () => editor.getAttributes('image').wrap === wrap,
+    'big',
+  );
+}
+section('Picture');
+function editAltText() {
+  if (!editor.isActive('image')) return message('Select a picture first.');
+  textInput(
+    'Alt text',
+    (alt) => chain().updateAttributes('image', { alt }).run(),
+    editor.getAttributes('image').alt || '',
+  );
+}
+big('Alt text', lineIcons.alt, editAltText);
+for (const width of [160, 320, 480, 640])
+  big(width + ' px', lineIcons.pictureWidth, () => chain().updateAttributes('image', { width, height: null }).run());
+big('Reset size', RotateCcw, () => chain().updateAttributes('image', { width: null, height: null }).run());
+big('Remove picture', Trash2, () => chain().deleteSelection().run());
+personal.initialize();
+const overflow = ribbonOverflow(bar);
+selectTab('Home');
+document.addEventListener('keydown', (e) => {
+  if (dialog.open || leave.open) return;
+  if (!backstage.hidden) {
+    if (e.key === 'Escape') returnToEditor();
+    return;
+  }
+  if (editor.isEditable && editor.view.hasFocus() && personal.runKey(e)) return;
+  if ((e.key === 'Backspace' || e.key === 'Delete') && pageInk.remove()) {
+    e.preventDefault();
+    return;
+  }
+  if (pageInk.active() && e.key === 'Escape') {
+    pageInk.choose('');
+    editor.view.focus();
+    return;
+  }
+  if (pageInk.active() && (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    if (e.shiftKey || e.key.toLowerCase() === 'y') editor.commands.redo();
+    else editor.commands.undo();
+    return;
+  }
+  if (e.altKey && e.key === '/' && mode.value !== 'Viewing') {
+    e.preventDefault();
+    commandSearch();
+    return;
+  }
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === '\\' && editor.isEditable && editor.view.hasFocus()) {
+    e.preventDefault();
+    applyFormat(editor, []);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) {
+    if (key === '/' || (key === 'c' && e.shiftKey && !e.altKey)) {
+      e.preventDefault();
+      if (key === '/') shortcuts();
+      else wordCount();
+      return;
+    }
+    if (key === 'g' && search.hidden) {
+      e.preventDefault();
+      goToPage();
+      return;
+    }
+    if (key === 'g' && !search.hidden) {
+      e.preventDefault();
+      locate(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (
+      e.altKey &&
+      (key === 'c' || key === 'v') &&
+      editor.isEditable &&
+      editor.view.hasFocus() &&
+      !e.getModifierState('AltGraph')
+    ) {
+      e.preventDefault();
+      if (key === 'c') copyFormatting();
+      else pasteFormatting();
+      return;
+    }
+    if (key === 'f' || key === 'h') {
+      e.preventDefault();
+      find();
+      return;
+    }
+    if (e.altKey && key === 'm' && mode.value !== 'Viewing') {
+      e.preventDefault();
+      annotate();
+      return;
+    }
+  }
+  if (e.key === 'Escape' && !search.hidden) {
+    el('dismiss').click();
+    return;
+  }
+  if (e.key === 'Escape') {
+    popup.remove();
+    if (article.classList.contains('line-focus')) lineFocus.click();
+    if (document.body.classList.contains('focus')) focusMode();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    void saveNow();
+  }
+});
+mount();
+applyPreferences(prefs);
+if (prefs.start) void library();
+else returnToEditor();
+db.catch(() => (status.textContent = 'Storage unavailable'));

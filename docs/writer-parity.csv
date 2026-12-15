@@ -1,0 +1,530 @@
+Status,Area,Group,Feature,WordCraft command
+Have,File,Backstage,New,file.new
+Have,File,Backstage,Open,file.open
+Have,File,Backstage,Save,file.save
+Have,File,Backstage,Save As,file.saveAs
+Have,File,Backstage,Print,file.print
+Have,File,Backstage,Print Markup,file.printMarkup
+Have,File,Backstage,Close,file.close
+Have,File,Backstage,Info,file.info
+Have,File,Backstage,Properties,file.properties
+Have,File,Backstage,Export PDF,file.exportPdf
+Have,File,Backstage,Export Image,file.exportPng
+Have,File,Backstage,Options,file.options
+Have,File,Options,Numerals,view.numeral
+Missing,File,Options,Reset Default Formatting,defaults.reset
+Have,File,Backstage,Share,file.share
+Have,File,Backstage,Protect Document,file.protect
+Have,File,Backstage,Inspect Document,file.inspect
+Have,File,Backstage,Check Accessibility,file.accessibility
+Have,File,Backstage,Check Compatibility,file.compatibility
+Have,File,Backstage,Version History,file.versions
+Have,File,Backstage,Recover Unsaved,file.recover
+Have,File,Backstage,New from Template,file.newFromTemplate
+Have,File,Backstage,Save as Template,file.saveTemplate
+Have,File,Backstage,Personal Templates,file.listTemplates
+Have,Quick Access,Toolbar,Undo,edit.undo
+Have,Quick Access,Toolbar,Undo List,edit.undoTo
+Have,Quick Access,Toolbar,Redo,edit.redo
+Have,Quick Access,Toolbar,Repeat,edit.repeat
+Have,Quick Access,Toolbar,AutoSave,file.autosave
+Have,Title Bar,Search,Search (Tell Me),tools.search
+Have,Home,Clipboard,Paste,edit.paste
+Have,Home,Clipboard,Paste Keep Text Only,edit.pasteText
+Have,Home,Clipboard,Paste Merge Formatting,edit.pasteMerge
+Have,Home,Clipboard,Paste Special,edit.pasteSpecial
+Have,Home,Clipboard,Cut,edit.cut
+Have,Home,Clipboard,Copy,edit.copy
+Have,Home,Clipboard,Format Painter,edit.formatPainter
+Have,Home,Clipboard,Copy Formatting,edit.copyFormat
+Have,Home,Clipboard,Paste Formatting,edit.pasteFormat
+Have,Home,Clipboard,Clipboard Pane,edit.clipboardPane
+Have,Home,Font,Font,format.font
+Have,Home,Font,Font Size,format.size
+Have,Home,Font,Increase Font Size,format.growFont
+Have,Home,Font,Decrease Font Size,format.shrinkFont
+Have,Home,Font,Change Case,format.changeCase
+Have,Home,Font,Clear All Formatting,format.clear
+Missing,Home,Font,Set As Default (Font dialog),format.setDefault
+Have,Home,Font,Bold,format.bold
+Have,Home,Font,Italic,format.italic
+Have,Home,Font,Underline,format.underline
+Have,Home,Font,Double Underline,format.doubleUnderline
+Have,Home,Font,Underline Color,format.underlineColor
+Have,Home,Font,Strikethrough,format.strikethrough
+Have,Home,Font,Subscript,format.subscript
+Have,Home,Font,Superscript,format.superscript
+Have,Home,Font,Text Effects Outline,format.outline
+Have,Home,Font,Text Effects Shadow,format.shadow
+Have,Home,Font,Text Effects and Typography,format.textEffects
+Have,Home,Font,Text Highlight Color,format.highlight
+Have,Home,Font,Font Color,format.color
+Have,Home,Font,Character Shading,format.shading
+Have,Home,Font,Font Dialog,format.fontDialog
+Have,Home,Font,Double Strikethrough,format.doubleStrikethrough
+Have,Home,Font,Small Caps,format.smallCaps
+Have,Home,Font,Emphasis Mark,format.emphasisMark
+Have,Home,Font,All Caps,format.allCaps
+Have,Home,Font,Hidden,format.hidden
+Have,Home,Font,Emboss,format.emboss
+Have,Home,Font,Engrave,format.engrave
+Have,Home,Font,Character Spacing,format.spacing
+Missing,Home,Font,Character Scale,format.scale
+Have,Home,Font,Character Position,format.position
+Have,Home,Font,Character Border,format.border
+Missing,Home,Font,Phonetic Guide,format.phonetic
+Missing,Home,Font,Enclose Characters,format.enclose
+Have,Home,Paragraph,Bullets,para.bullets
+Have,Home,Paragraph,Numbering,para.numbering
+Missing,Home,Paragraph,Multilevel List,para.multilevel
+Missing,Home,Paragraph,Define New Multilevel List,list.define
+Missing,Home,Paragraph,Multilevel List Library,list.multilevelPreset
+Missing,Home,Paragraph,Change List Level,para.listLevel
+Missing,Home,Paragraph,Restart Numbering,para.restartNumbering
+Missing,Home,Paragraph,Define New Bullet,para.defineBullet
+Missing,Home,Paragraph,Define New Number Format,para.defineNumber
+Missing,Home,Paragraph,Set Numbering Value,para.setNumberingValue
+Have,Home,Paragraph,Decrease Indent,para.outdent
+Have,Home,Paragraph,Increase Indent,para.indent
+Have,Home,Paragraph,Sort,para.sort
+Have,Home,Paragraph,Show/Hide Marks,view.marks
+Have,Home,Paragraph,Align Left,para.alignLeft
+Have,Home,Paragraph,Center,para.alignCenter
+Have,Home,Paragraph,Align Right,para.alignRight
+Have,Home,Paragraph,Justify,para.justify
+Missing,Home,Paragraph,Distributed,para.distribute
+Have,Home,Paragraph,Line Spacing,para.lineSpacing
+Have,Home,Paragraph,Add Space Before,para.addSpaceBefore
+Have,Home,Paragraph,Remove Space After,para.removeSpaceAfter
+Have,Home,Paragraph,Shading,para.shading
+Have,Home,Paragraph,Borders,para.borders
+Have,Home,Paragraph,Horizontal Line,insert.horizontalLine
+Have,Home,Paragraph,Paragraph Dialog,para.dialog
+Missing,Home,Paragraph,Set As Default (Paragraph dialog),para.setDefault
+Missing,Home,Paragraph,Tabs,para.tabs
+Have,Home,Paragraph,Keep with Next,para.keepNext
+Have,Home,Paragraph,Keep Lines Together,para.keepLines
+Have,Home,Paragraph,Page Break Before,para.pageBreakBefore
+Have,Home,Paragraph,Widow/Orphan Control,para.widowControl
+Missing,Home,Paragraph,Outline Level,para.outlineLevel
+Have,Home,Paragraph,Hanging Indent,para.hangingIndent
+Have,Home,Paragraph,Right-to-Left Text Direction,para.rtl
+Have,Home,Paragraph,Left-to-Right Text Direction,para.ltr
+Missing,Home,Paragraph,Asian Typography,para.asianTypography
+Have,Home,Styles,Styles Gallery,para.style
+Have,Home,Styles,Normal,para.normal
+Have,Home,Styles,Heading 1,para.heading1
+Have,Home,Styles,Heading 2,para.heading2
+Have,Home,Styles,Heading 3,para.heading3
+Missing,Home,Styles,Create a Style,styles.create
+Missing,Home,Styles,Modify Style,styles.modify
+Missing,Home,Styles,New Documents Based on This Template,styles.setDefault
+Missing,Home,Styles,Update Style to Match,styles.updateToMatch
+Missing,Home,Styles,Delete Style,styles.delete
+Missing,Home,Styles,Styles Pane,styles.pane
+Missing,Home,Styles,Style Inspector,styles.inspector
+Missing,Home,Styles,Manage Styles,styles.manage
+Missing,Home,Styles,Apply Styles,styles.apply
+Missing,Home,Styles,Character Style,format.charStyle
+Have,Home,Editing,Find,edit.find
+Have,Home,Editing,Find Next,edit.findNext
+Have,Home,Editing,Find Previous,edit.findPrevious
+Have,Home,Editing,Advanced Find,edit.advancedFind
+Have,Home,Editing,Replace,edit.replace
+Have,Home,Editing,Replace All,edit.replaceAll
+Have,Home,Editing,Go To,edit.goto
+Have,Home,Editing,Select All,select.all
+Missing,Home,Editing,Select Objects,select.objects
+Missing,Home,Editing,Select Similar Formatting,select.similar
+Have,Home,Voice,Dictate,tools.dictate
+Have,Home,Editor,Editor,review.editor
+Missing,Insert,Pages,Cover Page,insert.coverPage
+Have,Insert,Pages,Blank Page,insert.blankPage
+Have,Insert,Pages,Page Break,insert.pageBreak
+Have,Insert,Tables,Insert Table,insert.table
+Missing,Insert,Tables,Draw Table,table.draw
+Have,Insert,Tables,Convert Text to Table,table.fromText
+Missing,Insert,Tables,Excel Spreadsheet,insert.spreadsheet
+Missing,Insert,Tables,Quick Tables,table.quick
+Have,Insert,Illustrations,Pictures,insert.picture
+Service,Insert,Illustrations,Online Pictures,insert.onlinePicture
+Have,Insert,Illustrations,Shapes,insert.shape
+Missing,Insert,Illustrations,Icons,insert.icon
+Missing,Insert,Illustrations,3D Models,insert.model3d
+Have,Insert,Illustrations,SmartArt,insert.smartArt
+Have,Insert,Illustrations,Chart,insert.chart
+Service,Insert,Illustrations,Screenshot,insert.screenshot
+Have,Insert,Illustrations,Drawing Canvas,insert.canvas
+Service,Insert,Add-ins,Get Add-ins,addins.get
+Service,Insert,Media,Online Video,insert.video
+Have,Insert,Links,Link,insert.link
+Have,Insert,Links,Remove Link,insert.removeLink
+Missing,Insert,Links,Bookmark,insert.bookmark
+Missing,Insert,Links,Cross-reference,insert.crossReference
+Have,Insert,Comments,Comment,review.newComment
+Have,Insert,Header & Footer,Header,insert.header
+Have,Insert,Header & Footer,Footer,insert.footer
+Have,Insert,Header & Footer,Page Number,insert.pageNumber
+Missing,Insert,Header & Footer,Edit Header,insert.editHeader
+Missing,Insert,Header & Footer,Edit Footer,insert.editFooter
+Have,Insert,Header & Footer,Remove Header,insert.removeHeader
+Have,Insert,Header & Footer,Remove Footer,insert.removeFooter
+Have,Insert,Header & Footer,Format Page Numbers,layout.pageNumberFormat
+Missing,Insert,Header & Footer,Close Header and Footer,insert.closeHeader
+Have,Insert,Header & Footer,Different First Page,layout.differentFirstPage
+Have,Insert,Header & Footer,Different Odd & Even,layout.differentOddEven
+Missing,Insert,Header & Footer,Link to Previous,layout.linkToPrevious
+Missing,Insert,Text,Text Box,insert.textBox
+Missing,Insert,Text,Quick Parts,insert.quickParts
+Missing,Insert,Text,AutoText,insert.autoText
+Missing,Insert,Text,Document Property,insert.docProperty
+Have,Insert,Text,Field,insert.field
+Missing,Insert,Text,WordArt,insert.wordArt
+Missing,Insert,Text,Drop Cap,insert.dropCap
+Missing,Insert,Text,Signature Line,insert.signatureLine
+Have,Insert,Text,Date & Time,insert.dateTime
+Missing,Insert,Text,Object,insert.object
+Missing,Insert,Text,Text from File,insert.textFromFile
+Have,Insert,Symbols,Equation,insert.equation
+Service,Insert,Symbols,Ink Equation,insert.inkEquation
+Have,Insert,Symbols,Symbol,insert.symbol
+Have,Insert,Symbols,Nonbreaking Space,text.nbsp
+Have,Insert,Symbols,Nonbreaking Hyphen,text.nbHyphen
+Have,Insert,Symbols,Optional Hyphen,text.optionalHyphen
+Have,Draw,Tools,Select,draw.select
+Have,Draw,Tools,Lasso Select,draw.lasso
+Have,Draw,Tools,Eraser,draw.eraser
+Have,Draw,Pens,Pen,draw.pen
+Have,Draw,Pens,Pencil,draw.pencil
+Have,Draw,Pens,Highlighter,draw.highlighter
+Missing,Draw,Pens,Add Pen,draw.addPen
+Have,Draw,Convert,Ink to Shape,draw.inkToShape
+Service,Draw,Convert,Ink to Math,draw.inkToMath
+Have,Draw,Insert,Drawing Canvas,insert.canvas
+Have,Draw,Replay,Ink Replay,draw.replay
+Missing,Design,Document Formatting,Themes,design.theme
+Missing,Design,Document Formatting,Style Set,design.styleSet
+Missing,Design,Document Formatting,Colors,design.themeColors
+Have,Design,Document Formatting,Fonts,design.themeFonts
+Missing,Design,Document Formatting,Paragraph Spacing,design.paragraphSpacing
+Have,Design,Document Formatting,Effects,design.effects
+Missing,Design,Document Formatting,Set as Default,design.setDefault
+Have,Design,Page Background,Watermark,design.watermark
+Have,Design,Page Background,Page Color,design.pageColor
+Have,Design,Page Background,Page Borders,design.pageBorders
+Have,Layout,Page Setup,Margins,layout.margins
+Have,Layout,Page Setup,Orientation,layout.orientation
+Have,Layout,Page Setup,Size,layout.size
+Have,Layout,Page Setup,Columns,layout.columns
+Have,Layout,Page Setup,Breaks,layout.break
+Have,Layout,Page Setup,Line Numbers,layout.lineNumbers
+Have,Layout,Page Setup,Hyphenation,layout.hyphenation
+Missing,Layout,Page Setup,Fit One Page,layout.fitOnePage
+Missing,Layout,Page Setup,Page Setup Dialog,layout.pageSetup
+Have,Layout,Page Setup,Set As Default (Page Setup dialog),layout.setDefault
+Missing,Layout,Page Setup,Vertical Alignment,layout.verticalAlign
+Missing,Layout,Page Setup,Document Grid,layout.documentGrid
+Have,Layout,Page Setup,Section Direction,layout.sectionRtl
+Have,Layout,Page Setup,Text Direction,layout.textDirection
+Have,Layout,Paragraph,Indent,para.indents
+Have,Layout,Paragraph,Spacing,para.spacing
+Missing,Layout,Arrange,Position,arrange.position
+Have,Layout,Arrange,Wrap Text,arrange.wrap
+Missing,Layout,Arrange,Bring Forward,arrange.bringForward
+Missing,Layout,Arrange,Send Backward,arrange.sendBackward
+Missing,Layout,Arrange,Selection Pane,arrange.selectionPane
+Missing,Layout,Arrange,Align,arrange.align
+Missing,Layout,Arrange,Group,arrange.group
+Missing,Layout,Arrange,Rotate,arrange.rotate
+Have,References,Table of Contents,Table of Contents,references.toc
+Missing,References,Table of Contents,Add Text,references.addText
+Have,References,Table of Contents,Update Table,references.updateToc
+Have,References,Table of Contents,Remove Table of Contents,references.removeToc
+Have,References,Footnotes,Insert Footnote,references.footnote
+Have,References,Footnotes,Insert Endnote,references.endnote
+Have,References,Footnotes,Next Footnote,references.nextFootnote
+Have,References,Footnotes,Show Notes,references.notes
+Missing,References,Footnotes,Footnote Options,references.noteOptions
+Service,References,Research,Researcher,references.researcher
+Have,References,Citations,Insert Citation,references.citation
+Have,References,Citations,Manage Sources,references.sources
+Have,References,Citations,Style,references.citationStyle
+Have,References,Citations,Bibliography,references.bibliography
+Missing,References,Captions,Insert Caption,references.caption
+Have,References,Captions,Insert Table of Figures,references.tableOfFigures
+Have,References,Captions,Update Table of Figures,references.updateFigures
+Missing,References,Captions,Cross-reference,insert.crossReference
+Have,References,Index,Mark Entry,references.markEntry
+Have,References,Index,Insert Index,references.index
+Have,References,Index,Update Index,references.updateIndex
+Have,References,Table of Authorities,Mark Citation,references.markCitation
+Have,References,Table of Authorities,Insert Table of Authorities,references.tableOfAuthorities
+Have,References,Table of Authorities,Update Table,references.updateAuthorities
+Have,References,Fields,Update Fields,references.updateFields
+Missing,Mailings,Create,Envelopes,mailings.envelopes
+Missing,Mailings,Create,Labels,mailings.labels
+Missing,Mailings,Start Mail Merge,Start Mail Merge,mailings.start
+Have,Mailings,Start Mail Merge,Select Recipients,mailings.recipients
+Missing,Mailings,Start Mail Merge,Edit Recipient List,mailings.editRecipients
+Missing,Mailings,Start Mail Merge,Filter Recipients,mailings.filterRecipients
+Missing,Mailings,Start Mail Merge,Sort Recipients,mailings.sortRecipients
+Missing,Mailings,Write & Insert Fields,Highlight Merge Fields,mailings.highlightFields
+Missing,Mailings,Write & Insert Fields,Address Block,mailings.addressBlock
+Missing,Mailings,Write & Insert Fields,Greeting Line,mailings.greetingLine
+Missing,Mailings,Write & Insert Fields,Insert Merge Field,mailings.insertField
+Missing,Mailings,Write & Insert Fields,Rules,mailings.rules
+Missing,Mailings,Write & Insert Fields,Match Fields,mailings.matchFields
+Have,Mailings,Preview Results,Preview Results,mailings.preview
+Missing,Mailings,Preview Results,Next Record,mailings.next
+Missing,Mailings,Preview Results,Previous Record,mailings.previous
+Have,Mailings,Preview Results,First Record,mailings.first
+Have,Mailings,Preview Results,Last Record,mailings.last
+Have,Mailings,Preview Results,Go to Record,mailings.goToRecord
+Have,Mailings,Preview Results,Find Recipient,mailings.findRecipient
+Have,Mailings,Preview Results,Check for Errors,mailings.checkErrors
+Have,Mailings,Finish,Finish & Merge,mailings.finish
+Missing,Mailings,Finish,Print Documents,mailings.printDocuments
+Have,Review,Proofing,Spelling & Grammar,review.spelling
+Missing,Review,Proofing,Thesaurus,review.thesaurus
+Have,Review,Proofing,Word Count,review.wordCount
+Have,Review,Speech,Read Aloud,review.readAloud
+Have,Review,Accessibility,Check Accessibility,file.accessibility
+Have,Review,Accessibility,Alt Text,view.altTextPane
+Service,Review,Language,Translate,review.translate
+Have,Review,Language,Language,review.language
+Have,Review,Comments,New Comment,review.newComment
+Have,Review,Comments,Delete,review.deleteComment
+Have,Review,Comments,Delete All Comments in Document,review.deleteComment
+Have,Review,Comments,Delete All Resolved Comments,review.deleteComment
+Have,Review,Comments,Previous,review.previousComment
+Have,Review,Comments,Next,review.nextComment
+Have,Review,Comments,Show Comments,review.comments
+Have,Review,Comments,Resolve,review.resolveComment
+Have,Review,Comments,Reply,review.reply
+Have,Review,Tracking,Track Changes,review.trackChanges
+Have,Review,Tracking,Display for Review,review.markup
+Have,Review,Tracking,Show Markup,review.showMarkup
+Have,Review,Tracking,Reviewing Pane,review.changes
+Have,Review,Tracking,Track Changes Options,review.trackingOptions
+Have,Review,Changes,Accept,review.accept
+Have,Review,Changes,Reject,review.reject
+Have,Review,Changes,Accept All,review.acceptAll
+Have,Review,Changes,Reject All,review.rejectAll
+Have,Review,Changes,Previous Change,review.previousChange
+Have,Review,Changes,Next Change,review.nextChange
+Missing,Review,Compare,Compare,review.compare
+Missing,Review,Compare,Combine,review.combine
+Service,Review,Protect,Block Authors,review.blockAuthors
+Have,Review,Protect,Restrict Editing,review.restrict
+Have,Review,Ink,Hide Ink,review.hideInk
+Have,View,Views,Read Mode,view.readMode
+Have,View,Views,Print Layout,view.printLayout
+Have,View,Views,Web Layout,view.webLayout
+Have,View,Views,Outline,view.outline
+Have,View,Views,Draft,view.draft
+Have,View,Immersive,Focus,view.focus
+Have,View,Immersive,Immersive Reader,view.immersive
+Missing,View,Page Movement,Vertical,view.vertical
+Missing,View,Page Movement,Side to Side,view.sideToSide
+Have,View,Show,Ruler,view.ruler
+Have,View,Show,Gridlines,view.gridlines
+Have,View,Show,Navigation Pane,view.navigationPane
+Have,View,Zoom,Zoom,view.zoom
+Have,View,Zoom,100%,view.zoom100
+Have,View,Zoom,One Page,view.onePage
+Missing,View,Zoom,Multiple Pages,view.multiplePages
+Have,View,Zoom,Page Width,view.pageWidth
+Have,View,Zoom,Zoom In,view.zoomIn
+Have,View,Zoom,Zoom Out,view.zoomOut
+Have,View,Dark Mode,Switch Modes,view.darkMode
+Missing,View,Window,New Window,view.newWindow
+Missing,View,Window,Arrange All,view.arrangeAll
+Missing,View,Window,Split,view.split
+Missing,View,Window,View Side by Side,view.sideBySide
+Missing,View,Window,Synchronous Scrolling,view.syncScroll
+Missing,View,Window,Switch Windows,view.switchWindows
+Have,View,Macros,Macros,tools.macros
+Have,View,Macros,Record Macro,tools.recordMacro
+Have,View,SharePoint,Properties,file.properties
+Missing,Read Mode,View,Column Width,view.readColumnWidth
+Have,Read Mode,View,Page Color,view.readPageColor
+Missing,Read Mode,View,Layout,view.readLayout
+Missing,Developer,Controls,Rich Text Content Control,developer.richText
+Missing,Developer,Controls,Plain Text Content Control,developer.plainText
+Missing,Developer,Controls,Picture Content Control,developer.picture
+Missing,Developer,Controls,Building Block Gallery Content Control,developer.buildingBlock
+Have,Developer,Controls,Check Box Content Control,developer.checkBox
+Missing,Developer,Controls,Combo Box Content Control,developer.comboBox
+Missing,Developer,Controls,Drop-Down List Content Control,developer.dropDown
+Missing,Developer,Controls,Date Picker Content Control,developer.datePicker
+Missing,Developer,Controls,Repeating Section Content Control,developer.repeatingSection
+Missing,Developer,Controls,Design Mode,developer.designMode
+Have,Developer,Controls,Properties,developer.properties
+Have,Table Design,Table Style Options,Table Style Options,table.look
+Have,Table Design,Table Styles,Table Styles,table.style
+Missing,Table Design,Table Styles,New Table Style,table.newStyle
+Missing,Table Design,Table Styles,Modify Table Style,table.modifyStyle
+Missing,Table Design,Table Styles,Delete Table Style,table.deleteStyle
+Have,Table Design,Table Styles,Shading,table.shading
+Have,Table Design,Borders,Borders,table.borders
+Missing,Table Design,Borders,Border Painter,table.borderPainter
+Have,Table Layout,Table,Select Table,table.selectTable
+Have,Table Layout,Table,Select Row,table.selectRow
+Have,Table Layout,Table,Select Column,table.selectColumn
+Have,Table Layout,Table,Select Cell,table.selectCell
+Missing,Table Layout,Table,View Gridlines,table.viewGridlines
+Have,Table Layout,Table,Properties,table.properties
+Have,Table Layout,Table,Alt Text,table.altText
+Have,Table Layout,Table,Table Direction,table.rtl
+Missing,Table Layout,Draw,Draw Table,table.draw
+Have,Table Layout,Draw,Eraser,table.eraser
+Missing,Table Layout,Rows & Columns,Delete Cells,table.deleteCells
+Have,Table Layout,Rows & Columns,Delete Rows,table.deleteRow
+Have,Table Layout,Rows & Columns,Delete Columns,table.deleteColumn
+Have,Table Layout,Rows & Columns,Delete Table,table.deleteTable
+Have,Table Layout,Rows & Columns,Insert Above,table.insertRowAbove
+Have,Table Layout,Rows & Columns,Insert Below,table.insertRowBelow
+Have,Table Layout,Rows & Columns,Insert Left,table.insertColumnLeft
+Have,Table Layout,Rows & Columns,Insert Right,table.insertColumnRight
+Have,Table Layout,Merge,Merge Cells,table.merge
+Have,Table Layout,Merge,Split Cells,table.split
+Missing,Table Layout,Merge,Split Table,table.splitTable
+Missing,Table Layout,Cell Size,AutoFit,table.autofit
+Missing,Table Layout,Cell Size,Row Height,table.rowHeight
+Missing,Table Layout,Cell Size,Column Width,table.columnWidth
+Missing,Table Layout,Cell Size,Distribute Rows,table.distributeRows
+Missing,Table Layout,Cell Size,Distribute Columns,table.distributeColumns
+Have,Table Layout,Alignment,Alignment,table.cellAlign
+Have,Table Layout,Alignment,Text Direction,table.textDirection
+Missing,Table Layout,Alignment,Cell Margins,table.cellMargins
+Have,Table Layout,Data,Sort,table.sort
+Have,Table Layout,Data,Repeat Header Rows,table.repeatHeader
+Have,Table Layout,Data,Convert to Text,table.toText
+Have,Table Layout,Data,Formula,table.formula
+Have,Equation,Tools,Equation,insert.equation
+Service,Equation,Tools,Ink Equation,insert.inkEquation
+Missing,Equation,Conversions,Unicode,equation.inputFormat
+Missing,Equation,Conversions,LaTeX,equation.inputFormat
+Missing,Equation,Conversions,Convert,equation.convert
+Missing,Equation,Conversions,Normal Text,equation.normalText
+Have,Equation,Symbols,Symbols,equation.insertSymbol
+Missing,Equation,Structures,Fraction,equation.insertStructure
+Missing,Equation,Structures,Script,equation.insertStructure
+Missing,Equation,Structures,Radical,equation.insertStructure
+Missing,Equation,Structures,Integral,equation.insertStructure
+Missing,Equation,Structures,Large Operator,equation.insertStructure
+Missing,Equation,Structures,Bracket,equation.insertStructure
+Missing,Equation,Structures,Function,equation.insertStructure
+Have,Equation,Structures,Accent,equation.insertStructure
+Missing,Equation,Structures,Limit and Log,equation.insertStructure
+Missing,Equation,Structures,Operator,equation.insertStructure
+Missing,Equation,Structures,Matrix,equation.insertStructure
+Missing,Equation,Equation Options,Change to Inline / Display,equation.display
+Missing,Equation,Equation Options,Justification,equation.justify
+Missing,Equation,Equation Options,Equation Number (#),equation.number
+Missing,Equation,Equation Options,Structure Commands,equation.structure
+Missing,Outlining,Outline Tools,Promote to Heading 1,outline.promoteToHeading1
+Have,Outlining,Outline Tools,Promote,outline.promote
+Missing,Outlining,Outline Tools,Outline Level,outline.level
+Have,Outlining,Outline Tools,Demote,outline.demote
+Missing,Outlining,Outline Tools,Demote to Body Text,outline.demoteToBody
+Have,Outlining,Outline Tools,Move Up,outline.moveUp
+Have,Outlining,Outline Tools,Move Down,outline.moveDown
+Missing,Outlining,Outline Tools,Expand,outline.expand
+Missing,Outlining,Outline Tools,Collapse,outline.collapse
+Missing,Outlining,Outline Tools,Show Level,outline.showLevel
+Missing,Outlining,Outline Tools,Show Text Formatting,outline.showFormatting
+Missing,Outlining,Outline Tools,Show First Line Only,outline.firstLineOnly
+Missing,Outlining,Close,Close Outline View,outline.close
+Missing,Picture Format,Adjust,Remove Background,picture.removeBackground
+Have,Picture Format,Adjust,Corrections,picture.corrections
+Missing,Picture Format,Adjust,Color,picture.color
+Missing,Picture Format,Adjust,Artistic Effects,picture.effects
+Missing,Picture Format,Adjust,Transparency,picture.transparency
+Missing,Picture Format,Adjust,Compress Pictures,picture.compress
+Missing,Picture Format,Adjust,Change Picture,picture.change
+Have,Picture Format,Adjust,Reset Picture,picture.reset
+Missing,Picture Format,Picture Styles,Picture Styles,picture.style
+Missing,Picture Format,Picture Styles,Picture Border,picture.border
+Have,Picture Format,Accessibility,Alt Text,picture.altText
+Have,Shape Format,Accessibility,Alt Text,object.altText
+Missing,Picture Format,Size,Crop,picture.crop
+Have,Picture Format,Size,Size,picture.size
+Missing,Picture Format,Size,Rotation,arrange.rotation
+Missing,SmartArt Design,Create Graphic,Add Shape,smartArt.addShape
+Have,SmartArt Design,Create Graphic,Promote,smartArt.promote
+Have,SmartArt Design,Create Graphic,Demote,smartArt.demote
+Missing,SmartArt Design,Create Graphic,Text Pane,smartArt.textPane
+Missing,SmartArt Design,Layouts,Layouts,smartArt.layout
+Missing,SmartArt Design,SmartArt Styles,Change Colors,smartArt.colors
+Missing,SmartArt Design,Reset,Reset Graphic,smartArt.reset
+Missing,Chart Design,Type,Change Chart Type,chart.type
+Missing,Chart Design,Data,Edit Data,chart.editData
+Missing,Chart Design,Chart Layouts,Chart Title,chart.title
+Missing,Chart Design,Chart Layouts,Legend,chart.legend
+Missing,Chart Design,Chart Layouts,Data Labels,chart.dataLabels
+Missing,Shape Format,Shape Styles,Shape Fill,shape.fill
+Missing,Shape Format,Shape Styles,Shape Fill Gradient,shape.fill
+Missing,Shape Format,Shape Styles,Format Shape Pane,view.formatShapePane
+Missing,Shape Format,Shape Styles,Shape Outline,shape.outline
+Missing,Shape Format,Shape Styles,Shape Effects,shape.effects
+Missing,Shape Format,WordArt Styles,WordArt Quick Styles,wordArt.style
+Missing,Shape Format,WordArt Styles,Text Fill,wordArt.textFill
+Missing,Shape Format,WordArt Styles,Text Outline,wordArt.textOutline
+Missing,Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform
+Have,Shape Format,Text,Text Direction,shape.textDirection
+Missing,Shape Format,Text,Align Text,shape.alignText
+Missing,Shape Format,Text,Create Link,shape.link
+Missing,Header & Footer,Navigation,Go to Header,insert.editHeader
+Missing,Header & Footer,Navigation,Go to Footer,insert.editFooter
+Missing,Header & Footer,Navigation,Previous Section,hf.previous
+Missing,Header & Footer,Navigation,Next Section,hf.next
+Missing,Header & Footer,Position,Header from Top,hf.position
+Have,Editing,Keyboard,Type Text,text.insert
+Have,Editing,Keyboard,New Paragraph,text.newParagraph
+Have,Editing,Keyboard,Line Break,text.lineBreak
+Missing,Editing,Keyboard,Column Break,text.columnBreak
+Have,Editing,Keyboard,Tab,text.tab
+Have,Editing,Keyboard,Tab Character,text.insertTab
+Have,Editing,Keyboard,Backspace,text.backspace
+Have,Editing,Keyboard,Delete,text.delete
+Have,Editing,Keyboard,Delete Previous Word,text.deleteWordBack
+Have,Editing,Keyboard,Delete Next Word,text.deleteWordForward
+Missing,Editing,Keyboard,Move Paragraph Up,para.moveUp
+Missing,Editing,Keyboard,Move Paragraph Down,para.moveDown
+Have,Editing,Keyboard,Promote,para.promote
+Have,Editing,Keyboard,Demote,para.demote
+Missing,Editing,Keyboard,Toggle Unicode Character,text.toggleUnicode
+Missing,Editing,Keyboard,Spike,edit.spike
+Missing,Editing,Keyboard,Insert Spike,edit.insertSpike
+Have,Editing,Navigation,Word Left,caret.wordLeft
+Have,Editing,Navigation,Word Right,caret.wordRight
+Have,Editing,Navigation,Line Start,caret.home
+Have,Editing,Navigation,Line End,caret.end
+Have,Editing,Navigation,Paragraph Up,caret.paraUp
+Have,Editing,Navigation,Paragraph Down,caret.paraDown
+Have,Editing,Navigation,Document Start,caret.docStart
+Have,Editing,Navigation,Document End,caret.docEnd
+Have,Editing,Navigation,Page Up,caret.pageUp
+Have,Editing,Navigation,Page Down,caret.pageDown
+Have,Editing,Navigation,Go Back,edit.goBack
+Have,Editing,Selection,Select Word,select.word
+Have,Editing,Selection,Select Sentence,select.sentence
+Have,Editing,Selection,Select Paragraph,select.paragraph
+Have,Editing,Selection,Extend Selection (F8),select.extend
+Missing,Editing,Selection,Column Selection,select.column
+Missing,Editing,Fields,Show Field Codes,view.fieldCodes
+Missing,Editing,Fields,Toggle Field Codes,fields.toggleCode
+Missing,Editing,Fields,Edit Field Code,fields.setCode
+Missing,Editing,Fields,Unlink Fields,fields.unlink
+Missing,Editing,Fields,Lock Fields,fields.lock
+Missing,Editing,Fields,Unlock Fields,fields.unlock
+Missing,Editing,Fields,Next Field,fields.next
+Missing,Editing,Fields,Previous Field,fields.previous
+Have,Tools,Proofing,AutoCorrect Options,tools.autocorrect
+Have,Tools,Proofing,Set Proofing Language,review.language
+Have,Tools,Customize,Customize Ribbon,tools.customizeRibbon
+Have,Tools,Customize,Customize Keyboard,tools.customizeKeyboard
+Missing,Tools,Protection,Encrypt with Password,file.encrypt
+Service,Tools,Templates,Templates and Add-ins,tools.templates
+Missing,Tools,Views,Full Screen View,view.fullScreenView

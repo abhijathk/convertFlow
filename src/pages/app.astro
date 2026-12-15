@@ -1,5 +1,4 @@
 ---
-import TopBar from '../components/TopBar.svelte';
 import TabStrip from '../components/TabStrip.svelte';
 import StatusBar from '../components/StatusBar.svelte';
 import SupportPanel from '../components/SupportPanel.svelte';
@@ -12,6 +11,7 @@ import PhotoEditorTab from '../components/PhotoEditorTab.svelte';
 import WordEditorTab from '../components/WordEditorTab.svelte';
 import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
+import '../styles/aqua.css';
 ---
 
 <!doctype html>
@@ -89,7 +89,6 @@ import '../styles/globals.css';
 <body>
   <div id="app">
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    <TopBar client:load />
     <TabStrip client:load />
 
     <main id="main-content">

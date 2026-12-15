@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t as tr} from '../lib/i18n';
   import { shellState, closePalette, dispatchPaletteAction, toggleTheme, setTab, paletteQuery } from '../stores/shellState';
   import { TOOL_META } from '../lib/toolkit/meta';
   import { openTool } from '../stores/toolkitState';
@@ -100,35 +101,24 @@
       : actions
   );
 
-  $effect(() => {
-    if (query) selectedIndex = 0;
-  });
-
-  let anchorRect = $state<{ top: number; left: number; width: number } | null>(null);
-
-  function updateAnchor() {
-    const el = document.querySelector('.cmd-input') as HTMLElement | null;
-    if (!el) { anchorRect = null; return; }
-    const r = el.getBoundingClientRect();
-    anchorRect = { top: r.bottom, left: r.left, width: r.width };
-  }
-
-  $effect(() => {
-    if (isOpen) {
-      updateAnchor();
-      window.addEventListener('resize', updateAnchor);
-      window.addEventListener('scroll', updateAnchor, true);
-    } else {
-      selectedIndex = 0;
-      window.removeEventListener('resize', updateAnchor);
-      window.removeEventListener('scroll', updateAnchor, true);
+  let dialog:HTMLDialogElement;
+  let field:HTMLInputElement;
+  $effect(()=>{
+    if(isOpen){
+      dialog.showModal();
+      field.focus();
+    }else{
+      dialog.close();
+      selectedIndex=0;
     }
   });
-
+  $effect(()=>{
+    if(isOpen)dialog.querySelector('#command-'+selectedIndex)?.scrollIntoView({block:'nearest'});
+  });
   function handleKeydown(e: KeyboardEvent) {
-    if (!isOpen) return;
+    if (!isOpen || e.isComposing) return;
     if (e.key === 'Escape') { closePalette(); return; }
-    if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex = Math.min(selectedIndex + 1, filtered.length - 1); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex = Math.max(0,Math.min(selectedIndex + 1, filtered.length - 1)); return; }
     if (e.key === 'ArrowUp') { e.preventDefault(); selectedIndex = Math.max(selectedIndex - 1, 0); return; }
     if (e.key === 'Enter' && filtered[selectedIndex]) {
       e.preventDefault();
@@ -137,38 +127,27 @@
     }
   }
 
-  // The palette is a dropdown anchored to the command bar, not a true modal.
-  // Its backdrop is pointer-events:none (see CSS) so it never blocks the header
-  // or page beneath it. We dismiss on any click outside the palette/command bar
-  // via this window listener — the same click still reaches the element beneath
-  // (e.g. a header button fires AND the palette closes).
-  function handleOutsideClick(e: MouseEvent) {
-    if (!isOpen) return;
-    const t = e.target as HTMLElement;
-    if (t.closest('.palette') || t.closest('.cmd-input')) return;
-    closePalette();
-  }
-
   function selectAction(action: { label: string; shortcut: string; handler: () => void }) {
     action.handler();
     closePalette();
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} onclick={handleOutsideClick} />
-
-{#if isOpen}
-  <div class="backdrop">
-    <div
-      class="palette"
-      style={anchorRect
-        ? `top: ${anchorRect.top}px; left: ${anchorRect.left}px; width: ${anchorRect.width}px;`
-        : ''}
-    >
+<dialog bind:this={dialog} class="palette aqua-chrome" aria-label="Search commands and tools" oncancel={closePalette}
+  onpointerdown={(e)=>{if(e.target===dialog)closePalette()}}>
+  <div class="input-row">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+    <input bind:this={field} type="text" placeholder={$tr('top.commandPlaceholder')} value={query}
+      oninput={e=>{selectedIndex=0;paletteQuery.set(e.currentTarget.value)}} onkeydown={handleKeydown}
+      autocomplete="off" spellcheck="false" aria-label="Search commands and tools" role="combobox"
+      aria-controls="palette-results" aria-expanded={isOpen} aria-activedescendant={filtered.length?'command-'+selectedIndex:undefined} />
+    <button aria-label="Close search" onclick={closePalette}>Esc</button>
+  </div>
+  {#if isOpen}
       <ul class="results" id="palette-results" role="listbox">
         {#each filtered as action, i}
           <li
-            role="option"
+            id="command-{i}" role="option"
             aria-selected={i === selectedIndex}
             class:selected={i === selectedIndex}
             onclick={() => selectAction(action)}
@@ -190,44 +169,30 @@
         <span aria-hidden="true">·</span>
         <span>esc close</span>
       </div>
-    </div>
-  </div>
-{/if}
-
+  {/if}
+</dialog>
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: transparent;
-    z-index: 100;
-    /* Never intercept clicks — this is a dropdown, not a modal. Clicks fall
-       through to the header/page beneath; handleOutsideClick dismisses it. */
-    pointer-events: none;
-  }
   .palette {
-    position: fixed;
-    /* Re-enable interaction for the dropdown itself (backdrop is none). */
-    pointer-events: auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-top: none;
-    border-radius: 0 0 4px 4px;
-    max-height: 60vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    width:min(600px,94vw);max-height:72dvh;margin:12dvh auto auto;
+    padding:0;color:var(--ink);background:var(--surface);
+    border:1px solid var(--border);border-radius:var(--cf-radius-16);overflow:hidden;
+    box-shadow:var(--cf-elevation-3);font-family:var(--aqua-font);
   }
+  .palette[open]{display:flex;flex-direction:column}
+  .palette::backdrop{background:#06090e80;backdrop-filter:blur(3px)}
+  .input-row button{border:1px solid var(--border);padding:3px 7px;background:var(--bg);color:var(--ink-dim);font-family:inherit;font-size:11px;cursor:pointer;border-radius:4px}
+  .input-row svg{color:var(--accent)}
+  .input-row input{min-width:0}
   .input-row {
     display: flex;
     align-items: center;
     padding: 0 10px;
     border-bottom: 1px solid var(--border);
-    height: 32px;
+    height: 52px;
     gap: 8px;
     flex-shrink: 0;
   }
-  .prompt { color: var(--accent); font-size: 13px; }
+
   input {
     flex: 1;
     background: none;
@@ -254,7 +219,8 @@
     font-size: 13px;
     color: var(--ink);
   }
-  li:hover, li.selected { background: var(--border); }
+  li:hover { background: var(--cf-surface-high); }
+  li.selected { background: var(--cf-primary-container); color: var(--cf-on-primary-container); }
   .shortcut { color: var(--accent); font-size: 12px; }
   .empty { color: var(--ink-dim); font-style: italic; }
   .footer {
