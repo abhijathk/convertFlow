@@ -116,16 +116,16 @@ Have,Home,Styles,Normal,para.normal
 Have,Home,Styles,Heading 1,para.heading1
 Have,Home,Styles,Heading 2,para.heading2
 Have,Home,Styles,Heading 3,para.heading3
-Missing,Home,Styles,Create a Style,styles.create
-Missing,Home,Styles,Modify Style,styles.modify
+Have,Home,Styles,Create a Style,styles.create
+Have,Home,Styles,Modify Style,styles.modify
 Missing,Home,Styles,New Documents Based on This Template,styles.setDefault
-Missing,Home,Styles,Update Style to Match,styles.updateToMatch
-Missing,Home,Styles,Delete Style,styles.delete
-Missing,Home,Styles,Styles Pane,styles.pane
-Missing,Home,Styles,Style Inspector,styles.inspector
-Missing,Home,Styles,Manage Styles,styles.manage
-Missing,Home,Styles,Apply Styles,styles.apply
-Missing,Home,Styles,Character Style,format.charStyle
+Have,Home,Styles,Update Style to Match,styles.updateToMatch
+Have,Home,Styles,Delete Style,styles.delete
+Have,Home,Styles,Styles Pane,styles.pane
+Have,Home,Styles,Style Inspector,styles.inspector
+Have,Home,Styles,Manage Styles,styles.manage
+Have,Home,Styles,Apply Styles,styles.apply
+Have,Home,Styles,Character Style,format.charStyle
 Have,Home,Editing,Find,edit.find
 Have,Home,Editing,Find Next,edit.findNext
 Have,Home,Editing,Find Previous,edit.findPrevious

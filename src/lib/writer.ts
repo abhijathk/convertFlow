@@ -155,7 +155,8 @@ import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from 
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
 import { EMOJI, goalLabel, minutesLabel, qrDataUrl, readability } from './writer-writing';
 import { htmlToMarkdown, markdownToHtml } from './toolkit/text-core';
@@ -246,6 +247,7 @@ const defaultPage = {
   pageless: prefs.defaultView === 'Pageless',
   textWidth: 'Medium',
   ...fxDefaults,
+  styles: {} as StyleSheet,
   citationStyle: 'Numbered',
   sources: [] as { author: string; title: string; year: string }[],
 };
@@ -630,6 +632,8 @@ function mount(
       StarterKit.configure({ link: { openOnClick: false } }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      ParagraphStyle,
+      CharacterStyle,
       TextStyleKit,
       Highlight,
       Field,
@@ -1317,6 +1321,14 @@ function applyPage() {
   article.style.backgroundColor = page.paperColor;
   article.dataset.watermark = page.watermark ? 'on' : '';
   article.style.setProperty('--watermark', watermarkImage(page.watermark, page.watermarkColor, page.watermarkLayout));
+  page.styles = cleanSheet(page.styles);
+  let custom = document.querySelector<HTMLStyleElement>('#custom-styles');
+  if (!custom) {
+    custom = document.createElement('style');
+    custom.id = 'custom-styles';
+    document.head.append(custom);
+  }
+  custom.textContent = cssFor(page.styles);
   article.dataset.hyphens = String(page.hyphenate);
   article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
   paintLineNumbers(article, el('body'), page.lineNumbers);
@@ -1715,6 +1727,168 @@ function pageColorDialog() {
     dialog.close();
     layout({ paperColor: '#ffffff' });
   });
+}
+function setStyles(next: StyleSheet) {
+  layout({ styles: next });
+  for (const def of Object.values(next)) actions.set('Home / ' + def.name, () => setStyle(def.name));
+}
+function field(box: HTMLElement, label: string, input: HTMLElement) {
+  const wrap = document.createElement('label');
+  wrap.className = 'style-field';
+  wrap.append(label, input);
+  box.append(wrap);
+  return input;
+}
+function stylePane() {
+  const box = modal('Styles');
+  const used = usage(editor);
+  const list = document.createElement('div');
+  list.className = 'style-list';
+  const rows: [string, StyleDef | null][] = [
+    ...BUILT_IN.map((n): [string, null] => [n, null]),
+    ...Object.values(page.styles).map((d): [string, StyleDef] => [d.name, d]),
+  ];
+  for (const [name, def] of rows) {
+    const r = document.createElement('div');
+    r.className = 'style-row';
+    const info = document.createElement('div');
+    info.append(
+      Object.assign(document.createElement('strong'), { textContent: name }),
+      Object.assign(document.createElement('small'), {
+        textContent: (def ? describe(def) + (def.kind === 'character' ? ' · character style' : '') : 'Built in') + (used.get(name) ? ' · used ' + used.get(name) + '×' : ''),
+      }),
+    );
+    r.append(info);
+    button(r, 'Apply', () => {
+      dialog.close();
+      setStyle(name);
+    });
+    if (def) {
+      button(r, 'Modify', () => modifyStyle(name));
+      button(r, 'Update to match selection', () => {
+        const fresh = styleFromSelection(editor, name, def.kind);
+        if (!fresh) return message('Could not read the selection’s formatting.');
+        setStyles({ ...page.styles, [name]: fresh });
+        stylePane();
+      });
+      button(r, 'Delete', () => {
+        const count = detach(editor, name);
+        const { [name]: _gone, ...rest } = page.styles;
+        setStyles(rest);
+        stylePane();
+        status.textContent = count ? 'Deleted “' + name + '” and removed it from ' + count + ' place' + (count === 1 ? '' : 's') : 'Deleted “' + name + '”';
+      });
+    }
+    list.append(r);
+  }
+  box.append(list);
+  button(box, 'Create a style…', createStyle);
+}
+function createStyle() {
+  const box = modal('Create a style');
+  const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 40 });
+  name.setAttribute('aria-label', 'Style name');
+  name.placeholder = 'Style name';
+  const kind = document.createElement('select');
+  kind.setAttribute('aria-label', 'Style type');
+  kind.add(new Option('Paragraph style (whole paragraphs)', 'paragraph'));
+  kind.add(new Option('Character style (selected text)', 'character'));
+  box.append('Name', name, 'Type', kind, 'The style starts from the formatting at your cursor or selection.');
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  box.append(note);
+  button(box, 'Create', () => {
+    const n = cleanName(name.value);
+    if (!n) return void (note.textContent = 'Give the style a name.');
+    if (BUILT_IN.includes(n) || page.styles[n]) return void (note.textContent = 'A style called “' + n + '” already exists.');
+    if (Object.keys(page.styles).length >= 60) return void (note.textContent = 'A document can have 60 custom styles.');
+    const def = styleFromSelection(editor, n, kind.value as StyleDef['kind']);
+    if (!def) return void (note.textContent = 'Could not read the formatting.');
+    setStyles({ ...page.styles, [n]: def });
+    dialog.close();
+    setStyle(n);
+    status.textContent = 'Created “' + n + '”';
+  });
+  name.focus();
+}
+function modifyStyle(name: string) {
+  const def = page.styles[name];
+  if (!def) return;
+  const box = modal('Modify style · ' + name);
+  const text = (v: string | number | undefined) => Object.assign(document.createElement('input'), { type: 'text', value: v === undefined ? '' : String(v) });
+  const font = field(box, 'Font', text(def.font)) as HTMLInputElement;
+  const size = field(box, 'Size (pt)', Object.assign(document.createElement('input'), { type: 'number', min: '4', max: '144', value: def.size === undefined ? '' : String(def.size) })) as HTMLInputElement;
+  const color = field(box, 'Colour', Object.assign(document.createElement('input'), { type: 'color', value: def.color ?? '#000000' })) as HTMLInputElement;
+  const checks = (['bold', 'italic', 'underline'] as const).map((k) => {
+    const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!def[k] });
+    field(box, k[0].toUpperCase() + k.slice(1), c);
+    return [k, c] as const;
+  });
+  let paragraph: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+  if (def.kind === 'paragraph') {
+    const align = document.createElement('select');
+    align.add(new Option('Default', ''));
+    for (const a of ['left', 'center', 'right', 'justify']) align.add(new Option(a[0].toUpperCase() + a.slice(1), a));
+    align.value = def.align ?? '';
+    field(box, 'Alignment', align);
+    const numeric = (label: string, v: number | undefined, step = '1') =>
+      field(box, label, Object.assign(document.createElement('input'), { type: 'number', step, value: v === undefined ? '' : String(v) })) as HTMLInputElement;
+    paragraph = {
+      align,
+      before: numeric('Space before (pt)', def.before),
+      after: numeric('Space after (pt)', def.after),
+      lineHeight: numeric('Line height (×)', def.lineHeight, '0.05'),
+      firstLine: numeric('First-line indent (pt)', def.firstLine),
+      keepNext: Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!def.keepNext }),
+    };
+    field(box, 'Keep with next', paragraph.keepNext);
+  }
+  const number = (el: HTMLInputElement | HTMLSelectElement | undefined) => (el && el.value !== '' ? Number(el.value) : undefined);
+  button(box, 'Save', () => {
+    const next = cleanStyle({
+      name,
+      kind: def.kind,
+      font: font.value.trim() || undefined,
+      size: number(size),
+      color: color.value === '#000000' && !def.color ? undefined : color.value,
+      ...Object.fromEntries(checks.map(([k, c]) => [k, c.checked])),
+      align: (paragraph.align as HTMLSelectElement | undefined)?.value || undefined,
+      before: number(paragraph.before),
+      after: number(paragraph.after),
+      lineHeight: number(paragraph.lineHeight),
+      firstLine: number(paragraph.firstLine),
+      keepNext: (paragraph.keepNext as HTMLInputElement | undefined)?.checked,
+    });
+    if (!next) return message('Those settings could not be saved.');
+    setStyles({ ...page.styles, [name]: next });
+    stylePane();
+  });
+}
+function styleInspector() {
+  const box = modal('Style inspector');
+  const type = editor.isActive('heading') ? 'heading' : 'paragraph';
+  const block = editor.getAttributes(type);
+  const marks = editor.getAttributes('textStyle');
+  const charName = editor.getAttributes('charStyle').name;
+  const rows: [string, string][] = [
+    ['Paragraph style', block.pstyle || (type === 'heading' ? 'Heading ' + block.level : 'Normal')],
+    ['Character style', charName || 'None'],
+    ['Font', marks.fontFamily || 'Inter (default)'],
+    ['Size', marks.fontSize || '12pt (default)'],
+    ['Colour', marks.color || 'Automatic'],
+    ['Alignment', block.textAlign || 'Left'],
+    ['Direct paragraph formatting', block.blockStyle ? Object.keys(block.blockStyle).filter((k) => block.blockStyle[k]).join(', ') || 'None' : 'None'],
+  ];
+  const table = document.createElement('table');
+  table.className = 'word-count';
+  for (const [k, v] of rows) {
+    const row = table.insertRow();
+    row.insertCell().textContent = k;
+    row.insertCell().textContent = String(v);
+  }
+  box.append(table);
+  const def = page.styles[block.pstyle] ?? page.styles[charName];
+  if (def) box.append(Object.assign(document.createElement('p'), { textContent: '“' + def.name + '”: ' + describe(def) }));
 }
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {
@@ -2468,11 +2642,21 @@ tool('Paragraph settings', SquareArrowOutUpRight, () =>
 );
 section('Styles');
 function setStyle(v: string) {
-  if (v === 'Normal') chain().setParagraph().run();
-  else
-    chain()
-      .setHeading({ level: Number(v.slice(-1)) as 1 })
-      .run();
+  const custom = page.styles[v];
+  if (custom?.kind === 'character') {
+    chain().setMark('charStyle', { name: custom.name }).run();
+  } else if (custom) {
+    const type = editor.isActive('heading') ? 'heading' : 'paragraph';
+    chain().updateAttributes(type, { pstyle: custom.name }).run();
+  } else {
+    if (v === 'Normal') chain().setParagraph().run();
+    else
+      chain()
+        .setHeading({ level: Number(v.slice(-1)) as 1 })
+        .run();
+    chain().updateAttributes('paragraph', { pstyle: null }).updateAttributes('heading', { pstyle: null }).run();
+  }
+  sync();
 }
 for (const name of ['Normal', 'Heading 1', 'Heading 2']) {
   const b = button(row, name, () => setStyle(name));
@@ -2486,6 +2670,9 @@ const style = choice(
   setStyle,
 );
 for (const option of Array.from(style.options)) actions.set('Home / ' + option.value, () => setStyle(option.value));
+small('Styles pane', PanelRight, stylePane);
+small('Create a style', SquarePlus, createStyle);
+small('Style inspector', ScanSearch, styleInspector);
 section('Editing');
 small('Find', Search, find);
 line();
@@ -2561,7 +2748,11 @@ function sync() {
   pageInk.refresh();
   refreshRuler();
   const level = editor.getAttributes('heading').level;
-  style.value = level ? 'Heading ' + level : 'Normal';
+  const wanted = [...BUILT_IN, ...Object.keys(page.styles)];
+  if (style.options.length !== wanted.length || wanted.some((n, i) => style.options[i].value !== n))
+    style.replaceChildren(...wanted.map((n) => new Option(page.styles[n]?.kind === 'character' ? n + ' (character)' : n, n)));
+  const named = editor.getAttributes(level ? 'heading' : 'paragraph').pstyle;
+  style.value = named && page.styles[named] ? named : level ? 'Heading ' + level : 'Normal';
   const attrs = editor.getAttributes('textStyle');
   font.value = attrs.fontFamily || 'Inter';
   size.value = attrs.fontSize?.replace('pt', '') || (level ? '' : '12');

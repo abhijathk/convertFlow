@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { cleanSheet, styleId, type StyleDef } from './writer-styles';
 import {
   FootnoteReferenceRun,
   EndnoteReferenceRun,
@@ -11,6 +12,7 @@ import {
   Footer,
   PageNumber,
   PageBreak,
+  AlignmentType,
   InsertedTextRun,
   LineNumberRestartFormat,
   DeletedTextRun,
@@ -53,6 +55,7 @@ type Layout = {
   design?: string;
   lineNumbers?: boolean;
   paperColor?: string;
+  styles?: Record<string, unknown>;
 };
 
 function textRun(node: JSONContent, id: number, hideAuthor = false) {
@@ -103,7 +106,7 @@ function textRun(node: JSONContent, id: number, hideAuthor = false) {
       : color?.match(/^#[0-9a-f]{6}$/i)
         ? color.slice(1)
         : undefined,
-    style: mark('link') ? 'Hyperlink' : undefined,
+    style: mark('link') ? 'Hyperlink' : mark('charStyle')?.attrs?.name ? styleId(mark('charStyle')!.attrs!.name) : undefined,
   };
   if (change) {
     const rev = {
@@ -294,6 +297,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
         result.push(
           new Paragraph({
             children: runs(content),
+            style: node.attrs?.pstyle ? styleId(node.attrs.pstyle) : undefined,
             keepNext: block?.keepNext,
             keepLines: block?.keepLines,
             widowControl: block?.widows,
@@ -365,6 +369,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
       evenAndOddHeaderAndFooters: page.differentEven,
       comments: notes.length ? { children: notes } : undefined,
       numbering: { config },
+      styles: wordStyles(page.styles),
       sections: [
         {
           children,
@@ -387,4 +392,43 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
       ],
     }),
   );
+}
+
+const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED } as const;
+function runOf(d: StyleDef) {
+  return {
+    font: d.font,
+    size: d.size ? Math.round(d.size * 2) : undefined,
+    color: d.color?.slice(1),
+    bold: d.bold || undefined,
+    italics: d.italic || undefined,
+    underline: d.underline ? {} : undefined,
+  };
+}
+/** The named styles of a draft as Word styles, so they survive a round trip into Word. */
+function wordStyles(raw: Record<string, unknown> | undefined) {
+  const sheet = Object.values(cleanSheet(raw));
+  if (!sheet.length) return undefined;
+  return {
+    paragraphStyles: sheet
+      .filter((d) => d.kind === 'paragraph')
+      .map((d) => ({
+        id: styleId(d.name),
+        name: d.name,
+        basedOn: 'Normal',
+        quickFormat: true,
+        run: runOf(d),
+        paragraph: {
+          alignment: d.align ? ALIGN[d.align] : undefined,
+          spacing: {
+            before: d.before !== undefined ? Math.round(d.before * 20) : undefined,
+            after: d.after !== undefined ? Math.round(d.after * 20) : undefined,
+            line: d.lineHeight ? Math.round(d.lineHeight * 240) : undefined,
+          },
+          indent: d.firstLine ? { firstLine: d.firstLine > 0 ? Math.round(d.firstLine * 20) : undefined, hanging: d.firstLine < 0 ? Math.round(-d.firstLine * 20) : undefined } : undefined,
+          keepNext: d.keepNext || undefined,
+        },
+      })),
+    characterStyles: sheet.filter((d) => d.kind === 'character').map((d) => ({ id: styleId(d.name), name: d.name, basedOn: 'DefaultParagraphFont', run: runOf(d) })),
+  };
 }

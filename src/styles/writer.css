@@ -2407,3 +2407,10 @@ article[data-hyphens='true'] .tiptap { hyphens: auto; -webkit-hyphens: auto; }
 article[data-dir='rtl'] .tiptap { direction: rtl; text-align: right; }
 .line-gutter { position: absolute; left: 0; top: 0; width: calc(var(--left-margin, 1in) - 8px); pointer-events: none; z-index: 2; }
 .line-gutter span { position: absolute; right: 0; font: 10px/1 Inter, Arial, sans-serif; color: #8a94a3; }
+
+/* Styles pane */
+.style-list { display: grid; gap: 6px; max-height: 55vh; overflow: auto; margin-bottom: 10px; }
+.style-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--line, #3a4350); border-radius: 8px; }
+.style-row > div { flex: 1 1 200px; display: grid; }
+.style-row small { color: #8a94a3; }
+.style-field { display: grid; grid-template-columns: 11em 1fr; gap: 8px; align-items: center; margin: 4px 0; }
