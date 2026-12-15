@@ -24,6 +24,9 @@ const blockFields = {
   keepLines: false,
   widows: true,
   pageBefore: false,
+  distributed: false,
+  outlineLevel: ['Body text', ...Array.from({ length: 9 }, (_, i) => 'Level ' + (i + 1))],
+  tabWidth: 0.5,
   paragraphBorder: false,
   background: false,
   fill: '#eef3fc',
@@ -39,6 +42,9 @@ const labels: Record<string, string> = {
   keepLines: 'Keep lines together',
   widows: 'Widow and orphan control',
   pageBefore: 'Page break before',
+  distributed: 'Distributed alignment',
+  outlineLevel: 'Outline level',
+  tabWidth: 'Default tab width (in)',
   decorationColor: 'Line color',
   paragraphBorder: 'Paragraph border',
   background: 'Shading',
@@ -110,6 +116,8 @@ export const BlockFormat = Extension.create({
               if (b.keepNext) styles.push('break-after:avoid');
               if (b.keepLines) styles.push('break-inside:avoid');
               if (b.pageBefore) styles.push('break-before:page');
+              if (b.distributed) styles.push('text-align:justify', 'text-align-last:justify');
+              if (b.tabWidth) styles.push('tab-size:' + Math.min(4, Math.max(0.1, Number(b.tabWidth) || 0.5)) + 'in');
               if (b.paragraphBorder) styles.push('border:1px solid currentColor;padding:6px');
               if (b.background) styles.push('background-color:' + validColor(b.fill));
               return {
@@ -117,6 +125,7 @@ export const BlockFormat = Extension.create({
                 dir: b.direction === 'Right to left' ? 'rtl' : b.direction === 'Left to right' ? 'ltr' : 'auto',
                 'data-break-before': String(!!b.pageBefore),
                 'data-keep-next': String(!!b.keepNext),
+                'data-outline': /^Level [1-9]$/.test(String(b.outlineLevel)) ? String(b.outlineLevel).slice(-1) : null,
               };
             },
           },

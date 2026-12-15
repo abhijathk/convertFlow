@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { cleanSheet, styleId, type StyleDef } from './writer-styles';
+import { NUMBER_FORMATS } from './writer-lists';
 import {
   FootnoteReferenceRun,
   EndnoteReferenceRun,
@@ -259,11 +260,13 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
         const level = Math.min(depth, 8);
         const reference = 'list' + config.length;
         const ordered = node.type === 'orderedList';
+        const kind = NUMBER_FORMATS[node.attrs?.format as string] ?? NUMBER_FORMATS.decimal;
+        const wordFormat = { decimal: LevelFormat.DECIMAL, decimalZero: LevelFormat.DECIMAL_ZERO, lowerLetter: LevelFormat.LOWER_LETTER, upperLetter: LevelFormat.UPPER_LETTER, lowerRoman: LevelFormat.LOWER_ROMAN, upperRoman: LevelFormat.UPPER_ROMAN }[kind.word as 'decimal'];
         if (ordered)
           config.push({
             reference,
             levels: [
-              { level, format: LevelFormat.DECIMAL, text: '%' + (level + 1) + '.', start: node.attrs?.start || 1 },
+              { level, format: wordFormat, text: '%' + (level + 1) + kind.suffix, start: node.attrs?.start || 1 },
             ],
           });
         for (const item of content) {
@@ -298,6 +301,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
           new Paragraph({
             children: runs(content),
             style: node.attrs?.pstyle ? styleId(node.attrs.pstyle) : undefined,
+            outlineLevel: /^Level [1-9]$/.test(String(block?.outlineLevel)) ? Number(String(block.outlineLevel).slice(-1)) - 1 : undefined,
             keepNext: block?.keepNext,
             keepLines: block?.keepLines,
             widowControl: block?.widows,

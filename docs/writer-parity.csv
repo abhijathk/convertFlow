@@ -76,14 +76,14 @@ Missing,Home,Font,Phonetic Guide,format.phonetic
 Missing,Home,Font,Enclose Characters,format.enclose
 Have,Home,Paragraph,Bullets,para.bullets
 Have,Home,Paragraph,Numbering,para.numbering
-Missing,Home,Paragraph,Multilevel List,para.multilevel
-Missing,Home,Paragraph,Define New Multilevel List,list.define
-Missing,Home,Paragraph,Multilevel List Library,list.multilevelPreset
-Missing,Home,Paragraph,Change List Level,para.listLevel
-Missing,Home,Paragraph,Restart Numbering,para.restartNumbering
-Missing,Home,Paragraph,Define New Bullet,para.defineBullet
-Missing,Home,Paragraph,Define New Number Format,para.defineNumber
-Missing,Home,Paragraph,Set Numbering Value,para.setNumberingValue
+Have,Home,Paragraph,Multilevel List,para.multilevel
+Partial,Home,Paragraph,Define New Multilevel List,list.define
+Have,Home,Paragraph,Multilevel List Library,list.multilevelPreset
+Have,Home,Paragraph,Change List Level,para.listLevel
+Have,Home,Paragraph,Restart Numbering,para.restartNumbering
+Have,Home,Paragraph,Define New Bullet,para.defineBullet
+Partial,Home,Paragraph,Define New Number Format,para.defineNumber
+Have,Home,Paragraph,Set Numbering Value,para.setNumberingValue
 Have,Home,Paragraph,Decrease Indent,para.outdent
 Have,Home,Paragraph,Increase Indent,para.indent
 Have,Home,Paragraph,Sort,para.sort
@@ -92,7 +92,7 @@ Have,Home,Paragraph,Align Left,para.alignLeft
 Have,Home,Paragraph,Center,para.alignCenter
 Have,Home,Paragraph,Align Right,para.alignRight
 Have,Home,Paragraph,Justify,para.justify
-Missing,Home,Paragraph,Distributed,para.distribute
+Have,Home,Paragraph,Distributed,para.distribute
 Have,Home,Paragraph,Line Spacing,para.lineSpacing
 Have,Home,Paragraph,Add Space Before,para.addSpaceBefore
 Have,Home,Paragraph,Remove Space After,para.removeSpaceAfter
@@ -101,12 +101,12 @@ Have,Home,Paragraph,Borders,para.borders
 Have,Home,Paragraph,Horizontal Line,insert.horizontalLine
 Have,Home,Paragraph,Paragraph Dialog,para.dialog
 Missing,Home,Paragraph,Set As Default (Paragraph dialog),para.setDefault
-Missing,Home,Paragraph,Tabs,para.tabs
+Partial,Home,Paragraph,Tabs,para.tabs
 Have,Home,Paragraph,Keep with Next,para.keepNext
 Have,Home,Paragraph,Keep Lines Together,para.keepLines
 Have,Home,Paragraph,Page Break Before,para.pageBreakBefore
 Have,Home,Paragraph,Widow/Orphan Control,para.widowControl
-Missing,Home,Paragraph,Outline Level,para.outlineLevel
+Have,Home,Paragraph,Outline Level,para.outlineLevel
 Have,Home,Paragraph,Hanging Indent,para.hangingIndent
 Have,Home,Paragraph,Right-to-Left Text Direction,para.rtl
 Have,Home,Paragraph,Left-to-Right Text Direction,para.ltr
@@ -425,7 +425,7 @@ Missing,Equation,Equation Options,Equation Number (#),equation.number
 Missing,Equation,Equation Options,Structure Commands,equation.structure
 Missing,Outlining,Outline Tools,Promote to Heading 1,outline.promoteToHeading1
 Have,Outlining,Outline Tools,Promote,outline.promote
-Missing,Outlining,Outline Tools,Outline Level,outline.level
+Have,Outlining,Outline Tools,Outline Level,outline.level
 Have,Outlining,Outline Tools,Demote,outline.demote
 Missing,Outlining,Outline Tools,Demote to Body Text,outline.demoteToBody
 Have,Outlining,Outline Tools,Move Up,outline.moveUp

@@ -2414,3 +2414,19 @@ article[data-dir='rtl'] .tiptap { direction: rtl; text-align: right; }
 .style-row > div { flex: 1 1 200px; display: grid; }
 .style-row small { color: #8a94a3; }
 .style-field { display: grid; grid-template-columns: 11em 1fr; gap: 8px; align-items: center; margin: 4px 0; }
+
+/* List formats: counter styles with a ")" suffix, and multilevel schemes */
+@counter-style cf-decimal-paren { system: extends decimal; suffix: ') '; }
+@counter-style cf-lower-alpha-paren { system: extends lower-alpha; suffix: ') '; }
+#body ol[data-scheme='outline'] ol { list-style-type: lower-alpha; }
+#body ol[data-scheme='outline'] ol ol { list-style-type: lower-roman; }
+#body ol[data-scheme='outlineUpper'] ol { list-style-type: decimal; }
+#body ol[data-scheme='outlineUpper'] ol ol { list-style-type: lower-alpha; }
+#body ol[data-scheme='roman'] ol { list-style-type: upper-alpha; }
+#body ol[data-scheme='roman'] ol ol { list-style-type: decimal; }
+#body ul[data-scheme='bullets'] ul { list-style-type: '◦  '; }
+#body ul[data-scheme='bullets'] ul ul { list-style-type: '▪  '; }
+/* Legal numbering: 1.1.1 from nested counters */
+#body ol[data-scheme='legal'], #body ol[data-scheme='legal'] ol { list-style: none; counter-reset: legal; padding-left: 2.4em; }
+#body ol[data-scheme='legal'] > li, #body ol[data-scheme='legal'] ol > li { counter-increment: legal; position: relative; }
+#body ol[data-scheme='legal'] > li::before, #body ol[data-scheme='legal'] ol > li::before { content: counters(legal, '.') '.'; position: absolute; left: -2.4em; width: 2.1em; text-align: right; }

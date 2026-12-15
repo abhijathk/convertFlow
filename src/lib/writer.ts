@@ -155,7 +155,8 @@ import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from 
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
 import { EMOJI, goalLabel, minutesLabel, qrDataUrl, readability } from './writer-writing';
@@ -542,7 +543,8 @@ function update() {
   const list = el('outline');
   list.replaceChildren();
   editor.state.doc.descendants((node, pos) => {
-    if (node.type.name === 'heading' && node.textContent) {
+    const outlined = node.type.name === 'paragraph' && /^Level [1-9]$/.test(String(node.attrs.blockStyle?.outlineLevel)) ? Number(String(node.attrs.blockStyle.outlineLevel).slice(-1)) : 0;
+    if ((node.type.name === 'heading' || outlined) && node.textContent) {
       const b = button(list, node.textContent, () =>
         editor
           .chain()
@@ -551,7 +553,7 @@ function update() {
           .scrollIntoView()
           .run(),
       );
-      b.style.paddingLeft = 8 + (node.attrs.level - 1) * 12 + 'px';
+      b.style.paddingLeft = 8 + ((node.attrs.level || outlined) - 1) * 12 + 'px';
     }
   });
   if (!list.children.length)
@@ -634,6 +636,7 @@ function mount(
       TaskItem.configure({ nested: true }),
       ParagraphStyle,
       CharacterStyle,
+      ListFormat,
       TextStyleKit,
       Highlight,
       Field,
@@ -2640,6 +2643,66 @@ const spacing = tool('Line spacing', lineIcons.spacing, () =>
 tool('Paragraph settings', SquareArrowOutUpRight, () =>
   formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true),
 );
+section('List tools');
+const schemeButton: HTMLElement = big('Multilevel list', ListTree, () =>
+  menu(schemeButton, Object.fromEntries(Object.entries(SCHEMES).map(([k, v]) => [v.label, () => applyScheme(editor, k)]))),
+);
+const formatButton: HTMLElement = big('Number format', ListOrdered, () =>
+  menu(formatButton, Object.fromEntries(Object.entries(NUMBER_FORMATS).map(([k, v]) => [v.label, () => setNumberFormat(editor, k)]))),
+);
+const bulletButton: HTMLElement = big('Bullet style', List, () =>
+  menu(bulletButton, {
+    ...Object.fromEntries(BULLETS.map((b) => [b + '  bullet', () => setBullet(editor, b)])),
+    'Define new bullet…': defineBullet,
+  }),
+);
+small('Restart numbering', ListRestart, () => {
+  if (!restartNumbering(editor)) message('Put the cursor in a numbered list first.');
+});
+small('Set numbering value', Hash, setStartValue);
+const levelButton: HTMLElement = small('List level', ListTree, () =>
+  menu(levelButton, Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['Level ' + (i + 1), () => {
+    if (!listLevel(editor)) return message('Put the cursor in a list item first.');
+    if (!changeListLevel(editor, i + 1)) message('That item cannot go to level ' + (i + 1) + ' here: a level needs an item above it at the level before.');
+  }])),
+  ),
+);
+function setStartValue() {
+  const box = modal('Set numbering value');
+  const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '9999', value: '1' });
+  input.setAttribute('aria-label', 'Start numbering at');
+  box.append('Start numbering at', input);
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  box.append(note);
+  button(box, 'Apply', () => {
+    if (!setNumberingValue(editor, Number(input.value))) return void (note.textContent = 'Put the cursor in a numbered list and choose 1–9999.');
+    dialog.close();
+  });
+  input.select();
+}
+function defineBullet() {
+  const box = modal('Define new bullet');
+  const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 2, value: '' });
+  input.setAttribute('aria-label', 'Bullet character');
+  input.placeholder = 'Type or paste one character';
+  const row = document.createElement('div');
+  row.className = 'emoji-grid';
+  for (const e of ['★', '✔', '➜', '❖', '♦', '☐', '✦', '▶', '●', '○'])
+    button(row, e, () => {
+      input.value = e;
+    });
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  box.append(input, row, note);
+  button(box, 'Apply', () => {
+    const marker = cleanBullet(input.value);
+    if (!marker) return void (note.textContent = 'Enter one character (not a quote or backslash).');
+    dialog.close();
+    setBullet(editor, marker);
+  });
+  input.focus();
+}
 section('Styles');
 function setStyle(v: string) {
   const custom = page.styles[v];
