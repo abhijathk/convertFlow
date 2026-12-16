@@ -219,23 +219,23 @@ Have,Layout,Page Setup,Columns,layout.columns
 Have,Layout,Page Setup,Breaks,layout.break
 Have,Layout,Page Setup,Line Numbers,layout.lineNumbers
 Have,Layout,Page Setup,Hyphenation,layout.hyphenation
-Missing,Layout,Page Setup,Fit One Page,layout.fitOnePage
-Missing,Layout,Page Setup,Page Setup Dialog,layout.pageSetup
+Have,Layout,Page Setup,Fit One Page,layout.fitOnePage
+Have,Layout,Page Setup,Page Setup Dialog,layout.pageSetup
 Have,Layout,Page Setup,Set As Default (Page Setup dialog),layout.setDefault
-Missing,Layout,Page Setup,Vertical Alignment,layout.verticalAlign
-Missing,Layout,Page Setup,Document Grid,layout.documentGrid
+Have,Layout,Page Setup,Vertical Alignment,layout.verticalAlign
+Have,Layout,Page Setup,Document Grid,layout.documentGrid
 Have,Layout,Page Setup,Section Direction,layout.sectionRtl
 Have,Layout,Page Setup,Text Direction,layout.textDirection
 Have,Layout,Paragraph,Indent,para.indents
 Have,Layout,Paragraph,Spacing,para.spacing
-Missing,Layout,Arrange,Position,arrange.position
+Have,Layout,Arrange,Position,arrange.position
 Have,Layout,Arrange,Wrap Text,arrange.wrap
-Missing,Layout,Arrange,Bring Forward,arrange.bringForward
-Missing,Layout,Arrange,Send Backward,arrange.sendBackward
-Missing,Layout,Arrange,Selection Pane,arrange.selectionPane
-Missing,Layout,Arrange,Align,arrange.align
-Missing,Layout,Arrange,Group,arrange.group
-Missing,Layout,Arrange,Rotate,arrange.rotate
+Have,Layout,Arrange,Bring Forward,arrange.bringForward
+Have,Layout,Arrange,Send Backward,arrange.sendBackward
+Have,Layout,Arrange,Selection Pane,arrange.selectionPane
+Have,Layout,Arrange,Align,arrange.align
+Have,Layout,Arrange,Group,arrange.group
+Have,Layout,Arrange,Rotate,arrange.rotate
 Have,References,Table of Contents,Table of Contents,references.toc
 Missing,References,Table of Contents,Add Text,references.addText
 Have,References,Table of Contents,Update Table,references.updateToc

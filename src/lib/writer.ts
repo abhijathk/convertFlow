@@ -3,10 +3,15 @@ import {
   ColumnBreak, CharScale, Enclose, Phonetic, MoreEditing, installMoreStyles, moveBlock, toggleUnicodeAt, spikeCut, spikeInsert, spike,
   selectSimilar, selectObject, goToField, unlinkField, lockField, editFieldCode, fieldCodeOf,
 } from './writer-more';
+import { Shrink, Move3d, BringToFront as BringToFrontW, SendToBack as SendToBackW, Layers as LayersW, Group as GroupW } from 'lucide';
 import {
   ArrowUp as UpW, ArrowDown as DownW, Columns3 as Cols3W, Hash as HashW, Unlink as UnlinkW, ChevronLeft as PrevW, ChevronRight as NextW,
   Code as CodeW, SquareCode as EditCodeW, Circle as CircleW, MoveHorizontal as ScaleW, ScanText as SimilarW,
 } from 'lucide';
+import {
+  ArrangeAttrs, installArrangeStyles, listObjects, selectAt, setHidden, shiftZ, bringToFront, sendToBack, positionObject, alignObject,
+  rotateObject, flipObject, groupPictures, fitToOnePage, cleanGrid, cleanVAlign, cleanFontScale, GRIDS, VALIGNS,
+} from './writer-arrange';
 import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
@@ -266,6 +271,9 @@ const defaultPage = {
   design: 'Modern',
   theme: 'Office',
   spacing: 'Default',
+  grid: 'None',
+  vAlign: 'Top',
+  fontScale: 1,
   paperColor: '#ffffff',
   columns: 1,
   pageless: prefs.defaultView === 'Pageless',
@@ -660,6 +668,7 @@ function mount(
       Enclose,
       Phonetic,
       MoreEditing,
+      ArrangeAttrs,
       CommentMark,
       FocusBlock,
       StarterKit.configure({ link: { openOnClick: false } }),
@@ -1404,6 +1413,9 @@ function applyPage() {
     document.head.append(themed);
   }
   themed.textContent = designCss(page.theme, page.spacing);
+  article.dataset.grid = cleanGrid(page.grid);
+  article.dataset.valign = cleanVAlign(page.vAlign);
+  article.style.setProperty('--font-scale', String(cleanFontScale(page.fontScale)));
   article.dataset.hyphens = String(page.hyphenate);
   article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
   paintLineNumbers(article, el('body'), page.lineNumbers);
@@ -1517,6 +1529,7 @@ const nav = document.querySelector('nav')!;
 const actions = new Map<string, () => unknown>();
 const article = document.querySelector('article')!;
 installMoreStyles();
+installArrangeStyles();
 const pageInk = pageDrawing(article, () => editor);
 let pageStarts = [0];
 const paginate = pageView(article, el('pages'), (ranges) => {
@@ -1787,6 +1800,46 @@ function watermarkDialog() {
     layout({ watermark: '' });
   });
   text.focus();
+}
+function selectionPane() {
+  const box = modal('Selection pane');
+  const list = listObjects(editor);
+  if (!list.length) {
+    box.append('This document has no pictures, shapes or text boxes.');
+    return;
+  }
+  const holder = document.createElement('div');
+  holder.className = 'selection-pane';
+  box.append(holder);
+  const draw = () => {
+    holder.replaceChildren();
+    listObjects(editor).forEach((o, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:6px;align-items:center;margin:4px 0';
+      const name = document.createElement('span');
+      name.style.cssText = 'flex:1;opacity:' + (o.hidden ? '.5' : '1');
+      name.textContent = `${i + 1}. ${o.type}: ${o.label}${o.z ? ` (layer ${o.z})` : ''}`;
+      row.append(name);
+      button(row, 'Select', () => {
+        dialog.close();
+        selectAt(editor, o.pos);
+      });
+      button(row, o.hidden ? 'Show' : 'Hide', () => {
+        setHidden(editor, o.pos, !o.hidden);
+        draw();
+      });
+      button(row, 'Forward', () => {
+        shiftZ(editor, 1, o.pos);
+        draw();
+      });
+      button(row, 'Backward', () => {
+        shiftZ(editor, -1, o.pos);
+        draw();
+      });
+      holder.append(row);
+    });
+  };
+  draw();
 }
 function pageColorDialog() {
   const box = modal('Page color');
@@ -4151,6 +4204,67 @@ const lineSpacingButton: HTMLElement = small('Line spacing', lineIcons.spacing, 
   ),
 );
 small('Paragraph settings', SquareArrowOutUpRight, () => formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true));
+section('Page tools');
+big('Page setup…', lineIcons.margin, pageSetup);
+const gridMenu = big('Document grid', Grid3x3, () =>
+  menu(gridMenu, Object.fromEntries(GRIDS.map((g) => [(page.grid === g ? '✓ ' : '') + (g === 'None' ? 'No grid' : g === 'Lines' ? 'Line grid' : 'Line and character grid'), () => layout({ grid: g })]))),
+);
+const alignMenu = big('Vertical alignment', AlignVerticalJustifyCenter, () =>
+  menu(
+    alignMenu,
+    Object.fromEntries(
+      VALIGNS.map((v) => [(page.vAlign === v ? '✓ ' : '') + v, () => (page.columns > 1 && v !== 'Top' ? message('Vertical alignment works with one column.') : layout({ vAlign: v }))]),
+    ),
+  ),
+);
+let beforeFit: Partial<typeof page> | null = null;
+const pageCount = () =>
+  new Promise<number>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => done(pageStarts.length), 80))));
+big('Fit to one page', Shrink, async () => {
+  if (page.pageless) return message('Switch to page view first (View > Pageless).');
+  beforeFit = { spacing: page.spacing, margin: page.margin, leftMargin: page.leftMargin, rightMargin: page.rightMargin, bottomMargin: page.bottomMargin, fontScale: page.fontScale };
+  const r = await fitToOnePage(pageCount, (p) => layout(p as Partial<typeof page>));
+  if (!r.used.length) beforeFit = null;
+  status.textContent = r.used.length ? (r.fitted ? 'Fits on one page after: ' : 'Still more than one page after: ') + r.used.join(', ') : 'Already fits on one page';
+  if (!r.fitted) message('This is more than one page even at the smallest settings. Shorten the text or split it.');
+});
+big('Undo fit', RotateCcw, () => {
+  if (!beforeFit) return message('Nothing to undo. Use Fit to one page first.');
+  layout(beforeFit);
+  beforeFit = null;
+});
+section('Arrange');
+const requireObject = (ok: boolean) => { if (!ok) message('Click a picture or shape first.'); return ok; };
+const positionMenu = big('Position', Move3d, () =>
+  menu(positionMenu, {
+    'In line with text': () => requireObject(positionObject(editor, 'inline')),
+    'Square, left': () => requireObject(positionObject(editor, 'left')),
+    'Square, right': () => requireObject(positionObject(editor, 'right')),
+    'Top and bottom, centered': () => requireObject(positionObject(editor, 'center')),
+  }),
+);
+big('Bring forward', BringToFrontW, () => requireObject(shiftZ(editor, 1)));
+big('Send backward', SendToBackW, () => requireObject(shiftZ(editor, -1)));
+big('Bring to front', BringToFrontW, () => requireObject(bringToFront(editor)));
+big('Send to back', SendToBackW, () => requireObject(sendToBack(editor)));
+big('Selection pane', LayersW, () => selectionPane());
+const objAlignMenu = big('Align', AlignCenter, () =>
+  menu(objAlignMenu, { 'Align left': () => requireObject(alignObject(editor, 'left')), 'Align center': () => requireObject(alignObject(editor, 'center')), 'Align right': () => requireObject(alignObject(editor, 'right')) }),
+);
+const groupMenu = big('Group', GroupW, () =>
+  menu(groupMenu, {
+    'Group selected pictures side by side': () => void groupPictures(editor, 'row').then((n) => (n ? (status.textContent = `${n} pictures grouped into one`) : message('Select two or more pictures (drag across them) first.'))),
+    'Group selected pictures in a column': () => void groupPictures(editor, 'column').then((n) => (n ? (status.textContent = `${n} pictures grouped into one`) : message('Select two or more pictures (drag across them) first.'))),
+  }),
+);
+const rotateMenu = big('Rotate', RotateCw, () =>
+  menu(rotateMenu, {
+    'Rotate right 90°': () => requireObject(rotateObject(editor, 90)),
+    'Rotate left 90°': () => requireObject(rotateObject(editor, -90)),
+    'Flip horizontal': () => requireObject(flipObject(editor, 'h')),
+    'Flip vertical': () => requireObject(flipObject(editor, 'v')),
+  }),
+);
 section('Page background');
 big('Watermark', Stamp, watermarkDialog);
 big('Page color', Palette, pageColorDialog);
