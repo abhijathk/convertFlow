@@ -125,3 +125,48 @@ describe('picture attributes in the editor', () => {
     e.destroy();
   });
 });
+
+import { H_ALIGNS, V_ALIGNS, WORDART_TRANSFORMS, cleanArt as cleanArt2, defaultShape as defShape, defaultWordArt as defWord, shapeSvg as shapeSvg2, wordArtSize as wordSize, wordArtSvg as wordSvg } from '../lib/writer-shapes';
+import { describe as describe2, expect as expect2, it as it2 } from 'vitest';
+describe2('shape text alignment and WordArt transforms', () => {
+  it2('old shapes look exactly the same, and alignment is validated', () => {
+    const s = defShape('Rectangle'); s.text = 'Hi';
+    const centred = shapeSvg2(s);
+    expect2(centred).toContain('text-anchor="middle"');
+    expect2(cleanArt2({ ...s, hAlign: 'center', vAlign: 'middle' })).toEqual(cleanArt2(s)); // defaults are not stored
+    expect2(cleanArt2({ ...s, hAlign: 'sideways', vAlign: 'x' })).toEqual(cleanArt2(s));
+    expect2((cleanArt2({ ...s, hAlign: 'left', vAlign: 'top' }) as { hAlign: string }).hAlign).toBe('left');
+    expect2(H_ALIGNS).toHaveLength(3); expect2(V_ALIGNS).toHaveLength(3);
+  });
+  it2('text moves to the chosen edge', () => {
+    const s = { ...defShape('Rectangle'), text: 'Hi', w: 200, h: 120, strokeWidth: 2 };
+    const pos = (spec: object) => { const m = /<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)"/.exec(shapeSvg2({ ...s, ...spec } as typeof s))!; return { x: +m[1], y: +m[2], a: m[3] }; };
+    expect2(pos({})).toMatchObject({ x: 100, y: 60, a: 'middle' });
+    expect2(pos({ hAlign: 'left' })).toMatchObject({ x: 12, a: 'start' });
+    expect2(pos({ hAlign: 'right' })).toMatchObject({ x: 188, a: 'end' });
+    expect2(pos({ vAlign: 'top' }).y).toBeLessThan(60); expect2(pos({ vAlign: 'bottom' }).y).toBeGreaterThan(60);
+    expect2(pos({ vAlign: 'top' }).y).toBeCloseTo(12 + 18 * 0.6, 5);
+  });
+  it2('WordArt transforms keep working and size themselves', () => {
+    const a = defWord(); a.text = 'Hello';
+    expect2(cleanArt2({ ...a, transform: 'Arch up' })).toMatchObject({ transform: 'Arch up' });
+    expect2(cleanArt2({ ...a, transform: 'None' })).toEqual(cleanArt2(a)); expect2(cleanArt2({ ...a, transform: 'Explode' })).toEqual(cleanArt2(a));
+    expect2(wordSvg(a)).not.toContain('textPath');
+    for (const t of ['Arch up', 'Arch down', 'Wave'] as const) { const svg = wordSvg({ ...a, transform: t }); expect2(svg).toContain('<textPath'); expect2(svg).toContain('id="arc"'); expect2(svg).toContain('Hello'); }
+    expect2(wordSvg({ ...a, transform: 'Slant' })).toContain('skewX(-18)');
+    expect2(wordSize({ ...a, transform: 'Arch up' }).h).toBeGreaterThan(wordSize(a).h);
+    expect2(wordSize({ ...a, transform: 'Arch up' }).w).toBe(wordSize(a).w);
+    expect2(WORDART_TRANSFORMS).toContain('Wave');
+    for (const style of ['Solid', 'Outline', 'Gradient', 'Shadow', 'Neon', 'Stamp'] as const) expect2(wordSvg({ ...a, style, transform: 'Arch down' })).toContain('textPath');
+  });
+});
+
+import { cleanLink } from '../lib/writer-shapes';
+describe2('shape links', () => {
+  it2('accepts only safe addresses', () => {
+    expect2(cleanLink(' https://example.com/a?b=1 ')).toBe('https://example.com/a?b=1');
+    expect2(cleanLink('mailto:a@b.co')).toBe('mailto:a@b.co');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://x', 'https://a b', '', null, 5, 'https://x"onload=1']) expect2(cleanLink(bad)).toBeNull();
+    expect2(cleanLink('https://' + 'a'.repeat(2000))).toBeNull();
+  });
+});

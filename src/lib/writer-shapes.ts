@@ -21,6 +21,10 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number];
 export const WORDART_STYLES = ['Solid', 'Outline', 'Gradient', 'Shadow', 'Neon', 'Stamp'] as const;
 export type WordArtStyle = (typeof WORDART_STYLES)[number];
 export const ART_FONTS = ['Inter', 'Georgia', 'Impact', 'Courier New', 'Arial Black'] as const;
+export const WORDART_TRANSFORMS = ['None', 'Arch up', 'Arch down', 'Wave', 'Slant'] as const;
+export type WordArtTransform = (typeof WORDART_TRANSFORMS)[number];
+export const H_ALIGNS = ['left', 'center', 'right'] as const;
+export const V_ALIGNS = ['top', 'middle', 'bottom'] as const;
 
 export interface ShapeSpec {
   type: 'shape';
@@ -35,6 +39,8 @@ export interface ShapeSpec {
   textColor: string;
   fontSize: number;
   opacity: number;
+  hAlign?: (typeof H_ALIGNS)[number];
+  vAlign?: (typeof V_ALIGNS)[number];
 }
 export interface WordArtSpec {
   type: 'wordart';
@@ -44,6 +50,7 @@ export interface WordArtSpec {
   color2: string;
   font: (typeof ART_FONTS)[number];
   size: number;
+  transform?: WordArtTransform;
 }
 export interface IconSpec {
   type: 'icon';
@@ -70,6 +77,8 @@ export function cleanArt(raw: unknown): Art | null {
       fill: r.fill === '' ? '' : color(r.fill, d.fill), fill2: r.fill2 ? color(r.fill2, '') : '',
       stroke: r.stroke === '' ? '' : color(r.stroke, d.stroke), strokeWidth: num(r.strokeWidth, 0, 24, d.strokeWidth),
       text: text(r.text, 240), textColor: color(r.textColor, d.textColor), fontSize: num(r.fontSize, 8, 120, d.fontSize), opacity: num(r.opacity, 5, 100, 100),
+      ...((H_ALIGNS as readonly string[]).includes(String(r.hAlign)) && r.hAlign !== 'center' ? { hAlign: r.hAlign as (typeof H_ALIGNS)[number] } : {}),
+      ...((V_ALIGNS as readonly string[]).includes(String(r.vAlign)) && r.vAlign !== 'middle' ? { vAlign: r.vAlign as (typeof V_ALIGNS)[number] } : {}),
     };
   }
   if (r.type === 'wordart') {
@@ -79,6 +88,7 @@ export function cleanArt(raw: unknown): Art | null {
       style: (WORDART_STYLES as readonly string[]).includes(String(r.style)) ? (r.style as WordArtStyle) : d.style,
       color: color(r.color, d.color), color2: color(r.color2, d.color2),
       font: (ART_FONTS as readonly string[]).includes(String(r.font)) ? (r.font as WordArtSpec['font']) : d.font, size: num(r.size, 16, 140, d.size),
+      ...((WORDART_TRANSFORMS as readonly string[]).includes(String(r.transform)) && r.transform !== 'None' ? { transform: r.transform as WordArtTransform } : {}),
     };
   }
   if (r.type === 'icon' && /^[A-Za-z0-9]{1,60}$/.test(String(r.name))) {
@@ -138,19 +148,24 @@ export function shapeSvg(s: ShapeSpec): string {
   const fill = s.kind === 'Line' ? 'none' : gradient ? 'url(#g)' : s.fill || 'none';
   const stroke = s.stroke && s.strokeWidth ? `stroke="${s.stroke}" stroke-width="${s.strokeWidth}" stroke-linejoin="round" stroke-linecap="round"` : 'stroke="none"';
   const lines = s.text.split('\n').slice(0, 6);
+  const pad = s.strokeWidth + 10, lh = s.fontSize * 1.2, ha = s.hAlign ?? 'center', va = s.vAlign ?? 'middle';
+  const tx = ha === 'left' ? pad : ha === 'right' ? s.w - pad : s.w / 2, anchor = ha === 'left' ? 'start' : ha === 'right' ? 'end' : 'middle';
+  const ty = (k: number) => (va === 'top' ? pad + s.fontSize * 0.6 + k * lh : va === 'bottom' ? s.h - pad - s.fontSize * 0.6 - (lines.length - 1 - k) * lh : s.h / 2 + (k - (lines.length - 1) / 2) * lh);
   const label = s.text.trim()
-    ? lines.map((line, k) => `<text x="${f(s.w / 2)}" y="${f(s.h / 2 + (k - (lines.length - 1) / 2) * s.fontSize * 1.2)}" text-anchor="middle" dominant-baseline="central" font-family="Inter, Arial, sans-serif" font-size="${s.fontSize}" fill="${s.textColor}">${esc(line)}</text>`).join('')
+    ? lines.map((line, k) => `<text x="${f(tx)}" y="${f(ty(k))}" text-anchor="${anchor}" dominant-baseline="central" font-family="Inter, Arial, sans-serif" font-size="${s.fontSize}" fill="${s.textColor}">${esc(line)}</text>`).join('')
     : '';
   return `${open(s.w, s.h)}${gradient}<g opacity="${f(s.opacity / 100)}">${geometry(s, `fill="${fill}" ${stroke}`)}${label}</g></svg>`;
 }
 export function wordArtSize(a: WordArtSpec): { w: number; h: number } {
-  return { w: Math.round(Math.max(120, a.text.length * a.size * 0.66 + 48)), h: Math.round(a.size * 1.7) };
+  const w = Math.round(Math.max(120, a.text.length * a.size * 0.66 + 48)), t = a.transform ?? 'None';
+  return { w, h: Math.round(a.size * (t === 'Arch up' || t === 'Arch down' ? 2.6 : t === 'Wave' ? 2.3 : t === 'Slant' ? 1.9 : 1.7)) };
 }
 export function wordArtSvg(a: WordArtSpec): string {
   const { w, h } = wordArtSize(a);
   const stamp = a.style === 'Stamp';
   const label = esc(stamp ? a.text.toUpperCase() : a.text);
-  const common = `x="${f(w / 2)}" y="${f(h / 2)}" text-anchor="middle" dominant-baseline="central" font-family="${a.font}, Arial, sans-serif" font-size="${a.size}" font-weight="800"${stamp ? ' letter-spacing="4"' : ''}`;
+  const tf = a.transform ?? 'None';
+  const common = `x="${f(w / 2)}" y="${f(h / 2)}" text-anchor="middle" dominant-baseline="central" font-family="${a.font}, Arial, sans-serif" font-size="${a.size}" font-weight="800"${stamp ? ' letter-spacing="4"' : ''}${tf === 'Slant' ? ` transform="skewX(-18) translate(${f(h * 0.16)} 0)"` : ''}`;
   let defs = '';
   let paint: string;
   switch (a.style) {
@@ -177,6 +192,8 @@ export function wordArtSvg(a: WordArtSpec): string {
       break;
   }
   const frame = stamp ? `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="8" fill="none" stroke="${a.color}" stroke-width="3"/>` : '';
+  const m = a.size * 0.9, curve = tf === 'Arch up' ? `M ${f(m / 2)},${f(h - m)} Q ${f(w / 2)},${f(m * 0.1)} ${f(w - m / 2)},${f(h - m)}` : tf === 'Arch down' ? `M ${f(m / 2)},${f(m)} Q ${f(w / 2)},${f(h * 1.05)} ${f(w - m / 2)},${f(m)}` : tf === 'Wave' ? `M ${f(m / 2)},${f(h / 2)} C ${f(w * 0.3)},${f(h * 0.1)} ${f(w * 0.45)},${f(h * 0.1)} ${f(w / 2)},${f(h / 2)} S ${f(w * 0.7)},${f(h * 0.9)} ${f(w - m / 2)},${f(h / 2)}` : '';
+  if (curve) return `${open(w, h)}<defs>${defs}<path id="arc" d="${curve}" fill="none"/></defs>${frame}<text font-family="${a.font}, Arial, sans-serif" font-size="${a.size}" font-weight="800"${stamp ? ' letter-spacing="4"' : ''} ${paint}><textPath href="#arc" startOffset="50%" text-anchor="middle">${label}</textPath></text></svg>`;
   return `${open(w, h)}${defs ? `<defs>${defs}</defs>` : ''}${frame}<text ${common} ${paint}>${label}</text></svg>`;
 }
 type IconNode = [string, Record<string, string | number>][];
@@ -238,6 +255,9 @@ export function fitWithin(w: number, h: number, max: number): { w: number; h: nu
   return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
 }
 
+/** A shape or picture link: https, http or mailto only; anything else is dropped. */
+export const cleanLink = (v: unknown): string | null => (typeof v === 'string' && v.length <= 2000 && /^(https?:\/\/|mailto:)[^\s<>"]+$/i.test(v.trim()) ? v.trim() : null);
+
 export const PictureTools = Extension.create({
   name: 'pictureTools',
   addGlobalAttributes() {
@@ -265,6 +285,14 @@ export const PictureTools = Extension.create({
           },
           borderColor: { default: null, parseHTML: (el: HTMLElement) => (COLOR.test(el.dataset.bcolor ?? '') ? el.dataset.bcolor : null), renderHTML: (a: Record<string, unknown>) => (COLOR.test(String(a.borderColor)) ? { 'data-bcolor': a.borderColor } : {}) },
           borderWidth: { default: null, parseHTML: (el: HTMLElement) => (el.dataset.bwidth ? num(el.dataset.bwidth, 0.25, 12, 1) : null), renderHTML: (a: Record<string, unknown>) => (a.borderWidth ? { 'data-bwidth': num(a.borderWidth, 0.25, 12, 1) } : {}) },
+          link: {
+            default: null,
+            parseHTML: (el: HTMLElement) => cleanLink(el.dataset.link),
+            renderHTML: (a: Record<string, unknown>) => {
+              const href = cleanLink(a.link);
+              return href ? { 'data-link': href, title: href } : {};
+            },
+          },
           shape: {
             default: null,
             parseHTML: (el: HTMLElement) => {

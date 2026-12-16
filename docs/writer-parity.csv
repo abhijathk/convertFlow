@@ -285,7 +285,7 @@ Have,Mailings,Preview Results,Check for Errors,mailings.checkErrors
 Have,Mailings,Finish,Finish & Merge,mailings.finish
 Have,Mailings,Finish,Print Documents,mailings.printDocuments
 Have,Review,Proofing,Spelling & Grammar,review.spelling
-Missing,Review,Proofing,Thesaurus,review.thesaurus
+Have,Review,Proofing,Thesaurus,review.thesaurus
 Have,Review,Proofing,Word Count,review.wordCount
 Have,Review,Speech,Read Aloud,review.readAloud
 Have,Review,Accessibility,Check Accessibility,file.accessibility
@@ -312,8 +312,8 @@ Have,Review,Changes,Accept All,review.acceptAll
 Have,Review,Changes,Reject All,review.rejectAll
 Have,Review,Changes,Previous Change,review.previousChange
 Have,Review,Changes,Next Change,review.nextChange
-Missing,Review,Compare,Compare,review.compare
-Missing,Review,Compare,Combine,review.combine
+Have,Review,Compare,Compare,review.compare
+Have,Review,Compare,Combine,review.combine
 Service,Review,Protect,Block Authors,review.blockAuthors
 Have,Review,Protect,Restrict Editing,review.restrict
 Have,Review,Ink,Hide Ink,review.hideInk
@@ -451,18 +451,18 @@ Have,Shape Format,Accessibility,Alt Text,object.altText
 Have,Picture Format,Size,Crop,picture.crop
 Have,Picture Format,Size,Size,picture.size
 Have,Picture Format,Size,Rotation,arrange.rotation
-Missing,SmartArt Design,Create Graphic,Add Shape,smartArt.addShape
+Have,SmartArt Design,Create Graphic,Add Shape,smartArt.addShape
 Have,SmartArt Design,Create Graphic,Promote,smartArt.promote
 Have,SmartArt Design,Create Graphic,Demote,smartArt.demote
-Missing,SmartArt Design,Create Graphic,Text Pane,smartArt.textPane
-Missing,SmartArt Design,Layouts,Layouts,smartArt.layout
-Missing,SmartArt Design,SmartArt Styles,Change Colors,smartArt.colors
-Missing,SmartArt Design,Reset,Reset Graphic,smartArt.reset
-Missing,Chart Design,Type,Change Chart Type,chart.type
-Missing,Chart Design,Data,Edit Data,chart.editData
-Missing,Chart Design,Chart Layouts,Chart Title,chart.title
-Missing,Chart Design,Chart Layouts,Legend,chart.legend
-Missing,Chart Design,Chart Layouts,Data Labels,chart.dataLabels
+Have,SmartArt Design,Create Graphic,Text Pane,smartArt.textPane
+Have,SmartArt Design,Layouts,Layouts,smartArt.layout
+Have,SmartArt Design,SmartArt Styles,Change Colors,smartArt.colors
+Have,SmartArt Design,Reset,Reset Graphic,smartArt.reset
+Have,Chart Design,Type,Change Chart Type,chart.type
+Have,Chart Design,Data,Edit Data,chart.editData
+Have,Chart Design,Chart Layouts,Chart Title,chart.title
+Have,Chart Design,Chart Layouts,Legend,chart.legend
+Have,Chart Design,Chart Layouts,Data Labels,chart.dataLabels
 Have,Shape Format,Shape Styles,Shape Fill,shape.fill
 Have,Shape Format,Shape Styles,Shape Fill Gradient,shape.fill
 Have,Shape Format,Shape Styles,Format Shape Pane,view.formatShapePane
@@ -471,10 +471,10 @@ Partial,Shape Format,Shape Styles,Shape Effects,shape.effects
 Have,Shape Format,WordArt Styles,WordArt Quick Styles,wordArt.style
 Partial,Shape Format,WordArt Styles,Text Fill,wordArt.textFill
 Partial,Shape Format,WordArt Styles,Text Outline,wordArt.textOutline
-Missing,Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform
+Have,Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform
 Have,Shape Format,Text,Text Direction,shape.textDirection
-Missing,Shape Format,Text,Align Text,shape.alignText
-Missing,Shape Format,Text,Create Link,shape.link
+Have,Shape Format,Text,Align Text,shape.alignText
+Have,Shape Format,Text,Create Link,shape.link
 Have,Header & Footer,Navigation,Go to Header,insert.editHeader
 Have,Header & Footer,Navigation,Go to Footer,insert.editFooter
 Have,Header & Footer,Navigation,Previous Section,hf.previous

@@ -22,6 +22,10 @@ import { insertCaption, TocLevel, setTocLevel, noteCss, NOTE_FORMATS, cleanNoteF
 import { modelSnapshot, modelExt, ANGLES, type ModelAngle } from './writer-model';
 import { loadPens, savePens, addPen, removePen, PEN_BASES, type Pen } from './writer-pens';
 import { SheetCells, calculateTable, buildTable } from './writer-sheet';
+import { DOMParser as PmDOMParser } from '@tiptap/pm/model';
+import { compareDocs } from './writer-compare';
+import { lookup as thesaurusLookup, THESAURUS_HOST } from './writer-thesaurus';
+import { CHARTS, DIAGRAMS, PALETTES, addStage, applyGraphic, currentGraphic, kindOf, resetGraphic } from './writer-graphic-tools';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
 import { personalize } from './writer-personal';
@@ -210,6 +214,7 @@ import {
   portableContent,
 } from './writer-fields';
 import { Picture, graphicDialog, photoDialog } from './writer-graphics';
+import { H_ALIGNS, V_ALIGNS, WORDART_TRANSFORMS, cleanLink } from './writer-shapes';
 import {
   FileLock2,
   BookTemplate,
@@ -2339,6 +2344,77 @@ function quickParts() {
   }
   box.append(list);
 }
+async function fileToHtml(file: File): Promise<string> {
+  if (/\.docx$/i.test(file.name)) return clean((await (await import('mammoth')).convertToHtml({ arrayBuffer: await file.arrayBuffer() })).value);
+  if (/\.html?$/i.test(file.name)) return clean(await file.text());
+  if (/\.(md|markdown)$/i.test(file.name)) return clean(markdownToHtml(await file.text()));
+  return plainToHtml(await file.text());
+}
+function compareFiles(combine: boolean) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.txt,.md,.markdown,.html,.htm,.docx' });
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 10_000_000) return message('Choose a file under 10 MB.');
+    try {
+      const html = await fileToHtml(file);
+      if (!html.trim()) return message('That file has no text to compare.');
+      const holder = document.createElement('div');
+      holder.innerHTML = html;
+      const json = PmDOMParser.fromSchema(editor.schema).parse(holder).toJSON();
+      const { doc, stats } = compareDocs(editor.getJSON(), json, { author: prefs.name || 'Writer', keepRevisions: combine });
+      if (!stats.inserted && !stats.deleted) return message('The two documents have the same text. Nothing to ' + (combine ? 'combine.' : 'compare.'));
+      chain().setContent(doc).run();
+      status.textContent = `${combine ? 'Combined' : 'Compared'} with ${file.name}: ${stats.inserted} words added, ${stats.deleted} removed. Review them under Changes.`;
+    } catch {
+      message('Unable to read this file. Check its format or try another copy.');
+    }
+  };
+  input.click();
+}
+function thesaurusDialog() {
+  const box = modal('Thesaurus');
+  const { from, to } = editor.state.selection;
+  const word = textField(box, 'Word', to > from ? editor.state.doc.textBetween(from, Math.min(to, from + 40)).trim() : '', 40);
+  const note = statusLine(box);
+  box.append('Looking a word up sends only that word to ' + THESAURUS_HOST + '.');
+  const list = document.createElement('div');
+  box.append(list);
+  const show = (title: string, words: string[]) => {
+    if (!words.length) return;
+    list.append(Object.assign(document.createElement('h3'), { textContent: title }));
+    for (const w of words)
+      button(list, w, () => {
+        dialog.close();
+        const sel = editor.state.selection;
+        if (sel.empty) chain().insertContent(w).run();
+        else chain().insertContentAt({ from: sel.from, to: sel.to }, w).run();
+      });
+  };
+  const run = async () => {
+    list.replaceChildren();
+    note.textContent = 'Looking up…';
+    try {
+      const r = await thesaurusLookup(word.value);
+      note.textContent = r.synonyms.length || r.related.length ? 'Choose a word to replace the selection.' : 'No matches found.';
+      show('Synonyms', r.synonyms);
+      show('Related words', r.related);
+    } catch (e) {
+      note.textContent = e instanceof Error ? e.message : 'Lookup failed.';
+    }
+  };
+  button(box, 'Look up', run);
+  if (word.value) void run();
+}
+function graphicTools(kind: 'chart' | 'diagram') {
+  const need = () => {
+    const c = currentGraphic(editor);
+    if (!c || kindOf(c.graphic) !== kind) return void message('Select a ' + (kind === 'chart' ? 'chart' : 'SmartArt diagram') + ' first.');
+    return c.graphic;
+  };
+  const fix = (r: string | null) => { if (r) message(r); };
+  return { need, fix };
+}
 async function textFromFile() {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.txt,.md,.markdown,.html,.htm,.docx' });
   input.onchange = async () => {
@@ -3177,6 +3253,8 @@ function rememberDocument() {
   checkpoint = { name: title.value, items: sections.snapshot(editor).items, page: structuredClone(page) };
 }
 function hasEdits() {
+  // Navigation can happen while the ribbon and first document are initialising.
+  if (!checkpoint) return dirty;
   if (title.value !== checkpoint.name || JSON.stringify(page) !== JSON.stringify(checkpoint.page)) return true;
   const items = sections.snapshot(editor).items;
   return (
@@ -3893,11 +3971,14 @@ function sync() {
   size.value = attrs.fontSize?.replace('pt', '') || (level ? '' : '12');
   states.forEach((fn) => fn());
   const shapeSelected = editor.isActive('image') && !!editor.getAttributes('image').shape;
+  const graphicKind = kindOf(currentGraphic(editor)?.graphic);
   for (const [name, shown] of [
     ['Table Layout', editor.isActive('table')],
     ['Table Design', editor.isActive('table')],
     ['Picture Format', editor.isActive('image')],
     ['Shape Format', shapeSelected],
+    ['Chart Design', graphicKind === 'chart'],
+    ['SmartArt Design', graphicKind === 'diagram'],
     ['Equation', editor.isActive('formula')],
     ['Header & Footer', hfMode],
   ] as const) {
@@ -5135,6 +5216,10 @@ big('Spelling', SpellCheck, () => {
   message('Browser spellcheck ' + (editor.view.dom.spellcheck ? 'on' : 'off'));
 });
 big('Language', Languages, () => options('Language'));
+big('Thesaurus', BookOpen, thesaurusDialog);
+section('Compare');
+big('Compare', FileDiff, () => compareFiles(false));
+big('Combine', Users, () => compareFiles(true));
 section('Protect');
 function lockSelection(lock: boolean) {
   if (sharing?.isLive())
@@ -5874,6 +5959,91 @@ function artPatch(patch: (art: Art) => Record<string, unknown>) {
   const next = cleanArt({ ...art, ...patch(art) })!;
   replaceArt(next, artSvg(next)!);
 }
+tab('Chart Design');
+section('Type');
+const chartType = graphicTools('chart');
+big('Change chart type', ChartColumn, () => {
+  const g = chartType.need();
+  if (!g) return;
+  const box = modal('Change chart type');
+  const sel = labelled(box, 'Chart type', selectInput(CHARTS, g.kind)) as HTMLSelectElement;
+  button(box, 'Apply', () => (dialog.close(), chartType.fix(applyGraphic(editor, { kind: sel.value }))));
+});
+section('Data');
+big('Edit data', Table, () => {
+  const g = chartType.need();
+  if (!g) return;
+  const box = modal('Edit chart data');
+  const data = Object.assign(document.createElement('textarea'), { value: g.data, rows: 8 });
+  labelled(box, 'One label and value per line, such as North, 48', data);
+  const note = statusLine(box);
+  button(box, 'Apply', () => {
+    const r = applyGraphic(editor, { data: data.value });
+    if (r) note.textContent = r;
+    else dialog.close();
+  });
+});
+section('Chart layouts');
+big('Chart title', TypeIcon, () => {
+  const g = chartType.need();
+  if (g) textInput('Chart title', (t) => chartType.fix(applyGraphic(editor, { title: t.trim() })), g.title);
+});
+big('Legend', List, () => {
+  const g = chartType.need();
+  if (g) chartType.fix(applyGraphic(editor, { legend: !g.legend }));
+});
+big('Data labels', Hash, () => {
+  const g = chartType.need();
+  if (g) chartType.fix(applyGraphic(editor, { labels: !g.labels }));
+});
+section('Colours');
+const chartColors = big('Change colours', Palette, () => {
+  const g = chartType.need();
+  if (!g) return;
+  const items: Record<string, () => unknown> = {};
+  for (const [name, hex] of Object.entries(PALETTES)) items[name] = () => chartType.fix(applyGraphic(editor, { color: hex }));
+  menu(chartColors, items);
+});
+tab('SmartArt Design');
+section('Create graphic');
+const smart = graphicTools('diagram');
+big('Add shape', Plus, () => {
+  const g = smart.need();
+  if (g) smart.fix(applyGraphic(editor, { data: addStage(g.data) }));
+});
+big('Text pane', ListOrdered, () => {
+  const g = smart.need();
+  if (!g) return;
+  const box = modal('Text pane');
+  const data = Object.assign(document.createElement('textarea'), { value: g.data, rows: 8 });
+  labelled(box, 'One item per line', data);
+  const note = statusLine(box);
+  button(box, 'Apply', () => {
+    const r = applyGraphic(editor, { data: data.value });
+    if (r) note.textContent = r;
+    else dialog.close();
+  });
+});
+section('Layouts');
+const smartLayouts = big('Layouts', Network, () => {
+  const g = smart.need();
+  if (!g) return;
+  const items: Record<string, () => unknown> = {};
+  for (const name of DIAGRAMS) items[name + (g.kind === name ? ' ✓' : '')] = () => smart.fix(applyGraphic(editor, { kind: name }));
+  menu(smartLayouts, items);
+});
+section('SmartArt styles');
+const smartColors = big('Change colors', Palette, () => {
+  const g = smart.need();
+  if (!g) return;
+  const items: Record<string, () => unknown> = {};
+  for (const [name, hex] of Object.entries(PALETTES)) items[name] = () => smart.fix(applyGraphic(editor, { color: hex }));
+  menu(smartColors, items);
+});
+section('Reset');
+big('Reset graphic', RotateCcw, () => {
+  if (smart.need()) smart.fix(resetGraphic(editor));
+});
 tab('Shape Format');
 section('Shape');
 big('Format shape', Shapes, formatArt);
@@ -5906,6 +6076,37 @@ small('Edit text', TypeIcon, () => {
   if (!art || art.type === 'icon') return art ? message('Icons have no text.') : undefined;
   textInput('Shape text', (t) => artPatch(() => ({ text: t })), art.text);
 });
+small('Align text', AlignCenter, () => {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art || art.type !== 'shape') return art ? message('Only shapes have text to align. Use WordArt text effects for WordArt.') : undefined;
+  const box = modal('Align text in shape');
+  const h = labelled(box, 'Across', selectInput([...H_ALIGNS], art.hAlign ?? 'center')) as HTMLSelectElement;
+  const v = labelled(box, 'Down', selectInput([...V_ALIGNS], art.vAlign ?? 'middle')) as HTMLSelectElement;
+  button(box, 'Apply', () => (dialog.close(), artPatch(() => ({ hAlign: h.value, vAlign: v.value }))));
+});
+const transformAnchor = small('Text effects: transform', TypeIcon, () => {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art || art.type !== 'wordart') return art ? message('Transforms work on WordArt. Insert WordArt from the Insert tab.') : undefined;
+  const items: Record<string, () => unknown> = {};
+  for (const name of WORDART_TRANSFORMS) items[name + ((art.transform ?? 'None') === name ? ' ✓' : '')] = () => artPatch(() => ({ transform: name }));
+  menu(transformAnchor, items);
+});
+small('Create link', Link, () => {
+  if (!needPicture('shape')) return;
+  textInput(
+    'Link address (leave blank to remove)',
+    (url) => {
+      const v = url.trim();
+      if (!v) return void chain().updateAttributes('image', { link: null }).run();
+      if (!cleanLink(v)) return message('Use an https, http or mailto link.');
+      chain().updateAttributes('image', { link: cleanLink(v) }).run();
+      status.textContent = 'Link added to the shape. Ctrl or Cmd and click it to open.';
+    },
+    editor.getAttributes('image').link || 'https://',
+  );
+});
 section('Arrange');
 wrapTools(true);
 section('Rotate');
@@ -5913,6 +6114,11 @@ turnTools();
 section('Alt text');
 small('Alt text', lineIcons.alt, editAltText);
 small('Delete shape', Trash2, () => chain().deleteSelection().run());
+document.addEventListener('click', (e) => {
+  const img = (e.target as HTMLElement | null)?.closest?.('.tiptap img[data-link]');
+  const href = img && cleanLink(img.getAttribute('data-link'));
+  if (href && (e.ctrlKey || e.metaKey || !editor.isEditable)) window.open(href, '_blank', 'noopener,noreferrer');
+});
 personal.initialize();
 const overflow = ribbonOverflow(bar);
 selectTab('Home');
