@@ -1,3 +1,4 @@
+import { paperFromTwips } from './writer-paper';
 import JSZip from 'jszip';
 import type { JSONContent } from '@tiptap/core';
 
@@ -72,7 +73,7 @@ export async function readWriterFile(buffer: ArrayBuffer) {
     bottomMargin: edge('bottom'),
     leftMargin: edge('left'),
     rightMargin: edge('right'),
-    paper: [attr(size, 'w'), attr(size, 'h')].includes('12240') ? 'Letter' : 'A4',
+    paper: paperFromTwips(Number(attr(size, 'w')), Number(attr(size, 'h'))),
     landscape: attr(size, 'orient') === 'landscape',
     margin: Math.max(0.25, Math.min(2, Number(attr(first(section, 'pgMar'), 'top') || 1440) / 1440)) || 1,
     columns: Math.min(3, Math.max(1, Number(attr(first(section, 'cols'), 'num')) || 1)),

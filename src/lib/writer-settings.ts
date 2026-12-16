@@ -1,3 +1,4 @@
+import { PAPER_NAMES } from './writer-paper';
 import { defaults, type Preferences } from './writer-preferences';
 import {
   createElement,
@@ -112,7 +113,7 @@ const categories: Category[] = [
     ],
     [
       'New documents',
-      ['defaultPaper', 'Paper size', ['A4', 'Letter']],
+      ['defaultPaper', 'Paper size', PAPER_NAMES],
       ['defaultView', 'Default view', ['Pages', 'Pageless']],
     ],
   ],

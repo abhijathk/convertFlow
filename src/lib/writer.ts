@@ -150,7 +150,8 @@ import {
 import { lineIcons } from './writer-icons';
 import { pageView } from './writer-pages';
 import { ScriptMark, Revision, tracking, edits, decide, ParagraphLayout, PageBreak } from './writer-marks';
-import { mergeProblems, dictate, mergeDocument, parseRows } from './writer-extras';
+import { dictate, parseRows } from './writer-extras';
+import { STANDARD_FIELDS, SALUTATIONS, NAME_FORMATS, FILTER_OPS, LABELS, ENVELOPES, MergeHighlight, addressBlock, autoMatch, defaultAddress, defaultGreeting, envelopesDocument, filterRows, greetingLine, highlightOn, labelsDocument, mergeIssues, mergeToDocument, renderText, ruleToken, setHighlight, sortRows, type AddressOptions, type Condition, type GreetingOptions, type Row, type Standard } from './writer-merge';
 import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from './writer-review';
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -159,11 +160,12 @@ import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, table
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
 import { ART_FONTS, CROP_RATIOS, PictureTools, SHAPE_KINDS, WORDART_STYLES, artImage, cleanArt, defaultShape, defaultWordArt, iconSvg, normalAngle, shapeSvg, svgUri, wordArtSvg, type Art, type IconSpec, type ShapeKind, type ShapeSpec, type WordArtSpec } from './writer-shapes';
 import { RECOLORS, bake as bakeImage, readPicture, type Bake } from './writer-picture';
+import { PAPER_NAMES, isPaper, pageSizeCss, paperPx } from './writer-paper';
 import { OutlineView, setCollapsed, setShowLevel, showLevel, setFirstLineOnly } from './writer-outline';
 import { COMMANDS, STRUCTURES, STRUCTURE_GROUPS, JUSTIFY, linearToLatex, normalText, toLatex, toUnicode } from './writer-equations';
 import { openContextMenu, contextItems, type ContextInfo } from './writer-context';
 import type { EditorView } from '@tiptap/pm/view';
-import { RotateCw, FlipHorizontal2, FlipVertical2, Minimize2, Droplets, Image as ImageIcon, Star, Sparkles, LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { Merge, MapPin, UserRound, Settings2, Tags, RotateCw, FlipHorizontal2, FlipVertical2, Minimize2, Droplets, Image as ImageIcon, Star, Sparkles, LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
@@ -607,6 +609,7 @@ function mount(
   title.readOnly = false;
   for (const key of ['quick', 'lookup', 'addNote', 'replace', 'all', 'notes']) el(key).inert = false;
   copiedMarks = undefined;
+  resetMerge();
   selectTab('Home');
   search.hidden = true;
   review.hidden = true;
@@ -658,6 +661,7 @@ function mount(
       TableTools,
       PictureTools,
       OutlineView,
+      MergeHighlight,
       Picture.configure({ allowBase64: true }),
       TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -956,7 +960,7 @@ async function openProtected(file: File) {
     if (
       typeof name !== 'string' ||
       !layout ||
-      !['Letter', 'A4'].includes(layout.paper) ||
+      !isPaper(layout.paper) ||
       typeof layout.margin !== 'number' ||
       !Number.isFinite(layout.margin) ||
       layout.margin < 0 ||
@@ -1345,7 +1349,7 @@ async function versions() {
 el('history').append(createElement(History));
 el('history').onclick = versions;
 function applyPage() {
-  const [w, h] = page.paper === 'Letter' ? [816, 1056] : [794, 1123];
+  const [w, h] = paperPx(page.paper);
   article.classList.toggle('pageless', page.pageless);
   article.dataset.width = page.textWidth;
   el('work').classList.toggle('continuous', page.pageless);
@@ -1408,9 +1412,7 @@ function applyPage() {
   const margins = [page.margin, page.rightMargin, page.bottomMargin, page.leftMargin].map((n) => n + 'in').join(' ');
   rules.textContent =
     '@page { size: ' +
-    page.paper +
-    ' ' +
-    (page.landscape ? 'landscape' : 'portrait') +
+    pageSizeCss(page.paper, page.landscape) +
     '; margin: ' +
     margins +
     '; ' +
@@ -1434,7 +1436,7 @@ function pageSetup() {
     box.append(field);
     return select;
   }
-  const paper = pick('Paper', ['A4', 'Letter'], page.paper);
+  const paper = pick('Paper', PAPER_NAMES, page.paper);
   const direction = pick('Orientation', ['Portrait', 'Landscape'], page.landscape ? 'Landscape' : 'Portrait');
   const columns = pick('Columns', ['1', '2', '3'], String(page.columns));
   const unit = refreshRuler.isInches() ? 'in' : 'cm';
@@ -4155,16 +4157,52 @@ function sourceManager() {
   button(box, 'Free text citation', () => insertNote('Source citation'));
 }
 tab('Mailings');
-let recipients: Record<string, string>[] = [],
-  allRecipients: Record<string, string>[] = [];
-section('Start mail merge');
-big('Recipients', Users, () => {
-  const box = modal('Recipients');
+let recipients: Row[] = [],
+  allRecipients: Row[] = [];
+const merge = {
+  excluded: new Set<Row>(),
+  map: {} as Partial<Record<Standard, string>>,
+  address: { ...defaultAddress },
+  greeting: { ...defaultGreeting },
+  kind: 'Letters',
+  index: 0,
+};
+function resetMerge() {
+  merge.excluded = new Set();
+  merge.map = {};
+  merge.address = { ...defaultAddress };
+  merge.greeting = { ...defaultGreeting };
+  merge.kind = 'Letters';
+  merge.index = 0;
+}
+/** The recipients that will be merged: filtered, sorted and not unticked in the list. */
+const active = () => recipients.filter((r) => !merge.excluded.has(r));
+const needRecipients = () => (allRecipients.length ? true : (message('Choose recipients first (Select Recipients).'), false));
+const mergeOptions = () => ({ map: merge.map, address: merge.address, greeting: merge.greeting });
+function useRecipients(rows: Row[]) {
+  recipients = allRecipients = rows;
+  merge.excluded = new Set();
+  merge.map = autoMatch(Object.keys(rows[0] ?? {}));
+  merge.index = 0;
+}
+function startMerge(kind: string) {
+  if (kind === 'Normal document') {
+    recipients = allRecipients = [];
+    resetMerge();
+    return message('Mail merge ended. Your merge fields stay in the text.');
+  }
+  merge.kind = kind;
+  message(kind + ' selected. Choose recipients, insert fields, then use Finish & Merge.');
+}
+function selectRecipients() {
+  const box = modal('Select recipients');
   const input = document.createElement('textarea');
   input.placeholder = 'Paste CSV or tab-separated data, including headings.';
+  input.setAttribute('aria-label', 'Recipient data');
   const csv = document.createElement('input');
   csv.type = 'file';
   csv.accept = '.csv,.tsv,.txt';
+  csv.setAttribute('aria-label', 'Choose a recipient file');
   csv.onchange = async () => {
     if (csv.files?.[0]) input.value = await csv.files[0].text();
   };
@@ -4172,122 +4210,422 @@ big('Recipients', Users, () => {
   button(box, 'Use recipients', () => {
     const rows = parseRows(input.value);
     if (!rows.length) return message('Check the column names and number of fields in each row.');
-    recipients = allRecipients = rows;
+    useRecipients(rows);
     dialog.close();
   });
-});
-big('Insert field', Braces, () => {
-  if (!recipients.length) return message('Choose recipients first.');
-  const box = modal('Insert field');
-  for (const field of Object.keys(recipients[0]))
-    button(box, field, () => {
-      dialog.close();
-      write('«' + field + '»');
-    });
-});
-big('Sort & filter', ListFilter, () => {
-  if (!recipients.length) return message('Choose recipients first.');
-  const box = modal('Sort and filter recipients');
-  const field = document.createElement('select'),
-    direction = document.createElement('select'),
-    filter = document.createElement('input');
-  Object.keys(recipients[0]).forEach((name) => field.add(new Option(name, name)));
-  for (const option of ['Original order', 'Ascending', 'Descending']) direction.add(new Option(option, option));
-  filter.placeholder = 'Contains (optional)';
-  const count = document.createElement('p');
-  box.append('Column', field, 'Sort', direction, filter, count);
-  function rows() {
-    const list = allRecipients.filter((r) => r[field.value].toLowerCase().includes(filter.value.toLowerCase()));
-    if (direction.selectedIndex)
-      list.sort(
-        (a, b) =>
-          a[field.value].localeCompare(b[field.value], undefined, { numeric: true }) *
-          (direction.selectedIndex === 1 ? 1 : -1),
-      );
-    count.textContent = list.length + ' of ' + allRecipients.length + ' recipients';
-    return list;
-  }
-  field.onchange = filter.oninput = rows;
-  rows();
-  button(box, 'Apply', () => {
-    const selected = rows();
-    if (selected.length) {
-      recipients = selected;
-      dialog.close();
-    }
+  button(box, 'Type a new list', () => {
+    useRecipients([{ 'First Name': '', 'Last Name': '', Address: '', City: '', State: '', 'Postal Code': '', Email: '' }]);
+    editRecipients();
   });
-  button(box, 'Reset', () => {
+}
+function editRecipients() {
+  if (!needRecipients()) return;
+  const box = modal('Edit recipient list');
+  const columns = Object.keys(allRecipients[0]);
+  const LIMIT = 300;
+  const table = document.createElement('table');
+  table.className = 'recipient-table';
+  const head = table.createTHead().insertRow();
+  head.insertCell().textContent = 'Use';
+  columns.forEach((c) => (head.insertCell().textContent = c));
+  head.insertCell();
+  const body = table.createTBody();
+  const draft = allRecipients.map((r) => ({ ...r }));
+  const keep = new Set(draft.filter((_, i) => !merge.excluded.has(allRecipients[i])));
+  function addRow(row: Row) {
+    const tr = body.insertRow();
+    const use = Object.assign(document.createElement('input'), { type: 'checkbox', checked: keep.has(row) });
+    use.setAttribute('aria-label', 'Include this recipient');
+    use.onchange = () => (use.checked ? keep.add(row) : keep.delete(row));
+    tr.insertCell().append(use);
+    for (const c of columns) {
+      const input = Object.assign(document.createElement('input'), { value: row[c] ?? '' });
+      input.setAttribute('aria-label', c);
+      input.oninput = () => (row[c] = input.value);
+      tr.insertCell().append(input);
+    }
+    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: 'Remove this recipient' });
+    remove.setAttribute('aria-label', 'Remove this recipient');
+    remove.onclick = () => {
+      draft.splice(draft.indexOf(row), 1);
+      keep.delete(row);
+      tr.remove();
+    };
+    tr.insertCell().append(remove);
+  }
+  draft.slice(0, LIMIT).forEach(addRow);
+  const wrap = document.createElement('div');
+  wrap.className = 'recipient-scroll';
+  wrap.append(table);
+  box.append(wrap);
+  if (draft.length > LIMIT) box.append(Object.assign(document.createElement('p'), { textContent: 'Showing the first ' + LIMIT + ' of ' + draft.length + ' recipients. The rest are kept unchanged.' }));
+  button(box, 'Add recipient', () => {
+    const row = Object.fromEntries(columns.map((c) => [c, '']));
+    draft.push(row);
+    keep.add(row);
+    addRow(row);
+  });
+  button(box, 'Save list', () => {
+    allRecipients = draft;
+    recipients = draft;
+    merge.excluded = new Set(draft.filter((r) => !keep.has(r)));
+    dialog.close();
+  });
+}
+function filterRecipients() {
+  if (!needRecipients()) return;
+  const box = modal('Filter recipients');
+  const columns = Object.keys(allRecipients[0]);
+  const join = Object.assign(document.createElement('select'), {});
+  ['and', 'or'].forEach((j) => join.add(new Option(j === 'and' ? 'Match all conditions' : 'Match any condition', j)));
+  box.append(join);
+  const rows: { field: HTMLSelectElement; op: HTMLSelectElement; value: HTMLInputElement }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const line = document.createElement('div');
+    line.className = 'condition';
+    const field = document.createElement('select');
+    field.add(new Option('(none)', ''));
+    columns.forEach((c) => field.add(new Option(c, c)));
+    const op = document.createElement('select');
+    FILTER_OPS.forEach((o) => op.add(new Option(o, o)));
+    const value = Object.assign(document.createElement('input'), { placeholder: 'Value' });
+    field.setAttribute('aria-label', 'Field ' + (i + 1));
+    op.setAttribute('aria-label', 'Comparison ' + (i + 1));
+    value.setAttribute('aria-label', 'Value ' + (i + 1));
+    line.append(field, op, value);
+    box.append(line);
+    rows.push({ field, op, value });
+  }
+  const count = document.createElement('p');
+  count.setAttribute('role', 'status');
+  const conditions = () => rows.map((r) => ({ field: r.field.value, op: r.op.value as Condition['op'], value: r.value.value }));
+  const result = () => filterRows(allRecipients, conditions(), join.value as 'and' | 'or');
+  const update = () => (count.textContent = result().length + ' of ' + allRecipients.length + ' recipients match');
+  box.addEventListener('input', update);
+  box.addEventListener('change', update);
+  box.append(count);
+  update();
+  button(box, 'Apply filter', () => {
+    const found = result();
+    if (!found.length) return void (count.textContent = 'No recipients match; the filter was not applied.');
+    recipients = found;
+    dialog.close();
+  });
+  button(box, 'Clear filter', () => {
     recipients = allRecipients;
     dialog.close();
   });
-});
-section('Results');
-big('Check for errors', ListChecks, () => {
-  if (!recipients.length) return message('Choose recipients first.');
-  const issues = mergeProblems(editor.getText(), recipients);
-  const box = modal('Check for errors');
-  for (const textContent of issues.length
-    ? issues
-    : ['All merge fields have values for ' + recipients.length + ' recipients.'])
-    box.append(Object.assign(document.createElement('p'), { textContent }));
-});
+}
+function sortRecipients() {
+  if (!needRecipients()) return;
+  const box = modal('Sort recipients');
+  const columns = Object.keys(allRecipients[0]);
+  const keys = [0, 1, 2].map((i) => {
+    const field = document.createElement('select');
+    field.add(new Option(i ? 'Then by (none)' : 'Sort by (none)', ''));
+    columns.forEach((c) => field.add(new Option(c, c)));
+    const dir = document.createElement('select');
+    dir.add(new Option('Ascending', 'a'));
+    dir.add(new Option('Descending', 'd'));
+    field.setAttribute('aria-label', 'Sort key ' + (i + 1));
+    dir.setAttribute('aria-label', 'Direction ' + (i + 1));
+    const line = document.createElement('div');
+    line.className = 'condition';
+    line.append(field, dir);
+    box.append(line);
+    return { field, dir };
+  });
+  button(box, 'Apply sort', () => {
+    recipients = sortRows(recipients, keys.map((k) => ({ field: k.field.value, descending: k.dir.value === 'd' })));
+    dialog.close();
+  });
+  button(box, 'Original order', () => {
+    recipients = allRecipients.filter((r) => recipients.includes(r));
+    dialog.close();
+  });
+}
+function matchFields() {
+  if (!needRecipients()) return;
+  const box = modal('Match fields');
+  box.append('Tell Writer which column holds each standard field, so the address block and greeting line can use them.');
+  const columns = Object.keys(allRecipients[0]);
+  const selects = STANDARD_FIELDS.map((std) => {
+    const select = document.createElement('select');
+    select.add(new Option('(not matched)', ''));
+    columns.forEach((c) => select.add(new Option(c, c)));
+    select.value = merge.map[std] ?? '';
+    const wrap = document.createElement('label');
+    wrap.className = 'style-field';
+    select.setAttribute('aria-label', std);
+    wrap.append(std, select);
+    box.append(wrap);
+    return [std, select] as const;
+  });
+  button(box, 'Save', () => {
+    merge.map = Object.fromEntries(selects.filter(([, s]) => s.value).map(([std, s]) => [std, s.value]));
+    dialog.close();
+  });
+  button(box, 'Match automatically', () => {
+    merge.map = autoMatch(columns);
+    matchFields();
+  });
+}
+function insertToken(token: string) {
+  chain().insertContent({ type: 'text', text: token }).run();
+}
+function addressBlockDialog() {
+  const box = modal('Insert address block');
+  const name = Object.assign(document.createElement('input'), { type: 'checkbox', checked: merge.address.name });
+  const company = Object.assign(document.createElement('input'), { type: 'checkbox', checked: merge.address.company });
+  const country = selectInput(['Always', 'Only if different from', 'Never'], { always: 'Always', different: 'Only if different from', never: 'Never' }[merge.address.country]);
+  const home = Object.assign(document.createElement('input'), { value: merge.address.home, placeholder: 'Your country' });
+  labelled(box, 'Insert the recipient’s name', name);
+  labelled(box, 'Insert the company name', company);
+  labelled(box, 'Country or region', country);
+  labelled(box, 'Your country', home);
+  const preview = document.createElement('pre');
+  preview.className = 'merge-preview';
+  box.append(preview);
+  const read = (): AddressOptions => ({ name: name.checked, company: company.checked, country: country.value === 'Always' ? 'always' : country.value === 'Never' ? 'never' : 'different', home: home.value });
+  const show = () => (preview.textContent = allRecipients.length ? addressBlock(allRecipients[0], merge.map, read()) || 'Match the address fields first (Match Fields).' : 'Choose recipients to see a preview.');
+  box.addEventListener('input', show);
+  box.addEventListener('change', show);
+  show();
+  button(box, 'Insert address block', () => {
+    merge.address = read();
+    dialog.close();
+    insertToken('«AddressBlock»');
+  });
+  button(box, 'Match fields…', matchFields);
+}
+function greetingDialog() {
+  const box = modal('Insert greeting line');
+  const salutation = labelled(box, 'Greeting', selectInput(SALUTATIONS, merge.greeting.salutation)) as HTMLSelectElement;
+  const format = labelled(box, 'Name format', selectInput(NAME_FORMATS, merge.greeting.format)) as HTMLSelectElement;
+  const punctuation = labelled(box, 'Ends with', selectInput([',', ':', '!', '(none)'], merge.greeting.punctuation || '(none)')) as HTMLSelectElement;
+  const fallback = labelled(box, 'If there is no name, use', Object.assign(document.createElement('input'), { value: merge.greeting.fallback, maxLength: 40 })) as HTMLInputElement;
+  const preview = document.createElement('pre');
+  preview.className = 'merge-preview';
+  box.append(preview);
+  const read = (): GreetingOptions => ({ salutation: salutation.value as GreetingOptions['salutation'], format: format.value as GreetingOptions['format'], punctuation: (punctuation.value === '(none)' ? '' : punctuation.value) as GreetingOptions['punctuation'], fallback: fallback.value.trim() || 'Sir or Madam' });
+  const show = () => (preview.textContent = allRecipients.length ? greetingLine(allRecipients[0], merge.map, read()) : 'Choose recipients to see a preview.');
+  box.addEventListener('input', show);
+  box.addEventListener('change', show);
+  show();
+  button(box, 'Insert greeting line', () => {
+    merge.greeting = read();
+    dialog.close();
+    insertToken('«GreetingLine»');
+  });
+}
+function rulesDialog(kind: 'if' | 'skip' | 'record' | 'sequence') {
+  if (kind === 'record') return insertToken('«MERGEREC»');
+  if (kind === 'sequence') return insertToken('«MERGESEQ»');
+  if (!needRecipients()) return;
+  const box = modal(kind === 'if' ? 'If … Then … Else' : 'Skip record if');
+  const columns = Object.keys(allRecipients[0]);
+  const field = labelled(box, 'Field', selectInput(columns, columns[0])) as HTMLSelectElement;
+  const op = labelled(box, 'Comparison', selectInput(['=', '<>', '<', '>', '<=', '>=', 'contains'], '=')) as HTMLSelectElement;
+  const value = labelled(box, 'Compare to', Object.assign(document.createElement('input'), { maxLength: 80 })) as HTMLInputElement;
+  const then = kind === 'if' ? (labelled(box, 'Insert this text', Object.assign(document.createElement('input'), { maxLength: 200 })) as HTMLInputElement) : null;
+  const otherwise = kind === 'if' ? (labelled(box, 'Otherwise insert this text', Object.assign(document.createElement('input'), { maxLength: 200 })) as HTMLInputElement) : null;
+  button(box, 'Insert rule', () => {
+    dialog.close();
+    insertToken(kind === 'if' ? ruleToken.ifThenElse(field.value, op.value, value.value, then!.value, otherwise!.value) : ruleToken.skipIf(field.value, op.value, value.value));
+  });
+}
+function previewText(index: number) {
+  const row = active()[index];
+  const c = { row, record: allRecipients.indexOf(row) + 1, sequence: index + 1, ...mergeOptions() };
+  return renderText(editor.getText({ blockSeparator: '\n' }), c);
+}
 function previewResults(focus: 'record' | 'search' = 'record') {
-  if (!recipients.length) return message('Choose recipients first.');
+  if (!needRecipients()) return;
+  const list = active();
+  if (!list.length) return message('Every recipient is unticked. Use Edit Recipient List to include some.');
   const box = modal('Preview results');
   const pre = document.createElement('pre');
+  pre.className = 'merge-preview';
   const record = document.createElement('input');
   record.type = 'number';
   record.min = '1';
-  record.max = String(recipients.length);
+  record.max = String(list.length);
   record.setAttribute('aria-label', 'Go to record');
-  const find = document.createElement('input');
-  find.placeholder = 'Find recipient';
-  find.type = 'search';
+  const find = Object.assign(document.createElement('input'), { placeholder: 'Find recipient', type: 'search' });
   find.setAttribute('aria-label', find.placeholder);
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   box.append(find, status, 'Record ', record, pre);
-  const template = editor.getText();
-  let index = 0;
   function show(next: number) {
-    index = Math.max(0, Math.min(recipients.length - 1, next));
-    record.value = String(index + 1);
-    status.textContent = 'Record ' + record.value + ' of ' + recipients.length;
-    pre.textContent = template.replace(/«([^»]+)»/g, (m, k) =>
-      Object.hasOwn(recipients[index], k) ? recipients[index][k] : m,
-    );
+    merge.index = Math.max(0, Math.min(list.length - 1, next));
+    record.value = String(merge.index + 1);
+    const r = previewText(merge.index);
+    status.textContent = 'Record ' + record.value + ' of ' + list.length + (r.skip ? ' · this record would be skipped' : '');
+    pre.textContent = r.text;
   }
-  record.onchange = () => show(record.value && record.validity.valid ? Number(record.value) - 1 : index);
+  record.onchange = () => show(record.value && record.validity.valid ? Number(record.value) - 1 : merge.index);
   function seek(start: number) {
     const text = find.value.toLowerCase();
-    for (let i = 0; i < recipients.length; i++) {
-      const next = (start + i) % recipients.length;
-      if (Object.values(recipients[next]).some((v) => v.toLowerCase().includes(text))) return show(next);
+    for (let i = 0; i < list.length; i++) {
+      const next = (start + i) % list.length;
+      if (Object.values(list[next]).some((v) => v.toLowerCase().includes(text))) return show(next);
     }
     status.textContent = 'No matching recipient.';
   }
   find.oninput = () => seek(0);
   find.onkeydown = (e) => {
-    if (e.key === 'Enter') seek(index + 1);
+    if (e.key === 'Enter') seek(merge.index + 1);
   };
   const nav = document.createElement('div');
   nav.className = 'record-nav';
   box.append(nav);
   button(nav, 'First', () => show(0));
-  button(nav, 'Previous', () => show(index - 1));
-  button(nav, 'Next', () => show(index + 1));
-  button(nav, 'Last', () => show(recipients.length - 1));
-  show(0);
+  button(nav, 'Previous', () => show(merge.index - 1));
+  button(nav, 'Next', () => show(merge.index + 1));
+  button(nav, 'Last', () => show(list.length - 1));
+  show(merge.index);
   (focus === 'record' ? record : find).focus();
 }
-big('Preview', Eye, () => previewResults());
-big('Find recipient', Search, () => previewResults('search'));
-actions.set('Mailings / Go to record', previewResults);
-big('Finish merge', Mail, () => {
-  if (!recipients.length) return message('Choose recipients first.');
-  if (confirm('Create a new document with ' + recipients.length + ' copies?'))
-    void switchTo(mergeDocument(editor.getJSON(), recipients), title.value + ' merged', undefined, page);
+function stepRecord(delta: number) {
+  if (!needRecipients()) return;
+  const n = active().length;
+  if (!n) return;
+  merge.index = Math.max(0, Math.min(n - 1, merge.index + delta));
+  previewResults();
+}
+function checkErrors() {
+  if (!needRecipients()) return;
+  const issues = mergeIssues(editor.getText(), active(), merge.map);
+  const box = modal('Check for errors');
+  for (const textContent of issues.length ? issues : ['All merge fields have values for ' + active().length + ' recipients.']) box.append(Object.assign(document.createElement('p'), { textContent }));
+}
+function mergedDocument() {
+  const r = mergeToDocument(editor.getJSON(), active(), { ...mergeOptions(), pageBreaks: merge.kind !== 'Directory' });
+  if (!r.count) message('Nothing to merge: every record was skipped or unticked.');
+  return r;
+}
+function finishLetters(thenPrint = false) {
+  if (!needRecipients()) return;
+  const r = mergedDocument();
+  if (!r.count) return;
+  const note = r.skipped ? ' (' + r.skipped + ' skipped by rules)' : '';
+  void switchTo(r.doc, title.value + ' merged', undefined, page).then(() => {
+    message('Created ' + r.count + ' merged ' + (merge.kind === 'Directory' ? 'entries' : 'letters') + note + '.');
+    if (thenPrint) window.print();
+  });
+}
+function finishEmail() {
+  if (!needRecipients()) return;
+  const box = modal('Send email messages');
+  const columns = Object.keys(allRecipients[0]);
+  const to = labelled(box, 'Email address column', selectInput(columns, merge.map.Email ?? columns.find((c) => /mail/i.test(c)) ?? columns[0])) as HTMLSelectElement;
+  const subject = labelled(box, 'Subject', Object.assign(document.createElement('input'), { value: title.value, maxLength: 150 })) as HTMLInputElement;
+  const list = document.createElement('div');
+  list.className = 'style-list';
+  box.append(list);
+  const draw = () => {
+    list.replaceChildren();
+    active().forEach((row, i) => {
+      const address = (row[to.value] ?? '').trim();
+      const line = document.createElement('div');
+      line.className = 'style-row';
+      line.append(Object.assign(document.createElement('span'), { textContent: address || '(no address)' }));
+      const text = previewText(i);
+      const open = button(line, 'Open in mail', () => {
+        window.location.href = 'mailto:' + encodeURIComponent(address) + '?subject=' + encodeURIComponent(subject.value) + '&body=' + encodeURIComponent(text.text.slice(0, 1800));
+      });
+      open.disabled = !/^[^@\s]+@[^@\s]+$/.test(address) || text.skip;
+      list.append(line);
+    });
+  };
+  to.onchange = draw;
+  draw();
+  box.append('Each message opens in your mail program, ready to send. Writer never sends mail itself.');
+}
+function envelopesDialog() {
+  const box = modal('Envelopes');
+  const delivery = labelled(box, 'Delivery address', Object.assign(document.createElement('textarea'), { rows: 4, value: allRecipients.length ? '«AddressBlock»' : '' })) as HTMLTextAreaElement;
+  const returnAddress = labelled(box, 'Return address', Object.assign(document.createElement('textarea'), { rows: 3, value: page.props.author || '' })) as HTMLTextAreaElement;
+  const size = labelled(box, 'Envelope size', selectInput(ENVELOPES, 'Envelope 10')) as HTMLSelectElement;
+  const note = statusLine(box);
+  button(box, 'Create envelopes', () => {
+    const text = delivery.value.trim();
+    if (!text) return void (note.textContent = 'Type a delivery address or use a merge field.');
+    const tokens = /«[^»]+»/.test(text);
+    if (tokens && !allRecipients.length) return void (note.textContent = 'The address uses merge fields; choose recipients first.');
+    const addresses = tokens ? active().map((row, i) => renderText(text, { row, record: allRecipients.indexOf(row) + 1, sequence: i + 1, ...mergeOptions() }).text) : [text];
+    dialog.close();
+    void switchTo(envelopesDocument(addresses, returnAddress.value.trim()), 'Envelopes', undefined, { ...page, paper: size.value, landscape: true, columns: 1, pageless: false, margin: 0.4, bottomMargin: 0.4, leftMargin: 0.5, rightMargin: 0.5 });
+  });
+}
+function labelsDialog() {
+  const box = modal('Labels');
+  const text = labelled(box, 'Label text', Object.assign(document.createElement('textarea'), { rows: 4, value: allRecipients.length ? '«AddressBlock»' : '' })) as HTMLTextAreaElement;
+  const product = labelled(box, 'Label layout', selectInput(Object.keys(LABELS), Object.keys(LABELS)[0])) as HTMLSelectElement;
+  const same = labelled(box, 'Print a full page of the same label', Object.assign(document.createElement('input'), { type: 'checkbox' })) as HTMLInputElement;
+  const note = statusLine(box);
+  button(box, 'Create labels', () => {
+    const t = text.value.trim();
+    if (!t) return void (note.textContent = 'Type the label text or use a merge field.');
+    const spec = LABELS[product.value];
+    const tokens = /«[^»]+»/.test(t);
+    if (tokens && !allRecipients.length) return void (note.textContent = 'The label uses merge fields; choose recipients first.');
+    const block = (s: string): JSONContent[] => s.split('\n').map((line) => ({ type: 'paragraph', attrs: { blockStyle: { before: 0, after: 0, firstLine: 0, widows: true } }, content: line ? [{ type: 'text', text: line }] : [] }));
+    const records = same.checked ? Array.from({ length: spec.cols * spec.rows }, () => block(t)) : tokens ? active().map((row, i) => block(renderText(t, { row, record: allRecipients.indexOf(row) + 1, sequence: i + 1, ...mergeOptions() }).text)) : [block(t)];
+    dialog.close();
+    void switchTo(labelsDocument(records, spec), 'Labels', undefined, { ...page, paper: /^(A4|Letter|A5|A3|Legal)$/.test(prefs.defaultPaper) ? prefs.defaultPaper : 'A4', columns: 1, pageless: false, landscape: false, margin: 0.5, bottomMargin: 0.5, leftMargin: 0.4, rightMargin: 0.4 });
+  });
+}
+const startButton: HTMLElement = (() => {
+  section('Start mail merge');
+  const b: HTMLElement = big('Start Mail Merge', Merge, () =>
+    menu(b, Object.fromEntries(['Letters', 'Email messages', 'Directory', 'Normal document'].map((k) => [k === 'Normal document' ? 'Normal Word document' : k, () => startMerge(k)]))),
+  );
+  return b;
+})();
+big('Select Recipients', Users, selectRecipients);
+small('Edit Recipient List', Settings2, editRecipients);
+line();
+small('Filter Recipients', ListFilter, filterRecipients);
+small('Sort Recipients', ArrowDownAZ, sortRecipients);
+section('Create');
+big('Envelopes', Mail, envelopesDialog);
+big('Labels', Tags, labelsDialog);
+section('Write & insert fields');
+const highlightButton = big('Highlight Merge Fields', Highlighter, () => setHighlight(editor, !highlightOn(editor)));
+states.push(() => highlightButton.setAttribute('aria-pressed', String(highlightOn(editor))));
+big('Address Block', MapPin, addressBlockDialog);
+big('Greeting Line', UserRound, greetingDialog);
+const fieldButton: HTMLElement = big('Insert Merge Field', Braces, () => {
+  if (!needRecipients()) return;
+  menu(fieldButton, Object.fromEntries(Object.keys(allRecipients[0]).map((f) => [f, () => insertToken('«' + f + '»')])));
 });
+const rulesButton: HTMLElement = big('Rules', ListTree, () =>
+  menu(rulesButton, {
+    'If … Then … Else…': () => rulesDialog('if'),
+    'Skip Record If…': () => rulesDialog('skip'),
+    'Merge Record #': () => rulesDialog('record'),
+    'Merge Sequence #': () => rulesDialog('sequence'),
+  }),
+);
+big('Match Fields', ListChecks, matchFields);
+section('Preview results');
+big('Preview Results', Eye, () => previewResults());
+small('Previous Record', ChevronLeft, () => stepRecord(-1));
+small('Next Record', ChevronRight, () => stepRecord(1));
+line();
+small('Find Recipient', Search, () => previewResults('search'));
+small('Check for Errors', ListChecks, checkErrors);
+actions.set('Mailings / Go to record', previewResults);
+section('Finish');
+const finishButton: HTMLElement = big('Finish & Merge', Mail, () =>
+  menu(finishButton, {
+    'Edit individual documents…': () => finishLetters(false),
+    'Print documents…': () => finishLetters(true),
+    'Send email messages…': finishEmail,
+  }),
+);
+actions.set('Mailings / Print Documents', () => finishLetters(true));
 tab('Review');
 section('Share');
 big('Live editing', Users, collaborate);
@@ -4363,6 +4701,11 @@ big('Track changes', FileDiff, () => {
   mode.value = mode.value === 'Reviewing' ? 'Editing' : 'Reviewing';
   mode.dispatchEvent(new Event('change'));
 });
+const readOnly = big('Read-only', Eye, () => {
+  mode.value = mode.value === 'Viewing' ? 'Editing' : 'Viewing';
+  mode.dispatchEvent(new Event('change'));
+});
+states.push(() => readOnly.setAttribute('aria-pressed', String(mode.value === 'Viewing')));
 big('Previous change', ChevronLeft, () => {
   const list = [...edits(editor).values()].reverse();
   const target = list.find((r) => r.from < editor.state.selection.from) ?? list[0];

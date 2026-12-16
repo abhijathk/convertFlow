@@ -261,29 +261,29 @@ Have,References,Table of Authorities,Mark Citation,references.markCitation
 Have,References,Table of Authorities,Insert Table of Authorities,references.tableOfAuthorities
 Have,References,Table of Authorities,Update Table,references.updateAuthorities
 Have,References,Fields,Update Fields,references.updateFields
-Missing,Mailings,Create,Envelopes,mailings.envelopes
-Missing,Mailings,Create,Labels,mailings.labels
-Missing,Mailings,Start Mail Merge,Start Mail Merge,mailings.start
+Have,Mailings,Create,Envelopes,mailings.envelopes
+Have,Mailings,Create,Labels,mailings.labels
+Have,Mailings,Start Mail Merge,Start Mail Merge,mailings.start
 Have,Mailings,Start Mail Merge,Select Recipients,mailings.recipients
-Missing,Mailings,Start Mail Merge,Edit Recipient List,mailings.editRecipients
-Missing,Mailings,Start Mail Merge,Filter Recipients,mailings.filterRecipients
-Missing,Mailings,Start Mail Merge,Sort Recipients,mailings.sortRecipients
-Missing,Mailings,Write & Insert Fields,Highlight Merge Fields,mailings.highlightFields
-Missing,Mailings,Write & Insert Fields,Address Block,mailings.addressBlock
-Missing,Mailings,Write & Insert Fields,Greeting Line,mailings.greetingLine
-Missing,Mailings,Write & Insert Fields,Insert Merge Field,mailings.insertField
-Missing,Mailings,Write & Insert Fields,Rules,mailings.rules
-Missing,Mailings,Write & Insert Fields,Match Fields,mailings.matchFields
+Have,Mailings,Start Mail Merge,Edit Recipient List,mailings.editRecipients
+Have,Mailings,Start Mail Merge,Filter Recipients,mailings.filterRecipients
+Have,Mailings,Start Mail Merge,Sort Recipients,mailings.sortRecipients
+Have,Mailings,Write & Insert Fields,Highlight Merge Fields,mailings.highlightFields
+Have,Mailings,Write & Insert Fields,Address Block,mailings.addressBlock
+Have,Mailings,Write & Insert Fields,Greeting Line,mailings.greetingLine
+Have,Mailings,Write & Insert Fields,Insert Merge Field,mailings.insertField
+Have,Mailings,Write & Insert Fields,Rules,mailings.rules
+Have,Mailings,Write & Insert Fields,Match Fields,mailings.matchFields
 Have,Mailings,Preview Results,Preview Results,mailings.preview
-Missing,Mailings,Preview Results,Next Record,mailings.next
-Missing,Mailings,Preview Results,Previous Record,mailings.previous
+Have,Mailings,Preview Results,Next Record,mailings.next
+Have,Mailings,Preview Results,Previous Record,mailings.previous
 Have,Mailings,Preview Results,First Record,mailings.first
 Have,Mailings,Preview Results,Last Record,mailings.last
 Have,Mailings,Preview Results,Go to Record,mailings.goToRecord
 Have,Mailings,Preview Results,Find Recipient,mailings.findRecipient
 Have,Mailings,Preview Results,Check for Errors,mailings.checkErrors
 Have,Mailings,Finish,Finish & Merge,mailings.finish
-Missing,Mailings,Finish,Print Documents,mailings.printDocuments
+Have,Mailings,Finish,Print Documents,mailings.printDocuments
 Have,Review,Proofing,Spelling & Grammar,review.spelling
 Missing,Review,Proofing,Thesaurus,review.thesaurus
 Have,Review,Proofing,Word Count,review.wordCount

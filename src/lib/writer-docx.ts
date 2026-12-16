@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { paperTwips } from './writer-paper';
 import { cleanSheet, styleId, type StyleDef } from './writer-styles';
 import { NUMBER_FORMATS } from './writer-lists';
 import {
@@ -170,7 +171,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
     finish();
     return children;
   }
-  const [width, height] = page.paper === 'Letter' ? [12240, 15840] : [11906, 16838];
+  const [width, height] = paperTwips(page.paper);
   const margin = Math.round(page.margin * 1440),
     left = Math.round((page.leftMargin ?? page.margin) * 1440),
     right = Math.round((page.rightMargin ?? page.margin) * 1440);

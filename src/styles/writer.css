@@ -2572,3 +2572,14 @@ article[data-outline-plain='true'] .tiptap :is(p, li, h1, h2, h3, h4, h5, h6) * 
 .command-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 #bar .group[data-label='Structures']:has(.small) { grid-template-columns: repeat(4, max-content) !important; column-gap: 10px !important; }
 #bar .group[data-label='Outline tools']:has(.small) { grid-template-columns: repeat(3, max-content) !important; column-gap: 12px !important; }
+
+/* Mail merge */
+.merge-field { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 3px; }
+.merge-preview { white-space: pre-wrap; max-height: 220px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font: 12px/1.5 var(--ui); }
+.recipient-scroll { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.recipient-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.recipient-table th, .recipient-table td { padding: 2px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.recipient-table input:not([type='checkbox']) { width: 110px; min-width: 70px; }
+.recipient-table button { min-height: 22px; padding: 0 6px; }
+.condition { display: flex; gap: 6px; margin: 4px 0; }
+.condition > * { flex: 1; min-width: 0; }
