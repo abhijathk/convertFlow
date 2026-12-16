@@ -25,6 +25,7 @@ const blockFields = {
   widows: true,
   pageBefore: false,
   distributed: false,
+  dropCap: false,
   outlineLevel: ['Body text', ...Array.from({ length: 9 }, (_, i) => 'Level ' + (i + 1))],
   tabWidth: 0.5,
   paragraphBorder: false,
@@ -43,6 +44,7 @@ const labels: Record<string, string> = {
   widows: 'Widow and orphan control',
   pageBefore: 'Page break before',
   distributed: 'Distributed alignment',
+  dropCap: 'Drop cap',
   outlineLevel: 'Outline level',
   tabWidth: 'Default tab width (in)',
   decorationColor: 'Line color',
@@ -125,6 +127,7 @@ export const BlockFormat = Extension.create({
                 dir: b.direction === 'Right to left' ? 'rtl' : b.direction === 'Left to right' ? 'ltr' : 'auto',
                 'data-break-before': String(!!b.pageBefore),
                 'data-keep-next': String(!!b.keepNext),
+                'data-dropcap': b.dropCap ? 'true' : null,
                 'data-outline': /^Level [1-9]$/.test(String(b.outlineLevel)) ? String(b.outlineLevel).slice(-1) : null,
               };
             },

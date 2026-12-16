@@ -138,7 +138,7 @@ Missing,Home,Editing,Select Objects,select.objects
 Missing,Home,Editing,Select Similar Formatting,select.similar
 Have,Home,Voice,Dictate,tools.dictate
 Have,Home,Editor,Editor,review.editor
-Missing,Insert,Pages,Cover Page,insert.coverPage
+Have,Insert,Pages,Cover Page,insert.coverPage
 Have,Insert,Pages,Blank Page,insert.blankPage
 Have,Insert,Pages,Page Break,insert.pageBreak
 Have,Insert,Tables,Insert Table,insert.table
@@ -159,8 +159,8 @@ Service,Insert,Add-ins,Get Add-ins,addins.get
 Service,Insert,Media,Online Video,insert.video
 Have,Insert,Links,Link,insert.link
 Have,Insert,Links,Remove Link,insert.removeLink
-Missing,Insert,Links,Bookmark,insert.bookmark
-Missing,Insert,Links,Cross-reference,insert.crossReference
+Have,Insert,Links,Bookmark,insert.bookmark
+Have,Insert,Links,Cross-reference,insert.crossReference
 Have,Insert,Comments,Comment,review.newComment
 Have,Insert,Header & Footer,Header,insert.header
 Have,Insert,Header & Footer,Footer,insert.footer
@@ -174,17 +174,17 @@ Missing,Insert,Header & Footer,Close Header and Footer,insert.closeHeader
 Have,Insert,Header & Footer,Different First Page,layout.differentFirstPage
 Have,Insert,Header & Footer,Different Odd & Even,layout.differentOddEven
 Missing,Insert,Header & Footer,Link to Previous,layout.linkToPrevious
-Missing,Insert,Text,Text Box,insert.textBox
-Missing,Insert,Text,Quick Parts,insert.quickParts
+Have,Insert,Text,Text Box,insert.textBox
+Have,Insert,Text,Quick Parts,insert.quickParts
 Missing,Insert,Text,AutoText,insert.autoText
-Missing,Insert,Text,Document Property,insert.docProperty
+Have,Insert,Text,Document Property,insert.docProperty
 Have,Insert,Text,Field,insert.field
 Missing,Insert,Text,WordArt,insert.wordArt
-Missing,Insert,Text,Drop Cap,insert.dropCap
-Missing,Insert,Text,Signature Line,insert.signatureLine
+Have,Insert,Text,Drop Cap,insert.dropCap
+Have,Insert,Text,Signature Line,insert.signatureLine
 Have,Insert,Text,Date & Time,insert.dateTime
 Missing,Insert,Text,Object,insert.object
-Missing,Insert,Text,Text from File,insert.textFromFile
+Have,Insert,Text,Text from File,insert.textFromFile
 Have,Insert,Symbols,Equation,insert.equation
 Service,Insert,Symbols,Ink Equation,insert.inkEquation
 Have,Insert,Symbols,Symbol,insert.symbol
@@ -253,7 +253,7 @@ Have,References,Citations,Bibliography,references.bibliography
 Missing,References,Captions,Insert Caption,references.caption
 Have,References,Captions,Insert Table of Figures,references.tableOfFigures
 Have,References,Captions,Update Table of Figures,references.updateFigures
-Missing,References,Captions,Cross-reference,insert.crossReference
+Have,References,Captions,Cross-reference,insert.crossReference
 Have,References,Index,Mark Entry,references.markEntry
 Have,References,Index,Insert Index,references.index
 Have,References,Index,Update Index,references.updateIndex

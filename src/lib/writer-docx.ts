@@ -57,6 +57,7 @@ type Layout = {
   lineNumbers?: boolean;
   paperColor?: string;
   styles?: Record<string, unknown>;
+  props?: Record<string, string>;
 };
 
 function textRun(node: JSONContent, id: number, hideAuthor = false) {
@@ -280,6 +281,24 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
           );
           result.push(...(await blocks(rest, depth + 1)));
         }
+      } else if (node.type === 'textBox') {
+        // A text box is a single bordered cell, which every Word processor draws the same way.
+        const edge = { style: BorderStyle.SINGLE, size: 6, color: '768192' };
+        const inner = await blocks(content, depth);
+        result.push(
+          new Table({
+            width: { size: 70, type: WidthType.PERCENTAGE },
+            alignment: node.attrs?.float === 'right' ? AlignmentType.RIGHT : AlignmentType.LEFT,
+            borders: { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge },
+            rows: [new TableRow({ children: [new TableCell({ children: inner.length ? (inner as Paragraph[]) : [new Paragraph('')] })] })],
+          }),
+        );
+      } else if (node.type === 'signatureLine') {
+        result.push(
+          new Paragraph({ children: [new TextRun({ text: '\u00d7 ' + '_'.repeat(36) })], spacing: { before: 480 } }),
+          new Paragraph({ children: [new TextRun({ text: node.attrs?.signer || 'Signer', size: 18 })] }),
+          ...(node.attrs?.role ? [new Paragraph({ children: [new TextRun({ text: node.attrs.role, size: 18 })] })] : []),
+        );
       } else if (node.type === 'taskList') {
         // Tick boxes as plain characters, so every Word processor shows them the same way.
         for (const item of content) {
@@ -368,7 +387,10 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
       : undefined;
   return Packer.toBlob(
     new Document({
-      creator: 'convertFlow Writer',
+      creator: page.props?.author || 'convertFlow Writer',
+      title: page.props?.title || undefined,
+      subject: page.props?.subject || undefined,
+      keywords: page.props?.keywords || undefined,
       background: /^#[0-9a-f]{6}$/i.test(page.paperColor ?? '') && page.paperColor!.toLowerCase() !== '#ffffff' ? { color: page.paperColor!.slice(1) } : undefined,
       evenAndOddHeaderAndFooters: page.differentEven,
       comments: notes.length ? { children: notes } : undefined,

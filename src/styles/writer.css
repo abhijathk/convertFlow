@@ -2439,3 +2439,14 @@ article[data-dir='rtl'] .tiptap { direction: rtl; text-align: right; }
 #bar .group:has(.small) { align-items: flex-start; }
 #bar .group > .line { justify-content: center; }
 #bar .group:has(.small) > .line { justify-content: flex-start; }
+
+/* Insert tab: text box, signature line, drop cap, bookmarks */
+#body [data-textbox] { border: 1px solid #768192; border-radius: 4px; padding: 8px 12px; margin: 10px 0; width: 70%; box-sizing: border-box; background: color-mix(in srgb, currentColor 4%, transparent); }
+#body [data-textbox][data-float='right'] { margin-left: auto; }
+#body [data-signature] { margin: 28px 0 8px; width: 55%; }
+#body [data-signature] .sig-x { font-size: 18px; color: #768192; }
+#body [data-signature] .sig-line { border-bottom: 1px solid currentColor; height: 6px; margin-bottom: 4px; }
+#body [data-signature] small { display: block; color: #768192; }
+#body p[data-dropcap='true']::first-letter, #body h1[data-dropcap='true']::first-letter { float: left; font-size: 3.4em; line-height: 0.82; padding: 4px 8px 0 0; font-weight: 700; }
+#body [data-bookmark] { background: color-mix(in srgb, var(--accent, #1ec8c8) 14%, transparent); border-bottom: 1px dotted #768192; }
+#body a[href^='#bm-'] { cursor: pointer; }

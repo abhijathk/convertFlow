@@ -155,7 +155,8 @@ import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from 
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
+import { FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
@@ -249,6 +250,7 @@ const defaultPage = {
   textWidth: 'Medium',
   ...fxDefaults,
   styles: {} as StyleSheet,
+  props: emptyProps() as Record<string, string>,
   citationStyle: 'Numbered',
   sources: [] as { author: string; title: string; year: string }[],
 };
@@ -637,6 +639,9 @@ function mount(
       ParagraphStyle,
       CharacterStyle,
       ListFormat,
+      Bookmark,
+      TextBox,
+      SignatureLine,
       TextStyleKit,
       Highlight,
       Field,
@@ -653,6 +658,15 @@ function mount(
         lang: prefs.language === 'Automatic' ? navigator.language : prefs.language,
       },
       transformPastedHTML: clean,
+      handleDOMEvents: {
+        click(_view, event) {
+          const a = (event.target as HTMLElement).closest?.('a[href^="#bm-"]');
+          if (!a) return false;
+          event.preventDefault();
+          document.getElementById(a.getAttribute('href')!.slice(1))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return true;
+        },
+      },
       handleTextInput(view, from, to, text) {
         const { state } = view,
           at = state.doc.resolve(from);
@@ -1325,6 +1339,7 @@ function applyPage() {
   article.dataset.watermark = page.watermark ? 'on' : '';
   article.style.setProperty('--watermark', watermarkImage(page.watermark, page.watermarkColor, page.watermarkLayout));
   page.styles = cleanSheet(page.styles);
+  page.props = cleanProps(page.props);
   let custom = document.querySelector<HTMLStyleElement>('#custom-styles');
   if (!custom) {
     custom = document.createElement('style');
@@ -1892,6 +1907,209 @@ function styleInspector() {
   box.append(table);
   const def = page.styles[block.pstyle] ?? page.styles[charName];
   if (def) box.append(Object.assign(document.createElement('p'), { textContent: '“' + def.name + '”: ' + describe(def) }));
+}
+function textField(box: HTMLElement, label: string, value = '', max = 120) {
+  const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: max, value });
+  input.setAttribute('aria-label', label);
+  const wrap = document.createElement('label');
+  wrap.className = 'style-field';
+  wrap.append(label, input);
+  box.append(wrap);
+  return input;
+}
+function statusLine(box: HTMLElement) {
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  box.append(note);
+  return note;
+}
+function coverDialog(style: CoverStyle) {
+  const box = modal('Cover page · ' + style);
+  const f = {
+    title: textField(box, 'Title', page.props.title || title.value),
+    subtitle: textField(box, 'Subtitle'),
+    author: textField(box, 'Author', page.props.author || prefs.name),
+    date: textField(box, 'Date', new Date().toLocaleDateString(undefined, { dateStyle: 'long' })),
+  };
+  button(box, 'Insert cover page', () => {
+    dialog.close();
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(0, coverPage(style, { title: f.title.value, subtitle: f.subtitle.value, author: f.author.value, date: f.date.value }))
+      .run();
+    editor.commands.setTextSelection(1);
+  });
+  f.title.select();
+}
+function bookmarkDialog() {
+  const box = modal('Bookmark');
+  const name = textField(box, 'Bookmark name', cleanKey(selection()));
+  const note = statusLine(box);
+  button(box, 'Add', () => {
+    const n = cleanKey(name.value);
+    if (!n) return void (note.textContent = 'Give the bookmark a name.');
+    if (editor.state.selection.empty) return void (note.textContent = 'Select the text to bookmark first.');
+    if (findBookmark(editor, n) >= 0) return void (note.textContent = 'A bookmark called “' + n + '” already exists.');
+    dialog.close();
+    chain().setMark('bookmark', { name: n }).run();
+  });
+  const names = crossRefTargets(editor).filter((t) => t.kind === 'Bookmark');
+  if (names.length) box.append(Object.assign(document.createElement('h3'), { textContent: 'Existing bookmarks' }));
+  for (const t of names) {
+    const row = document.createElement('div');
+    row.className = 'style-row';
+    row.append(Object.assign(document.createElement('strong'), { textContent: t.label }));
+    button(row, 'Go to', () => {
+      dialog.close();
+      const at = findBookmark(editor, t.name);
+      if (at >= 0) chain().setTextSelection(at + 1).scrollIntoView().run();
+    });
+    button(row, 'Delete', () => {
+      const mark = editor.schema.marks.bookmark;
+      const tr = editor.state.tr;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.marks.some((m) => m.type === mark && m.attrs.name === t.name)) tr.removeMark(pos, pos + node.nodeSize, mark.create({ name: t.name }));
+        return true;
+      });
+      editor.view.dispatch(tr);
+      bookmarkDialog();
+    });
+    box.append(row);
+  }
+  name.focus();
+}
+function crossReferenceDialog() {
+  const box = modal('Cross-reference');
+  const targets = crossRefTargets(editor);
+  if (!targets.length) return void box.append('Add a bookmark or a heading first, then refer to it from here.');
+  const list = document.createElement('div');
+  list.className = 'style-list';
+  for (const t of targets) {
+    const row = document.createElement('div');
+    row.className = 'style-row';
+    const info = document.createElement('div');
+    info.append(Object.assign(document.createElement('strong'), { textContent: t.label }), Object.assign(document.createElement('small'), { textContent: t.kind }));
+    row.append(info);
+    button(row, 'Insert link', () => {
+      if (t.kind === 'Heading' && !ensureHeadingBookmark(editor, t.name)) return message('That heading could not be linked.');
+      dialog.close();
+      chain()
+        .insertContent({ type: 'text', text: t.label, marks: [{ type: 'link', attrs: { href: '#' + bookmarkId(t.name) } }] })
+        .run();
+    });
+    list.append(row);
+  }
+  box.append(list);
+}
+function insertTextBox() {
+  const box = modal('Text box');
+  const side = document.createElement('select');
+  side.setAttribute('aria-label', 'Alignment');
+  for (const [v, l] of [['none', 'Left'], ['right', 'Right']]) side.add(new Option(l, v));
+  box.append('Alignment', side);
+  button(box, 'Insert', () => {
+    dialog.close();
+    const selected = editor.state.selection.content().content.toJSON() as JSONContent[];
+    const content = !editor.state.selection.empty && selected.length && selected.every((n) => n.type === 'paragraph' || n.type === 'heading') ? selected : [{ type: 'paragraph' }];
+    chain().insertContent({ type: 'textBox', attrs: { float: side.value }, content }).run();
+  });
+}
+function signatureDialog() {
+  const box = modal('Signature line');
+  const signer = textField(box, 'Signer');
+  const role = textField(box, 'Title or role');
+  button(box, 'Insert', () => {
+    dialog.close();
+    chain().insertContent([{ type: 'signatureLine', attrs: { signer: cleanKey(signer.value), role: cleanKey(role.value) } }, { type: 'paragraph' }]).run();
+  });
+  signer.focus();
+}
+function propertiesDialog() {
+  const box = modal('Document properties');
+  const fields = Object.fromEntries(PROPERTY_KEYS.map((k) => [k, textField(box, k[0].toUpperCase() + k.slice(1), page.props[k], 200)])) as Record<string, HTMLInputElement>;
+  button(box, 'Save', () => {
+    layout({ props: cleanProps(Object.fromEntries(PROPERTY_KEYS.map((k) => [k, fields[k].value]))) });
+    dialog.close();
+  });
+  box.append(Object.assign(document.createElement('h3'), { textContent: 'Insert a property into the text' }));
+  const row = document.createElement('div');
+  row.className = 'emoji-grid quick';
+  for (const k of PROPERTY_KEYS)
+    button(row, k[0].toUpperCase() + k.slice(1), () => {
+      const value = fields[k].value.trim();
+      if (!value) return void (fields[k].focus());
+      layout({ props: cleanProps(Object.fromEntries(PROPERTY_KEYS.map((x) => [x, fields[x].value]))) });
+      dialog.close();
+      insertText(value);
+    });
+  box.append(row);
+}
+const partsKey = 'cf-writer-quick-parts';
+function loadParts(): Part[] {
+  try {
+    return parseParts(localStorage.getItem(partsKey));
+  } catch {
+    return [];
+  }
+}
+function saveParts(parts: Part[]) {
+  try {
+    localStorage.setItem(partsKey, JSON.stringify(parts));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function quickParts() {
+  const box = modal('Quick parts');
+  const parts = loadParts();
+  const name = textField(box, 'Save the selection as', '', 40);
+  const note = statusLine(box);
+  button(box, 'Save selection', () => {
+    const next = withPart(parts, name.value, editor.state.selection.empty ? [] : (editor.state.selection.content().content.toJSON() as JSONContent[]));
+    if (typeof next === 'string') return void (note.textContent = next);
+    if (!saveParts(next)) return void (note.textContent = 'Your browser blocked saving here.');
+    quickParts();
+  });
+  if (!parts.length) return void box.append('Saved parts appear here, ready to insert in any document on this device.');
+  const list = document.createElement('div');
+  list.className = 'style-list';
+  for (const part of parts) {
+    const row = document.createElement('div');
+    row.className = 'style-row';
+    row.append(Object.assign(document.createElement('strong'), { textContent: part.name }));
+    button(row, 'Insert', () => {
+      dialog.close();
+      chain().insertContent(part.content).run();
+    });
+    button(row, 'Delete', () => {
+      saveParts(parts.filter((p) => p.name !== part.name));
+      quickParts();
+    });
+    list.append(row);
+  }
+  box.append(list);
+}
+async function textFromFile() {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.txt,.md,.markdown,.html,.htm,.docx' });
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 10_000_000) return message('Choose a file under 10 MB.');
+    try {
+      let html: string;
+      if (/\.docx$/i.test(file.name)) html = clean((await (await import('mammoth')).convertToHtml({ arrayBuffer: await file.arrayBuffer() })).value);
+      else if (/\.html?$/i.test(file.name)) html = clean(await file.text());
+      else if (/\.(md|markdown)$/i.test(file.name)) html = clean(markdownToHtml(await file.text()));
+      else html = plainToHtml(await file.text());
+      if (!html.trim()) return message('That file has no text to insert.');
+      chain().insertContent(html).run();
+    } catch {
+      message('Unable to read this file. Check its format or try another copy.');
+    }
+  };
+  input.click();
 }
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {
@@ -2939,6 +3157,9 @@ big('New tab', PanelsTopLeft, () => {
   sections.create(editor);
   refreshTab();
 });
+const coverButton: HTMLElement = big('Cover page', FilePlus2, () =>
+  menu(coverButton, Object.fromEntries((['Classic', 'Bold', 'Minimal'] as CoverStyle[]).map((s) => [s, () => coverDialog(s)]))),
+);
 big('Page break', lineIcons.pageBreak, pageBreak);
 big('Blank page', File, () => {
   editor.commands.focus('end');
@@ -2967,7 +3188,18 @@ big('Chart', ChartColumn, () => graphicDialog(editor, modal('Chart'), () => dial
 big('Diagram', Network, () => graphicDialog(editor, modal('Diagram'), () => dialog.close(), 'Process'));
 section('Links');
 big('Link', Link, link);
+big('Bookmark', BookmarkAdd, bookmarkDialog);
+big('Cross-reference', Link2, crossReferenceDialog);
 big('Comment', MessageSquarePlus, annotate);
+section('Building blocks');
+small('Text box', SquareDashedBottom, insertTextBox);
+small('Quick parts', Boxes, quickParts);
+line();
+small('Signature line', PenLine, signatureDialog);
+small('Document property', FileText, propertiesDialog);
+line();
+small('Drop cap', TypeIcon, () => setBlock({ dropCap: !editor.getAttributes(editor.isActive('heading') ? 'heading' : 'paragraph').blockStyle?.dropCap }));
+small('Text from file', FileInput, textFromFile);
 section('Header & Footer');
 big('Header', PanelTop, () => pagePart('header'));
 big('Footer', PanelBottom, () => pagePart('footer'));
