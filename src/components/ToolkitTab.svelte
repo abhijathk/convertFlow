@@ -15,6 +15,8 @@
   const groups = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat) })).filter(g => g.items.length));
   const meta = $derived(getMeta($selectedToolkitId));
   const isFav = $derived(!!meta && $favorites.includes(meta.id));
+  let confirmRm = $state(false);
+  $effect(() => { void meta?.id; confirmRm = false; });
   // Sidebar: every section with how many tools match the search; the active one is expanded.
   const sections = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat), total: ALL_META.filter(t => t.category === cat).length })).filter(x => x.total > 0));
   const active = $derived(q.trim() ? 'all' : (SECTION_OK($selectedSection) ? $selectedSection : 'all'));
@@ -93,7 +95,11 @@
       <div class="topbar">
         <button class="back" onclick={back} aria-label="Back to all tools"><span aria-hidden="true">←</span> All tools</button>
         <nav class="crumb" aria-label="Breadcrumb">{CATEGORY_LABELS[meta.category]} / {meta.name}</nav>
-        <button class="favbtn" class:on={isFav} aria-pressed={isFav} onclick={() => toggleFavorite(meta.id)} title={isFav ? 'Remove from favourites' : 'Add to favourites (shows in the ★ at the top)'}><span aria-hidden="true">{isFav ? '★' : '☆'}</span> {isFav ? 'Favourite' : 'Add to favourites'}</button>
+        {#if confirmRm}
+          <span class="favconfirm" role="group" aria-label="Remove from favourites?"><span>Remove from favourites?</span><button class="yes" onclick={() => { toggleFavorite(meta.id); confirmRm = false; }}>Remove</button><button onclick={() => (confirmRm = false)}>Keep</button></span>
+        {:else}
+          <button class="favbtn" class:on={isFav} aria-pressed={isFav} onclick={() => (isFav ? (confirmRm = true) : toggleFavorite(meta.id))} title={isFav ? 'Remove from favourites' : 'Add to favourites (shows in the ★ at the top)'}><span aria-hidden="true">{isFav ? '★' : '☆'}</span> {isFav ? 'Favourite' : 'Add to favourites'}</button>
+        {/if}
       </div>
       {#if def && View && def.id === meta.id}
         <View {def} variant={def.audience === 'dev' ? 'dev' : 'simple'} />
@@ -170,6 +176,7 @@
   .topbar { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .back { display: inline-flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; min-height: 40px; cursor: pointer; }
   .back:hover { border-color: var(--accent); color: var(--accent); }
+  .favconfirm { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); } .favconfirm button { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; } .favconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; }
   .favbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; } .favbtn:hover { border-color: var(--accent); color: var(--accent); }
   .favbtn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); } .favbtn span { font-size: 15px; line-height: 1; }
   .crumb { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

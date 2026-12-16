@@ -225,23 +225,27 @@ const FIRST = 12;
   }
   // ── Favourites menu in the header (the same list as the stars: dataprep:toolkit-pins) ──
   const favBtn = $('favBtn') as HTMLButtonElement, favMenu = $('favMenu'), favN = $('favN');
+  let pendingRm = '';
   function paintFav(pins: string[]) {
     favN.textContent = String(pins.length); favN.hidden = !pins.length; favBtn.classList.toggle('has', pins.length > 0); favBtn.setAttribute('aria-label', `Favourite tools (${pins.length})`);
     favMenu.innerHTML = '<div class="fh">Favourite tools</div>' + (pins.length
-      ? pins.map(id => { const t = byId.get(id)!; return `<div class="frow"><a role="menuitem" class="fi" href="/app/" data-tab="tools" data-tool="${t.id}">${esc(t.n)}</a><button type="button" class="fx" data-unpin="${t.id}" aria-label="Remove ${esc(t.n)} from favourites" title="Remove from favourites">×</button></div>`; }).join('')
+      ? pins.map(id => { const t = byId.get(id)!; return `<div class="frow"><a role="menuitem" class="fi" href="/app/" data-tab="tools" data-tool="${t.id}">${esc(t.n)}</a>${pendingRm === t.id ? `<span class="fconfirm" role="group" aria-label="Remove ${esc(t.n)}?"><span>Remove?</span><button type="button" class="yes" data-unpin-yes="${t.id}">Remove</button><button type="button" data-unpin-no>Keep</button></span>` : `<button type="button" class="fx" data-unpin="${t.id}" aria-label="Remove ${esc(t.n)} from favourites" title="Remove from favourites">×</button>`}</div>`; }).join('')
       : '<p class="fe">No favourites yet. Open a tool and click its ☆, or star one below, to keep it here.</p>');
     wireLinks(favMenu);
   }
-  const setFav = (open: boolean) => { favMenu.hidden = !open; favBtn.setAttribute('aria-expanded', String(open)); };
+  const setFav = (open: boolean) => { if (!open) pendingRm = ''; favMenu.hidden = !open; favBtn.setAttribute('aria-expanded', String(open)); };
   favBtn.addEventListener('click', e => { e.stopPropagation(); setFav(favMenu.hidden); });
   favMenu.addEventListener('click', e => {
     const x = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-unpin]');
-    if (x) { e.preventDefault(); write(PINS, read(PINS).filter(id => id !== x.dataset.unpin)); paint(); return; }
+    const yes = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-unpin-yes]');
+    if (x) { e.preventDefault(); pendingRm = x.dataset.unpin!; paintFav(read(PINS)); return; }
+    if (yes) { e.preventDefault(); pendingRm = ''; write(PINS, read(PINS).filter(id => id !== yes.dataset.unpinYes)); paint(); return; }
+    if ((e.target as HTMLElement).closest('[data-unpin-no]')) { e.preventDefault(); pendingRm = ''; paintFav(read(PINS)); return; }
     if ((e.target as HTMLElement).closest('a')) setFav(false);
   });
-  document.addEventListener('click', e => { if (!favMenu.hidden && !(e.target as HTMLElement).closest('.favwrap')) setFav(false); });
+  document.addEventListener('click', e => { if (!favMenu.hidden && !e.composedPath().some(n => (n as HTMLElement).classList?.contains('favwrap'))) setFav(false); }); // composedPath: the clicked button may already be re-rendered away
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !favMenu.hidden) { setFav(false); favBtn.focus(); } });
-  document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]'); if (!b) return; e.preventDefault(); const id = b.dataset.pin!, pins = read(PINS); write(PINS, pins.includes(id) ? pins.filter(x => x !== id) : [...pins, id]); paint(); });
+  document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]'); if (!b) return; e.preventDefault(); const id = b.dataset.pin!, pins = read(PINS); if (pins.includes(id) && !confirm('Remove this tool from your favourites?')) return; write(PINS, pins.includes(id) ? pins.filter(x => x !== id) : [...pins, id]); paint(); });
   paint();
 
   // ── Toolkit explorer: section filter + live text filter ───────────
