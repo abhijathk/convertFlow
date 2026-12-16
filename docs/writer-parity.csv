@@ -12,7 +12,7 @@ Have,File,Backstage,Export PDF,file.exportPdf
 Have,File,Backstage,Export Image,file.exportPng
 Have,File,Backstage,Options,file.options
 Have,File,Options,Numerals,view.numeral
-Missing,File,Options,Reset Default Formatting,defaults.reset
+Have,File,Options,Reset Default Formatting,defaults.reset
 Have,File,Backstage,Share,file.share
 Have,File,Backstage,Protect Document,file.protect
 Have,File,Backstage,Inspect Document,file.inspect
@@ -202,13 +202,13 @@ Have,Draw,Convert,Ink to Shape,draw.inkToShape
 Service,Draw,Convert,Ink to Math,draw.inkToMath
 Have,Draw,Insert,Drawing Canvas,insert.canvas
 Have,Draw,Replay,Ink Replay,draw.replay
-Missing,Design,Document Formatting,Themes,design.theme
-Missing,Design,Document Formatting,Style Set,design.styleSet
-Missing,Design,Document Formatting,Colors,design.themeColors
+Have,Design,Document Formatting,Themes,design.theme
+Have,Design,Document Formatting,Style Set,design.styleSet
+Have,Design,Document Formatting,Colors,design.themeColors
 Have,Design,Document Formatting,Fonts,design.themeFonts
-Missing,Design,Document Formatting,Paragraph Spacing,design.paragraphSpacing
+Have,Design,Document Formatting,Paragraph Spacing,design.paragraphSpacing
 Have,Design,Document Formatting,Effects,design.effects
-Missing,Design,Document Formatting,Set as Default,design.setDefault
+Have,Design,Document Formatting,Set as Default,design.setDefault
 Have,Design,Page Background,Watermark,design.watermark
 Have,Design,Page Background,Page Color,design.pageColor
 Have,Design,Page Background,Page Borders,design.pageBorders

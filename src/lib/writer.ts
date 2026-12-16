@@ -1,4 +1,5 @@
 import { ribbonOverflow } from './writer-ribbon';
+import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
 import { personalize } from './writer-personal';
@@ -255,6 +256,8 @@ const defaultPage = {
   pageBorder: false,
   startNumber: 1,
   design: 'Modern',
+  theme: 'Office',
+  spacing: 'Default',
   paperColor: '#ffffff',
   columns: 1,
   pageless: prefs.defaultView === 'Pageless',
@@ -590,7 +593,7 @@ function mount(
   content: JSONContent | string = '',
   name = 'Document1',
   draft?: Draft,
-  layout = draft?.page ?? defaultPage,
+  layout = draft?.page ?? { ...defaultPage, ...loadDefaults() },
   parts = draft?.sections,
 ) {
   window.speechSynthesis?.cancel();
@@ -758,7 +761,7 @@ async function switchTo(
   content: JSONContent | string = '',
   name?: string,
   draft?: Draft,
-  layout = draft?.page ?? defaultPage,
+  layout = draft?.page ?? { ...defaultPage, ...loadDefaults() },
   parts = draft?.sections,
 ) {
   if (!(await save()) || dirty) {
@@ -1381,6 +1384,13 @@ function applyPage() {
     document.head.append(custom);
   }
   custom.textContent = cssFor(page.styles) + '\n' + tableCss(page.tableStyles);
+  let themed = document.querySelector<HTMLStyleElement>('#design-theme');
+  if (!themed) {
+    themed = document.createElement('style');
+    themed.id = 'design-theme';
+    document.head.append(themed);
+  }
+  themed.textContent = designCss(page.theme, page.spacing);
   article.dataset.hyphens = String(page.hyphenate);
   article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
   paintLineNumbers(article, el('body'), page.lineNumbers);
@@ -3972,6 +3982,35 @@ for (const [name, svg] of [
 ] as const)
   big(name, svg, () => layout({ design: name }));
 section('Advanced formatting');
+const themeMenu = big('Themes', Palette, () =>
+  menu(themeMenu, Object.fromEntries(THEMES.map((t) => [t.name + (page.theme === t.name ? '  ✓' : ''), () => layout({ theme: t.name })]))),
+);
+const spacingMenu = big('Paragraph spacing', Pilcrow, () =>
+  menu(
+    spacingMenu,
+    Object.fromEntries(
+      SPACINGS.map((s) => [`${s.name}${page.spacing === s.name ? '  ✓' : ''} (${s.line} lines, ${s.after} pt after)`, () => layout({ spacing: s.name })]),
+    ),
+  ),
+);
+big('Set as default', BookmarkPlus, () => {
+  status.textContent = saveDefaults({
+    design: page.design,
+    paperColor: page.paperColor,
+    theme: page.theme,
+    spacing: page.spacing,
+    margin: page.margin,
+    landscape: page.landscape,
+    paper: page.paper,
+    columns: page.columns,
+  })
+    ? 'Saved as the default for new documents'
+    : 'Could not save the default in this browser';
+});
+big('Reset defaults', RefreshCw, () => {
+  resetDefaults();
+  status.textContent = 'New documents will use the original defaults';
+});
 big('Font effects', Baseline, () => formatDialog(editor, modal('Font effects'), () => dialog.close()));
 big('Paragraph settings', Pilcrow, () => formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true));
 section('Page background');
