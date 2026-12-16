@@ -45,7 +45,7 @@ Have,Home,Font,Increase Font Size,format.growFont
 Have,Home,Font,Decrease Font Size,format.shrinkFont
 Have,Home,Font,Change Case,format.changeCase
 Have,Home,Font,Clear All Formatting,format.clear
-Missing,Home,Font,Set As Default (Font dialog),format.setDefault
+Have,Home,Font,Set As Default (Font dialog),format.setDefault
 Have,Home,Font,Bold,format.bold
 Have,Home,Font,Italic,format.italic
 Have,Home,Font,Underline,format.underline
@@ -100,7 +100,7 @@ Have,Home,Paragraph,Shading,para.shading
 Have,Home,Paragraph,Borders,para.borders
 Have,Home,Paragraph,Horizontal Line,insert.horizontalLine
 Have,Home,Paragraph,Paragraph Dialog,para.dialog
-Missing,Home,Paragraph,Set As Default (Paragraph dialog),para.setDefault
+Have,Home,Paragraph,Set As Default (Paragraph dialog),para.setDefault
 Partial,Home,Paragraph,Tabs,para.tabs
 Have,Home,Paragraph,Keep with Next,para.keepNext
 Have,Home,Paragraph,Keep Lines Together,para.keepLines
@@ -118,7 +118,7 @@ Have,Home,Styles,Heading 2,para.heading2
 Have,Home,Styles,Heading 3,para.heading3
 Have,Home,Styles,Create a Style,styles.create
 Have,Home,Styles,Modify Style,styles.modify
-Missing,Home,Styles,New Documents Based on This Template,styles.setDefault
+Have,Home,Styles,New Documents Based on This Template,styles.setDefault
 Have,Home,Styles,Update Style to Match,styles.updateToMatch
 Have,Home,Styles,Delete Style,styles.delete
 Have,Home,Styles,Styles Pane,styles.pane
@@ -144,13 +144,13 @@ Have,Insert,Pages,Page Break,insert.pageBreak
 Have,Insert,Tables,Insert Table,insert.table
 Partial,Insert,Tables,Draw Table,table.draw
 Have,Insert,Tables,Convert Text to Table,table.fromText
-Missing,Insert,Tables,Excel Spreadsheet,insert.spreadsheet
+Have,Insert,Tables,Excel Spreadsheet,insert.spreadsheet
 Have,Insert,Tables,Quick Tables,table.quick
 Have,Insert,Illustrations,Pictures,insert.picture
 Service,Insert,Illustrations,Online Pictures,insert.onlinePicture
 Have,Insert,Illustrations,Shapes,insert.shape
 Have,Insert,Illustrations,Icons,insert.icon
-Missing,Insert,Illustrations,3D Models,insert.model3d
+Have,Insert,Illustrations,3D Models,insert.model3d
 Have,Insert,Illustrations,SmartArt,insert.smartArt
 Have,Insert,Illustrations,Chart,insert.chart
 Service,Insert,Illustrations,Screenshot,insert.screenshot
@@ -176,14 +176,14 @@ Have,Insert,Header & Footer,Different Odd & Even,layout.differentOddEven
 Have,Insert,Header & Footer,Link to Previous,layout.linkToPrevious
 Have,Insert,Text,Text Box,insert.textBox
 Have,Insert,Text,Quick Parts,insert.quickParts
-Missing,Insert,Text,AutoText,insert.autoText
+Have,Insert,Text,AutoText,insert.autoText
 Have,Insert,Text,Document Property,insert.docProperty
 Have,Insert,Text,Field,insert.field
 Have,Insert,Text,WordArt,insert.wordArt
 Have,Insert,Text,Drop Cap,insert.dropCap
 Have,Insert,Text,Signature Line,insert.signatureLine
 Have,Insert,Text,Date & Time,insert.dateTime
-Missing,Insert,Text,Object,insert.object
+Have,Insert,Text,Object,insert.object
 Have,Insert,Text,Text from File,insert.textFromFile
 Have,Insert,Symbols,Equation,insert.equation
 Service,Insert,Symbols,Ink Equation,insert.inkEquation
@@ -197,7 +197,7 @@ Have,Draw,Tools,Eraser,draw.eraser
 Have,Draw,Pens,Pen,draw.pen
 Have,Draw,Pens,Pencil,draw.pencil
 Have,Draw,Pens,Highlighter,draw.highlighter
-Missing,Draw,Pens,Add Pen,draw.addPen
+Have,Draw,Pens,Add Pen,draw.addPen
 Have,Draw,Convert,Ink to Shape,draw.inkToShape
 Service,Draw,Convert,Ink to Math,draw.inkToMath
 Have,Draw,Insert,Drawing Canvas,insert.canvas
@@ -237,20 +237,20 @@ Have,Layout,Arrange,Align,arrange.align
 Have,Layout,Arrange,Group,arrange.group
 Have,Layout,Arrange,Rotate,arrange.rotate
 Have,References,Table of Contents,Table of Contents,references.toc
-Missing,References,Table of Contents,Add Text,references.addText
+Have,References,Table of Contents,Add Text,references.addText
 Have,References,Table of Contents,Update Table,references.updateToc
 Have,References,Table of Contents,Remove Table of Contents,references.removeToc
 Have,References,Footnotes,Insert Footnote,references.footnote
 Have,References,Footnotes,Insert Endnote,references.endnote
 Have,References,Footnotes,Next Footnote,references.nextFootnote
 Have,References,Footnotes,Show Notes,references.notes
-Missing,References,Footnotes,Footnote Options,references.noteOptions
+Have,References,Footnotes,Footnote Options,references.noteOptions
 Service,References,Research,Researcher,references.researcher
 Have,References,Citations,Insert Citation,references.citation
 Have,References,Citations,Manage Sources,references.sources
 Have,References,Citations,Style,references.citationStyle
 Have,References,Citations,Bibliography,references.bibliography
-Missing,References,Captions,Insert Caption,references.caption
+Have,References,Captions,Insert Caption,references.caption
 Have,References,Captions,Insert Table of Figures,references.tableOfFigures
 Have,References,Captions,Update Table of Figures,references.updateFigures
 Have,References,Captions,Cross-reference,insert.crossReference
@@ -525,6 +525,6 @@ Have,Tools,Proofing,AutoCorrect Options,tools.autocorrect
 Have,Tools,Proofing,Set Proofing Language,review.language
 Have,Tools,Customize,Customize Ribbon,tools.customizeRibbon
 Have,Tools,Customize,Customize Keyboard,tools.customizeKeyboard
-Missing,Tools,Protection,Encrypt with Password,file.encrypt
+Have,Tools,Protection,Encrypt with Password,file.encrypt
 Service,Tools,Templates,Templates and Add-ins,tools.templates
 Have,Tools,Views,Full Screen View,view.fullScreenView

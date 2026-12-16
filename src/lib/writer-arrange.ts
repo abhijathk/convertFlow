@@ -34,7 +34,7 @@ export function installArrangeStyles() {
 article[data-grid='Grid'] .tiptap{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--grid-pitch,21.6px) - 1px),#b7c7d9 calc(var(--grid-pitch,21.6px) - 1px),#b7c7d9 var(--grid-pitch,21.6px)),repeating-linear-gradient(to right,transparent 0,transparent calc(var(--grid-pitch,21.6px) - 1px),#b7c7d9 calc(var(--grid-pitch,21.6px) - 1px),#b7c7d9 var(--grid-pitch,21.6px));background-origin:content-box;background-clip:content-box}
 article[data-valign='Center'] .tiptap,article[data-valign='Bottom'] .tiptap,article[data-valign='Justified'] .tiptap{display:flex;flex-direction:column;min-height:var(--paper-height,1123px);column-count:1}
 article[data-valign='Center'] .tiptap{justify-content:center}article[data-valign='Bottom'] .tiptap{justify-content:flex-end}article[data-valign='Justified'] .tiptap{justify-content:space-between}
-article .tiptap{font-size:calc(16px * var(--font-scale,1))}
+article .tiptap{font-size:calc(var(--body-size,16px) * var(--font-scale,1))}
 article .tiptap [data-obj-hidden='true']{display:none}article[data-show-hidden='true'] .tiptap [data-obj-hidden='true']{display:inline-block;opacity:.35;outline:1px dashed #888}`;
   document.head.append(s);
 }

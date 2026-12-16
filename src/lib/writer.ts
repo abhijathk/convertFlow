@@ -17,7 +17,11 @@ import { Panes, fitSideWidth, clearSideWidth, installViewStyles, zoomForPages, t
 import { DOMSerializer } from '@tiptap/pm/model';
 import { Files as FilesW, SquareSplitHorizontal as SplitW, ArrowLeftRight as SwapW, Maximize as MaxW, Link2 as SyncW } from 'lucide';
 import { effective, isLinked, setLinked, writeText, cleanOffset, type HFKind } from './writer-headers';
-import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
+import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES, BODY_FONTS, cleanBodyFont, cleanBodySize, cleanLine, cleanAfter } from './writer-design';
+import { insertCaption, TocLevel, setTocLevel, noteCss, NOTE_FORMATS, cleanNoteFormat, cleanStart, CAPTION_LABELS, formatNumber } from './writer-refs-more';
+import { modelSnapshot, modelExt, ANGLES, type ModelAngle } from './writer-model';
+import { loadPens, savePens, addPen, removePen, PEN_BASES, type Pen } from './writer-pens';
+import { SheetCells, calculateTable, buildTable } from './writer-sheet';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
 import { personalize } from './writer-personal';
@@ -278,6 +282,14 @@ const defaultPage = {
   spacing: 'Default',
   grid: 'None',
   vAlign: 'Top',
+  noteFoot: '1, 2, 3',
+  noteEnd: 'i, ii, iii',
+  noteFootStart: 1,
+  noteEndStart: 1,
+  bodyFont: undefined as string | undefined,
+  bodySize: undefined as number | undefined,
+  spacingLine: undefined as number | undefined,
+  spacingAfter: undefined as number | undefined,
   headerTop: undefined as number | undefined,
   footerBottom: undefined as number | undefined,
   fontScale: 1,
@@ -618,7 +630,7 @@ function mount(
   content: JSONContent | string = '',
   name = 'Document1',
   draft?: Draft,
-  layout = draft?.page ?? { ...defaultPage, ...loadDefaults() },
+  layout = draft?.page ?? { ...defaultPage, ...(loadDefaults() as unknown as Partial<typeof defaultPage>) },
   parts = draft?.sections,
 ) {
   window.speechSynthesis?.cancel();
@@ -678,6 +690,8 @@ function mount(
       Phonetic,
       MoreEditing,
       ArrangeAttrs,
+      TocLevel,
+      SheetCells,
       CommentMark,
       FocusBlock,
       StarterKit.configure({ link: { openOnClick: false } }),
@@ -793,7 +807,7 @@ async function switchTo(
   content: JSONContent | string = '',
   name?: string,
   draft?: Draft,
-  layout = draft?.page ?? { ...defaultPage, ...loadDefaults() },
+  layout = draft?.page ?? { ...defaultPage, ...(loadDefaults() as unknown as Partial<typeof defaultPage>) },
   parts = draft?.sections,
 ) {
   if (!(await save()) || dirty) {
@@ -1424,7 +1438,11 @@ function applyPage() {
     themed.id = 'design-theme';
     document.head.append(themed);
   }
-  themed.textContent = designCss(page.theme, page.spacing);
+  themed.textContent =
+    designCss(page.theme, page.spacing, 'article .tiptap', { font: page.bodyFont, line: page.spacingLine, after: page.spacingAfter }) +
+    '\n' +
+    noteCss({ foot: cleanNoteFormat(page.noteFoot, '1, 2, 3'), end: cleanNoteFormat(page.noteEnd, 'i, ii, iii'), footStart: cleanStart(page.noteFootStart), endStart: cleanStart(page.noteEndStart) });
+  article.style.setProperty('--body-size', page.bodySize ? (cleanBodySize(page.bodySize) ?? 12) * (96 / 72) + 'px' : '16px');
   article.dataset.grid = cleanGrid(page.grid);
   article.dataset.valign = cleanVAlign(page.vAlign);
   article.style.setProperty('--font-scale', String(cleanFontScale(page.fontScale)));
@@ -1862,6 +1880,105 @@ function selectionPane() {
     });
   };
   draw();
+}
+function field2(box: HTMLElement, label: string, control: HTMLElement) {
+  const wrap = document.createElement('label');
+  wrap.className = 'style-field';
+  wrap.append(label, control);
+  box.append(wrap);
+  return control;
+}
+function captionDialog() {
+  const box = modal('Insert caption');
+  const label = field2(box, 'Label', selectInput([...CAPTION_LABELS], 'Figure')) as HTMLSelectElement;
+  const where = field2(box, 'Position', selectInput(['Below the selected item', 'Above the selected item'], 'Below the selected item')) as HTMLSelectElement;
+  const text = textField(box, 'Caption text (optional)', '', 160);
+  const note = statusLine(box);
+  button(box, 'Insert caption', () => {
+    dialog.close();
+    note.textContent = insertCaption(editor, label.value, text.value, where.value.startsWith('Above') ? 'above' : 'below') + ' inserted';
+    status.textContent = note.textContent;
+  });
+}
+function noteOptionsDialog() {
+  const box = modal('Footnote and endnote options');
+  const foot = field2(box, 'Footnote numbering', selectInput([...NOTE_FORMATS], cleanNoteFormat(page.noteFoot, '1, 2, 3'))) as HTMLSelectElement;
+  const footStart = field2(box, 'Footnotes start at', Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '999', value: String(page.noteFootStart) })) as HTMLInputElement;
+  const end = field2(box, 'Endnote numbering', selectInput([...NOTE_FORMATS], cleanNoteFormat(page.noteEnd, 'i, ii, iii'))) as HTMLSelectElement;
+  const endStart = field2(box, 'Endnotes start at', Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '999', value: String(page.noteEndStart) })) as HTMLInputElement;
+  button(box, 'Apply', () => {
+    dialog.close();
+    layout({ noteFoot: foot.value, noteEnd: end.value, noteFootStart: cleanStart(footStart.value), noteEndStart: cleanStart(endStart.value) });
+  });
+}
+function spreadsheetDialog() {
+  const box = modal('Insert spreadsheet');
+  const num = (label: string, value: number, max: number) => field2(box, label, Object.assign(document.createElement('input'), { type: 'number', min: '1', max: String(max), value: String(value) })) as HTMLInputElement;
+  const rows = num('Rows of data', 5, 30), cols = num('Columns', 4, 10);
+  const sample = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+  field2(box, 'Fill with sample numbers', sample);
+  const totals = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+  field2(box, 'Add a totals row (=SUM)', totals);
+  box.append('Type formulas such as =SUM(B2:B5) or =B2*C2 in any cell, then press Calculate in Table Layout.');
+  button(box, 'Insert', () => {
+    const r = Math.min(30, Math.max(1, Math.round(+rows.value) || 5)), c = Math.min(10, Math.max(1, Math.round(+cols.value) || 4));
+    dialog.close();
+    const start = editor.state.selection.from;
+    chain().insertContent([buildTable(r, c, sample.checked, totals.checked), { type: 'paragraph' }]).run();
+    let tableAt = -1;
+    editor.state.doc.descendants((n, pos) => {
+      if (tableAt < 0 && n.type.name === 'table' && pos >= start - 1) tableAt = pos;
+    });
+    if (totals.checked && tableAt >= 0) calculateTable(editor, false, tableAt + 4);
+  });
+}
+function modelDialog() {
+  const box = modal('Insert 3D model');
+  const file = Object.assign(document.createElement('input'), { type: 'file', accept: '.stl,.obj,.ply,.glb,.gltf' });
+  field2(box, 'Model file (STL, OBJ, PLY, GLB, glTF)', file);
+  const angle = field2(box, 'View', selectInput([...ANGLES], 'Isometric')) as HTMLSelectElement;
+  const bg = field2(box, 'Background', selectInput(['Transparent', 'White', 'Light grey'], 'Transparent')) as HTMLSelectElement;
+  const note = statusLine(box);
+  button(box, 'Insert picture of the model', async () => {
+    const f = file.files?.[0];
+    if (!f) return void (note.textContent = 'Choose a model file first.');
+    if (!modelExt(f.name)) return void (note.textContent = 'Choose an STL, OBJ, PLY, GLB or glTF file.');
+    note.textContent = 'Rendering…';
+    try {
+      const src = await modelSnapshot(f, { angle: angle.value as ModelAngle, background: bg.value === 'White' ? '#ffffff' : bg.value === 'Light grey' ? '#eef1f5' : null });
+      dialog.close();
+      chain().insertContent({ type: 'image', attrs: { src, alt: '3D model: ' + f.name } }).run();
+      status.textContent = 'Inserted a picture of ' + f.name + ' (it is a snapshot, not an interactive model)';
+    } catch (e) {
+      note.textContent = e instanceof Error ? e.message : 'That model could not be shown.';
+    }
+  });
+}
+function penDialog() {
+  const box = modal('Add pen');
+  const name = textField(box, 'Pen name', '', 24);
+  const base = field2(box, 'Behaves like', selectInput([...PEN_BASES], 'Pen')) as HTMLSelectElement;
+  const color = field2(box, 'Colour', Object.assign(document.createElement('input'), { type: 'color', value: '#1d4ed8' })) as HTMLInputElement;
+  const width = field2(box, 'Thickness (1 to 40)', Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '40', value: '4' })) as HTMLInputElement;
+  const note = statusLine(box);
+  button(box, 'Add pen', () => {
+    const next = addPen(loadPens(), { name: name.value, base: base.value, color: color.value, width: +width.value });
+    if (typeof next === 'string') return void (note.textContent = next);
+    if (!savePens(next)) return void (note.textContent = 'Your browser blocked saving here.');
+    dialog.close();
+    renderPens();
+    status.textContent = `Pen “${name.value.trim()}” added`;
+  });
+  const saved = loadPens();
+  if (saved.length) {
+    box.append('Your pens:');
+    for (const p of saved)
+      button(box, 'Remove ' + p.name, () => {
+        savePens(removePen(loadPens(), p.name));
+        dialog.close();
+        renderPens();
+      });
+  }
 }
 function pageColorDialog() {
   const box = modal('Page color');
@@ -3829,7 +3946,7 @@ function manageNotes() {
       message('The note moved. Open the notes list again.');
       return false;
     }
-    button(row, item.kind + ' ' + item.number + ' · ' + item.note, () => {
+    button(row, item.kind + ' ' + formatNumber(item.number, cleanNoteFormat(item.kind === 'footnote' ? page.noteFoot : page.noteEnd, '1, 2, 3')) + ' · ' + item.note, () => {
       if (!valid()) return;
       dialog.close();
       chain().setNodeSelection(item.pos).scrollIntoView().run();
@@ -3978,6 +4095,30 @@ big('Spike: cut', Scissors, () => {
 big('Spike: insert all', BookmarkPlus, () => {
   if (!spikeInsert(editor)) message('The spike is empty. Cut text to it first.');
 });
+section('Defaults');
+big('Font as default', Baseline, () => {
+  const a = editor.getAttributes('textStyle'), fam = String(a.fontFamily || '').split(',')[0].replace(/["']/g, '').trim(), size = parseFloat(a.fontSize);
+  const patch: Partial<typeof page> = {};
+  if (cleanBodyFont(fam)) patch.bodyFont = fam;
+  if (cleanBodySize(size) !== undefined) patch.bodySize = cleanBodySize(size);
+  if (!Object.keys(patch).length) return message('Select text that uses one of these fonts (' + BODY_FONTS.join(', ') + ') with a size, then try again.');
+  saveDefaults({ ...loadDefaults(), ...patch });
+  layout(patch);
+  status.textContent = 'Font saved as the default for new documents';
+});
+big('Paragraph as default', Pilcrow, () => {
+  const a = editor.getAttributes(editor.isActive('heading') ? 'heading' : 'paragraph');
+  const line = cleanLine(a.spacing), after = cleanAfter(a.blockStyle?.after);
+  if (line === undefined && after === undefined) return message('Set a line spacing or space after on this paragraph first (Layout > Spacing).');
+  const patch = { spacing: 'Custom', spacingLine: line ?? page.spacingLine ?? 1.15, spacingAfter: after ?? page.spacingAfter ?? 8 };
+  saveDefaults({ ...loadDefaults(), ...patch });
+  layout(patch);
+  status.textContent = 'Paragraph spacing saved as the default for new documents';
+});
+big('Styles as default', Palette, () => {
+  saveDefaults({ ...loadDefaults(), styles: page.styles as Record<string, unknown> });
+  status.textContent = loadDefaults().styles ? 'Styles saved: new documents will start with them' : 'These styles are too large to save as the default';
+});
 tab('Insert');
 section('Pages');
 big('New tab', PanelsTopLeft, () => {
@@ -4000,6 +4141,7 @@ const quickButton: HTMLElement = big('Quick tables', LayoutGrid, () =>
   menu(quickButton, Object.fromEntries(QUICK_TABLES.map((n) => [n, () => insertQuickTable(n)]))),
 );
 big('Table grid', Grid3x3, insertGrid);
+big('Spreadsheet', Grid3x3, spreadsheetDialog);
 big('Text to table', FileSpreadsheet, () =>
   textInput(
     'Tab or comma separated text',
@@ -4023,6 +4165,7 @@ const shapesButton: HTMLElement = big('Shapes', Shapes, () =>
   }),
 );
 big('Icons', Star, () => void iconDialog());
+big('3D models', Shapes, modelDialog);
 big('Chart', ChartColumn, () => graphicDialog(editor, modal('Chart'), () => dialog.close(), 'Columns'));
 big('Diagram', Network, () => graphicDialog(editor, modal('Diagram'), () => dialog.close(), 'Process'));
 section('Links');
@@ -4100,6 +4243,23 @@ section('Text');
 big('Date', Calendar, () => write(new Date().toLocaleDateString(region())));
 big('Time', Clock, () => write(new Date().toLocaleTimeString()));
 big('Horizontal rule', Minus, () => chain().setHorizontalRule().run());
+const autoTextMenu = big('AutoText', Boxes, () => {
+  const parts = loadParts();
+  const items: Record<string, () => unknown> = {};
+  for (const part of parts) items[part.name] = () => chain().insertContent(part.content).run();
+  items['Save selection to AutoText…'] = quickParts;
+  menu(autoTextMenu, items);
+});
+const objectMenu = big('Object', Shapes, () =>
+  menu(objectMenu, {
+    'Text from file…': () => void textFromFile(),
+    'Spreadsheet…': spreadsheetDialog,
+    '3D model…': modelDialog,
+    'Equation…': () => equationDialog(editor, modal('Equation'), () => dialog.close()),
+    'Chart…': () => graphicDialog(editor, modal('Chart'), () => dialog.close(), 'Columns'),
+    'Signature line…': signatureDialog,
+  }),
+);
 section('Symbols');
 small('Nonbreaking space', Space, () => insertText('\u00a0'));
 small('Nonbreaking hyphen', Minus, () => insertText('\u2011'));
@@ -4152,6 +4312,24 @@ const snapButton = big('Ink to shape', Shapes, () => {
 });
 snapButton.title = 'Straighten pen and pencil lines, rectangles and ellipses';
 snapButton.setAttribute('aria-pressed', 'false');
+section('Custom pens');
+const penGroup = group;
+function renderPens() {
+  penGroup.replaceChildren();
+  const holder = document.createElement('div');
+  holder.className = 'line';
+  penGroup.append(holder);
+  for (const pen of loadPens())
+    button(holder, pen.name, () => {
+      selectTab('Draw');
+      pageInk.choose(pen.base);
+      pageInk.color.value = pen.color;
+      pageInk.size.value = String(pen.width);
+    }).style.borderBottom = '3px solid ' + pen.color;
+  button(holder, 'Add pen', penDialog);
+  if (!loadPens().length) holder.append(Object.assign(document.createElement('small'), { textContent: ' Save your favourite colour and thickness as a pen.' }));
+}
+renderPens();
 section('Stroke');
 row.append(pageInk.color);
 line();
@@ -4186,6 +4364,7 @@ const spacingMenu = big('Paragraph spacing', Pilcrow, () =>
 );
 big('Set as default', BookmarkPlus, () => {
   status.textContent = saveDefaults({
+    ...loadDefaults(),
     design: page.design,
     paperColor: page.paperColor,
     theme: page.theme,
@@ -4345,6 +4524,14 @@ big('Table of contents', TableOfContents, () =>
   addList('Contents', 'Apply a heading style to at least one paragraph first.'),
 );
 big('Update table', RefreshCw, () => refreshReferences('Contents'));
+const addTextMenu = big('Add text', ListTree, () =>
+  menu(addTextMenu, {
+    'Do not show in contents': () => setTocLevel(editor, 0) || message('Headings already appear in the contents.'),
+    'Level 1': () => setTocLevel(editor, 1) || message('Headings already appear in the contents.'),
+    'Level 2': () => setTocLevel(editor, 2) || message('Headings already appear in the contents.'),
+    'Level 3': () => setTocLevel(editor, 3) || message('Headings already appear in the contents.'),
+  }),
+);
 big('Remove contents', ListX, () => {
   if (!refreshLists(editor, page, 'Contents', true)) message('No generated contents in this tab.');
 });
@@ -4353,6 +4540,7 @@ section('Notes');
 big('Footnote', FileDigit, () => insertNote('Footnote'));
 big('Next footnote', ArrowDown, visitFootnote);
 big('Show notes', BookOpen, manageNotes);
+big('Footnote options', Settings2, noteOptionsDialog);
 big('Endnote', FilePenLine, () => insertNote('Endnote'));
 section('Citations');
 big('Citation', TextQuote, sourceManager);
@@ -4376,17 +4564,7 @@ big('Bibliography', BookOpenText, () => {
   addList('Bibliography', 'Add a source first.');
 });
 section('Figures');
-big('Caption', lineIcons.caption, () =>
-  textInput('Caption', (text) => {
-    if (!text.trim()) return;
-    chain()
-      .insertContent({
-        type: 'paragraph',
-        content: [{ type: 'text', text, marks: [{ type: 'reference', attrs: { kind: 'Figures' } }] }],
-      })
-      .run();
-  }),
-);
+big('Caption', lineIcons.caption, captionDialog);
 big('Table of figures', ListOrdered, () => addList('Figures', 'Insert a caption first.'));
 section('Index');
 function markEntry(kind: Kind) {
@@ -4970,6 +5148,7 @@ function lockSelection(lock: boolean) {
 }
 big('Lock text', Lock, () => lockSelection(true));
 big('Unlock text', LockOpen, () => lockSelection(false));
+big('Encrypt with password', Lock, () => void protect());
 section('Accessibility');
 big('Check accessibility', Accessibility, checkAccessibility);
 big('Alt text', lineIcons.alt, editAltText);
@@ -5559,6 +5738,15 @@ for (const [name, value, icon] of [
   ['Bottom', 'bottom', AlignVerticalJustifyEnd],
 ] as const)
   small(name, icon, () => chain().setCellAttribute('vertical', value).run());
+section('Formulas');
+big('Calculate', Sigma, () => {
+  const n = calculateTable(editor);
+  status.textContent = n < 0 ? 'Click inside a table first' : n ? `${n} formula${n === 1 ? '' : 's'} calculated` : 'No formulas found. Type one such as =SUM(B2:B5) in a cell.';
+});
+big('Show formulas', CodeW, () => {
+  const n = calculateTable(editor, true);
+  status.textContent = n < 0 ? 'Click inside a table first' : n ? 'Showing formulas. Press Calculate to see the results again.' : 'No formulas in this table';
+});
 tab('Table Design');
 section('Style');
 for (const [label, look, icon] of [

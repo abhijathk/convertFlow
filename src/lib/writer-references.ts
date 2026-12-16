@@ -68,6 +68,7 @@ export function referenceRows(editor: Editor, kind: Kind, settings: References) 
   editor.state.doc.descendants((node) => {
     if (node.type.name === 'referenceList') return false;
     if (kind === 'Contents' && node.type.name === 'heading') add(node.textContent, node.attrs.level - 1);
+    if (kind === 'Contents' && node.type.name === 'paragraph' && node.attrs.tocLevel >= 1 && node.attrs.tocLevel <= 3 && node.textContent.trim()) add(node.textContent, node.attrs.tocLevel - 1);
     if (!node.isTextblock || kind === 'Contents') return;
     let run = '';
     function flush() {
