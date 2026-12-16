@@ -8,11 +8,13 @@
   import ToolIcon from './toolkit/ToolIcon.svelte';
   import SectionBanner from './toolkit/SectionBanner.svelte';
   import { TOOL_ABOUT } from '../lib/toolkit/about';
+  import { favorites, toggleFavorite } from '../stores/favorites';
 
   let q = $state('');
   const hits = $derived(searchMeta(ALL_META, q));
   const groups = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat) })).filter(g => g.items.length));
   const meta = $derived(getMeta($selectedToolkitId));
+  const isFav = $derived(!!meta && $favorites.includes(meta.id));
   // Sidebar: every section with how many tools match the search; the active one is expanded.
   const sections = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat), total: ALL_META.filter(t => t.category === cat).length })).filter(x => x.total > 0));
   const active = $derived(q.trim() ? 'all' : (SECTION_OK($selectedSection) ? $selectedSection : 'all'));
@@ -45,7 +47,9 @@
     return () => { live = false; };
   });
 
+  import { queueAction } from '../lib/toolkit/discovery';
   function open(id: string) {
+    queueAction(id,q,getMeta(id)?.keywords);
     menuScroll = scroller?.scrollTop ?? 0;
     try { history.pushState({ jkTool: id }, ''); } catch { /* ignore */ }
     selectedToolkitId.set(id);
@@ -72,7 +76,7 @@
 
 <svelte:window onpopstate={onPop} onkeydown={onKey} />
 
-<div class="shell">
+<div class="shell" class:bus-open={meta?.id==='bus-protocol-simulators'}>
   <nav class="side" aria-label="Tool sections">
     <button class="all" class:on={!meta && active === 'all'} aria-current={!meta && active === 'all' ? 'true' : undefined} onclick={() => pickSection('all')}>All tools <b>{q.trim() ? hits.length : ALL_META.length}</b></button>
     {#each sections as s (s.cat)}
@@ -89,6 +93,7 @@
       <div class="topbar">
         <button class="back" onclick={back} aria-label="Back to all tools"><span aria-hidden="true">←</span> All tools</button>
         <nav class="crumb" aria-label="Breadcrumb">{CATEGORY_LABELS[meta.category]} / {meta.name}</nav>
+        <button class="favbtn" class:on={isFav} aria-pressed={isFav} onclick={() => toggleFavorite(meta.id)} title={isFav ? 'Remove from favourites' : 'Add to favourites (shows in the ★ at the top)'}><span aria-hidden="true">{isFav ? '★' : '☆'}</span> {isFav ? 'Favourite' : 'Add to favourites'}</button>
       </div>
       {#if def && View && def.id === meta.id}
         <View {def} variant={def.audience === 'dev' ? 'dev' : 'simple'} />
@@ -165,6 +170,8 @@
   .topbar { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .back { display: inline-flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; min-height: 40px; cursor: pointer; }
   .back:hover { border-color: var(--accent); color: var(--accent); }
+  .favbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; } .favbtn:hover { border-color: var(--accent); color: var(--accent); }
+  .favbtn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); } .favbtn span { font-size: 15px; line-height: 1; }
   .crumb { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 10px; }
   .rel { margin-top: 34px; } .rel h3 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
@@ -174,6 +181,9 @@
   .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
   .link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; }
   @media (max-width: 860px) {
-        }
+    .bus-open .side { display: none; }
+    .bus-open .crumb { overflow-wrap: anywhere; min-width: 0; }
+    .bus-open .back { flex-shrink: 0; }
+  }
   @media (max-width: 600px) { .wrap { padding: 16px 14px 48px; } .list { columns: 1; } }
 </style>

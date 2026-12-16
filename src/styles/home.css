@@ -244,3 +244,17 @@ body.home {
 @media (max-width: 680px) {
   .home .sample > img { width: 300%; }
 }
+
+/* Favourite tools in the header */
+.home .favwrap { position: relative; padding: 0 !important; display: inline-flex; }
+.home .favwrap > button { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: inherit; cursor: pointer; padding: 9px; border-radius: 4px; font: inherit; }
+.home .favwrap > button:hover { background: var(--bg); color: var(--ink); } .home .favwrap > button.has { color: var(--accent); }
+.home .favwrap > button.has svg { fill: currentColor; }
+.home #favN { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: var(--accent-ink, #0e1116); font-size: 10px; line-height: 15px; font-weight: 700; text-align: center; }
+.home .favmenu { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: 380px; max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--lift, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; text-align: left; }
+.home .favmenu[hidden] { display: none; }
+.home .favmenu .fh { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 8px; }
+.home .favmenu .frow { display: flex; align-items: center; }
+.home .favmenu .fi { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 4px; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; } .home .favmenu .fi:hover, .home .favmenu .fi:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
+.home .favmenu .fx { width: 28px; height: 28px; background: none; border: 0; border-radius: 4px; font-size: 18px; color: var(--muted); cursor: pointer; padding: 0; } .home .favmenu .fx:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+.home .favmenu .fe { margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
