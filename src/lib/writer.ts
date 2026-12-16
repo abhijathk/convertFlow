@@ -159,6 +159,8 @@ import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, table
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
 import { ART_FONTS, CROP_RATIOS, PictureTools, SHAPE_KINDS, WORDART_STYLES, artImage, cleanArt, defaultShape, defaultWordArt, iconSvg, normalAngle, shapeSvg, svgUri, wordArtSvg, type Art, type IconSpec, type ShapeKind, type ShapeSpec, type WordArtSpec } from './writer-shapes';
 import { RECOLORS, bake as bakeImage, readPicture, type Bake } from './writer-picture';
+import { openContextMenu, contextItems, type ContextInfo } from './writer-context';
+import type { EditorView } from '@tiptap/pm/view';
 import { RotateCw, FlipHorizontal2, FlipVertical2, Minimize2, Droplets, Image as ImageIcon, Star, Sparkles, LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
@@ -602,7 +604,7 @@ function mount(
   bar.inert = false;
   title.readOnly = false;
   for (const key of ['quick', 'lookup', 'addNote', 'replace', 'all', 'notes']) el(key).inert = false;
-  copiedMarks = [];
+  copiedMarks = undefined;
   selectTab('Home');
   search.hidden = true;
   review.hidden = true;
@@ -665,6 +667,21 @@ function mount(
       },
       transformPastedHTML: clean,
       handleDOMEvents: {
+        // Shift + right-click still opens the browser's own menu (spelling suggestions, for example).
+        contextmenu(view, event) {
+          if (event.shiftKey) return false;
+          event.preventDefault();
+          contextAt(view, event);
+          showContext(event.clientX, event.clientY);
+          return true;
+        },
+        keydown(view, event) {
+          if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return false;
+          event.preventDefault();
+          const box = view.coordsAtPos(view.state.selection.head);
+          showContext(box.left, box.bottom + 4);
+          return true;
+        },
         click(_view, event) {
           const a = (event.target as HTMLElement).closest?.('a[href^="#bm-"]');
           if (!a) return false;
@@ -2515,6 +2532,145 @@ function formatArt() {
   if (art?.type === 'shape') shapeDialog(art);
   else if (art?.type === 'wordart') wordArtDialog(art);
   else if (art?.type === 'icon') void iconDialog(art);
+}
+// ── Right-click menu ──
+function contextInfo(): ContextInfo {
+  const sel = editor.state.selection;
+  const image = editor.isActive('image') ? editor.getAttributes('image') : null;
+  const art = image ? cleanArt(image.shape) : null;
+  const cells = sel as unknown as { $anchorCell?: { pos: number }; $headCell?: { pos: number } };
+  return {
+    selection: !sel.empty && !image,
+    link: editor.isActive('link') ? String(editor.getAttributes('link').href ?? '') : null,
+    marks: { bold: editor.isActive('bold'), italic: editor.isActive('italic'), underline: editor.isActive('underline'), strike: editor.isActive('strike') },
+    list: editor.isActive('taskList') ? 'task' : editor.isActive('orderedList') ? 'ordered' : editor.isActive('bulletList') ? 'bullet' : null,
+    style: style.value,
+    styles: Array.from(style.options).map((o) => o.value),
+    codeBlock: editor.isActive('codeBlock'),
+    table: editor.isActive('table') ? { multiple: !!cells.$anchorCell && cells.$anchorCell.pos !== cells.$headCell?.pos, header: editor.isActive('tableHeader') } : null,
+    picture: image ? { shape: !!art, icon: art?.type === 'icon', changed: !!image.original, wrap: image.wrap ?? 'inline' } : null,
+    canPasteFormat: !!copiedMarks,
+  };
+}
+function contextHandlers(id: string): (() => unknown) | undefined {
+  const [kind, arg] = id.split(/:(.*)/);
+  const focus = () => editor.commands.focus();
+  const known: Record<string, () => unknown> = {
+    rowAbove: () => chain().addRowBefore().run(),
+    rowBelow: () => chain().addRowAfter().run(),
+    colLeft: () => chain().addColumnBefore().run(),
+    colRight: () => chain().addColumnAfter().run(),
+    deleteRow: () => chain().deleteRow().run(),
+    deleteColumn: () => chain().deleteColumn().run(),
+    deleteTable: () => chain().deleteTable().run(),
+    mergeCells: () => chain().mergeCells().run(),
+    splitCell: () => chain().splitCell().run(),
+    selectCell: () => selectTablePart(editor, 'cell'),
+    selectRow: () => selectTablePart(editor, 'row'),
+    selectColumn: () => selectTablePart(editor, 'column'),
+    selectTable: () => {
+      const t = findTable(editor);
+      if (t) chain().setNodeSelection(t.pos).run();
+    },
+    cellTop: () => chain().setCellAttribute('vertical', 'top').run(),
+    cellMiddle: () => chain().setCellAttribute('vertical', 'middle').run(),
+    cellBottom: () => chain().setCellAttribute('vertical', 'bottom').run(),
+    fitWindow: () => autoFit('window'),
+    fitContents: () => autoFit('contents'),
+    fitFixed: () => autoFit('fixed'),
+    distributeRows: () => distribute('rows'),
+    distributeColumns: () => distribute('columns'),
+    headerRow: () => chain().toggleHeaderRow().run(),
+    splitTable: () => {
+      const err = splitTable(editor);
+      if (err) message(err);
+    },
+    tableProps: cellMarginsDialog,
+    borderPainter,
+    cut: () => (focus(), document.execCommand('cut')),
+    copy: () => (focus(), document.execCommand('copy')),
+    paste: () => pasteAs('source'),
+    pasteMerge: () => pasteAs('merge'),
+    pastePlain: () => pasteAs('plain'),
+    selectAll: () => chain().selectAll().run(),
+    openLink: () => {
+      const href = String(editor.getAttributes('link').href ?? '');
+      if (/^(https?:\/\/|mailto:)/i.test(href)) open(href, '_blank', 'noopener');
+    },
+    editLink: link,
+    link,
+    copyLink: () => void navigator.clipboard?.writeText(String(editor.getAttributes('link').href ?? '')),
+    removeLink: () => chain().extendMarkRange('link').unsetLink().run(),
+    gotoBookmark: () => document.getElementById(String(editor.getAttributes('link').href ?? '').slice(1))?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    adjustPicture: adjustments,
+    changePicture,
+    resetPicture: () => {
+      const a = editor.getAttributes('image');
+      if (a.original) chain().updateAttributes('image', { src: a.original, original: null }).run();
+    },
+    formatShape: formatArt,
+    editShapeText: () => {
+      const a = needPicture('shape');
+      const art = a && cleanArt(a.shape);
+      if (art && art.type !== 'icon') textInput('Shape text', (t) => artPatch(() => ({ text: t })), art.text);
+    },
+    rotateLeft: () => rotateBy(-90),
+    rotateRight: () => rotateBy(90),
+    flipH: () => chain().updateAttributes('image', { flipH: !editor.getAttributes('image').flipH }).run(),
+    flipV: () => chain().updateAttributes('image', { flipV: !editor.getAttributes('image').flipV }).run(),
+    rotation: rotationDialog,
+    pictureBorder,
+    altText: editAltText,
+    deletePicture: () => chain().deleteSelection().run(),
+    bold: () => chain().toggleBold().run(),
+    italic: () => chain().toggleItalic().run(),
+    underline: () => chain().toggleUnderline().run(),
+    strike: () => chain().toggleStrike().run(),
+    clearFormat: () => chain().unsetAllMarks().run(),
+    copyFormat: copyFormatting,
+    pasteFormat: pasteFormatting,
+    paragraph: () => formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true),
+    bullets: () => chain().toggleBulletList().run(),
+    numbering: () => chain().toggleOrderedList().run(),
+    checklist: () => chain().toggleTaskList().run(),
+    indent: () => listOrIndent(1),
+    outdent: () => listOrIndent(-1),
+    restart: () => restartNumbering(editor) || message('Put the cursor in a numbered list first.'),
+    bookmark: bookmarkDialog,
+    comment: annotate,
+    copyMarkdown,
+    copyCode: () => void navigator.clipboard?.writeText(editor.state.selection.$from.parent.textContent),
+    insertTable: table,
+    insertPicture: image,
+    insertEmoji: emojiPicker,
+    insertDate: () => write(new Date().toLocaleDateString(region())),
+    pageBreak,
+    rule: () => chain().setHorizontalRule().run(),
+  };
+  if (known[id]) return known[id];
+  if (kind === 'recolor' && arg in RECOLORS) return () => void bakePicture('Recolour', { filter: RECOLORS[arg] });
+  if (kind === 'crop' && arg in CROP_RATIOS) return () => void bakePicture('Crop', { ratio: CROP_RATIOS[arg] });
+  if (kind === 'wrap') return () => chain().updateAttributes('image', { wrap: arg }).run();
+  if (kind === 'frame') return () => chain().updateAttributes('image', { frame: arg }).run();
+  if (kind === 'style') return () => setStyle(arg);
+  return undefined;
+}
+function showContext(x: number, y: number) {
+  openContextMenu(contextItems(contextInfo()), { x, y }, (id) => contextHandlers(id)?.(), () => editor.commands.focus());
+}
+/** Right-clicking moves the cursor first (unless it is inside the selection), as Word does. */
+function contextAt(view: EditorView, event: MouseEvent) {
+  const picture = (event.target as HTMLElement).closest?.('img');
+  if (picture) {
+    const pos = view.posAtDOM(picture, 0);
+    if (editor.state.selection.from !== pos || editor.state.selection.empty) chain().setNodeSelection(pos).run();
+    return;
+  }
+  // Clicking inside a block of selected table cells keeps that selection (so Merge cells stays on offer).
+  if ((event.target as HTMLElement).closest?.('.selectedCell')) return;
+  const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  const { from, to } = editor.state.selection;
+  if (hit && (from === to || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
 }
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {

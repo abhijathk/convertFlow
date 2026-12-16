@@ -2541,3 +2541,13 @@ article.show-grid .tiptap table[data-edges='none'] :is(td, th) { border: 1px dot
 .icon-grid button:hover, .icon-grid button:focus-visible { border-color: var(--accent); }
 .icon-grid svg { width: 26px; height: 26px; }
 .tiptap img[data-shape] { background: transparent; }
+
+/* Right-click menu */
+.ctx-panel { position: fixed; z-index: 80; min-width: 230px; max-width: 340px; padding: 4px; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--cf-elevation-3); }
+.ctx-panel button { width: 100%; justify-content: flex-start; gap: 10px; min-height: 28px; padding: 4px 10px; font-size: 12.5px; text-align: left; border-radius: 6px; }
+.ctx-panel button:hover, .ctx-panel button:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
+.ctx-panel button.on span::before { content: '✓'; margin-right: 8px; color: var(--accent); }
+.ctx-panel button span { flex: 1; }
+.ctx-panel kbd { margin-left: auto; color: var(--dim); font: 11px var(--ui); }
+.ctx-panel i { margin-left: auto; color: var(--dim); font-style: normal; }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
