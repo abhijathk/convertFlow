@@ -263,3 +263,6 @@ body.home {
 
 /* Astro puts its island <style>/<script> inside the nav that holds the settings island; keep them out of the layout */
 .home .actions > :is(style, script, link) { display: none !important; }
+
+.home .actions .gear { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: inherit; cursor: pointer; padding: 9px; border-radius: 4px; font: inherit; }
+.home .actions .gear:hover, .home .actions .gear.open { background: var(--bg); color: var(--ink); }
