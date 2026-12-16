@@ -155,7 +155,7 @@ import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from 
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
@@ -2643,30 +2643,39 @@ const spacing = tool('Line spacing', lineIcons.spacing, () =>
 tool('Paragraph settings', SquareArrowOutUpRight, () =>
   formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true),
 );
-section('List tools');
-const schemeButton: HTMLElement = big('Multilevel list', ListTree, () =>
+section('Lists');
+const schemeButton: HTMLElement = small('Multilevel list', ListTree, () =>
   menu(schemeButton, Object.fromEntries(Object.entries(SCHEMES).map(([k, v]) => [v.label, () => applyScheme(editor, k)]))),
 );
-const formatButton: HTMLElement = big('Number format', ListOrdered, () =>
+const formatButton: HTMLElement = small('Number format', ListOrdered, () =>
   menu(formatButton, Object.fromEntries(Object.entries(NUMBER_FORMATS).map(([k, v]) => [v.label, () => setNumberFormat(editor, k)]))),
 );
-const bulletButton: HTMLElement = big('Bullet style', List, () =>
+line();
+const bulletButton: HTMLElement = small('Bullet style', List, () =>
   menu(bulletButton, {
     ...Object.fromEntries(BULLETS.map((b) => [b + '  bullet', () => setBullet(editor, b)])),
     'Define new bullet…': defineBullet,
   }),
 );
+const levelButton: HTMLElement = small('List level', ListTree, () =>
+  menu(
+    levelButton,
+    Object.fromEntries(
+      Array.from({ length: 9 }, (_, i) => [
+        'Level ' + (i + 1),
+        () => {
+          if (!listLevel(editor)) return message('Put the cursor in a list item first.');
+          if (!changeListLevel(editor, i + 1)) message('That item cannot go to level ' + (i + 1) + ' here: a level needs an item above it at the level before.');
+        },
+      ]),
+    ),
+  ),
+);
+line();
 small('Restart numbering', ListRestart, () => {
   if (!restartNumbering(editor)) message('Put the cursor in a numbered list first.');
 });
 small('Set numbering value', Hash, setStartValue);
-const levelButton: HTMLElement = small('List level', ListTree, () =>
-  menu(levelButton, Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['Level ' + (i + 1), () => {
-    if (!listLevel(editor)) return message('Put the cursor in a list item first.');
-    if (!changeListLevel(editor, i + 1)) message('That item cannot go to level ' + (i + 1) + ' here: a level needs an item above it at the level before.');
-  }])),
-  ),
-);
 function setStartValue() {
   const box = modal('Set numbering value');
   const input = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '9999', value: '1' });
@@ -2733,9 +2742,10 @@ const style = choice(
   setStyle,
 );
 for (const option of Array.from(style.options)) actions.set('Home / ' + option.value, () => setStyle(option.value));
+line();
 small('Styles pane', PanelRight, stylePane);
-small('Create a style', SquarePlus, createStyle);
-small('Style inspector', ScanSearch, styleInspector);
+small('New style', SquarePlus, createStyle);
+small('Inspector', ScanSearch, styleInspector);
 section('Editing');
 small('Find', Search, find);
 line();
@@ -2772,13 +2782,14 @@ actions.set('Home / Find previous', () => (search.hidden ? find() : locate(-1)))
 line();
 small('Select all', TextSelect, () => chain().selectAll().run());
 section('Write');
-big('Checklist', ListChecks, () => chain().toggleTaskList().run());
+small('Checklist', ListChecks, () => chain().toggleTaskList().run());
 small('Emoji', Smile, emojiPicker);
-small('QR code', QrCode, qrCode);
+line();
 small('Quick insert', AtSign, () => quickInsert(false));
+small('QR code', QrCode, qrCode);
+line();
 small('Copy as Markdown', CopyIcon, copyMarkdown);
 small('Paste Markdown', ClipboardPaste, pasteMarkdown);
-small('Code block', FileCode2, () => chain().toggleCodeBlock().run());
 section('Voice');
 big('Dictate', Mic, () => dictate(modal('Dictate'), write));
 section('Proofing');
@@ -3126,6 +3137,38 @@ states.push(() => directionButton.setAttribute('aria-pressed', String(page.rtl))
 section('Paragraph');
 big('Indent left', IndentDecrease, () => listOrIndent(-1));
 big('Indent right', IndentIncrease, () => listOrIndent(1));
+section('Spacing');
+function setBlock(patch: Record<string, number | boolean>) {
+  const type = editor.isActive('heading') ? 'heading' : 'paragraph';
+  const current = editor.getAttributes(type).blockStyle ?? {};
+  chain()
+    .updateAttributes(type, { blockStyle: { before: 0, after: 8, firstLine: 0, widows: true, ...current, ...patch } })
+    .run();
+}
+const beforeButton: HTMLElement = small('Space before', ArrowUpToLine, () =>
+  menu(beforeButton, Object.fromEntries([0, 6, 12, 18, 24].map((n) => [n + ' pt', () => setBlock({ before: n })]))),
+);
+const afterButton: HTMLElement = small('Space after', ArrowDownToLine, () =>
+  menu(afterButton, Object.fromEntries([0, 6, 8, 12, 18, 24].map((n) => [n + ' pt', () => setBlock({ after: n })]))),
+);
+line();
+const lineSpacingButton: HTMLElement = small('Line spacing', lineIcons.spacing, () =>
+  menu(
+    lineSpacingButton,
+    Object.fromEntries(
+      ['1', '1.15', '1.5', '2', '2.5', '3'].map((v) => [
+        v,
+        () => chain().updateAttributes(editor.isActive('heading') ? 'heading' : 'paragraph', { spacing: v }).run(),
+      ]),
+    ),
+  ),
+);
+small('Paragraph settings', SquareArrowOutUpRight, () => formatDialog(editor, modal('Paragraph settings'), () => dialog.close(), true));
+section('Page background');
+big('Watermark', Stamp, watermarkDialog);
+big('Page color', Palette, pageColorDialog);
+const layoutBorder = big('Page borders', SquareDashed, () => layout({ pageBorder: !page.pageBorder, pageless: false }));
+states.push(() => layoutBorder.setAttribute('aria-pressed', String(page.pageBorder)));
 tab('References');
 section('Contents');
 function addList(kind: Kind, empty: string) {

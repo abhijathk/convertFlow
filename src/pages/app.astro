@@ -12,6 +12,7 @@ import WordEditorTab from '../components/WordEditorTab.svelte';
 import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
 import '../styles/aqua.css';
+import '../styles/data-workspace.css';
 ---
 
 <!doctype html>
@@ -92,15 +93,15 @@ import '../styles/aqua.css';
     <TabStrip client:load />
 
     <main id="main-content">
-    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel" data-tab="convert">
+    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace aqua-chrome" data-tab="convert">
       <ConvertTab client:load />
     </div>
 
-    <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel" data-tab="chunk" hidden>
+    <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel data-workspace aqua-chrome" data-tab="chunk" hidden>
       <ChunkTab client:load />
     </div>
 
-    <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel" data-tab="editor" hidden>
+    <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel data-workspace aqua-chrome" data-tab="editor" hidden>
       <EditorTab client:load />
     </div>
 

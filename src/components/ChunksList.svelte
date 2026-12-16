@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { chunkState } from '../stores/chunkState';
   import ChunkLoader from './ChunkLoader.svelte';
   import { t as tr } from '../lib/i18n';
@@ -97,6 +98,7 @@
   {#if parseStatus === 'idle' && chunks.length === 0}
     <div class="empty" role="status">
       <div class="drop-zone">
+        <DataIcon name="layers" large />
         <span class="hint">{$tr('chunk.uploadToSeeChunks')}</span>
       </div>
     </div>

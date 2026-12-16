@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { convertState, type DatasetFile, type ExportFormat } from '../stores/convertState';
   import { shellState, openPalette, clearPaletteAction, consumePendingConvertSource, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
@@ -968,8 +969,9 @@
            pass through around the card so file drops still hit the editor. -->
       <div class="empty-state" aria-hidden="false">
         <div class="empty-card">
-          <p class="empty-title">// {$tr('cv.noDataset')}</p>
-          <p class="empty-hint">{$tr('cv.dropHint')} <strong>{$tr('cv.importAction')} ↓</strong>{$tr('cv.dropHintTail')} ({isMac() ? '⌥3' : 'Alt+3'})</p>
+          <DataIcon name="table" large />
+          <p class="empty-title">{$tr('cv.noDataset').replace(/^\/\/\s*/, '')}</p>
+          <p class="empty-hint">{$tr('cv.dropHint')} <button class="inline-import" onclick={() => (showImportPanel = true)}>{$tr('cv.importAction')}</button>{$tr('cv.dropHintTail')} ({isMac() ? '⌥3' : 'Alt+3'})</p>
           <div class="empty-examples">
             <span class="empty-label">{$tr('cv.tryExample')}</span>
             <button class="empty-example-btn" onclick={() => loadExample('chat-support')}>{$tr('cv.exChatSupport')}</button>

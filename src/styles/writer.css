@@ -668,7 +668,7 @@ nav button.selected {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 11px;
+  font-size: 10px;
   content: attr(data-label);
   color: var(--dim);
 }
@@ -676,10 +676,10 @@ nav button.selected {
   gap: 2px;
 }
 #bar button {
-  padding: 5px;
+  padding: 4px;
   justify-content: center;
-  font-size: 12px;
-  min-height: 27px;
+  font-size: 11px;
+  min-height: 26px;
 }
 #bar svg {
   width: 16px;
@@ -687,21 +687,22 @@ nav button.selected {
 }
 #bar .big {
   flex-direction: column;
-  min-width: 48px;
-  height: 62px;
-  gap: 6px;
+  min-width: 44px;
+  height: 58px;
+  gap: 4px;
 }
 #bar .big svg {
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
 }
 #bar .small {
   padding: 1px 6px;
   justify-content: flex-start;
-  min-height: 20px;
+  min-height: 19px;
+  gap: 5px;
 }
 #bar select {
-  font: 12px var(--ui);
+  font: 11px var(--ui);
   background: var(--bg);
   border-color: var(--line);
   padding: 4px;
@@ -2325,7 +2326,7 @@ dialog:has(.writer-options) h2 {
 }
 
 /* Keep tools in their original panel for measuring and customizing. */
-#bar .overflowed { visibility: hidden; }
+#bar .overflowed { display: none !important; }
 #bar .partial::after { text-align: left; padding-left: 12px; }
 #bar #ribbonMore {
   position: absolute;
@@ -2430,3 +2431,11 @@ article[data-dir='rtl'] .tiptap { direction: rtl; text-align: right; }
 #body ol[data-scheme='legal'], #body ol[data-scheme='legal'] ol { list-style: none; counter-reset: legal; padding-left: 2.4em; }
 #body ol[data-scheme='legal'] > li, #body ol[data-scheme='legal'] ol > li { counter-increment: legal; position: relative; }
 #body ol[data-scheme='legal'] > li::before, #body ol[data-scheme='legal'] ol > li::before { content: counters(legal, '.') '.'; position: absolute; left: -2.4em; width: 2.1em; text-align: right; }
+
+/* Spread the groups across the ribbon so no blank stretch is left beside the last one */
+#bar .panel { min-width: calc(100% - 76px); }
+#bar:has(#ribbonMore[hidden]) .panel { min-width: 100%; }
+#bar .group { flex-grow: 1; align-items: center; }
+#bar .group:has(.small) { align-items: flex-start; }
+#bar .group > .line { justify-content: center; }
+#bar .group:has(.small) > .line { justify-content: flex-start; }

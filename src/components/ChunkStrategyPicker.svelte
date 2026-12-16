@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { chunkState } from '../stores/chunkState';
   import type { ChunkStrategy } from '../stores/chunkState';
   import { t as tr } from '../lib/i18n';
@@ -117,14 +118,14 @@
           class="strategy-action-btn import"
           onclick={onImport}
           title={$tr('chunk.importAFile')}
-        >{$tr('chunk.import')} ↓</button>
+        ><DataIcon name="upload" /> {$tr('chunk.import')}</button>
       {/if}
       {#if onFolder}
         <button
           class="strategy-action-btn"
           onclick={onFolder}
           title={$tr('chunk.importAFolder')}
-        >{$tr('chunk.folder')} ↓</button>
+        ><DataIcon name="folder" /> {$tr('chunk.folder')}</button>
       {/if}
       {#if onEditor}
         <button
@@ -132,7 +133,7 @@
           onclick={onEditor}
           disabled={actionsDisabled}
           title={$tr('chunk.editSourceInEditor')}
-        >↗ {$tr('chunk.editorTab')}</button>
+        ><DataIcon name="pen" /> {$tr('chunk.editorTab')}</button>
       {/if}
       {#if onUtilities}
         <button
@@ -140,7 +141,7 @@
           onclick={onUtilities}
           disabled={actionsDisabled}
           title={$tr('chunk.analyzeSourceInUtilities')}
-        >↗ {$tr('chunk.utilitiesTab')}</button>
+        ><DataIcon name="grid" /> {$tr('chunk.utilitiesTab')}</button>
       {/if}
     </div>
   {/if}

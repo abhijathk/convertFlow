@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import type { ChunkMeta } from '../stores/chunkState';
   import { t as tr } from '../lib/i18n';
 
@@ -234,6 +235,7 @@
 <div class="chunk-preview-panel">
   {#if chunk === undefined}
     <div class="empty">
+      <DataIcon name="eye" large />
       <span class="empty-hint">{$tr('chunk.selectChunkToPreview')}</span>
     </div>
   {:else}

@@ -31,24 +31,42 @@ export function ribbonOverflow(bar: HTMLElement) {
     const panel = bar.querySelector<HTMLElement>('.panel:not([hidden])');
     if (!panel || !bar.clientWidth) return;
     const groups = Array.from(panel.querySelectorAll<HTMLElement>('.group:not([hidden])'));
-    more.hidden = panel.offsetWidth <= bar.clientWidth;
-    const limit = bar.clientWidth - more.offsetWidth;
-    // Read all geometry before writing styles. Use layout pixels so interface
-    // scaling and browser zoom don't change where a group breaks.
-    const layout = groups.map(group => {
-      const room = limit - group.offsetLeft;
-      const overflow = !more.hidden && group.offsetWidth > room;
-      const items = Array.from(group.querySelectorAll<HTMLElement>('.line > :not([hidden])'));
-      const split = overflow && room > 0 && group.childElementCount === 1 &&
-        items.every(item => item.matches('button.big'));
-      const visible = split ? items.filter(item => item.offsetLeft + item.offsetWidth <= room - 6) : [];
-      return { group, overflow, items, visible };
-    });
-    for (const { group, overflow, items, visible } of layout) {
-      group.classList.toggle('overflowed', overflow && !visible.length);
-      group.classList.toggle('partial', visible.length > 0);
-      for (const item of items) item.classList.toggle('overflowed', !!visible.length && !visible.includes(item));
+    // Measure every group at its full width first: hidden groups take no space, so reset them before reading.
+    for (const group of groups) {
+      group.classList.remove('overflowed', 'partial');
+      group.querySelectorAll('.overflowed').forEach(item => item.classList.remove('overflowed'));
     }
+    const total = panel.offsetWidth;
+    more.hidden = total <= bar.clientWidth;
+    if (more.hidden) return;
+    const limit = bar.clientWidth - more.offsetWidth - 4;
+    // Pack greedily, in order: a group that does not fit goes to "More", but a later, narrower one may still
+    // use the space left over, so the ribbon never shows a blank stretch beside a hidden group.
+    const widths = groups.map(group => group.offsetWidth);
+    const lefts = groups.map(group => group.offsetLeft);
+    const items = groups.map(group => Array.from(group.querySelectorAll<HTMLElement>('.line > :not([hidden])')));
+    const offsets = items.map(list => list.map(item => item.offsetLeft + item.offsetWidth));
+    let used = 0;
+    let splitDone = false;
+    groups.forEach((group, i) => {
+      if (used + widths[i] <= limit) {
+        used += widths[i];
+        return;
+      }
+      // A group made only of big buttons can show the buttons that fit and send the rest to "More" (once).
+      const room = limit - used;
+      const canSplit = !splitDone && room > 70 && group.childElementCount === 1 && items[i].every(item => item.matches('button.big'));
+      const visible = canSplit ? items[i].filter((_, k) => offsets[i][k] - 0 <= room - 6) : [];
+      if (visible.length) {
+        splitDone = true;
+        used = limit;
+        group.classList.add('partial');
+        items[i].forEach(item => item.classList.toggle('overflowed', !visible.includes(item)));
+      } else {
+        group.classList.add('overflowed');
+      }
+    });
+    void lefts;
   }
 
   function show() {

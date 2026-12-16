@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { editorState, hydrateEditorState, openFile, closeFile, selectFile, updateFileContent, toggleSplitPane, setSplitPaneFormat, toggleBottomPanel, setBottomPanelTab, splitPaneInitialPreview, pendingJump, setFileReadOnly, editorSelection } from '../stores/editorState';
   import { get } from 'svelte/store';
@@ -902,13 +903,13 @@
       {#if activeFile && activeFormatBadge}
         <span class="format-badge">{activeFormatBadge}</span>
       {/if}
-      <button class="tb-btn" onclick={() => fileInputRef?.click()}>{$tr('ed.open')} ↑</button>
-      <button class="tb-btn" onclick={newFile}>{$tr('ed.new')} +</button>
+      <button class="tb-btn primary-action" onclick={() => fileInputRef?.click()}><DataIcon name="folder" /> {$tr('ed.open')}</button>
+      <button class="tb-btn" onclick={newFile}><DataIcon name="plus" /> {$tr('ed.new')}</button>
     </div>
     <div class="toolbar-right">
       <!-- Undo / Redo / Read-only -->
-      <button class="tb-btn" onclick={editorUndo} disabled={!mainEditor} title={`${$tr('ed.undoTitle')} (⌘Z)`}>↩ {$tr('ed.undo')}</button>
-      <button class="tb-btn" onclick={editorRedo} disabled={!mainEditor} title={`${$tr('ed.redoTitle')} (⌘⇧Z)`}>↪ {$tr('ed.redo')}</button>
+      <button class="tb-btn" onclick={editorUndo} disabled={!mainEditor} title={`${$tr('ed.undoTitle')} (⌘Z)`}><DataIcon name="undo" /> {$tr('ed.undo')}</button>
+      <button class="tb-btn" onclick={editorRedo} disabled={!mainEditor} title={`${$tr('ed.redoTitle')} (⌘⇧Z)`}><DataIcon name="redo" /> {$tr('ed.redo')}</button>
       <button
         class="tb-btn tb-readonly"
         class:locked={activeFile?.readOnly}
@@ -931,7 +932,7 @@
         {/if}
       </button>
       <div class="save-wrap" style="position:relative">
-        <button class="tb-btn" disabled={!activeFile} onclick={() => saveMenuOpen = !saveMenuOpen} title={$tr('ed.saveFileTitle')}>↓ {$tr('ed.save')} ▾</button>
+        <button class="tb-btn" disabled={!activeFile} onclick={() => saveMenuOpen = !saveMenuOpen} title={$tr('ed.saveFileTitle')}><DataIcon name="save" /> {$tr('ed.save')} ▾</button>
         {#if saveMenuOpen && activeFile}
           <div class="save-menu" role="menu">
             <button class="save-menu-item" role="menuitem" onclick={downloadSourceFile}>{$tr('ed.sourceFile')}</button>
@@ -1040,9 +1041,13 @@
     {#if isEmpty}
       <div class="empty-state">
         <div class="empty-card">
-          <p class="empty-headline">{$tr('ed.dropFileHerePrompt')} <button class="link-btn" onclick={() => fileInputRef?.click()}>{$tr('ed.open')} ↑</button> {$tr('ed.buttonWord')}</p>
-          <p class="empty-formats">.txt .md .json .jsonl .csv .docx .pdf .xlsx .png .jpg</p>
-          <p class="empty-or">{$tr('ed.or')} <button class="link-btn" onclick={newFile}>{$tr('ed.createNewFile')}</button></p>
+          <DataIcon name="document" large />
+          <p class="empty-headline">{$tr('ed.dropFile')}</p>
+          <p class="empty-formats">TXT · MD · JSON · JSONL · CSV · DOCX · PDF · XLSX · PNG · JPG</p>
+          <div class="empty-actions">
+            <button class="link-btn primary-action" onclick={() => fileInputRef?.click()}><DataIcon name="folder" /> {$tr('ed.open')}</button>
+            <button class="link-btn" onclick={newFile}><DataIcon name="plus" /> {$tr('ed.createNewFile')}</button>
+          </div>
         </div>
       </div>
     {:else}
@@ -1520,11 +1525,6 @@
     font-size: 12px;
     margin: 8px 0;
     letter-spacing: 0.02em;
-  }
-  .empty-or {
-    color: var(--ink-dim);
-    font-size: 13px;
-    margin: 12px 0 0 0;
   }
   .link-btn {
     background: none;

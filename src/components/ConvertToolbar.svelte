@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { convertState } from '../stores/convertState';
   import type { ExportFormat } from '../stores/convertState';
   import presetsJson from '../data/presets.json';
@@ -248,16 +249,16 @@
        actions, ghost = tertiary navigation. Thin separators split the groups:
        get-data-in | synthesize/push | get-data-out. -->
   <div class="actions">
-    <button class="import-btn" onclick={onimporttoggle} title="Import files — single, multiple, or a folder">{$tr('toolbar.import')} ↓</button>
-    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Data Editor tab (⌥3)">↗ {$tr('tab.editor')}</button>
-    <button onclick={openInUtilities} disabled={!$convertState.editorContent?.trim()} class="utilities-btn" title="Analyze content in Utilities tab">↗ {$tr('tab.utilities')}</button>
+    <button class="import-btn" onclick={onimporttoggle} title="Import files — single, multiple, or a folder"><DataIcon name="upload" /> {$tr('toolbar.import')}</button>
+    <button onclick={onopeneditor} disabled={!hasContent} class="editor-btn" title="Edit current content in Data Editor tab (⌥3)"><DataIcon name="pen" /> {$tr('tab.editor')}</button>
+    <button onclick={openInUtilities} disabled={!$convertState.editorContent?.trim()} class="utilities-btn" title="Analyze content in Utilities tab"><DataIcon name="grid" /> {$tr('tab.utilities')}</button>
     <span class="group-sep" aria-hidden="true"></span>
     <!-- Generate: Magpie local-LLM synthesis -->
     <button
       class="generate-btn"
       onclick={() => magpieDialogOpen.set(true)}
       title="Generate synthetic data with local LLM (Magpie)"
-    >{$tr('toolbar.generate')}</button>
+    ><DataIcon name="sparkles" /> {$tr('toolbar.generate')}</button>
     {#if showTranslate}
       <button class="generate-btn" onclick={ontranslate} disabled={translating} title="Translate editor content into the selected language (local model, downloaded on first use)">
         {#if translating}
@@ -276,7 +277,7 @@
         title="Push dataset to a fine-tune API"
         aria-haspopup="true"
         aria-expanded={pushMenuOpen}
-      >{$tr('toolbar.push')} ↑</button>
+      ><DataIcon name="cloud" /> {$tr('toolbar.push')}</button>
       {#if pushMenuOpen}
         <div class="push-menu" role="menu">
           <button class="push-menu-item" role="menuitem" onclick={() => { onhfpush?.(); closePushMenu(); }}>
@@ -298,13 +299,13 @@
         disabled={!hasContent}
         class:ok={!!copyFeedback}
         title="Copy to clipboard"
-      >{copyFeedback ? '✓ ' + $tr('toolbar.copied') : $tr('toolbar.copy')}</button>
+      ><DataIcon name="copy" /> {copyFeedback ? '✓ ' + $tr('toolbar.copied') : $tr('toolbar.copy')}</button>
     {/if}
     {#if datasetFileCount > 1}
-      <button onclick={ondownload} disabled={!hasContent} title="Download combined file">{$tr('toolbar.combined')} ↑</button>
-      <button onclick={ondownloadzip} disabled={!hasContent} title="Download individual files as zip">{$tr('toolbar.zip')} ↑</button>
+      <button onclick={ondownload} disabled={!hasContent} title="Download combined file"><DataIcon name="download" /> {$tr('toolbar.combined')}</button>
+      <button onclick={ondownloadzip} disabled={!hasContent} title="Download individual files as zip"><DataIcon name="download" /> {$tr('toolbar.zip')}</button>
     {:else}
-      <button onclick={ondownload} disabled={!hasContent} title="Download file">{$tr('toolbar.download')} ↑</button>
+      <button onclick={ondownload} disabled={!hasContent} title="Download file"><DataIcon name="download" /> {$tr('toolbar.download')}</button>
     {/if}
   </div>
 </div>

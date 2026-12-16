@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { chunkState } from '../stores/chunkState';
   import { t as tr } from '../lib/i18n';
@@ -968,7 +969,7 @@
           {#if $chunkState.chunks.length > 0 || $chunkState.parseStatus !== 'idle'}
             <button class="clear-btn" onclick={clearAll} title={$tr('chunk.clearEditorAndChunks')}>{$tr('chunk.clear')} ×</button>
           {/if}
-          <button class="generate-btn" onclick={generate} disabled={!hasContent}>{$tr('chunk.generate')} →</button>
+          <button class="generate-btn" onclick={generate} disabled={!hasContent}><DataIcon name="arrow" /> {$tr('chunk.generate')}</button>
           <button
             class="collapse-btn"
             onclick={() => (editorCollapsed = true)}
@@ -983,7 +984,7 @@
         <EditorIsland
           bind:this={editorRef}
           mode="markdown"
-          placeholder={`// ${$tr('chunk.dropOrImport')} ↓ · ${$tr('chunk.handEditHint')} (⌥3)`}
+          placeholder={`${$tr('chunk.dropOrImport')} · ${$tr('chunk.handEditHint')} (⌥3)`}
           ariaLabel={$tr('chunk.sourceDocViewer')}
           editable={false}
           onchange={handleEditorChange}

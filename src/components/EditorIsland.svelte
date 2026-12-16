@@ -50,12 +50,12 @@
       paddingRight: '8px',
     },
     '.cm-lineNumbers .cm-gutterElement': { paddingLeft: '8px', minWidth: '32px' },
-    '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.03)' },
-    '.cm-activeLineGutter': { backgroundColor: 'rgba(255,255,255,0.03)' },
-    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'rgba(224, 168, 78, 0.2)' },
+    '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+    '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--accent) 24%, transparent)' },
     '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--accent)' },
     '.cm-placeholder': { color: 'var(--ink-dim)', fontStyle: 'italic' },
-    '.cm-matchingBracket': { backgroundColor: 'rgba(224, 168, 78, 0.15)', outline: '1px solid var(--accent)' },
+    '.cm-matchingBracket': { backgroundColor: 'var(--cf-primary-container)', outline: '1px solid var(--accent)' },
   }, { dark: true });
 
   onMount(() => {
