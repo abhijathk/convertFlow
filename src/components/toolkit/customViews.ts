@@ -30,6 +30,7 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   devicetest: () => import('./custom/DeviceTestView.svelte'),
   music: () => import('./custom/MusicToolsView.svelte'),
   classroom: () => import('./custom/ClassroomView.svelte'),
+  teacherhub: () => import('./custom/TeacherHubView.svelte'),
   reading: () => import('./custom/ReadingView.svelte'),
   sql: () => import('./custom/SqlView.svelte'),
   python: () => import('./custom/PythonView.svelte'),
