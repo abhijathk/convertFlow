@@ -4,13 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Image Editor</title>
-  <link rel="modulepreload" href="./app/photocraft-web.js">
-  <link rel="preload" href="./app/photocraft-web-223e823c9a23cd86.part-aa" as="fetch" crossorigin="anonymous">
-  <link rel="preload" href="./app/photocraft-web-223e823c9a23cd86.part-ab" as="fetch" crossorigin="anonymous">
   
 <script type="module">
-import init, * as bindings from './photocraft-web-boot-e9a7a20eb6fa2665.js';
-const wasm = await init({ module_or_path: './photocraft-web-boot-e9a7a20eb6fa2665_bg.wasm' });
+import init, * as bindings from './photocraft-web-boot-e202c1f0e3fd8e1e.js';
+const wasm = await init({ module_or_path: './photocraft-web-boot-e202c1f0e3fd8e1e_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -60,7 +57,10 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
   <noscript>
     <style>#photocraft_loading > p { display: none; }</style>
   </noscript>
-<link rel="modulepreload" href="./photocraft-web-boot-e9a7a20eb6fa2665.js" crossorigin="anonymous" integrity="sha384-fPuXdfW7FwNGbwkRg/Su92Bt1lR7xEevgA39HfOU6g1WYXKGVJTy8ZV9aIuYFv+O"><link rel="modulepreload" href="./snippets/eframe-d31a8450ea12dfc1/inline0.js" crossorigin="anonymous" integrity="sha384-uPZQ72BwgZ4v7Km6+UIFbkDDlt7ShGEsAVEHVN/+wZSGFhItJZB83iKMFQXauTSs"><link rel="preload" href="./photocraft-web-boot-e9a7a20eb6fa2665_bg.wasm" crossorigin="anonymous" integrity="sha384-toX4Y6pk6/5hj3a0j6NJNpOStQICssZFKOSGrRFWFEgiPSNxqVk58Q6uLxM4BREz" as="fetch" type="application/wasm"></head>
+  <link rel="modulepreload" href="./app/photocraft-web.js">
+  <link rel="preload" href="./app/photocraft-web-41ae90cc8c4343c6.part-aa" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="./app/photocraft-web-41ae90cc8c4343c6.part-ab" as="fetch" crossorigin="anonymous">
+<link rel="modulepreload" href="./photocraft-web-boot-e202c1f0e3fd8e1e.js" crossorigin="anonymous" integrity="sha384-D8uxiFYot8vBXgWcESY59RrQwNKdVitF7rUTflVuOyrVVIrRMc+hOkN9NZ8tGNwu"><link rel="modulepreload" href="./snippets/eframe-d31a8450ea12dfc1/inline0.js" crossorigin="anonymous" integrity="sha384-uPZQ72BwgZ4v7Km6+UIFbkDDlt7ShGEsAVEHVN/+wZSGFhItJZB83iKMFQXauTSs"><link rel="preload" href="./photocraft-web-boot-e202c1f0e3fd8e1e_bg.wasm" crossorigin="anonymous" integrity="sha384-yOavLiEiSugaf2U3Y6f6QTdMKYMMIFzl/9Rkg88+5wZM69WjfHGWcrC1Z6LRhiD3" as="fetch" type="application/wasm"></head>
 <body>
   <canvas id="photocraft_canvas"></canvas>
   <div id="photocraft_loading">

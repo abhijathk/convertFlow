@@ -108,7 +108,7 @@ const FIRST = 12;
               </div> : space.id==='notepad' ? <div class="notes">
                 <div class="mini"><b>main.js</b> notes.md <i>+</i></div>
                 <pre><span>1</span>  <b>const</b> project = {'{'}<br/><span>2</span>    name: <em>'Aqua'</em>,<br/><span>3</span>    version: <strong>1.0</strong>,<br/><span>4</span>    active: <b>true</b><br/><span>5</span>  {'}'}</pre>
-              </div> : ['light','dark'].map(theme=><img class={theme} width="1040" height="500" src={`/home/${space.id==='photo'?'image':'word'}-editor-${theme}.webp?v=tools-1`} alt="" decoding="async" />)}
+              </div> : ['light','dark'].map(theme=><img class={theme} width="1040" height="500" src={`/home/${space.id==='photo'?'image':'word'}-editor-${theme}.webp?v=tools-1`} alt="" loading="lazy" decoding="async" />)}
             </div>
           </a>
         ))}
@@ -129,7 +129,7 @@ const FIRST = 12;
 
     <!-- TOOLKIT EXPLORER -->
     <section class="block" id="toolkit">
-      <div class="bh"><h2>Toolkit</h2><p>Star a tool to keep it in Continue.</p></div>
+      <div class="bh"><h2>Toolkit</h2><p>Star a tool to keep it in Continue (it shows your latest three).</p></div>
       <div class="filters" role="tablist" aria-label="Sections">
         <button type="button" class="fchip on" data-cat="all" role="tab" aria-selected="true">All <span>{toolCount}</span></button>
         {sections.map(s => <button type="button" class="fchip" data-cat={s.id} role="tab" aria-selected="false">{s.label} <span>{s.count}</span></button>)}
@@ -160,7 +160,7 @@ const FIRST = 12;
 
   </main>
   <footer class="status"><span><svg><use href={icons+'#cf-lock'} /></svg>Files are processed on your device. No account required.</span><nav><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/releases">Releases</a><a href="/support">Support</a></nav></footer>
-  <script is:inline type="application/json" id="idx" set:html={JSON.stringify(searchIndex)}></script>
+  <script is:inline type="application/json" id="idx" set:html={JSON.stringify(searchIndex.map(({id,n,s,a})=>({id,n,s,a})))}></script>
 </HomeLayout>
 
 <script>
@@ -171,14 +171,24 @@ const FIRST = 12;
   import { wireLinks, search, openApp, type Hit } from '../lib/home/open';
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const index: Hit[] = JSON.parse($('idx').textContent!);
+  const index: Hit[] = JSON.parse($('idx').textContent!).map((t:Hit)=>({...t,k:'',d:''}));
+  let fullIndex:Promise<void>|undefined;
+  function enrich(){
+    fullIndex??=import('../lib/toolkit/meta.generated').then(({TOOL_META})=>{
+      for(const t of TOOL_META){const item=byId.get(t.id);if(item){item.d=t.description;item.k=(t.keywords??[]).join(' ')}}
+      if(homeSearch.open){render();filter()}
+    }).catch(()=>{fullIndex=undefined});
+  }
   const byId = new Map(index.map(t => [t.id, t]));
   wireLinks(document.querySelector('main')!); wireLinks(document.querySelector('.tabstrip')!);
 
 
   // ── Search + shortcuts ───────────────────────────────────────────
   const homeSearch=$<HTMLDialogElement>('homeSearch');
-  function openSearch(){if(!homeSearch.open)homeSearch.showModal();q.focus();q.select()}
+  function openSearch(){enrich();if(!homeSearch.open)homeSearch.showModal();q.focus();q.select()}
+  for(const button of [$('showSearch'),$('findTool')]){
+    button.addEventListener('pointerenter',enrich,{once:true});button.addEventListener('focus',enrich,{once:true});
+  }
   $('showSearch').onclick=openSearch;
   $('findTool').onclick=openSearch;
   $('hideSearch').onclick=()=>homeSearch.close();
@@ -200,11 +210,12 @@ const FIRST = 12;
   const PINS = 'dataprep:toolkit-pins', RECENT = 'dataprep:toolkit-recent';
   function paint() {
     let show=true;try{show=JSON.parse(localStorage.getItem('dataprep:appSettings')||'{}').showRecent!==false}catch{}
-    const pins = read(PINS), recent = (show?read(RECENT):[]).filter(id => !pins.includes(id)).slice(0, 6);
+    const pins = read(PINS), recent = (show?read(RECENT):[]).filter(id => !pins.includes(id)), MAX = 3; // the strip shows at most three tools: pinned first, then the latest used
+    const shownIds = [...pins.map(id => ({ id, pinned: true })), ...recent.map(id => ({ id, pinned: false }))].slice(0, MAX);
     document.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach(b => { const on = pins.includes(b.dataset.pin!); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const chip = (id: string, pinned: boolean) => { const t = byId.get(id)!; return `<a class="cc" href="/app/" data-tab="tools" data-tool="${t.id}">${pinned ? '<span class="pinm">★</span>' : ''}${esc(t.n)}</a>`; };
-    $('cont').hidden = !(pins.length || recent.length);
-    $('strip').innerHTML = pins.map(id => chip(id, true)).join('') + recent.map(id => chip(id, false)).join('');
+    $('cont').hidden = !shownIds.length;
+    $('strip').innerHTML = shownIds.map(x => chip(x.id, x.pinned)).join('');
     wireLinks($('strip'));
   }
   document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]'); if (!b) return; e.preventDefault(); const id = b.dataset.pin!, pins = read(PINS); write(PINS, pins.includes(id) ? pins.filter(x => x !== id) : [...pins, id]); paint(); });
