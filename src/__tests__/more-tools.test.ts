@@ -4,7 +4,7 @@ import { defaultOpts, runTool } from '../lib/toolkit/registry';
 
 // Every mode of every tool added after the gap analysis runs on its own example and answers with something readable.
 const skipModes = new Set<string>();
-for (const t of moreTools) {
+for (const t of moreTools.filter((x) => !x.custom)) { // interactive views have no text output to check
   describe(t.id, () => {
     const modes = t.modes?.map((m) => m.value) ?? [''];
     for (const m of modes) {
