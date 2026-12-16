@@ -324,31 +324,31 @@ Have,View,Views,Outline,view.outline
 Have,View,Views,Draft,view.draft
 Have,View,Immersive,Focus,view.focus
 Have,View,Immersive,Immersive Reader,view.immersive
-Missing,View,Page Movement,Vertical,view.vertical
-Missing,View,Page Movement,Side to Side,view.sideToSide
+Have,View,Page Movement,Vertical,view.vertical
+Have,View,Page Movement,Side to Side,view.sideToSide
 Have,View,Show,Ruler,view.ruler
 Have,View,Show,Gridlines,view.gridlines
 Have,View,Show,Navigation Pane,view.navigationPane
 Have,View,Zoom,Zoom,view.zoom
 Have,View,Zoom,100%,view.zoom100
 Have,View,Zoom,One Page,view.onePage
-Missing,View,Zoom,Multiple Pages,view.multiplePages
+Have,View,Zoom,Multiple Pages,view.multiplePages
 Have,View,Zoom,Page Width,view.pageWidth
 Have,View,Zoom,Zoom In,view.zoomIn
 Have,View,Zoom,Zoom Out,view.zoomOut
 Have,View,Dark Mode,Switch Modes,view.darkMode
-Missing,View,Window,New Window,view.newWindow
-Missing,View,Window,Arrange All,view.arrangeAll
-Missing,View,Window,Split,view.split
-Missing,View,Window,View Side by Side,view.sideBySide
-Missing,View,Window,Synchronous Scrolling,view.syncScroll
-Missing,View,Window,Switch Windows,view.switchWindows
+Have,View,Window,New Window,view.newWindow
+Have,View,Window,Arrange All,view.arrangeAll
+Have,View,Window,Split,view.split
+Have,View,Window,View Side by Side,view.sideBySide
+Have,View,Window,Synchronous Scrolling,view.syncScroll
+Have,View,Window,Switch Windows,view.switchWindows
 Have,View,Macros,Macros,tools.macros
 Have,View,Macros,Record Macro,tools.recordMacro
 Have,View,SharePoint,Properties,file.properties
-Missing,Read Mode,View,Column Width,view.readColumnWidth
+Have,Read Mode,View,Column Width,view.readColumnWidth
 Have,Read Mode,View,Page Color,view.readPageColor
-Missing,Read Mode,View,Layout,view.readLayout
+Have,Read Mode,View,Layout,view.readLayout
 Have,Developer,Controls,Rich Text Content Control,developer.richText
 Have,Developer,Controls,Plain Text Content Control,developer.plainText
 Have,Developer,Controls,Picture Content Control,developer.picture
@@ -527,4 +527,4 @@ Have,Tools,Customize,Customize Ribbon,tools.customizeRibbon
 Have,Tools,Customize,Customize Keyboard,tools.customizeKeyboard
 Missing,Tools,Protection,Encrypt with Password,file.encrypt
 Service,Tools,Templates,Templates and Add-ins,tools.templates
-Missing,Tools,Views,Full Screen View,view.fullScreenView
+Have,Tools,Views,Full Screen View,view.fullScreenView

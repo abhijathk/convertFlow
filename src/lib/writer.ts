@@ -12,6 +12,9 @@ import {
   ArrangeAttrs, installArrangeStyles, listObjects, selectAt, setHidden, shiftZ, bringToFront, sendToBack, positionObject, alignObject,
   rotateObject, flipObject, groupPictures, fitToOnePage, cleanGrid, cleanVAlign, cleanFontScale, GRIDS, VALIGNS,
 } from './writer-arrange';
+import { Panes, fitSideWidth, clearSideWidth, installViewStyles, zoomForPages, toggleFullscreen, READ_WIDTHS, cleanReadWidth, cleanReadLayout, READ_LAYOUTS, type ReadWidth } from './writer-views';
+import { DOMSerializer } from '@tiptap/pm/model';
+import { Files as FilesW, SquareSplitHorizontal as SplitW, ArrowLeftRight as SwapW, Maximize as MaxW, Link2 as SyncW } from 'lucide';
 import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
@@ -357,6 +360,7 @@ function save() {
   return queue;
 }
 function changed() {
+  if (panes.isOpen && panes.kind === 'split') panes.update(editor.getHTML());
   dirty = true;
   status.textContent = 'Saving…';
   clearTimeout(timer);
@@ -1416,6 +1420,7 @@ function applyPage() {
   article.dataset.grid = cleanGrid(page.grid);
   article.dataset.valign = cleanVAlign(page.vAlign);
   article.style.setProperty('--font-scale', String(cleanFontScale(page.fontScale)));
+  article.style.setProperty('--paper-color', page.paperColor);
   article.dataset.hyphens = String(page.hyphenate);
   article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
   paintLineNumbers(article, el('body'), page.lineNumbers);
@@ -1530,10 +1535,19 @@ const actions = new Map<string, () => unknown>();
 const article = document.querySelector('article')!;
 installMoreStyles();
 installArrangeStyles();
+installViewStyles();
+const panes = new Panes(el('work'), document.querySelector('main')!, () => {
+  for (const f of states) f();
+});
 const pageInk = pageDrawing(article, () => editor);
 let pageStarts = [0];
 const paginate = pageView(article, el('pages'), (ranges) => {
   pageStarts = ranges.map(([top]) => top);
+  if (el('work').dataset.flow === 'side') {
+    const root = article.querySelector<HTMLElement>('.tiptap');
+    if (root) pageStarts = Array.from({ length: fitSideWidth(root, parseFloat(article.style.getPropertyValue('--paper-width')) || 794) }, (_, i) => i);
+    el('pages').textContent = 'Page 1 of ' + pageStarts.length;
+  }
   refreshRuler.setPages(ranges);
   pageInk.setPages(ranges);
 });
@@ -5147,6 +5161,9 @@ big('Text width', lineIcons.fitWidth, pageSetup);
 
 section('Views');
 big('Focus', Focus, focusMode);
+const fullButton = big('Full screen', MaxW, () => void toggleFullscreen().then(() => { for (const f of states) f(); }));
+states.push(() => fullButton.setAttribute('aria-pressed', String(!!document.fullscreenElement)));
+document.addEventListener('fullscreenchange', () => { for (const f of states) f(); });
 let focusFrame = 0;
 function positionLineFocus() {
   if (!article.classList.contains('line-focus') || focusFrame) return;
@@ -5184,6 +5201,111 @@ const verticalButton = big('Vertical ruler', Ruler, () => {
 verticalButton.setAttribute('aria-pressed', 'true');
 verticalButton.querySelector('svg')!.style.transform = 'rotate(90deg)';
 big('Gridlines', Grid2x2, () => article.classList.toggle('grid'));
+section('Page movement');
+function setFlow(flow: 'vertical' | 'side') {
+  if (flow === 'side' && page.pageless) layout({ pageless: false });
+  el('work').dataset.flow = flow === 'side' ? 'side' : '';
+  if (flow !== 'side') clearSideWidth(article.querySelector<HTMLElement>('.tiptap'));
+  paginate();
+  for (const f of states) f();
+}
+const verticalFlow = big('Vertical', RectangleVertical, () => setFlow('vertical'));
+const sideFlow = big('Side to side', RectangleHorizontal, () => setFlow('side'));
+states.push(() => {
+  verticalFlow.setAttribute('aria-pressed', String(el('work').dataset.flow !== 'side'));
+  sideFlow.setAttribute('aria-pressed', String(el('work').dataset.flow === 'side'));
+});
+big('Multiple pages', LayoutGrid, () => {
+  setFlow('side');
+  const width = parseFloat(article.style.getPropertyValue('--paper-width')) || 794;
+  zoom(zoomForPages(document.querySelector('main')!.clientWidth - 44, width, 2, 60));
+});
+section('Window');
+big('New window', FilesW, () => {
+  void save().then(() => {
+    if (!window.open(location.pathname + '#doc=' + encodeURIComponent(id), '_blank')) message('Allow pop-ups for this site to open a new window.');
+  });
+});
+const splitButton = big('Split', SplitW, () => {
+  if (panes.isOpen && panes.kind === 'split') panes.close();
+  else panes.show(editor.getHTML(), (title.value || 'Document') + ' (second view)', 'split');
+  for (const f of states) f();
+});
+states.push(() => splitButton.setAttribute('aria-pressed', String(panes.isOpen && panes.kind === 'split')));
+async function listDrafts() {
+  const out: Draft[] = [];
+  await new Promise<void>((done) => {
+    void db.then((d) => {
+      const req = d.transaction('drafts').objectStore('drafts').index('updated').openCursor(null, 'prev');
+      req.onsuccess = () => {
+        const c = req.result;
+        if (!c) return done();
+        out.push(c.value);
+        c.continue();
+      };
+      req.onerror = () => done();
+    });
+  });
+  return out;
+}
+function draftHtml(body: JSONContent) {
+  const div = document.createElement('div');
+  div.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.schema.nodeFromJSON(body).content));
+  return div.innerHTML;
+}
+big('View side by side', Columns2, async () => {
+  const box = modal('View side by side');
+  box.append('Choose a document to show beside this one. It is read-only here.');
+  const drafts = (await listDrafts()).filter((d) => d.id !== id);
+  if (!drafts.length) box.append(' You have no other saved documents yet.');
+  for (const d of drafts.slice(0, 40))
+    button(box, d.title || 'Untitled', () => {
+      dialog.close();
+      try {
+        panes.show(draftHtml(d.body), d.title || 'Untitled', 'other', d.id);
+        for (const f of states) f();
+      } catch {
+        message('That document could not be shown.');
+      }
+    });
+});
+const syncButton = big('Synchronous scrolling', SyncW, () => {
+  panes.setSync(!panes.sync);
+  for (const f of states) f();
+});
+states.push(() => syncButton.setAttribute('aria-pressed', String(panes.sync)));
+big('Arrange all', LayoutGrid, () => {
+  if (!panes.isOpen) return message('Open a second window first (Split or View side by side).');
+  panes.setArrange(panes.arrange === 'row' ? 'column' : 'row');
+  status.textContent = panes.arrange === 'row' ? 'Windows side by side' : 'Windows stacked';
+});
+big('Switch windows', SwapW, () => {
+  if (!panes.isOpen) return message('Open a second window first (Split or View side by side).');
+  panes.swap();
+});
+section('Read mode');
+let readWidth: ReadWidth = 'Default';
+let readLayout: (typeof READ_LAYOUTS)[number] = 'Paper';
+const syncReading = () => {
+  el('work').dataset.reading = String(mode.value === 'Viewing');
+  el('work').style.setProperty('--read-width', READ_WIDTHS[readWidth] + 'px');
+  el('work').dataset.readLayout = readLayout;
+};
+mode.addEventListener('change', syncReading);
+const readWidthMenu = big('Column width', lineIcons.fitWidth, () =>
+  menu(
+    readWidthMenu,
+    Object.fromEntries(
+      (Object.keys(READ_WIDTHS) as ReadWidth[]).map((k) => [(readWidth === k ? '✓ ' : '') + k, () => ((readWidth = cleanReadWidth(k)), syncReading(), mode.value !== 'Viewing' && message('Column width applies in read mode (Review > Read-only).'))]),
+    ),
+  ),
+);
+const readLayoutMenu = big('Layout', Columns2, () =>
+  menu(
+    readLayoutMenu,
+    Object.fromEntries(READ_LAYOUTS.map((k) => [(readLayout === k ? '✓ ' : '') + (k === 'Paper' ? 'Paper layout' : 'Reading columns'), () => ((readLayout = cleanReadLayout(k)), syncReading(), mode.value !== 'Viewing' && message('Layout applies in read mode (Review > Read-only).'))])),
+  ),
+);
 section('Zoom');
 function zoom(value: number) {
   const n = Math.min(250, Math.max(25, value));
@@ -5584,3 +5706,21 @@ applyPreferences(prefs);
 if (prefs.start) void library();
 else returnToEditor();
 db.catch(() => (status.textContent = 'Storage unavailable'));
+// A second window can be opened on one document by adding #doc=<id> to the address.
+void (async () => {
+  const m = /^#doc=([\w-]{8,64})$/.exec(location.hash);
+  if (!m) return;
+  try {
+    const d: Draft | undefined = await new Promise((done, fail) => {
+      void db.then((x) => {
+        const req = x.transaction('drafts').objectStore('drafts').get(m[1]);
+        req.onsuccess = () => done(req.result);
+        req.onerror = () => fail();
+      });
+    });
+    if (d) await switchTo(d.body, d.title, d);
+  } catch {
+    /* the draft may have been deleted: stay where we are */
+  }
+  history.replaceState(null, '', location.pathname);
+})();
