@@ -6,6 +6,7 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   timer: () => import('./custom/TimerView.svelte'),
   pomodoro: () => import('./custom/PomodoroView.svelte'),
   metronome: () => import('./custom/MetronomeView.svelte'),
+  retroplayer: () => import('./custom/RetroPlayerView.svelte'),
   recorder: () => import('./custom/RecorderView.svelte'),
   keyboard: () => import('./custom/KeyboardTesterView.svelte'),
   browserinfo: () => import('./custom/BrowserInfoView.svelte'),
