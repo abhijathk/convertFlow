@@ -3,6 +3,7 @@ import HomeLayout from '../layouts/HomeLayout.astro';
 import icons from '../../ConvertFlow-UI-Kit/icons/sprite.svg?url';
 import ToolIcon from '../components/toolkit/ToolIcon.svelte';
 import SectionBanner from '../components/toolkit/SectionBanner.svelte';
+import HomeSettings from '../components/HomeSettings.svelte';
 import { TOOL_META } from '../lib/toolkit/meta.generated';
 import { toolCount, simCount, sections as bySize, searchIndex, TABS } from '../lib/home/data';
 
@@ -49,6 +50,7 @@ const FIRST = 12;
       <button id="showSearch" aria-haspopup="dialog" aria-label="Search tools"><svg><use href={icons+'#cf-search'} /></svg></button>
       <a href="/help" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v1"/></svg></a>
       <a href="/support" class="support" aria-label="Support convertFlow" title="Support convertFlow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 3v3m4-3v3m4-3v3"/></svg></a>
+          <HomeSettings client:load />
     </nav>
   </header>
   <dialog id="homeSearch" aria-label="Search tools">

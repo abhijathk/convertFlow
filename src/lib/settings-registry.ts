@@ -2,11 +2,9 @@
 // added to the app without a place in the window: the tests check that each key of the real defaults is covered.
 import type { AppSettings } from '../stores/appSettings';
 
-export type SectionKey = 'appearance' | 'language' | 'syntax' | 'editor' | 'convert' | 'chunk' | 'desktop' | 'advanced' | 'accessibility' | 'workspace' | 'privacy' | 'about' | 'support';
-export const SECTIONS: { key: SectionKey; desktopOnly?: boolean }[] = [
-  { key: 'appearance' }, { key: 'language' }, { key: 'syntax' }, { key: 'editor' }, { key: 'convert' }, { key: 'chunk' },
-  { key: 'desktop', desktopOnly: true }, { key: 'advanced' }, { key: 'accessibility' }, { key: 'workspace' }, { key: 'privacy' }, { key: 'about' }, { key: 'support' },
-];
+export const ORDER=['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support'] as const;
+export type SectionKey=typeof ORDER[number];
+export const SECTIONS=ORDER.map(key=>({key,desktopOnly:key==='desktop'}));
 export type Control = 'toggle' | 'number' | 'select' | 'segmented' | 'text' | 'secret' | 'note' | 'custom' | 'action' | 'link' | 'info';
 export type ActionId = 'exportWorkspace' | 'importWorkspace' | 'clearHfToken' | 'clearAll' | 'checkUpdates' | 'openSupport';
 export interface Option {
@@ -43,7 +41,42 @@ export interface Def {
 
 const toggle = (id: string, section: SectionKey, key: keyof AppSettings, label: string, extra: Partial<Def> = {}): Def => ({ id, section, control: 'toggle', key, label, ...extra });
 
+const choose=(section:SectionKey,key:keyof AppSettings,label:string,values:string[],hint=''):Def=>({
+  id:key,key,label,section,hint,control:'select',options:values.map(item=>{const [value,name]=item.split('|');return {value,label:name||value}})
+});
+const flag=(section:SectionKey,key:keyof AppSettings,label:string,hint='')=>toggle(key,section,key,label,{hint});
+const number=(section:SectionKey,key:keyof AppSettings,label:string,min:number,max:number):Def=>({id:key,key,label,section,control:'number',min,max,step:1});
 export const DEFS: Def[] = [
+  choose('appearance','startup','Open on startup',['last|Resume last app','home|Home page','convert|Data · Convert','chunk|Data · Chunk','editor|Data Editor','word|Word Editor','sheet|Sheet Editor','photo|Image Editor','video|Video','notepad|Notepad','tools|Tools'],'Direct links take priority.'),
+  choose('appearance','density','Interface density',['normal|Default','compact|Compact','roomy|Comfortable']),
+  choose('appearance','accent','Accent colour',['amber|Amber','blue|Blue','green|Green','violet|Violet']),
+  flag('tools','showRecent','Remember recent tools','Show recent tools on the homepage.'),
+  choose('tools','toolUnits','Default units',['auto|Use tool defaults','metric|Metric','imperial|Imperial'],'For tools with a measurement system selector.'),
+  {id:'region',key:'region',section:'tools',control:'select',label:'Country and regional formats',keywords:'region locale currency'},
+  {id:'pins',section:'tools',control:'custom',label:'Favourite tools',keywords:'pins bookmarks favorites'},
+  number('notepad','noteTab','Tab width',1,16),number('notepad','noteFont','Text size (px)',10,32),
+  flag('notepad','noteSpaces','Insert spaces for tabs'),flag('notepad','noteIndent','Automatic indentation'),flag('notepad','noteWrap','Wrap long lines'),
+  choose('notepad','noteEol','New file line endings',['Native','LF','CRLF']),
+  choose('notepad','noteEncoding','New file encoding',['UTF-8','UTF-8 BOM','UTF-16 LE','UTF-16 BE']),
+  flag('notepad','noteRestore','Save and reopen tabs','Turning this off leaves the last saved session on this device.'),
+  flag('word','writerStart','Start on the File page'),flag('word','writerAutosave','Autosave drafts'),
+  choose('word','writerDelay','Save after typing stops',['0.5 seconds','1 second','3 seconds','5 seconds','10 seconds']),
+  choose('word','writerPaper','New document paper',['A4','Letter','Legal','A3','A5']),
+  choose('word','writerFont','Default document font',['Default','Arial','Georgia','Times New Roman','Verdana','Courier New'],'Applies to text without an explicit font.'),
+  flag('word','writerSpelling','Check spelling'),flag('word','writerRuler','Show ruler'),
+  flag('sheet','sheetAutosave','Autosave spreadsheet'),flag('sheet','sheetGrid','Show gridlines'),
+  choose('sheet','sheetCurrency','Currency symbol',['$','€','£','₹','¥','₩','₽','R$','A$','C$']),
+  number('sheet','sheetPlaces','Default decimal places',0,10),
+  choose('sheet','sheetFormat','Default number format',['gen|General','fix2|Decimal','cur|Currency','pct|Percentage','thou|Thousands','sci|Scientific']),
+  choose('sheet','sheetCalculation','Formula calculation',['automatic|Automatic','manual|Manual · use Calculate now']),
+  choose('photo','photoFormat','Quick export format',['png|PNG','jpg|JPEG','webp|WebP','gif|GIF','exr|EXR']),
+  number('photo','photoQuality','JPEG and WebP quality',1,100),
+  choose('photo','photoCanvas','Canvas surround',['default|Default','black|Black','darkGray|Dark grey','mediumGray|Medium grey','lightGray|Light grey']),
+  flag('photo','photoDots','Canvas dots'),number('photo','photoHistory','History states',1,1000),
+  flag('connections','rememberProviderKeys','Remember provider keys on this device','Off keeps OpenAI and Anthropic keys in memory. On stores them unencrypted in browser storage. Keys are excluded from backups.'),
+  {id:'shortcuts',section:'accessibility',control:'custom',label:'Keyboard shortcuts',keywords:'keyboard command palette hotkeys focus'},
+  {id:'diagnostics',section:'about',control:'custom',label:'Download diagnostics',keywords:'report version browser'},
+
   // ── Appearance ──
   { id: 'themeMode', section: 'appearance', control: 'segmented', key: 'themeMode', i18n: 'set.theme', label: 'Theme', keywords: 'dark light auto system colour color mode',
     options: [{ value: 'auto', label: 'auto' }, { value: 'light', label: 'light' }, { value: 'dark', label: 'dark' }] },
@@ -67,8 +100,8 @@ export const DEFS: Def[] = [
   { id: 'convertSampleThreshold', section: 'convert', control: 'number', key: 'convertSampleThreshold', i18n: 'set.sampleThreshold', label: 'Sample threshold (rows)', min: 50, max: 100000, step: 50, keywords: 'rows large files sampling' },
   { id: 'defaultPreset', section: 'convert', control: 'custom', covers: ['defaultPresetId'], i18n: 'set.defaultPreset', label: 'Default preset', keywords: 'provider model openai anthropic mistral' },
   { id: 'providerDefaults', section: 'convert', control: 'custom', covers: ['defaultTemplateByProvider', 'defaultChunkSizeByProvider'], label: 'Defaults for each provider', hint: 'Template and chunk size used when you pick a preset from that provider', keywords: 'template qa context answer instruct chunk size tokens per provider' },
-  { id: 'openaiApiKey', section: 'convert', control: 'secret', key: 'openaiApiKey', i18n: 'set.openaiApiKey', label: 'OpenAI API key', hintI18n: 'set.fineTunePushHint', placeholder: 'sk-...', keywords: 'token secret fine-tune push' },
-  { id: 'anthropicApiKey', section: 'convert', control: 'secret', key: 'anthropicApiKey', i18n: 'set.anthropicApiKey', label: 'Anthropic API key', hintI18n: 'set.fineTunePushHint', placeholder: 'sk-ant-...', keywords: 'token secret claude fine-tune push' },
+  { id: 'openaiApiKey', section: 'connections', control: 'secret', key: 'openaiApiKey', i18n: 'set.openaiApiKey', label: 'OpenAI API key', hintI18n: 'set.fineTunePushHint', placeholder: 'sk-...', keywords: 'token secret fine-tune push' },
+  { id: 'anthropicApiKey', section: 'connections', control: 'secret', key: 'anthropicApiKey', i18n: 'set.anthropicApiKey', label: 'Anthropic API key', hintI18n: 'set.fineTunePushHint', placeholder: 'sk-ant-...', keywords: 'token secret claude fine-tune push' },
 
   // ── Chunk ──
   toggle('chunkEnableImagesDefault', 'chunk', 'chunkEnableImagesDefault', 'Images by default', { i18n: 'set.imagesByDefault', keywords: 'pictures extract' }),
@@ -88,8 +121,8 @@ export const DEFS: Def[] = [
   { id: 'prepAutoLockSeconds', section: 'advanced', control: 'number', key: 'prepAutoLockSeconds', i18n: 'set.prepAutoLock', label: 'Prep auto-lock (seconds)', min: 0, max: 600, step: 5, advancedOnly: true },
   { id: 'defaultMultiPromptMode', section: 'advanced', control: 'select', key: 'defaultMultiPromptMode', i18n: 'set.multiPromptMode', label: 'Multi-prompt default mode', advancedOnly: true,
     options: [{ value: 'round-robin', label: 'round-robin' }, { value: 'random', label: 'random' }] },
-  { id: 'localLlmEndpoint', section: 'advanced', control: 'text', key: 'localLlmEndpoint', i18n: 'set.localLlmEndpoint', label: 'Local LLM endpoint', hint: 'Ollama / LM Studio', placeholder: 'http://localhost:11434', advancedOnly: true, keywords: 'ollama lm studio magpie' },
-  { id: 'localLlmModel', section: 'advanced', control: 'text', key: 'localLlmModel', i18n: 'set.localLlmModel', label: 'Local LLM model', placeholder: 'llama3.1', advancedOnly: true, keywords: 'ollama magpie' },
+  { id: 'localLlmEndpoint', section: 'connections', control: 'text', key: 'localLlmEndpoint', i18n: 'set.localLlmEndpoint', label: 'Local LLM endpoint', hint: 'Ollama / LM Studio', placeholder: 'http://localhost:11434', keywords: 'ollama lm studio magpie' },
+  { id: 'localLlmModel', section: 'connections', control: 'text', key: 'localLlmModel', i18n: 'set.localLlmModel', label: 'Local LLM model', placeholder: 'llama3.1', keywords: 'ollama magpie' },
 
   // ── Accessibility ──
   { id: 'a11yFontScale', section: 'accessibility', control: 'select', key: 'a11yFontScale', i18n: 'set.uiTextSize', label: 'UI text size', keywords: 'font larger smaller zoom',
@@ -128,6 +161,7 @@ export const coveredKeys = (): Set<keyof AppSettings> => new Set(DEFS.flatMap(ke
 /** Whether a row is shown right now: desktop-only rows need the desktop app, advanced rows need the master switch. */
 export function isVisible(d: Def, s: Pick<AppSettings, 'advancedFeaturesEnabled'>, desktop: boolean): boolean {
   if ((d.desktopOnly || SECTIONS.find((x) => x.key === d.section)?.desktopOnly) && !desktop) return false;
+  if(['desktopMinimizeToTray','desktopAutoUpdate'].includes(d.id))return false;
   if (d.advancedOnly && !s.advancedFeaturesEnabled) return false;
   return true;
 }
@@ -135,11 +169,12 @@ export function isVisible(d: Def, s: Pick<AppSettings, 'advancedFeaturesEnabled'
 export function matches(d: Def, query: string, text: { label: string; hint: string }): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = (text.label + ' ' + text.hint + ' ' + (d.keywords ?? '') + ' ' + d.section).toLowerCase();
+  if(/\bword editor\b/i.test(query)&&d.section!=='word')return false;
+  const hay = (d.label+' '+(d.hint??'')+' '+(d.options??[]).map(o=>o.label).join(' ')+' '+text.label + ' ' + text.hint + ' ' + (d.keywords ?? '') + ' ' + d.section).toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 /** Settings whose value differs from the default, for the per-row reset button. */
 export function isChanged(d: Def, current: AppSettings, defaults: AppSettings): boolean {
   return keysOf(d).some((k) => JSON.stringify(current[k]) !== JSON.stringify(defaults[k]));
 }
-export const isResettable = (d: Def) => d.control !== 'secret' && d.control !== 'action' && keysOf(d).length > 0;
+export const isResettable = (d: Def) => d.key!=='rememberProviderKeys' && d.control !== 'secret' && d.control !== 'action' && keysOf(d).length > 0;
