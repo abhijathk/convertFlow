@@ -12,8 +12,8 @@ for (const t of moreTools) {
       it(`${m || 'default'} runs on its example`, async () => {
         const opts = { ...defaultOpts(t), ...(m ? { mode: m } : {}) };
         const kind = (m && t.inputByMode?.[m]) || t.input;
-        const input = kind === 'none' ? '' : ((m && t.examples?.[m]) ?? t.example ?? '');
-        const input2 = (m && t.examples2?.[m]) ?? t.example2 ?? '';
+        const input = kind === 'none' ? '' : (m ? t.examples?.[m] : undefined) ?? t.example ?? '';
+        const input2 = (m ? t.examples2?.[m] : undefined) ?? t.example2 ?? '';
         const r = await runTool(t, input, opts, input2);
         const shown = (r.text ?? '').trim() || r.calc?.headline?.value || r.html || r.files?.length;
         expect(shown, `${t.id}/${m} gave no output`).toBeTruthy();

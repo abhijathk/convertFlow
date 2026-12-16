@@ -5,6 +5,8 @@ import { combine, member } from '../combine';
 import * as F from '../more-format';
 import * as C from '../more-css';
 import * as P from '../more-files';
+import * as T from '../more-text';
+import { fmt } from '../define';
 
 const wrap = <T,>(fn: () => T): T => { try { return fn(); } catch (e) { throw e instanceof ToolError ? e : new ToolError((e as Error).message); } };
 const o2 = <T,>(o: Record<string, string | number | boolean>, k: string, d: T): T => (o[k] === undefined ? d : (o[k] as unknown as T));
@@ -60,4 +62,72 @@ const projectFiles = combine({ id: 'project-files', name: 'Licence, Badge, packa
   member('jsonld', 'Schema.org structured data (JSON-LD)', pf('x', 'JSON-LD', { example: 'What is a sourdough starter? | A live culture of flour and water.\nHow long does it take? | About a week.', inputLabel: 'List (FAQ: question | answer · Breadcrumb: name | address · Recipe/Organization/Person/Business: one item per line)', options: jsonLdFields, run: (s, o) => wrap(() => P.jsonLd(S(o, 'type', 'Article'), { name: S(o, 'name'), description: S(o, 'description'), url: S(o, 'url'), image: S(o, 'image'), author: S(o, 'author'), date: S(o, 'date'), end: S(o, 'end'), brand: S(o, 'brand'), price: S(o, 'price'), currency: S(o, 'currency'), phone: S(o, 'phone'), address: S(o, 'address'), place: S(o, 'place'), search: S(o, 'search'), list: s, steps: s, hours: s })) }), 'Web'),
 ]);
 
-export const moreTools: ToolDef[] = [formatConverter, cssGenerators, projectFiles];
+
+// ── Word analysis ────────────────────────────────────────────────────────
+const wt = (extra: Partial<ToolDef>): ToolDef => consumer('text', { id: 'x', name: 'x', description: '', live: true, icon: 'md', ...extra } as Omit<ToolDef, 'audience' | 'category'>);
+const table = (head: string[], rows: string[][]) => [head.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
+const freqText = (rows: T.Freq[]) => table(['Rank', 'Term', 'Count', 'Share'], rows.map((r, i) => [String(i + 1), r.term, String(r.count), r.percent.toFixed(2) + '%']));
+const SAMPLE_TEXT = 'The quick brown fox jumps over the lazy dog. The dog sleeps while the quick fox runs. A quick brown fox is a happy fox.';
+const stopOpt = chk('stop', 'Ignore common words (the, and, of…)', true);
+const wordTools = combine({ id: 'word-tools', name: 'Word Frequency, Keyword Density, Anagram, Palindrome & Syllable Tools', icon: 'md', category: 'text', audience: 'consumer', modeLabel: 'Tool',
+  description: 'Count how often words and phrases occur, measure SEO keyword density, check or group anagrams, test palindromes (and find the longest one), and estimate syllables per word or per line, including a haiku 5-7-5 check.',
+  keywords: ['word frequency counter', 'word counter frequency', 'n-gram counter', 'bigram trigram', 'keyword density checker', 'seo keyword density', 'anagram checker', 'anagram finder', 'palindrome checker', 'longest palindrome', 'syllable counter', 'haiku checker', 'count syllables', 'most common words'] }, [
+  member('freq', 'Word frequency', wt({ example: SAMPLE_TEXT, inputLabel: 'Text', options: [stopOpt, num('min', 'Shortest word', 1, 1, 20, 1), num('top', 'Show the top', 20, 1, 500, 1)], run: (s, o) => { const r = T.wordFrequency(s, { minLength: N(o, 'min', 1), stop: !!o.stop, top: N(o, 'top', 20) }); return { text: freqText(r.rows), stats: [['Words', String(r.total)], ['Different words', String(r.unique)]] }; } }), 'Counting'),
+  member('ngram', 'Phrases (2–3 words)', wt({ example: SAMPLE_TEXT, inputLabel: 'Text', options: [sel('n', 'Words in a phrase', [['2', '2 (bigrams)'], ['3', '3 (trigrams)']]), stopOpt, num('top', 'Show the top', 20, 1, 500, 1)], run: (s, o) => freqText(T.ngrams(s, N(o, 'n', 2), N(o, 'top', 20), !!o.stop)) }), 'Counting'),
+  member('density', 'SEO keyword density', wt({ example: SAMPLE_TEXT, inputLabel: 'Page text', options: [sel('n', 'Keyword length', [['1', 'Single words'], ['2', '2-word phrases'], ['3', '3-word phrases']]), stopOpt, num('top', 'Show the top', 15, 1, 100, 1)], run: (s, o) => { const r = T.keywordDensity(s, N(o, 'n', 1), N(o, 'top', 15), !!o.stop); return { text: table(['Keyword', 'Count', 'Density'], r.rows.map((x) => [x.term, String(x.count), x.percent.toFixed(2) + '%'])), stats: [['Total words', String(r.total)]] }; } }), 'Counting'),
+  member('anagram', 'Anagram checker', wt({ input: 'two', inputLabel: 'First word or phrase', input2Label: 'Second word or phrase', example: 'Dormitory', example2: 'Dirty room', run: (a, _o, b) => (T.areAnagrams(a, b ?? '') ? `Yes — “${a.trim()}” and “${(b ?? '').trim()}” are anagrams.` : T.anagramKey(a) === T.anagramKey(b ?? '') && a.trim() ? 'These are the same letters in the same order, so not a different arrangement.' : 'No — they do not use exactly the same letters.') }), 'Words'),
+  member('anagrams', 'Find anagram groups in a list', wt({ example: 'listen silent enlist tinsel google banana evil vile live veil', inputLabel: 'Word list (separate with spaces, commas or lines)', run: (s) => { const g = T.anagramGroups(s); return g.length ? g.map((x) => x.join(' = ')).join('\n') : 'No two words in the list are anagrams of each other.'; } }), 'Words'),
+  member('palin', 'Palindrome checker', wt({ example: 'A man, a plan, a canal: Panama', inputLabel: 'Word, phrase or number', run: (s) => { const yes = T.isPalindrome(s); const lp = T.longestPalindrome(s); return `${yes ? 'Yes — it reads the same both ways (ignoring spaces, punctuation and capitals).' : 'No — it is not a palindrome.'}${lp && !yes ? `\nLongest palindrome inside it: “${lp}”` : ''}`; } }), 'Words'),
+  member('syllables', 'Syllable counter & haiku check', wt({ example: 'An old silent pond\nA frog jumps into the pond\nSplash! Silence again', inputLabel: 'Text (one line per row)', run: (s) => { const lines = s.split('\n').filter((l) => l.trim()); const rows = lines.map((l) => [String(T.syllableLine(l)), l.trim()]); const nums = rows.map((r) => r[0]).join('-'); return { text: table(['Syllables', 'Line'], rows) + `\n\nEstimate only: English spelling has many exceptions.${rows.length === 3 ? (nums === '5-7-5' ? '\nThis fits the 5-7-5 haiku pattern.' : `\nPattern is ${nums}; a haiku is 5-7-5.`) : ''}`, stats: [['Total syllables', String(rows.reduce((a, r) => a + Number(r[0]), 0))], ['Words', String(T.words(s).length)]] }; } }), 'Words'),
+]);
+
+// ── Text effects, symbols & kaomoji ──────────────────────────────────────
+const te = (extra: Partial<ToolDef>): ToolDef => consumer('text', { id: 'x', name: 'x', description: '', live: true, icon: 'md', inputLabel: 'Your text', example: 'Hello, World!', ...extra } as Omit<ToolDef, 'audience' | 'category'>);
+const textEffects = combine({ id: 'text-effects', name: 'Upside-Down, Mirror, Zalgo & Strikethrough Text, Symbols & Kaomoji', icon: 'md', category: 'text', audience: 'consumer', modeLabel: 'Effect',
+  description: 'Turn text upside down or mirrored, add zalgo glitch marks, strikethrough, underline or overline, superscript, subscript or small caps, and browse copy-ready symbols and kaomoji. The result is plain Unicode that pastes anywhere.',
+  keywords: ['upside down text', 'flip text', 'mirror text', 'zalgo text', 'glitch text', 'strikethrough text', 'underline text generator', 'superscript generator', 'subscript generator', 'small caps', 'special characters', 'symbols copy paste', 'kaomoji', 'japanese emoticons', 'text faces', 'arrow symbols'] }, [
+  member('upside', 'Upside-down text', te({ run: (s) => T.upsideDown(s) }), 'Transform'),
+  member('mirror', 'Mirror text', te({ run: (s) => T.mirror(s) }), 'Transform'),
+  member('zalgo', 'Zalgo (glitch) text', te({ live: false, options: [num('level', 'Intensity', 3, 1, 10, 1)], run: (s, o) => T.zalgo(s, N(o, 'level', 3)) }), 'Transform'),
+  member('decorate', 'Strikethrough, underline & overline', te({ options: [sel('kind', 'Style', Object.keys(T.DECORATIONS))], run: (s, o) => T.decorate(s, S(o, 'kind', 'strikethrough')) }), 'Style'),
+  member('script', 'Superscript & subscript', te({ example: 'x2 + y3 = H2O', options: [sel('kind', 'Position', [['sup', 'Superscript (raised)'], ['sub', 'Subscript (lowered)']])], run: (s, o) => (o.kind === 'sub' ? T.subscript(s) : T.superscript(s)) }), 'Style'),
+  member('smallcaps', 'Small caps', te({ run: (s) => T.smallCaps(s) }), 'Style'),
+  member('symbols', 'Symbols to copy', te({ input: 'none', options: [sel('cat', 'Category', Object.keys(T.SYMBOLS))], run: (_s, o) => T.SYMBOLS[S(o, 'cat', 'Arrows')] }), 'Collections'),
+  member('kaomoji', 'Kaomoji (text faces)', te({ input: 'none', options: [sel('cat', 'Mood', Object.keys(T.KAOMOJI))], run: (_s, o) => T.KAOMOJI[S(o, 'cat', 'Happy')].join('\n') }), 'Collections'),
+]);
+
+// ── Citation generator ───────────────────────────────────────────────────
+const sourceOpts = (extra: ReturnType<typeof txt>[]) => [txt('authors', 'Authors ("Last, First", separated by ;)', 'Smith, John A.; Doe, Jane'), txt('title', 'Title', 'Learning to code'), ...extra, txt('year', 'Year', '2020'), chk('auto', 'Fix capitalisation for each style (sentence case for APA, title case for MLA/Chicago)', true)];
+const asSource = (type: T.Source['type'], o: Record<string, string | number | boolean>): T.Source => ({ type, authors: T.parseAuthors(S(o, 'authors')), title: S(o, 'title'), container: S(o, 'container'), year: S(o, 'year'), month: S(o, 'month'), day: S(o, 'day'), publisher: S(o, 'publisher'), city: S(o, 'city'), edition: S(o, 'edition'), volume: S(o, 'volume'), issue: S(o, 'issue'), pages: S(o, 'pages'), doi: S(o, 'doi'), url: S(o, 'url'), accessed: S(o, 'accessed') });
+const citeOut = (type: T.Source['type']) => (_s: string, o: Record<string, string | number | boolean>): ToolOutput => {
+  const c = T.cite(asSource(type, o), o.auto !== false);
+  const label: [string, string][] = [['APA 7', c.apa], ['MLA 9', c.mla], ['Chicago (author-date)', c.chicago], ['Harvard', c.harvard], ['IEEE', c.ieee]];
+  return { text: label.map(([k, v]) => `${k}\n${v}`).join('\n\n') + `\n\nBibTeX\n${c.bibtex}\n\n(Words between *asterisks* are italic.)`, html: label.map(([k, v]) => `<p><b>${k}</b><br>${T.italicsToHtml(v)}</p>`).join('') };
+};
+const cg2 = (type: T.Source['type'], example: Record<string, string>, opts: ReturnType<typeof txt>[]) => wt({ input: 'none', live: false, options: sourceOpts(opts).map((o) => (o.key in example ? { ...o, default: example[o.key] } : o)), run: citeOut(type) });
+const citationGenerator = combine({ id: 'citation-generator', name: 'Citation Generator: APA, MLA, Chicago, Harvard, IEEE & BibTeX', icon: 'md', category: 'text', audience: 'consumer', modeLabel: 'Source type',
+  description: 'Format a book, journal article or web page as a citation in APA 7, MLA 9, Chicago (author-date), Harvard and IEEE at once, plus a BibTeX entry. Author lists, initials, dates, page ranges and italics follow each style’s rules. Always check the result against your style guide.',
+  keywords: ['citation generator', 'apa citation generator', 'mla citation generator', 'chicago citation', 'harvard referencing', 'ieee citation', 'bibtex generator', 'reference generator', 'bibliography maker', 'cite a book', 'cite a website', 'cite a journal article', 'cite this'] }, [
+  member('book', 'Book', cg2('book', {}, [txt('publisher', 'Publisher', 'Pearson'), txt('city', 'City (Chicago, Harvard, IEEE)', 'New York'), txt('edition', 'Edition (for example 2nd)', ''), txt('url', 'URL or DOI link (optional)', '')]), 'Source'),
+  member('article', 'Journal article', cg2('article', { authors: 'Smith, John', title: 'Deep learning in practice', year: '2019' }, [txt('container', 'Journal name', 'Journal of AI'), txt('volume', 'Volume', '12'), txt('issue', 'Issue', '3'), txt('pages', 'Pages', '45-67'), txt('doi', 'DOI', '10.1000/xyz123'), txt('month', 'Month (IEEE)', '')]), 'Source'),
+  member('web', 'Web page', cg2('web', { authors: 'Lee, Ann', title: 'Why sleep matters', year: '2023' }, [txt('container', 'Website or publication', 'Health Weekly'), txt('month', 'Month (1-12)', '4'), txt('day', 'Day', '9'), txt('url', 'Address (URL)', 'https://example.com/sleep'), txt('accessed', 'Date you read it (optional)', '2 May 2023')]), 'Source'),
+]);
+
+// ── Text merge ───────────────────────────────────────────────────────────
+const textMerge = consumer('text', { id: 'text-merge', name: '3-Way Text Merge', icon: 'md', live: true,
+  description: 'Merge two edited versions of a text against their common original, line by line, the way Git does. Changes made by only one side are kept; clashes are marked with <<<<<<< ======= >>>>>>> so you can choose. Paste the three versions separated by lines of five dashes.',
+  keywords: ['three way merge', '3-way merge', 'merge text versions', 'diff3', 'merge conflict resolver', 'combine two edits', 'git merge text', 'compare and merge'],
+  inputLabel: 'Original, then your version, then their version — separated by a line containing only -----', placeholder: 'original text\n-----\nyour version\n-----\ntheir version',
+  example: 'Shopping list\nmilk\nbread\neggs\nbutter\n-----\nShopping list\noat milk\nbread\neggs\nbutter\n-----\nShopping list\nmilk\nbread\neggs\nsalted butter',
+  options: [txt('mine', 'Label for your version', 'ours'), txt('theirs', 'Label for their version', 'theirs')],
+  run: (s, o): ToolOutput => { const parts = s.split(/\r?\n-----\r?\n/); if (parts.length !== 3) throw new ToolError('Paste exactly three versions separated by lines containing only -----  (original, yours, theirs).'); const r = T.merge3(parts[0], parts[1], parts[2], { ours: S(o, 'mine', 'ours'), theirs: S(o, 'theirs', 'theirs') }); return { text: r.text, stats: [['Conflicts', String(r.conflicts)], ['Result', r.conflicts ? 'Needs your decision' : 'Merged cleanly']] }; } } as Omit<ToolDef, 'audience' | 'category'>);
+
+// ── Regex builder ────────────────────────────────────────────────────────
+const regexBuilder = dev('developer', { id: 'regex-builder', name: 'Regex Builder from Examples', icon: 'regex', live: true, input: 'two',
+  description: 'Give a few example strings and get a regular expression that matches them: parts that are the same stay literal, parts that vary become digit or letter classes with the right length range. The pattern is checked against every example, and against strings you say must not match.',
+  keywords: ['regex generator', 'regex from examples', 'generate regex', 'regular expression builder', 'regex maker', 'create regex', 'pattern from sample'],
+  inputLabel: 'Examples that must match (one per line)', input2Label: 'Strings that must NOT match (optional, one per line)', example: 'AB-123\nXY-9876\nQZ-450', example2: 'ab-123\nAB123',
+  options: [chk('anchor', 'Match the whole string (add ^ and $)', true)],
+  run: (s, o, s2): ToolOutput => { const r = wrap(() => T.buildRegex(s.split('\n').map((l) => l.trim()), !!o.anchor, (s2 ?? '').split('\n').map((l) => l.trim()))); return { text: `/${r.pattern}/\n\nJavaScript: new RegExp(${JSON.stringify(r.pattern)})\nPython: re.compile(r${JSON.stringify(r.pattern)})\n\nMatches all ${r.matches.length} examples.`, stats: [['Examples', String(r.matches.length)]] }; } } as Omit<ToolDef, 'audience' | 'category'>);
+
+export const moreTools: ToolDef[] = [formatConverter, cssGenerators, projectFiles, wordTools, textEffects, citationGenerator, textMerge, regexBuilder];
