@@ -7,11 +7,13 @@ export const Picture = ImageExtension.extend({
       ...this.parent?.(),
       wrap: {
         default: 'inline',
-        parseHTML: (element) => element.style.cssFloat || 'inline',
+        parseHTML: (element) => (element.dataset.wrap === 'center' ? 'center' : element.style.cssFloat || 'inline'),
         renderHTML: ({ wrap }) =>
-          ['left', 'right'].includes(wrap)
-            ? { style: 'float:' + wrap + ';max-width:60%;margin:0 12px 8px; margin-' + wrap + ':0' }
-            : {},
+          wrap === 'center'
+            ? { 'data-wrap': 'center', style: 'display:block;margin:8px auto' }
+            : ['left', 'right'].includes(wrap)
+              ? { style: 'float:' + wrap + ';max-width:60%;margin:0 12px 8px; margin-' + wrap + ':0' }
+              : {},
       },
       ink: { default: null, parseHTML: () => null, renderHTML: (attrs) => (attrs.ink ? { 'data-drawing': '' } : {}) },
       graphic: { default: null, rendered: false },

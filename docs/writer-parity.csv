@@ -149,7 +149,7 @@ Have,Insert,Tables,Quick Tables,table.quick
 Have,Insert,Illustrations,Pictures,insert.picture
 Service,Insert,Illustrations,Online Pictures,insert.onlinePicture
 Have,Insert,Illustrations,Shapes,insert.shape
-Missing,Insert,Illustrations,Icons,insert.icon
+Have,Insert,Illustrations,Icons,insert.icon
 Missing,Insert,Illustrations,3D Models,insert.model3d
 Have,Insert,Illustrations,SmartArt,insert.smartArt
 Have,Insert,Illustrations,Chart,insert.chart
@@ -179,7 +179,7 @@ Have,Insert,Text,Quick Parts,insert.quickParts
 Missing,Insert,Text,AutoText,insert.autoText
 Have,Insert,Text,Document Property,insert.docProperty
 Have,Insert,Text,Field,insert.field
-Missing,Insert,Text,WordArt,insert.wordArt
+Have,Insert,Text,WordArt,insert.wordArt
 Have,Insert,Text,Drop Cap,insert.dropCap
 Have,Insert,Text,Signature Line,insert.signatureLine
 Have,Insert,Text,Date & Time,insert.dateTime
@@ -436,21 +436,21 @@ Missing,Outlining,Outline Tools,Show Level,outline.showLevel
 Missing,Outlining,Outline Tools,Show Text Formatting,outline.showFormatting
 Missing,Outlining,Outline Tools,Show First Line Only,outline.firstLineOnly
 Missing,Outlining,Close,Close Outline View,outline.close
-Missing,Picture Format,Adjust,Remove Background,picture.removeBackground
+Partial,Picture Format,Adjust,Remove Background,picture.removeBackground
 Have,Picture Format,Adjust,Corrections,picture.corrections
-Missing,Picture Format,Adjust,Color,picture.color
-Missing,Picture Format,Adjust,Artistic Effects,picture.effects
-Missing,Picture Format,Adjust,Transparency,picture.transparency
-Missing,Picture Format,Adjust,Compress Pictures,picture.compress
-Missing,Picture Format,Adjust,Change Picture,picture.change
+Have,Picture Format,Adjust,Color,picture.color
+Partial,Picture Format,Adjust,Artistic Effects,picture.effects
+Have,Picture Format,Adjust,Transparency,picture.transparency
+Have,Picture Format,Adjust,Compress Pictures,picture.compress
+Have,Picture Format,Adjust,Change Picture,picture.change
 Have,Picture Format,Adjust,Reset Picture,picture.reset
-Missing,Picture Format,Picture Styles,Picture Styles,picture.style
-Missing,Picture Format,Picture Styles,Picture Border,picture.border
+Have,Picture Format,Picture Styles,Picture Styles,picture.style
+Have,Picture Format,Picture Styles,Picture Border,picture.border
 Have,Picture Format,Accessibility,Alt Text,picture.altText
 Have,Shape Format,Accessibility,Alt Text,object.altText
-Missing,Picture Format,Size,Crop,picture.crop
+Have,Picture Format,Size,Crop,picture.crop
 Have,Picture Format,Size,Size,picture.size
-Missing,Picture Format,Size,Rotation,arrange.rotation
+Have,Picture Format,Size,Rotation,arrange.rotation
 Missing,SmartArt Design,Create Graphic,Add Shape,smartArt.addShape
 Have,SmartArt Design,Create Graphic,Promote,smartArt.promote
 Have,SmartArt Design,Create Graphic,Demote,smartArt.demote
@@ -463,14 +463,14 @@ Missing,Chart Design,Data,Edit Data,chart.editData
 Missing,Chart Design,Chart Layouts,Chart Title,chart.title
 Missing,Chart Design,Chart Layouts,Legend,chart.legend
 Missing,Chart Design,Chart Layouts,Data Labels,chart.dataLabels
-Missing,Shape Format,Shape Styles,Shape Fill,shape.fill
-Missing,Shape Format,Shape Styles,Shape Fill Gradient,shape.fill
-Missing,Shape Format,Shape Styles,Format Shape Pane,view.formatShapePane
-Missing,Shape Format,Shape Styles,Shape Outline,shape.outline
-Missing,Shape Format,Shape Styles,Shape Effects,shape.effects
-Missing,Shape Format,WordArt Styles,WordArt Quick Styles,wordArt.style
-Missing,Shape Format,WordArt Styles,Text Fill,wordArt.textFill
-Missing,Shape Format,WordArt Styles,Text Outline,wordArt.textOutline
+Have,Shape Format,Shape Styles,Shape Fill,shape.fill
+Have,Shape Format,Shape Styles,Shape Fill Gradient,shape.fill
+Have,Shape Format,Shape Styles,Format Shape Pane,view.formatShapePane
+Have,Shape Format,Shape Styles,Shape Outline,shape.outline
+Partial,Shape Format,Shape Styles,Shape Effects,shape.effects
+Have,Shape Format,WordArt Styles,WordArt Quick Styles,wordArt.style
+Partial,Shape Format,WordArt Styles,Text Fill,wordArt.textFill
+Partial,Shape Format,WordArt Styles,Text Outline,wordArt.textOutline
 Missing,Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform
 Have,Shape Format,Text,Text Direction,shape.textDirection
 Missing,Shape Format,Text,Align Text,shape.alignText

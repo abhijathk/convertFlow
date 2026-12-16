@@ -157,7 +157,9 @@ import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, tableStyleName, styleLook, columnWidths, setColumnWidths, findTable, distributeColumns, selectedRect, setRowHeights, setSelectedColumnWidth, setTableAttrs, splitTable, clampNumber, MAX_TABLE_STYLES, type TableStyles, type TableStyle, type QuickTable } from './writer-tables';
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
-import { LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { ART_FONTS, CROP_RATIOS, PictureTools, SHAPE_KINDS, WORDART_STYLES, artImage, cleanArt, defaultShape, defaultWordArt, iconSvg, normalAngle, shapeSvg, svgUri, wordArtSvg, type Art, type IconSpec, type ShapeKind, type ShapeSpec, type WordArtSpec } from './writer-shapes';
+import { RECOLORS, bake as bakeImage, readPicture, type Bake } from './writer-picture';
+import { RotateCw, FlipHorizontal2, FlipVertical2, Minimize2, Droplets, Image as ImageIcon, Star, Sparkles, LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
@@ -570,7 +572,7 @@ function clean(html: string) {
     FORBID_TAGS: ['video', 'audio', 'source', 'style', 'iframe', 'object', 'embed', 'link'],
   });
   root.querySelectorAll('img').forEach((img) => {
-    if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(img.src)) img.remove();
+    if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(img.src) && !(img.hasAttribute('data-shape') && /^data:image\/svg\+xml[;,]/i.test(img.src))) img.remove();
   });
   const div = document.createElement('div');
   div.append(root);
@@ -650,6 +652,7 @@ function mount(
       Formula,
       TableAppearance,
       TableTools,
+      PictureTools,
       Picture.configure({ allowBase64: true }),
       TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -2273,6 +2276,246 @@ function deleteTableStyle(name: string) {
   layout({ tableStyles: rest });
 }
 let gridlines = false;
+// ── Shapes, WordArt, icons and picture tools ──
+const selectedPicture = () => (editor.isActive('image') ? editor.getAttributes('image') : null);
+function needPicture(kind: 'picture' | 'shape' | 'any' = 'any') {
+  const a = selectedPicture();
+  if (!a) return void message('Select a picture or shape first.');
+  if (kind === 'picture' && (a.shape || a.ink || a.graphic)) return void message('This is a shape or drawing, so it has no pixels to adjust. Use Format shape or Edit graphic instead.');
+  if (kind === 'shape' && !a.shape) return void message('Select a shape, icon or WordArt first.');
+  return a;
+}
+function insertArt(art: Art, svg: string) {
+  // A selected picture or shape would be replaced by the insert, so go in just after it.
+  const current = editor.state.selection;
+  chain().insertContentAt('node' in current ? current.to : current.from, { type: 'image', attrs: artImage(art, svg) }).run();
+  const { $from } = editor.state.selection;
+  const before = $from.nodeBefore;
+  if (before?.type.name === 'image') chain().setNodeSelection($from.pos - before.nodeSize).run();
+}
+function replaceArt(art: Art, svg: string) {
+  const a = artImage(art, svg);
+  chain().updateAttributes('image', { src: a.src, width: a.width, height: a.height, shape: art, ...(editor.getAttributes('image').alt === 'Picture' ? { alt: a.alt } : {}) }).run();
+}
+const artSvg = (art: Art) => (art.type === 'shape' ? shapeSvg(art) : art.type === 'wordart' ? wordArtSvg(art) : null);
+function labelled(box: HTMLElement, label: string, input: HTMLElement) {
+  const wrap = document.createElement('label');
+  wrap.className = 'style-field';
+  input.setAttribute('aria-label', label);
+  wrap.append(label, input);
+  box.append(wrap);
+  return input;
+}
+const colorInput = (value: string) => Object.assign(document.createElement('input'), { type: 'color', value });
+const numberInput = (value: number, min: number, max: number, step = 1) => Object.assign(document.createElement('input'), { type: 'number', value: String(value), min: String(min), max: String(max), step: String(step) });
+function selectInput(options: readonly string[], value: string) {
+  const s = document.createElement('select');
+  options.forEach((o) => s.add(new Option(o, o)));
+  s.value = value;
+  return s;
+}
+function previewBox(box: HTMLElement) {
+  const preview = document.createElement('div');
+  preview.className = 'art-preview';
+  box.append(preview);
+  return (svg: string) => {
+    const img = Object.assign(document.createElement('img'), { src: svgUri(svg), alt: 'Preview' });
+    preview.replaceChildren(img);
+  };
+}
+function shapeDialog(editing: ShapeSpec | null, kind: ShapeKind = 'Rectangle') {
+  const box = modal(editing ? 'Format shape' : 'Insert shape');
+  const start = editing ?? defaultShape(kind);
+  const show = previewBox(box);
+  const kindSel = labelled(box, 'Shape', selectInput(SHAPE_KINDS, start.kind)) as HTMLSelectElement;
+  const w = labelled(box, 'Width (px)', numberInput(start.w, 16, 1200)) as HTMLInputElement;
+  const h = labelled(box, 'Height (px)', numberInput(start.h, 8, 1200)) as HTMLInputElement;
+  const fill = labelled(box, 'Fill', colorInput(start.fill || '#2f7fb5')) as HTMLInputElement;
+  const noFill = labelled(box, 'No fill', Object.assign(document.createElement('input'), { type: 'checkbox', checked: !start.fill })) as HTMLInputElement;
+  const fill2 = labelled(box, 'Gradient to', colorInput(start.fill2 || '#d9534f')) as HTMLInputElement;
+  const useGradient = labelled(box, 'Use gradient', Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!start.fill2 })) as HTMLInputElement;
+  const stroke = labelled(box, 'Outline', colorInput(start.stroke || '#1b4965')) as HTMLInputElement;
+  const strokeWidth = labelled(box, 'Outline width', numberInput(start.strokeWidth, 0, 24, 0.5)) as HTMLInputElement;
+  const label = labelled(box, 'Text', Object.assign(document.createElement('textarea'), { value: start.text, rows: 2, maxLength: 240 })) as HTMLTextAreaElement;
+  const textColor = labelled(box, 'Text colour', colorInput(start.textColor)) as HTMLInputElement;
+  const fontSize = labelled(box, 'Text size', numberInput(start.fontSize, 8, 120)) as HTMLInputElement;
+  const opacity = labelled(box, 'Opacity %', numberInput(start.opacity, 5, 100)) as HTMLInputElement;
+  const read = (): ShapeSpec =>
+    cleanArt({
+      type: 'shape', kind: kindSel.value, w: w.value, h: h.value, fill: noFill.checked ? '' : fill.value, fill2: useGradient.checked && !noFill.checked ? fill2.value : '',
+      stroke: stroke.value, strokeWidth: strokeWidth.value, text: label.value, textColor: textColor.value, fontSize: fontSize.value, opacity: opacity.value,
+    }) as ShapeSpec;
+  const refresh = () => show(shapeSvg(read()));
+  box.addEventListener('input', refresh);
+  box.addEventListener('change', refresh);
+  button(box, editing ? 'Apply' : 'Insert shape', () => {
+    const art = read();
+    dialog.close();
+    if (editing) replaceArt(art, shapeSvg(art));
+    else insertArt(art, shapeSvg(art));
+  });
+  refresh();
+}
+function wordArtDialog(editing: WordArtSpec | null) {
+  const box = modal(editing ? 'Format WordArt' : 'Insert WordArt');
+  const start = editing ?? defaultWordArt();
+  const show = previewBox(box);
+  const label = labelled(box, 'Text', Object.assign(document.createElement('input'), { type: 'text', value: start.text, maxLength: 60 })) as HTMLInputElement;
+  const style = labelled(box, 'Style', selectInput(WORDART_STYLES, start.style)) as HTMLSelectElement;
+  const font = labelled(box, 'Font', selectInput(ART_FONTS, start.font)) as HTMLSelectElement;
+  const color = labelled(box, 'Colour', colorInput(start.color)) as HTMLInputElement;
+  const color2 = labelled(box, 'Second colour (gradient)', colorInput(start.color2)) as HTMLInputElement;
+  const size = labelled(box, 'Size', numberInput(start.size, 16, 140)) as HTMLInputElement;
+  const read = () => cleanArt({ type: 'wordart', text: label.value, style: style.value, font: font.value, color: color.value, color2: color2.value, size: size.value }) as WordArtSpec;
+  const refresh = () => show(wordArtSvg(read()));
+  box.addEventListener('input', refresh);
+  box.addEventListener('change', refresh);
+  button(box, editing ? 'Apply' : 'Insert WordArt', () => {
+    const art = read();
+    dialog.close();
+    if (editing) replaceArt(art, wordArtSvg(art));
+    else insertArt(art, wordArtSvg(art));
+  });
+  refresh();
+  label.select();
+}
+async function iconDialog(editing: IconSpec | null = null) {
+  const box = modal(editing ? 'Recolour icon' : 'Icons');
+  box.append('Loading icons…');
+  let all: Record<string, unknown>;
+  try {
+    // The full set is only fetched when this dialog opens.
+    // @ts-expect-error lucide ships no type declarations for this file
+    all = (await import('lucide/dist/esm/iconsAndAliases.js')) as Record<string, unknown>;
+  } catch {
+    return void box.replaceChildren('The icon library could not be loaded. Check your connection and try again.');
+  }
+  if (!dialog.open) return;
+  box.replaceChildren();
+  const names = Object.keys(all).filter((k) => /^[A-Z][A-Za-z0-9]*$/.test(k) && Array.isArray(all[k]));
+  const search = Object.assign(document.createElement('input'), { type: 'search', placeholder: 'Search icons (star, arrow, user…)', value: editing?.name.replace(/Icon$/, '') ?? '' });
+  search.setAttribute('aria-label', 'Search icons');
+  const colour = labelled(box, 'Colour', colorInput(editing?.color ?? '#1b4965')) as HTMLInputElement;
+  const weight = labelled(box, 'Line weight', numberInput(editing?.strokeWidth ?? 2, 0.5, 4, 0.5)) as HTMLInputElement;
+  const size = labelled(box, 'Size (px)', numberInput(editing?.size ?? 96, 16, 512)) as HTMLInputElement;
+  box.append(search);
+  const grid = document.createElement('div');
+  grid.className = 'icon-grid';
+  box.append(grid);
+  let chosen = editing?.name ?? '';
+  const spec = (name: string) => cleanArt({ type: 'icon', name, color: colour.value, strokeWidth: weight.value, size: size.value }) as IconSpec;
+  const pick = (name: string) => {
+    const art = spec(name);
+    const svg = iconSvg(all[name], art);
+    if (!svg) return message('That icon could not be drawn.');
+    dialog.close();
+    if (editing) replaceArt(art, svg);
+    else insertArt(art, svg);
+  };
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const hits = names.filter((n) => !q || n.toLowerCase().includes(q)).slice(0, 120);
+    grid.replaceChildren(
+      ...hits.map((name) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', title: name });
+        b.setAttribute('aria-label', name);
+        b.innerHTML = iconSvg(all[name], { type: 'icon', name, color: colour.value, strokeWidth: 2, size: 28 }) ?? '';
+        b.onclick = () => pick(name);
+        return b;
+      }),
+    );
+    if (!hits.length) grid.textContent = 'No icons match “' + search.value + '”.';
+  };
+  search.oninput = draw;
+  colour.oninput = draw;
+  draw();
+  if (editing && chosen) button(box, 'Apply to this icon', () => pick(chosen));
+  search.focus();
+}
+const frameButtons: Record<string, string> = { none: 'No frame', Simple: 'Simple frame', Rounded: 'Rounded corners', Oval: 'Oval', Shadow: 'Drop shadow', Polaroid: 'Polaroid' };
+function pictureBorder() {
+  const a = needPicture();
+  if (!a) return;
+  const box = modal('Picture border');
+  const color = labelled(box, 'Colour', colorInput(a.borderColor ?? '#283747')) as HTMLInputElement;
+  const width = labelled(box, 'Width (pt)', numberInput(a.borderWidth ?? 1.5, 0.25, 12, 0.25)) as HTMLInputElement;
+  const note = statusLine(box);
+  button(box, 'Apply border', () => {
+    const w = Number(width.value);
+    if (!Number.isFinite(w) || w < 0.25 || w > 12) return void (note.textContent = 'Width must be from 0.25 to 12 points.');
+    dialog.close();
+    chain().updateAttributes('image', { borderColor: color.value, borderWidth: w }).run();
+  });
+  button(box, 'Remove border', () => {
+    dialog.close();
+    chain().updateAttributes('image', { borderColor: null, borderWidth: null }).run();
+  });
+}
+function rotateBy(delta: number) {
+  const a = needPicture();
+  if (a) chain().updateAttributes('image', { rotation: normalAngle((a.rotation ?? 0) + delta) }).run();
+}
+function rotationDialog() {
+  const a = needPicture();
+  if (a) numberDialog('Rotation', 'Angle in degrees (−180 to 180)', a.rotation ?? 0, -180, 180, (n) => (chain().updateAttributes('image', { rotation: normalAngle(n) }).run(), null));
+}
+async function bakePicture(label: string, options: Bake, after?: (before: string, now: string) => string) {
+  const a = needPicture('picture');
+  if (!a) return;
+  try {
+    const src = await bakeImage(a.src, options);
+    chain().updateAttributes('image', { src, original: a.original || a.src, height: null }).run();
+    if (after) message(after(a.src, src));
+  } catch {
+    message(label + ' failed: this picture could not be processed.');
+  }
+}
+function transparencyDialog() {
+  if (needPicture('picture')) numberDialog('Transparency', 'Transparency % (0 = solid, 90 = almost invisible)', 30, 0, 90, (n) => (void bakePicture('Transparency', { alpha: 1 - n / 100 }), null));
+}
+function keyColorDialog() {
+  const a = needPicture('picture');
+  if (!a) return;
+  const box = modal('Make a colour transparent');
+  const color = labelled(box, 'Colour to remove', colorInput('#ffffff')) as HTMLInputElement;
+  const tol = labelled(box, 'Tolerance (0–128)', numberInput(24, 0, 128)) as HTMLInputElement;
+  button(box, 'Apply', () => {
+    dialog.close();
+    void bakePicture('Make colour transparent', { key: { color: color.value, tolerance: clampNumber(tol.value, 0, 128, 24) } });
+  });
+}
+function changePicture() {
+  const a = needPicture('picture');
+  if (!a) return;
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const src = await readPicture(file);
+      chain().updateAttributes('image', { src, original: null, height: null }).run();
+    } catch (error) {
+      message(error instanceof Error ? error.message : 'That picture could not be read.');
+    }
+  };
+  input.click();
+}
+function compressPictures() {
+  const a = needPicture('picture');
+  if (!a) return;
+  void bakePicture('Compress', { maxSide: 1280, ...(String(a.src).startsWith('data:image/jpeg') ? { jpeg: 0.8 } : {}) }, (before, now) => {
+    const kb = (s: string) => Math.round((s.length * 0.75) / 1024);
+    return kb(now) < kb(before) ? 'Picture reduced from ' + kb(before) + ' KB to ' + kb(now) + ' KB.' : 'This picture is already small; it was left about the same size.';
+  });
+}
+function formatArt() {
+  const a = needPicture('shape');
+  if (!a) return;
+  const art = cleanArt(a.shape);
+  if (art?.type === 'shape') shapeDialog(art);
+  else if (art?.type === 'wordart') wordArtDialog(art);
+  else if (art?.type === 'icon') void iconDialog(art);
+}
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {
   try {
@@ -3211,13 +3454,15 @@ function sync() {
   font.value = attrs.fontFamily || 'Inter';
   size.value = attrs.fontSize?.replace('pt', '') || (level ? '' : '12');
   states.forEach((fn) => fn());
-  for (const [name, type] of [
-    ['Table Layout', 'table'],
-    ['Table Design', 'table'],
-    ['Picture Format', 'image'],
-  ]) {
+  const shapeSelected = editor.isActive('image') && !!editor.getAttributes('image').shape;
+  for (const [name, shown] of [
+    ['Table Layout', editor.isActive('table')],
+    ['Table Design', editor.isActive('table')],
+    ['Picture Format', editor.isActive('image')],
+    ['Shape Format', shapeSelected],
+  ] as const) {
     const b = nav.querySelector<HTMLButtonElement>('[title="' + name + '"]')!;
-    b.hidden = !editor.isActive(type);
+    b.hidden = !shown;
     if (b.hidden && b.classList.contains('selected')) selectTab('Home');
   }
 }
@@ -3349,7 +3594,13 @@ big('Text to table', FileSpreadsheet, () =>
 );
 section('Illustrations');
 big('Pictures', ImagePlus, image);
-big('Shapes', Shapes, () => draw('Rectangle'));
+const shapesButton: HTMLElement = big('Shapes', Shapes, () =>
+  menu(shapesButton, {
+    ...Object.fromEntries(SHAPE_KINDS.map((k) => [k, () => shapeDialog(null, k)])),
+    'Draw freehand…': () => draw('Rectangle'),
+  }),
+);
+big('Icons', Star, () => void iconDialog());
 big('Chart', ChartColumn, () => graphicDialog(editor, modal('Chart'), () => dialog.close(), 'Columns'));
 big('Diagram', Network, () => graphicDialog(editor, modal('Diagram'), () => dialog.close(), 'Process'));
 section('Links');
@@ -3364,6 +3615,7 @@ line();
 small('Signature line', PenLine, signatureDialog);
 small('Document property', FileText, propertiesDialog);
 line();
+small('WordArt', Sparkles, () => wordArtDialog(null));
 small('Drop cap', TypeIcon, () => setBlock({ dropCap: !editor.getAttributes(editor.isActive('heading') ? 'heading' : 'paragraph').blockStyle?.dropCap }));
 small('Text from file', FileInput, textFromFile);
 section('Header & Footer');
@@ -4210,53 +4462,131 @@ big('Shading', PaintBucket, () => {
     chain().setCellAttribute('shade', null).run();
   });
 });
-tab('Picture Format');
-section('Adjust');
-function adjustments() {
-  void photoDialog(editor, modal('Picture adjustments'), () => dialog.close()).catch(() =>
-    message('Could not load this picture.'),
-  );
+function wrapTools(compact = false) {
+  for (const [name, wrap, icon] of [
+    ['In line', 'inline', AlignJustify],
+    ['Float left', 'left', AlignLeft],
+    ['Centre', 'center', AlignCenter],
+    ['Float right', 'right', AlignRight],
+  ] as const) {
+    tool(name, icon, () => chain().updateAttributes('image', { wrap }).run(), () => editor.getAttributes('image').wrap === wrap, compact ? 'small' : 'big');
+    if (compact && wrap === 'left') line();
+  }
 }
-big('Crop & rotate', Crop, adjustments);
-big('Corrections', SlidersHorizontal, adjustments);
-big('Reset picture', RotateCcw, () => {
-  const a = editor.getAttributes('image');
-  if (a.original) chain().updateAttributes('image', { src: a.original, original: null }).run();
-});
-big('Edit graphic', Network, () =>
-  editor.getAttributes('image').ink
-    ? draw('Edit drawing')
-    : graphicDialog(editor, modal('Edit graphic'), () => dialog.close(), 'Edit'),
-);
-
-section('Wrap text');
-for (const [name, wrap, icon] of [
-  ['In line', 'inline', AlignCenter],
-  ['Float left', 'left', AlignLeft],
-  ['Float right', 'right', AlignRight],
-] as const) {
-  tool(
-    name,
-    icon,
-    () => chain().updateAttributes('image', { wrap }).run(),
-    () => editor.getAttributes('image').wrap === wrap,
-    'big',
-  );
+function turnTools() {
+  small('Rotate left', RotateCcw, () => rotateBy(-90));
+  small('Rotate right', RotateCw, () => rotateBy(90));
+  line();
+  small('Rotation', RefreshCw, rotationDialog);
+  small('Flip horizontal', FlipHorizontal2, () => {
+    const a = needPicture();
+    if (a) chain().updateAttributes('image', { flipH: !a.flipH }).run();
+  });
+  line();
+  small('Flip vertical', FlipVertical2, () => {
+    const a = needPicture();
+    if (a) chain().updateAttributes('image', { flipV: !a.flipV }).run();
+  });
 }
-section('Picture');
 function editAltText() {
   if (!editor.isActive('image')) return message('Select a picture first.');
-  textInput(
-    'Alt text',
-    (alt) => chain().updateAttributes('image', { alt }).run(),
-    editor.getAttributes('image').alt || '',
-  );
+  textInput('Alt text', (alt) => chain().updateAttributes('image', { alt }).run(), editor.getAttributes('image').alt || '');
 }
-big('Alt text', lineIcons.alt, editAltText);
-for (const width of [160, 320, 480, 640])
-  big(width + ' px', lineIcons.pictureWidth, () => chain().updateAttributes('image', { width, height: null }).run());
-big('Reset size', RotateCcw, () => chain().updateAttributes('image', { width: null, height: null }).run());
-big('Remove picture', Trash2, () => chain().deleteSelection().run());
+function adjustments() {
+  if (needPicture('picture'))
+    void photoDialog(editor, modal('Picture adjustments'), () => dialog.close()).catch(() => message('Could not load this picture.'));
+}
+tab('Picture Format');
+section('Adjust');
+big('Corrections', SlidersHorizontal, adjustments);
+big('Crop & rotate', Crop, adjustments);
+const recolour: HTMLElement = small('Color', Palette, () =>
+  menu(recolour, Object.fromEntries(Object.entries(RECOLORS).map(([name, filter]) => [name, () => void bakePicture('Recolour', { filter })]))),
+);
+small('Transparency', Droplets, transparencyDialog);
+line();
+const cropRatio: HTMLElement = small('Crop to shape', Crop, () =>
+  menu(cropRatio, Object.fromEntries(Object.entries(CROP_RATIOS).map(([name, ratio]) => [name, () => void bakePicture('Crop', { ratio })]))),
+);
+small('Make colour transparent', Eraser, keyColorDialog);
+line();
+small('Change picture', ImagePlus, changePicture);
+small('Compress pictures', Minimize2, compressPictures);
+line();
+small('Reset picture', RotateCcw, () => {
+  const a = editor.getAttributes('image');
+  if (a.original) chain().updateAttributes('image', { src: a.original, original: null }).run();
+  else message('This picture has not been changed.');
+});
+small('Edit graphic', Network, () =>
+  editor.getAttributes('image').ink ? draw('Edit drawing') : graphicDialog(editor, modal('Edit graphic'), () => dialog.close(), 'Edit'),
+);
+section('Picture styles');
+const frames: HTMLElement = small('Picture styles', ImageIcon, () =>
+  menu(frames, Object.fromEntries(Object.entries(frameButtons).map(([k, label]) => [label, () => needPicture() && chain().updateAttributes('image', { frame: k }).run()]))),
+);
+small('Picture border', Square, pictureBorder);
+section('Arrange');
+wrapTools(true);
+section('Rotate');
+turnTools();
+section('Size');
+for (const width of [160, 320, 480, 640]) {
+  small(width + ' px', lineIcons.pictureWidth, () => chain().updateAttributes('image', { width, height: null }).run());
+  if (width === 320) line();
+}
+line();
+small('Reset size', RotateCcw, () => chain().updateAttributes('image', { width: null, height: null }).run());
+small('Alt text', lineIcons.alt, editAltText);
+small('Remove picture', Trash2, () => chain().deleteSelection().run());
+
+function artPatch(patch: (art: Art) => Record<string, unknown>) {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art) return;
+  if (art.type === 'icon') return void iconDialog(art);
+  const next = cleanArt({ ...art, ...patch(art) })!;
+  replaceArt(next, artSvg(next)!);
+}
+tab('Shape Format');
+section('Shape');
+big('Format shape', Shapes, formatArt);
+small('Shape fill', PaintBucket, () => {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art || art.type === 'icon') return art ? void iconDialog(art) : undefined;
+  const box = modal('Shape fill');
+  const colour = labelled(box, 'Colour', colorInput(art.type === 'shape' ? art.fill || '#2f7fb5' : art.color)) as HTMLInputElement;
+  button(box, 'Apply', () => {
+    dialog.close();
+    artPatch((x) => (x.type === 'shape' ? { fill: colour.value, fill2: '' } : { color: colour.value }));
+  });
+  if (art.type === 'shape') button(box, 'No fill', () => (dialog.close(), artPatch(() => ({ fill: '', fill2: '' }))));
+});
+small('Shape outline', Square, () => {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art || art.type !== 'shape') return art ? message('WordArt and icons are coloured with Shape fill.') : undefined;
+  const box = modal('Shape outline');
+  const colour = labelled(box, 'Colour', colorInput(art.stroke || '#1b4965')) as HTMLInputElement;
+  const weight = labelled(box, 'Width (px)', numberInput(art.strokeWidth, 0, 24, 0.5)) as HTMLInputElement;
+  button(box, 'Apply', () => (dialog.close(), artPatch(() => ({ stroke: colour.value, strokeWidth: weight.value }))));
+  button(box, 'No outline', () => (dialog.close(), artPatch(() => ({ stroke: '' }))));
+});
+line();
+small('Edit text', TypeIcon, () => {
+  const a = needPicture('shape');
+  const art = a && cleanArt(a.shape);
+  if (!art || art.type === 'icon') return art ? message('Icons have no text.') : undefined;
+  textInput('Shape text', (t) => artPatch(() => ({ text: t })), art.text);
+});
+section('Arrange');
+wrapTools(true);
+section('Rotate');
+turnTools();
+section('Alt text');
+small('Alt text', lineIcons.alt, editAltText);
+small('Delete shape', Trash2, () => chain().deleteSelection().run());
 personal.initialize();
 const overflow = ribbonOverflow(bar);
 selectTab('Home');

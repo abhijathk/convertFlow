@@ -127,6 +127,13 @@ function textRun(node: JSONContent, id: number, hideAuthor = false) {
   return /^(https?:\/\/|mailto:)/i.test(link) ? new ExternalHyperlink({ link, children: [run] }) : run;
 }
 
+/** A picture's border for Word: a custom border, or the "Simple" frame. Other frames (shadow, rounded) have no Word equivalent here. */
+function outline(attrs: Record<string, unknown> = {}) {
+  const color = /^#[0-9a-f]{6}$/i.test(String(attrs.borderColor)) ? String(attrs.borderColor) : attrs.frame === 'Simple' ? '#283747' : '';
+  if (!color) return undefined;
+  const pt = Number(attrs.borderWidth) || 1.5;
+  return { type: 'solidFill', solidFillType: 'rgb', value: color.slice(1).toUpperCase(), width: Math.round(pt * 12700) } as const;
+}
 export async function wordBlob(doc: JSONContent, page: Layout) {
   let changeId = 0;
   const notes: ICommentOptions[] = [];
@@ -232,7 +239,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
         );
       } else if (node.type === 'image') {
         const src = node.attrs?.src || '';
-        const type = src.match(/^data:image\/(png|jpeg|gif|webp);base64,/i)?.[1].toLowerCase();
+        const type = /^data:image\/svg\+xml[;,]/i.test(src) ? 'svg' : src.match(/^data:image\/(png|jpeg|gif|webp);base64,/i)?.[1].toLowerCase();
         if (!type) throw Error('Unsupported image');
         const img = new Image();
         img.src = src;
@@ -242,20 +249,28 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
         const w = Math.min(available * (floating ? 0.6 : 1), Number(node.attrs?.width) || img.naturalWidth),
           h = (w * img.naturalHeight) / img.naturalWidth;
         let data = src;
-        if (type === 'webp') {
+        if (type === 'webp' || type === 'svg') {
           const canvas = document.createElement('canvas');
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          canvas.getContext('2d')!.drawImage(img, 0, 0);
+          const scale = type === 'svg' ? 2 : 1; // shapes are vector: draw them at twice the size so they stay crisp
+          canvas.width = img.naturalWidth * scale;
+          canvas.height = img.naturalHeight * scale;
+          canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
           data = canvas.toDataURL();
         }
         result.push(
           new Paragraph({
+            alignment: wrap === 'center' ? AlignmentType.CENTER : undefined,
             children: [
               new ImageRun({
-                type: type === 'jpeg' ? 'jpg' : type === 'webp' ? 'png' : type,
+                type: type === 'jpeg' ? 'jpg' : type === 'webp' || type === 'svg' ? 'png' : type,
                 data,
-                transformation: { width: w, height: h },
+                transformation: {
+                  width: w,
+                  height: h,
+                  rotation: node.attrs?.rotation || undefined,
+                  flip: node.attrs?.flipH || node.attrs?.flipV ? { horizontal: !!node.attrs.flipH, vertical: !!node.attrs.flipV } : undefined,
+                },
+                outline: outline(node.attrs),
                 floating: floating
                   ? {
                       horizontalPosition: { relative: 'column', align: wrap },

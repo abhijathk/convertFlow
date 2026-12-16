@@ -2532,3 +2532,12 @@ article.show-grid .tiptap table[data-edges='none'] :is(td, th) { border: 1px dot
 .table-grid { display: grid; grid-template-columns: repeat(10, 22px); gap: 3px; margin: 8px 0; }
 .table-grid button { width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
 .table-grid button.on { background: var(--accent); border-color: var(--accent); }
+
+/* Shapes, WordArt, icons */
+.art-preview { display: grid; place-items: center; min-height: 110px; max-height: 190px; margin: 8px 0; padding: 8px; border: 1px dashed var(--line); border-radius: 6px; background: #fff; overflow: hidden; }
+.art-preview img { max-width: 100%; max-height: 170px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 260px; overflow: auto; margin-top: 8px; }
+.icon-grid button { height: 42px; min-height: 0; padding: 0; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: transparent; }
+.icon-grid button:hover, .icon-grid button:focus-visible { border-color: var(--accent); }
+.icon-grid svg { width: 26px; height: 26px; }
+.tiptap img[data-shape] { background: transparent; }
