@@ -80,7 +80,7 @@ export interface AppSettings {
   translateContent: boolean;
 }
 
-const defaults: AppSettings = {
+export const settingsDefaults: AppSettings = {
   syntaxTheme: 'dataprep-dark',
   editorWordWrap: true,
   editorFontSize: 14,
@@ -130,12 +130,12 @@ export function applyA11yAttributes(s: Pick<AppSettings, 'a11yFontScale' | 'a11y
 }
 
 function loadSettings(): AppSettings {
-  if (typeof localStorage === 'undefined') return defaults;
+  if (typeof localStorage === 'undefined') return settingsDefaults;
   try {
     const raw = localStorage.getItem('dataprep:appSettings');
-    if (raw) return { ...defaults, ...JSON.parse(raw) };
+    if (raw) return { ...settingsDefaults, ...JSON.parse(raw) };
   } catch { /* ignore */ }
-  return defaults;
+  return settingsDefaults;
 }
 
 export const appSettings = writable<AppSettings>(loadSettings());
