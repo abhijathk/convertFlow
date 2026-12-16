@@ -29,6 +29,7 @@ const spaces = [
   {id:'photo', name:'Image Editor', icon:'image', detail:'Crop, retouch and layer images.'},
   {id:'word', name:'Word Editor', icon:'document', detail:'Write and format documents.'},
   {id:'sheet', name:'Sheet Editor', icon:'table', detail:'Build spreadsheets with formulas.'},
+  {id:'video', name:'Video', icon:'play', detail:'Download videos as MP4 or MP3.'},
   {id:'notepad', name:'Notepad', icon:'pen', detail:'Keep notes and edit code.'},
 ];
 const ELEMENTS = [['H', 'n'], ['He', 'g'], ['Li', 'a'], ['Be', 'e'], ['B', 'm'], ['C', 'n'], ['N', 'n'], ['O', 'n'], ['F', 'h'], ['Ne', 'g'], ['Na', 'a'], ['Mg', 'e'], ['Al', 'p'], ['Si', 'm'], ['P', 'n'], ['S', 'n'], ['Cl', 'h'], ['Ar', 'g']];
@@ -38,7 +39,6 @@ const FIRST = 12;
   <header class="topbar">
     <a class="brand" href="/" aria-current="page" aria-label="convertFlow home"><span>convert<b>Flow</b></span></a>
     <nav class="tabstrip" aria-label="Workspaces">
-      <a class="on" href="/" aria-current="page">Home</a>
       {[{ id: 'convert', name: 'Data', key: '1' }, ...TABS.filter(t => !['convert', 'chunk', 'editor'].includes(t.id))].map(t => <a href="/app/" data-tab={t.id} title={`${t.name} (⌘${t.key})`}>{t.name}</a>)}
     </nav>
     <nav class="actions" aria-label="Help and search">
@@ -102,6 +102,9 @@ const FIRST = 12;
                 <table><thead><tr><th></th><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
                   <tbody>{[['Notebook',3,'4.50','13.50'],['Pens (box)',2,'6.25','12.50'],['Total','','','26.00']].map((row,j)=><tr><td>{j+1}</td>{row.map(v=><td>{v}</td>)}</tr>)}</tbody>
                 </table>
+              </div> : space.id==='video' ? <div class="vid">
+                <div class="mini"><b>MP4</b> <i>1080p</i> yt-dlp</div>
+                <pre><span>$</span> yt-dlp -f "bv*[height&lt;=1080]+ba"<br/><span>›</span> youtube.com/watch?v=…<br/><span>›</span> saves as MP4 · 1080p<br/><span>✓</span> ready to copy</pre>
               </div> : space.id==='notepad' ? <div class="notes">
                 <div class="mini"><b>main.js</b> notes.md <i>+</i></div>
                 <pre><span>1</span>  <b>const</b> project = {'{'}<br/><span>2</span>    name: <em>'Aqua'</em>,<br/><span>3</span>    version: <strong>1.0</strong>,<br/><span>4</span>    active: <b>true</b><br/><span>5</span>  {'}'}</pre>
@@ -161,6 +164,10 @@ const FIRST = 12;
 </HomeLayout>
 
 <script>
+  import {stageFile,limit} from '../lib/home/transfer';
+  import { cleanLegacy, queueAction, sensitive } from '../lib/toolkit/discovery';
+  cleanLegacy();
+  function openHit(id:string){const phrase=q.value.trim().toLowerCase();const hit=index.find(h=>h.id===id);queueAction(id,q.value,phrase&&hit?.k.toLowerCase().includes(phrase)?[phrase]:[]);openApp('tools',id)}
   import { wireLinks, search, openApp, type Hit } from '../lib/home/open';
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -178,21 +185,22 @@ const FIRST = 12;
   homeSearch.onpointerdown=e=>{if(e.target===homeSearch)homeSearch.close()};
   homeSearch.onclose=()=>{q.value='';sel=0;render();filter()};
   const q = $<HTMLInputElement>('q'), hits = $<HTMLUListElement>('hits'); let sel = 0, found: Hit[] = [];
-  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); openSearch(); } else if (mod && ['1', '2', '3', '4', '5', '6'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'sheet', 'notepad', 'tools'][Number(e.key) - 1]); } });
+  addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); openSearch(); } else if (mod && ['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'sheet', 'video', 'notepad', 'tools'][Number(e.key) - 1]); } });
   const render = () => { found = search(index, q.value, 12); $('searchHint').textContent=found.length?'↑↓ Navigate · Enter to open':q.value.trim()?'No matching tools':'Type a tool name or keyword';
     if(found.length)q.setAttribute('aria-activedescendant','hit-'+sel);else q.removeAttribute('aria-activedescendant');
      hits.hidden = !found.length; q.setAttribute('aria-expanded', String(!hits.hidden)); hits.innerHTML = found.map((h, i) => `<li id="hit-${i}" role="option" aria-selected="${i === sel}" data-i="${i}"><i style="background:${h.a}"></i><b>${esc(h.n)}</b><span>${esc(h.s)}</span></li>`).join(''); };
   q.addEventListener('input', () => { sel = 0; render(); });
-  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.max(0,Math.min(sel + 1, found.length - 1)); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openApp('tools', found[sel].id); else if (e.key === 'Escape') { homeSearch.close(); } });
+  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.max(0,Math.min(sel + 1, found.length - 1)); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openHit(found[sel].id); else if (e.key === 'Escape') { homeSearch.close(); } });
   q.addEventListener('keydown',()=>hits.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'}));
-  hits.addEventListener('click', e => { const li = (e.target as HTMLElement).closest('li'); if (li) openApp('tools', found[Number(li.dataset.i)].id); });
+  hits.addEventListener('click', e => { const li = (e.target as HTMLElement).closest('li'); if (li) openHit(found[Number(li.dataset.i)].id); });
 
   // ── Continue strip: recent tools (recorded by the app) + pins ───────
   const read = (k: string): string[] => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v.filter(id => byId.has(id)) : []; } catch { return []; } };
   const write = (k: string, v: string[]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
   const PINS = 'dataprep:toolkit-pins', RECENT = 'dataprep:toolkit-recent';
   function paint() {
-    const pins = read(PINS), recent = read(RECENT).filter(id => !pins.includes(id)).slice(0, 6);
+    let show=true;try{show=JSON.parse(localStorage.getItem('dataprep:appSettings')||'{}').showRecent!==false}catch{}
+    const pins = read(PINS), recent = (show?read(RECENT):[]).filter(id => !pins.includes(id)).slice(0, 6);
     document.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach(b => { const on = pins.includes(b.dataset.pin!); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const chip = (id: string, pinned: boolean) => { const t = byId.get(id)!; return `<a class="cc" href="/app/" data-tab="tools" data-tool="${t.id}">${pinned ? '<span class="pinm">★</span>' : ''}${esc(t.n)}</a>`; };
     $('cont').hidden = !(pins.length || recent.length);
@@ -225,11 +233,13 @@ const FIRST = 12;
     const ext = (name.split('.').pop() || '').toLowerCase();
     if (['jsonl', 'ndjson'].includes(ext)) return { kind: 'JSONL dataset', list: [{ label: 'Convert → provider formats', tab: 'convert', text: true }, T('json-validator', true), T('jsonl-repair', true), T('dataset-splitter', true)] };
     if (ext === 'json') return { kind: 'JSON', list: [{ label: 'Convert → fine-tuning JSONL', tab: 'convert', text: true }, T('json-formatter', true), T('json-to-typescript', true), T('json-schema', true)] };
-    if (['csv', 'tsv'].includes(ext)) return { kind: 'spreadsheet', list: [{ label: 'Convert → fine-tuning JSONL', tab: 'convert', text: true }, T('csv-studio', true), T('csv-cleaner', true), T('csv-chart', true)] };
+    if (['csv', 'tsv'].includes(ext)) return { kind: 'spreadsheet', list: [{label:'Sheet Editor',tab:'sheet'},{ label: 'Convert → fine-tuning JSONL', tab: 'convert', text: true }, T('csv-studio', true), T('csv-cleaner', true), T('csv-chart', true)] };
     if (['md', 'markdown', 'txt', 'html', 'htm'].includes(ext) || type.startsWith('text/')) return { kind: 'text document', list: [{ label: 'Chunk → RAG chunks', tab: 'chunk', text: true }, T('token-estimator', true), T('word-counter', true), T('text-to-pdf')] };
     if (ext === 'pdf') return { kind: 'PDF', list: [{ label: 'Chunk → RAG chunks', tab: 'chunk' }, T('pdf-studio'), T('pdf-text'), T('pdf-clean')] };
-    if (['docx', 'pptx', 'doc'].includes(ext)) return { kind: 'Office document', list: [{ label: 'Chunk → RAG chunks', tab: 'chunk' }, T('text-to-pdf'), T('file-inspector'), T('file-hash')] };
-    if (['xlsx', 'xls', 'parquet'].includes(ext)) return { kind: 'spreadsheet', list: [{ label: 'Convert → fine-tuning JSONL', tab: 'convert' }, T('csv-studio'), T('file-inspector'), T('file-hash')] };
+    if(ext==='docx') return {kind:'Word document',list:[{label:'Word Editor',tab:'word'},{label:'Chunk',tab:'chunk'}]};
+    if (['pptx', 'doc'].includes(ext)) return { kind: 'Office document', list: [{ label: 'Chunk → RAG chunks', tab: 'chunk' }, T('text-to-pdf'), T('file-inspector'), T('file-hash')] };
+    if(ext==='parquet') return {kind:'Parquet',list:[T('sql-playground'),T('file-inspector')]};
+    if (['xlsx', 'xls', 'ods'].includes(ext)) return { kind: 'spreadsheet', list: [{label:'Sheet Editor',tab:'sheet'},{ label: 'Convert → fine-tuning JSONL', tab: 'convert' }, T('sql-playground'), T('file-inspector'), T('file-hash')] };
     if (ext === 'svg') return { kind: 'vector image', list: [T('svg-tools'), T('image-converter'), T('icon-generator'), T('image-base64')] };
     if (type.startsWith('image/') || ['heic', 'png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return { kind: 'image', list: [{ label: 'Image Editor (open the photo there)', tab: 'photo' }, T('image-converter'), T('image-metadata'), T('background-remover')] };
     if (type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg'].includes(ext)) return { kind: 'audio', list: [T('audio-editor'), T('audio-inspector'), T('audio-joiner'), T('file-hash')] };
@@ -238,14 +248,15 @@ const FIRST = 12;
     return { kind: 'file', list: [T('file-inspector'), T('file-hash'), T('hex-viewer'), T('file-compare')] };
   }
   const DEMO: [string, string, string][] = [['support-tickets.csv', 'text/csv', '48 KB'], ['handbook.pdf', 'application/pdf', '2.1 MB'], ['holiday.jpg', 'image/jpeg', '3.4 MB'], ['train.jsonl', 'application/x-ndjson', '12 MB'], ['notes.md', 'text/markdown', '6 KB'], ['launch.mp4', 'video/mp4', '38 MB']];
+  let pickedFile:File|undefined;
   let demo = 0, live = false, current: Sug[] = [], text: string | null = null;
   const outs = [...document.querySelectorAll<HTMLButtonElement>('#outs .o')];
   function showFile(name: string, type: string, size: string, isLive: boolean) {
     const { kind, list } = suggest(name, type); current = list;
     $('ftype').textContent = (name.split('.').pop() || 'file').toUpperCase(); $('fname').textContent = name; $('fsize').textContent = `${size} · ${kind}`;
     $('suggestions').hidden = false;
-    outs.forEach((b, i) => { const s = list[i]; b.hidden = !s; if (s) b.querySelector('span')!.textContent = s.label; b.classList.toggle('carry', isLive && !!s?.text && text !== null); });
-    $('rnote').textContent = isLive ? (text !== null && list.some(s => s.text) ? 'Highlighted tools open with your text.' : 'Choose the file again when the tool opens.') : 'Sample suggestions only. Choose your own file to work with its contents.';
+    outs.forEach((b, i) => { const s = list[i]; b.hidden = !s; if (s) b.querySelector('span')!.textContent = s.label; b.classList.toggle('carry', isLive && !!s && (carriesFile(s)||!!s.text && text !== null)); });
+    $('rnote').textContent = isLive ? (list.some(s=>carriesFile(s)||text!==null&&s.text) ? 'Highlighted destinations use temporary tab storage to open your file.' : 'Choose the file again when the tool opens.') : 'Sample suggestions only. Choose your own file to work with its contents.';
     $('suggestions').scrollIntoView({block:'nearest'});
   }
   $('example').onclick = () => {
@@ -261,9 +272,14 @@ const FIRST = 12;
     $('drop').focus();
   };
   const fmtSize = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`);
-  async function take(f: File) { live = true; const textual = /^(text\/|application\/(json|x-ndjson))/.test(f.type) || /\.(jsonl|ndjson|json|csv|tsv|md|markdown|txt|html?)$/i.test(f.name); text = textual && f.size <= 4 * 1024 * 1024 ? await f.text() : null; showFile(f.name, f.type, fmtSize(f.size), true); }
-  function go(s: Sug) {
-    if (live && text !== null && s.text) { try { if (s.tab === 'convert' || s.tab === 'chunk') sessionStorage.setItem('dataprep:handoff-tab', JSON.stringify({ tab: s.tab, text })); else if (s.tool) { sessionStorage.setItem('dataprep:handoff-tool', JSON.stringify({ id: s.tool, text })); const k = 'dataprep:toolkit-v1:' + s.tool, prev = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...prev, input: text })); } } catch { /* too large for storage */ } }
+  async function take(f: File) { pickedFile=f;live = true; const textual = /^(text\/|application\/(json|x-ndjson))/.test(f.type) || /\.(jsonl|ndjson|json|csv|tsv|md|markdown|txt|html?)$/i.test(f.name); text = textual && f.size <= 4 * 1024 * 1024 ? await f.text() : null; showFile(f.name, f.type, fmtSize(f.size), true); }
+  const carriesFile=(s:Sug)=>!!pickedFile&&pickedFile.size<=limit&&['sheet','word','pdf-studio','image-converter','image-metadata','file-inspector'].includes(s.tool??s.tab);
+  async function go(s: Sug) {
+    if(live&&pickedFile&&carriesFile(s)){
+      try{await stageFile(pickedFile,s.tool??s.tab)}
+      catch{if(!confirm('Tab storage unavailable. Continue and select the file again?'))return}
+    }
+    if (live && text !== null && s.text) { try { if (s.tab === 'convert' || s.tab === 'chunk') sessionStorage.setItem('dataprep:handoff-tab', JSON.stringify({ tab: s.tab, text })); else if (s.tool && !sensitive(s.tool)) sessionStorage.setItem('cf-import',JSON.stringify({id:s.tool,text,until:Date.now()+60000})); } catch { /* too large for storage */ } }
     openApp(s.tab, s.tool ?? null);
   }
   outs.forEach((b, i) => b.addEventListener('click', () => current[i] && go(current[i])));

@@ -7,6 +7,7 @@ import { fileTool } from './security';
 import { parseColor, toHex } from '../color-core';
 import { combine, member } from '../combine';
 import { videoTool } from './video';
+import { downloaderTools } from './downloaders';
 
 const M = 'media' as const;
 type Pcm = A.Pcm;
@@ -56,4 +57,4 @@ const editor = combine({ id: 'audio-editor', name: 'Audio Editor', description: 
 const analyze = combine({ id: 'audio-inspector', name: 'Audio Inspector', description: 'Length, format, loudness, peak and clipping; draw the waveform or a spectrogram.', icon: 'chart', keywords: ['audio waveform', 'audio spectrogram', 'loudness', 'clipping'], accept: AUDIO, ...M0 }, [member('inspect', 'Stats', inspector), member('waveform', 'Waveform', waveform), member('spectrogram', 'Spectrogram', spectro)]);
 const soundGen = combine({ id: 'sound-generator', name: 'Sound Generator', description: 'Pure tones, white/pink/brown noise, binaural beats, frequency sweeps and phone (DTMF) tones — play or download as WAV.', icon: 'play', keywords: ['tone generator', 'noise generator', 'binaural beats', 'frequency sweep', 'dtmf'], modeLabel: 'Sound', ...M0 }, [member('tone', 'Tone', toneGen), member('noise', 'Noise', noiseGen), member('binaural', 'Binaural beats', binaural), member('sweep', 'Frequency sweep', sweepGen), member('dtmf', 'Phone keypad (DTMF)', dtmfGen)]);
 
-export const mediaTools: ToolDef[] = [videoTool, editor, joinerTool, analyze, soundGen, metronome, retroPlayer, recorder, ...mediaTools2];
+export const mediaTools: ToolDef[] = [...downloaderTools, videoTool, editor, joinerTool, analyze, soundGen, metronome, retroPlayer, recorder, ...mediaTools2];

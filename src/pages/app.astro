@@ -10,6 +10,7 @@ import ToolkitTab from '../components/ToolkitTab.svelte';
 import PhotoEditorTab from '../components/PhotoEditorTab.svelte';
 import WordEditorTab from '../components/WordEditorTab.svelte';
 import SheetEditorTab from '../components/SheetEditorTab.svelte';
+import VideoTab from '../components/VideoTab.svelte';
 import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
 import '../styles/aqua.css';
@@ -75,6 +76,7 @@ import '../styles/data-workspace.css';
           : (legacy === 'light' || legacy === 'dark') ? legacy
           : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         el.setAttribute('data-theme', mode);
+        el.dataset.accent=s.accent||'amber'; el.dataset.density=s.density||'normal';
         if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
         if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
         if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');
@@ -120,6 +122,10 @@ import '../styles/data-workspace.css';
 
     <div id="panel-sheet" role="tabpanel" aria-labelledby="tab-sheet" class="tab-panel" data-tab="sheet" hidden>
       <SheetEditorTab client:load />
+    </div>
+
+    <div id="panel-video" role="tabpanel" aria-labelledby="tab-video" class="tab-panel" data-tab="video" hidden>
+      <VideoTab client:load />
     </div>
 
     <div id="panel-notepad" role="tabpanel" aria-labelledby="tab-notepad" class="tab-panel" data-tab="notepad" hidden>

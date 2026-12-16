@@ -17,7 +17,22 @@
   let findOpen = $state(false), replaceMode = $state(false), findText = $state(''), replText = $state(''), matchCase = $state(false);
   let filterOpen = $state(false), fCol = $state(0), fOp = $state<'contains' | 'equals' | 'gt' | 'lt' | 'filled' | 'empty'>('contains'), fVal = $state('');
   const rowHid = (r: number) => hiddenR.has(r) || filtR.has(r), colWidth = (c: number) => colW.get(c) ?? 96;
-  const vals = $derived(S.recalc(raw));
+  import {appSettings,updateAppSetting} from '../../../stores/appSettings';
+  import {untrack} from 'svelte';
+  let manual=$state.raw<ReturnType<typeof S.recalc>>(new Map());
+  let captured=$state.raw(new Map<string,string>());
+  function calculate(){manual=S.recalc(raw);captured=new Map(raw)}
+  const manualMode=$derived($appSettings.sheetCalculation==='manual');
+  $effect(()=>{if(manualMode)untrack(calculate)});
+  $effect(()=>{cur$=$appSettings.sheetCurrency});
+  $effect(()=>{gridlines=$appSettings.sheetGrid});
+  $effect(()=>{const auto=$appSettings.sheetAutosave;untrack(()=>{if(autosave!==auto)setAutosave(auto)})});
+  const vals = $derived.by(()=>{
+    if(!manualMode)return S.recalc(raw);
+    const values:ReturnType<typeof S.recalc>=new Map();
+    for(const [k,v] of raw)values.set(k,v.startsWith('=')?(captured.get(k)===v?manual.get(k)??null:'…'):S.literal(v));
+    return values;
+  });
   const K = (r: number, c: number) => `${r},${c}`;
   const sel = $derived({ r0: Math.min(cur[0], anchor[0]), r1: Math.max(cur[0], anchor[0]), c0: Math.min(cur[1], anchor[1]), c1: Math.max(cur[1], anchor[1]) });
   const inSel = (r: number, c: number) => r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1;
@@ -26,7 +41,7 @@
   function write() { try { localStorage.setItem(KEY, JSON.stringify({ rows, cols, raw: [...raw], fmt: [...fmt], fileName })); dirty = false; savedAt = new Date(); } catch { /* storage unavailable */ } }
   // With autosave on every change is stored at once; off, changes wait for Save.
   function save() { if (autosave) write(); else dirty = true; }
-  function setAutosave(v: boolean) { autosave = v; try { localStorage.setItem(AUTO, v ? '1' : '0'); } catch { /* storage unavailable */ } if (v && dirty) write(); }
+  function setAutosave(v: boolean) { autosave = v;if($appSettings.sheetAutosave!==v)updateAppSetting('sheetAutosave',v); try { localStorage.setItem(AUTO, v ? '1' : '0'); } catch { /* storage unavailable */ } if (v && dirty) write(); }
   function printSheet() {
     const [R, C] = used(); const esc = (t: string) => t.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]!);
     let h = `<h1>${esc(fileName || 'Sheet')}</h1><table>`;
@@ -44,14 +59,14 @@
   function sample() { const m = new Map<string, string>(); const data = [['Item', 'Qty', 'Price', 'Total'], ['Notebook', '3', '4.5', '=B2*C2'], ['Pens (box)', '2', '6.25', '=B3*C3'], ['Backpack', '1', '39', '=B4*C4'], ['Lamp', '1', '24.9', '=B5*C5'], ['', '', 'Subtotal', '=SUM(D2:D5)'], ['', '', 'Tax 20%', '=D6*20%'], ['', '', 'Total', '=D6+D7']]; data.forEach((row, r) => row.forEach((v, c) => v && m.set(K(r, c), v))); raw = m; fmt = new Map([[K(0, 0), { b: true }], [K(0, 1), { b: true }], [K(0, 2), { b: true }], [K(0, 3), { b: true }], [K(7, 2), { b: true }], [K(7, 3), { b: true, n: 'cur' }], ...[1, 2, 3, 4, 5, 6].map(r => [K(r, 3), { n: 'cur' }] as [string, Fmt])]); }
 
   function show(r: number, c: number): string {
-    const v = vals.get(K(r, c)) ?? null, F = fmt.get(K(r, c)), f = F?.n, d = F?.d, src = raw.get(K(r, c)) ?? '';
+    const v = vals.get(K(r, c)) ?? null, F = fmt.get(K(r, c)), f = F?.n??$appSettings.sheetFormat, d = F?.d??(!F?.n&&f!=="gen"?$appSettings.sheetPlaces:undefined), src = raw.get(K(r, c)) ?? '';
     if (showF && src.startsWith('=')) return src;
     if (typeof v === 'number') {
       if (f === 'date') return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10);
       if (f === 'sci') return v.toExponential(d ?? 2);
       if (f === 'pct') return d === undefined ? `${+(v * 100).toFixed(2)}%` : `${(v * 100).toFixed(d)}%`;
       if (f === 'thou') return v.toLocaleString('en-US', d === undefined ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
-      if (f === 'cur') { const n = d ?? 2; return `${v < 0 ? '−' : ''}${cur$}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n })}`; }
+      if (f === 'cur') { const n = d ?? $appSettings.sheetPlaces; return `${v < 0 ? '−' : ''}${cur$}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n })}`; }
       if (f === 'fix2') return v.toFixed(d ?? 2);
       if (d !== undefined) return v.toFixed(d);
     }
@@ -142,7 +157,7 @@
   // files
   async function importFile(f: File) {
     msg = ''; try {
-      const X = await import('xlsx'), wb = X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellFormula: true }), ws = wb.Sheets[wb.SheetNames[0]]; const m = new Map<string, string>(); let maxR = 0, maxC = 0;
+      const X = await import('xlsx'), wb = X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellFormula: true, raw:true }), ws = wb.Sheets[wb.SheetNames[0]]; const m = new Map<string, string>(); let maxR = 0, maxC = 0;
       for (const [a, cell] of Object.entries(ws)) { if (a.startsWith('!')) continue; const p = S.parseAddr(a); if (!p) continue; const c = cell as { v?: unknown; f?: string; w?: string; t?: string }; const v = c.f ? `=${c.f}` : c.t === 'd' ? String(c.w ?? c.v) : c.v === undefined ? '' : String(c.v); if (v !== '') { m.set(K(p[0], p[1]), v); maxR = Math.max(maxR, p[0]); maxC = Math.max(maxC, p[1]); } }
       snap(); raw = m; fmt = new Map(); rows = Math.max(100, maxR + 20); cols = Math.max(26, Math.min(702, maxC + 4)); fileName = f.name.replace(/\.[^.]+$/, ''); cur = [0, 0]; anchor = [0, 0]; save();
       if (wb.SheetNames.length > 1) msg = `Opened the first sheet (“${wb.SheetNames[0]}”) of ${wb.SheetNames.length}.`;
@@ -328,9 +343,21 @@
     gridEl?.focus();
   }
   onDestroy(save);
+  import {toCsv as selectionToCsv} from '../../../lib/toolkit/data-core';
   api = {
+    selectionCsv(){
+      const [r,c]=used(),all=sel.r0===sel.r1&&sel.c0===sel.c1;
+      const result:string[][]=[];
+      for(let i=all?0:sel.r0;i<(all?r:Math.min(r,sel.r1+1));i++){
+        if(filtR.has(i)||hiddenR.has(i))continue;
+        const row:string[]=[];
+        for(let j=all?0:sel.c0;j<(all?c:Math.min(c,sel.c1+1));j++)row.push(String(vals.get(K(i,j))??''));
+        result.push(row);
+      }
+      return selectionToCsv(result);
+    },
     undo: doUndo, redo: doRedo, toggleBold, align: a => setFmt({ a }), number: n => setFmt({ n }), fillDown, insertRow: () => insertRow(cur[0]), deleteRow: () => insertRow(cur[0], true),
-    load: (data, name) => { snap(); const m = new Map<string, string>(); data.forEach((row, r) => row.forEach((v, c) => { if (v !== '') m.set(K(r, c), v); })); raw = m; fmt = new Map(); rows = Math.max(100, data.length + 20); cols = Math.max(26, ...data.map(r => r.length + 4)); fileName = name; go(0, 0); save(); },
+    load: (data, name) => { snap(); const m = new Map<string, string>(); data.forEach((row, r) => row.forEach((v, c) => { if (v !== '') m.set(K(r, c), v); })); raw = m; fmt = new Map(); rows = Math.max(100, data.length + 20); cols = Math.min(702,data.reduce((n,r)=>Math.max(n,r.length+4),26)); hiddenR=new Set(); hiddenC=new Set(); filtR=new Set(); fileName = name; go(0, 0); save(); },
     italic: () => !!cellFmt()?.i, underline: () => !!cellFmt()?.u, strike: () => !!cellFmt()?.s, toggle: toggleFmt, color: (k: 'fg' | 'bg', v: string) => setFmt({ [k]: v } as Partial<Fmt>), border: (on: boolean) => setFmt({ bd: on }), decimals,
     sort: (asc: boolean) => sortBy(cur[1], asc), dedupe, split: splitText, recase, toValues, fillSeries, fillRight, stampCell, insertAt, removeSel,
     openFind, openFilter: () => { filterOpen = true; findOpen = false; fCol = cur[1]; }, clearFilter, hide: hideSel, showAll: showAllRC, autofit, selectAll: () => { anchor = [0, 0]; cur = [rows - 1, cols - 1]; },
@@ -363,6 +390,7 @@
     <select onchange={e => { const fn = (e.currentTarget as HTMLSelectElement).value; (e.currentTarget as HTMLSelectElement).selectedIndex = 0; void startEdit(`=${fn}(`); }} aria-label="Insert function"><option>fx …</option>{#each S.FUNCTIONS as f (f)}<option>{f}</option>{/each}</select>
   </div>
   {/if}
+  {#if manualMode}<div class="bar"><button onclick={calculate}>Calculate now</button><span>Manual mode · recalculate before exporting</span></div>{/if}
   <div class="fx"><span class="ref">{S.addr(cur[0], cur[1])}{sel.r1 > sel.r0 || sel.c1 > sel.c0 ? `:${S.addr(sel.r1, sel.c1)}` : ''}</span><input bind:value={fbar} onkeydown={e => { if (e.key === 'Enter') { setCells([[cur[0], cur[1], fbar]]); go(cur[0] + 1, cur[1]); gridEl?.focus(); } }} placeholder="Value or =formula" aria-label="Formula bar" spellcheck="false" /></div>
   {#if findOpen}
     <div class="panel" role="search" aria-label="Find and replace">

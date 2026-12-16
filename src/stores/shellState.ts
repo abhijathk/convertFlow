@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { appSettings, setSyntaxTheme } from './appSettings';
 
-export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
+export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'video' | 'notepad';
 export type Theme = 'dark' | 'light';
 
 export interface PaletteAction {
@@ -25,9 +25,12 @@ const TAB_KEY = 'dataprep-active-tab';
 function loadActiveTab(): Tab {
   if (typeof localStorage === 'undefined') return 'convert';
   try {
-    const v = localStorage.getItem(TAB_KEY);
+    let direct:string|null=null;
+    try{direct=sessionStorage.getItem('cf-explicit-tab');sessionStorage.removeItem('cf-explicit-tab')}catch{}
+    const startup=get(appSettings).startup;
+    const v=direct||(startup==='last'?localStorage.getItem(TAB_KEY):startup);
     if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
-    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad') return v;
+    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'video' || v === 'notepad') return v;
   } catch { /* ignore */ }
   return 'convert';
 }

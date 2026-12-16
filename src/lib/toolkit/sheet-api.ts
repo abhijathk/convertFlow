@@ -1,6 +1,7 @@
 // The actions the Sheet Editor's ribbon drives on the spreadsheet grid.
 export type SheetNumberFormat = 'gen' | 'fix2' | 'pct' | 'thou' | 'cur' | 'date' | 'sci';
 export interface SheetApi {
+  selectionCsv(): string;
   undo(): void; redo(): void;
   readonly bold: boolean; toggleBold(): void;
   align(a: 'l' | 'c' | 'r'): void; number(n: SheetNumberFormat): void;

@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import {takeFile} from '../lib/home/transfer';
+  import {incoming} from '../lib/toolkit/sheet-transfer';
+  import {forward,queueAction} from '../lib/toolkit/discovery';
+  import {selectedToolkitId,openTool} from '../stores/toolkitState';
+  import { onMount,untrack,tick } from 'svelte';
   import type { Component } from 'svelte';
   import { shellState } from '../stores/shellState';
   import type { SheetApi } from '../lib/toolkit/sheet-api';
@@ -11,10 +15,32 @@
   // The Sheet Editor is part of the page (no download of its own); its grid loads the first time the tab is opened.
   // Its ribbon follows GridCraft's: File, Home, Insert, Formulas and Data tabs.
   type GridProps = { full?: boolean; api?: SheetApi };
-  let View = $state<Component<GridProps> | null>(null), api = $state<SheetApi>(), started = false;
-  let tab = $state('home'), fileOpen = $state(false), page = $state('home'), picker: HTMLInputElement | undefined = $state();
+  let View = $state<Component<GridProps> | null>(null), api = $state<SheetApi>(), started = $state(false);
+  // The loader's progress: it eases toward 65% while the grid's code downloads, toward 95% while it starts, and ends at 100%.
+  let pct = $state(0);
+  $effect(() => {
+    if (api) { pct = 100; return; }
+    if (!started) return;
+    const id = setInterval(() => { const cap = View ? 95 : 65; pct = Math.min(cap, pct + Math.max(0.6, (cap - pct) * 0.07)); }, 90);
+    return () => clearInterval(id);
+  });
+  let tab = $state('home'), fileOpen = $state(true), page = $state('home'), picker: HTMLInputElement | undefined = $state();
+  $effect(()=>{
+    const grid=api,data=$incoming;
+    if(grid&&data){incoming.set(null);untrack(()=>{grid.load(data,'Table result');close()})}
+    else if(grid){
+      const file=takeFile('sheet');
+      if(file&&confirm('Open '+file.name+' and replace the current grid?'))void grid.open(file).then(close);
+    }
+  });
+  async function analyse(id:string,query:string){
+    if(!api)return;
+    const text=api.selectionCsv();
+    if($selectedToolkitId===id){selectedToolkitId.set(null);await tick()}
+    forward(id,text);queueAction(id,query);openTool(id);
+  }
   onMount(() => shellState.subscribe(s => {
-    if (s.activeTab === 'sheet' && !started) { started = true; void import('./toolkit/custom/SpreadsheetView.svelte').then(m => (View = m.default as Component<GridProps>)); }
+    if (s.activeTab === 'sheet' && !started) { started = true; pct = 4; void import('./toolkit/custom/SpreadsheetView.svelte').then(m => { pct = 70; View = m.default as Component<GridProps>; }); }
   }));
 
   let fg = $state('#e5484d'), bg = $state('#ffe08a');
@@ -56,6 +82,7 @@
       { label: 'Audit', items: [item('showf', 'Show formulas', Braces, call(a => (a.showFormulas = !a.showFormulas)), { big: true, active: on(a => a.showFormulas) }), item('tov', 'Formulas to values', Binary, call(a => a.toValues()), { big: true })] },
     ].filter(g => g.items.length) },
     { id: 'data', label: 'Data', groups: [
+      {label:'Analyse',items:[item('compareTables','Compare',FileSpreadsheet,()=>analyse('csv-join-fixed-width','csv diff')),item('pivotTable','Pivot table',Sigma,()=>analyse('csv-studio','pivot')),item('rules','Check rules',FileSpreadsheet,()=>analyse('csv-analyzer','check rules'))]},
       { label: 'Sort & filter', items: [item('sa', 'Sort A → Z', ArrowDownAZ, call(a => a.sort(true)), { big: true, title: 'Sort by the selected column' }), item('sz', 'Sort Z → A', ArrowDownZA, call(a => a.sort(false)), { big: true }), item('flt', 'Filter', Filter, call(a => a.openFilter()), { big: true, active: on(a => a.filtered), title: 'Show only the rows that match' }), item('fc', 'Clear filter', FilterX, call(a => a.clearFilter()), { big: true, enabled: on(a => a.filtered) })] },
       { label: 'Clean up', items: [item('dd', 'Remove duplicates', CopyX, call(a => a.dedupe()), { big: true }), item('trim', 'Trim spaces', Scissors, call(a => a.recase('trim')), { big: true }), [item('up', 'UPPERCASE', CaseUpper, call(a => a.recase('upper'))), item('low', 'lowercase', CaseLower, call(a => a.recase('lower'))), item('cap', 'Capitalise', CaseSensitive, call(a => a.recase('title')))]] },
       { label: 'Split text', items: [[item('sc', 'At commas', SplitSquareHorizontal, call(a => a.split(','))), item('ss', 'At semicolons', SplitSquareHorizontal, call(a => a.split(';'))), item('sp', 'At spaces', SplitSquareHorizontal, call(a => a.split(' ')))], [item('st', 'At tabs', SplitSquareHorizontal, call(a => a.split('\t'))), item('sd', 'At dashes', SplitSquareHorizontal, call(a => a.split('-'))), item('sl', 'At slashes', SplitSquareHorizontal, call(a => a.split('/')))]] },
@@ -84,6 +111,7 @@
 
 <section class="sheet" aria-label="Sheet Editor">
   <input bind:this={picker} type="file" hidden accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" onchange={chosen} />
+  {#if !fileOpen}
   <div class="title" role="toolbar" aria-label="Quick access">
     {#if api}
       <div class="ql">
@@ -101,6 +129,7 @@
   <Ribbon {tabs} bind:active={tab} bind:fileOpen label="Sheet Editor ribbon" collapsible>
     {#snippet right()}<button class="q" title="Download as Excel (.xlsx)" aria-label="Download as Excel" onclick={() => api?.saveAs('xlsx')}><RibbonIcon node={Download} size={17} /></button>{/snippet}
   </Ribbon>
+  {/if}
   {#if fileOpen && api}
     <div class="file">
       <nav class="side" aria-label="File">
@@ -140,16 +169,21 @@
     </div>
   {/if}
   <div class="grid" hidden={fileOpen}>
-    {#if View}<View full bind:api />{:else}<p class="load" role="status">Loading the Sheet Editor…</p>{/if}
+    {#if View}<View full bind:api />{/if}
   </div>
+  {#if !api}
+    <div class="loading" role="status" aria-live="polite"><div class="spin"></div><div>Loading Sheet Editor… {Math.floor(pct)}%</div><div class="bar"><i style:width="{Math.floor(pct)}%"></i></div></div>
+  {/if}
 </section>
 
 <svelte:window onkeydown={e => { if (e.key === 'Escape' && fileOpen) close(); }} />
 
 <style>
-  .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .sheet { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
   .grid { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid[hidden] { display: none; } .grid :global(.ss) { flex: 1; }
-  .load { margin: auto; color: var(--muted); font-size: 13px; }
+  .loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg); color: var(--ink-dim); font-size: 13px; }
+  .spin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: sp .9s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .bar { width: 180px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
   .title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 16px 0; min-height: 40px; background: var(--bg); flex: none; }
   .ql { display: flex; align-items: center; gap: 4px; } .autolab { font-size: 13px; margin: 0 8px 0 8px; font-weight: 600; }
   .q { display: grid; place-items: center; width: 30px; height: 30px; background: none; border: 0; border-radius: 4px; color: var(--ink); cursor: pointer; } .q:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); } .q.save { color: var(--accent); }

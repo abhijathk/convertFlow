@@ -14,13 +14,24 @@
   let k4 = $state('⌘4');
   let k5 = $state('⌘5');
   let k6 = $state('⌘6');
+  let k7 = $state('⌘7');
   let a1 = $state('⌥1');
   let a2 = $state('⌥2');
   let a3 = $state('⌥3');
   let k0 = $state('⌘0');
-  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k6 = shortcut('6'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
+  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k6 = shortcut('6'); k7 = shortcut('7'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
 
+  import {onMount} from 'svelte';
   let settingsOpen = $state(false);
+  onMount(()=>{
+    const url=new URL(location.href);
+    if(url.searchParams.has('settings')){
+      settingsOpen=true;url.searchParams.delete('settings');history.replaceState(history.state,'',url);
+    }
+    const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();settingsOpen=true}};
+    document.addEventListener('keydown',key);
+    return ()=>document.removeEventListener('keydown',key);
+  });
   // ── Desktop detection ─────────────────────────────────────────────────────
   let isDesktop = $derived(typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window);
 
@@ -33,13 +44,14 @@
     if (mod && !e.altKey && e.key === '2') { e.preventDefault(); setTab('photo'); }
     if (mod && !e.altKey && e.key === '3') { e.preventDefault(); setTab('word'); }
     if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('sheet'); }
-    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('notepad'); }
-    if (mod && !e.altKey && e.key === '6') { e.preventDefault(); setTab('tools'); }
+    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('video'); }
+    if (mod && !e.altKey && e.key === '6') { e.preventDefault(); setTab('notepad'); }
+    if (mod && !e.altKey && e.key === '7') { e.preventDefault(); setTab('tools'); }
     if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); navigateHome(); }
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'video' | 'notepad';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
     { key: 'convert',   label: 'Convert',   kbd: () => a1 },
     { key: 'chunk',     label: 'Chunk',     kbd: () => a2 },
@@ -47,8 +59,9 @@
     { key: 'photo',     label: 'Image Editor', kbd: () => k2 },
     { key: 'word',      label: 'Word Editor', kbd: () => k3 },
     { key: 'sheet',     label: 'Sheet Editor', kbd: () => k4 },
-    { key: 'notepad',   label: 'Notepad',   kbd: () => k5 },
-    { key: 'tools',     label: 'Tools',     kbd: () => k6 },
+    { key: 'video',     label: 'Video',     kbd: () => k5 },
+    { key: 'notepad',   label: 'Notepad',   kbd: () => k6 },
+    { key: 'tools',     label: 'Tools',     kbd: () => k7 },
   ];
 
   // Convert, Chunk and Data Editor live together under one "Data" tab; the others stay top-level.

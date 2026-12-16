@@ -976,7 +976,7 @@
             <button class="empty-example-btn" onclick={() => loadExample('classifier')}>{$tr('cv.exClassifier')}</button>
             <button class="empty-example-btn" onclick={() => loadExample('code-review')}>{$tr('cv.exCodeReview')}</button>
           </div>
-          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–6' : 'Ctrl+1–6'}</kbd> {$tr('cv.switchTabs')}</p>
+          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–7' : 'Ctrl+1–7'}</kbd> {$tr('cv.switchTabs')}</p>
         </div>
       </div>
     {/if}
