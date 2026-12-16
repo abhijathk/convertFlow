@@ -2551,3 +2551,24 @@ article.show-grid .tiptap table[data-edges='none'] :is(td, th) { border: 1px dot
 .ctx-panel kbd { margin-left: auto; color: var(--dim); font: 11px var(--ui); }
 .ctx-panel i { margin-left: auto; color: var(--dim); font-style: normal; }
 .ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+/* Outline view and equations */
+.outline-hidden { display: none !important; }
+.tiptap h1[data-collapsed='true']::after, .tiptap h2[data-collapsed='true']::after, .tiptap h3[data-collapsed='true']::after,
+.tiptap h4[data-collapsed='true']::after, .tiptap h5[data-collapsed='true']::after, .tiptap h6[data-collapsed='true']::after { content: ' …'; color: var(--dim); }
+article[data-first-line='true'] .tiptap p, article[data-first-line='true'] .tiptap li > p { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+article[data-outline-plain='true'] .tiptap :is(p, li, h1, h2, h3, h4, h5, h6) * { font: inherit !important; color: inherit !important; background: none !important; text-decoration: none !important; }
+.writer-formula[data-display='true'] { display: block; text-align: var(--eq-align, center); }
+.writer-formula[data-align='left'] { --eq-align: left; }
+.writer-formula[data-align='right'] { --eq-align: right; }
+.writer-formula[data-align='center'] { --eq-align: center; }
+.tiptap { counter-reset: equation; }
+.writer-formula[data-number='true'] { counter-increment: equation; position: relative; }
+.writer-formula[data-number='true']::after { content: '(' counter(equation) ')'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--dim); }
+.structure-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; max-height: 320px; overflow: auto; }
+.structure-grid button { min-height: 54px; justify-content: center; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
+.structure-grid button:hover, .structure-grid button:focus-visible { border-color: var(--accent); }
+.command-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.command-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
+#bar .group[data-label='Structures']:has(.small) { grid-template-columns: repeat(4, max-content) !important; column-gap: 10px !important; }
+#bar .group[data-label='Outline tools']:has(.small) { grid-template-columns: repeat(3, max-content) !important; column-gap: 12px !important; }

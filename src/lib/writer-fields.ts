@@ -161,13 +161,19 @@ export function listFields(editor: Editor, box: HTMLElement, close: () => void) 
   if (!box.children.length) box.textContent = 'Insert a field in the Developer tab first.';
 }
 
+import { cleanJustify } from './writer-equations';
 export const Formula = Node.create({
   name: 'formula',
   group: 'inline',
   inline: true,
   atom: true,
   addAttributes() {
-    return { source: { default: '' }, display: { default: false } };
+    return {
+      source: { default: '' },
+      display: { default: false },
+      align: { default: 'center', parseHTML: (el: HTMLElement) => cleanJustify(el.dataset.align), renderHTML: (a: Record<string, unknown>) => ({ 'data-align': cleanJustify(a.align) }) },
+      number: { default: false, parseHTML: (el: HTMLElement) => el.dataset.number === 'true', renderHTML: (a: Record<string, unknown>) => (a.number ? { 'data-number': 'true' } : {}) },
+    };
   },
   renderHTML({ node }) {
     return ['span', { 'data-formula': '' }, node.attrs.source];
@@ -181,6 +187,9 @@ export const Formula = Node.create({
       dom.className = 'writer-formula';
       dom.contentEditable = 'false';
       dom.title = node.attrs.source;
+      dom.dataset.display = String(!!node.attrs.display);
+      dom.dataset.align = cleanJustify(node.attrs.align);
+      if (node.attrs.number) dom.dataset.number = 'true';
       dom.textContent = node.attrs.source;
       void renderMath(dom, node.attrs.source, node.attrs.display)
         .then(() => dom.dispatchEvent(new Event('load')))

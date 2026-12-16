@@ -403,39 +403,39 @@ Have,Table Layout,Data,Convert to Text,table.toText
 Have,Table Layout,Data,Formula,table.formula
 Have,Equation,Tools,Equation,insert.equation
 Service,Equation,Tools,Ink Equation,insert.inkEquation
-Missing,Equation,Conversions,Unicode,equation.inputFormat
-Missing,Equation,Conversions,LaTeX,equation.inputFormat
-Missing,Equation,Conversions,Convert,equation.convert
-Missing,Equation,Conversions,Normal Text,equation.normalText
+Have,Equation,Conversions,Unicode,equation.inputFormat
+Have,Equation,Conversions,LaTeX,equation.inputFormat
+Have,Equation,Conversions,Convert,equation.convert
+Have,Equation,Conversions,Normal Text,equation.normalText
 Have,Equation,Symbols,Symbols,equation.insertSymbol
-Missing,Equation,Structures,Fraction,equation.insertStructure
-Missing,Equation,Structures,Script,equation.insertStructure
-Missing,Equation,Structures,Radical,equation.insertStructure
-Missing,Equation,Structures,Integral,equation.insertStructure
-Missing,Equation,Structures,Large Operator,equation.insertStructure
-Missing,Equation,Structures,Bracket,equation.insertStructure
-Missing,Equation,Structures,Function,equation.insertStructure
+Have,Equation,Structures,Fraction,equation.insertStructure
+Have,Equation,Structures,Script,equation.insertStructure
+Have,Equation,Structures,Radical,equation.insertStructure
+Have,Equation,Structures,Integral,equation.insertStructure
+Have,Equation,Structures,Large Operator,equation.insertStructure
+Have,Equation,Structures,Bracket,equation.insertStructure
+Have,Equation,Structures,Function,equation.insertStructure
 Have,Equation,Structures,Accent,equation.insertStructure
-Missing,Equation,Structures,Limit and Log,equation.insertStructure
-Missing,Equation,Structures,Operator,equation.insertStructure
-Missing,Equation,Structures,Matrix,equation.insertStructure
-Missing,Equation,Equation Options,Change to Inline / Display,equation.display
-Missing,Equation,Equation Options,Justification,equation.justify
-Missing,Equation,Equation Options,Equation Number (#),equation.number
-Missing,Equation,Equation Options,Structure Commands,equation.structure
-Missing,Outlining,Outline Tools,Promote to Heading 1,outline.promoteToHeading1
+Have,Equation,Structures,Limit and Log,equation.insertStructure
+Have,Equation,Structures,Operator,equation.insertStructure
+Have,Equation,Structures,Matrix,equation.insertStructure
+Have,Equation,Equation Options,Change to Inline / Display,equation.display
+Have,Equation,Equation Options,Justification,equation.justify
+Have,Equation,Equation Options,Equation Number (#),equation.number
+Have,Equation,Equation Options,Structure Commands,equation.structure
+Have,Outlining,Outline Tools,Promote to Heading 1,outline.promoteToHeading1
 Have,Outlining,Outline Tools,Promote,outline.promote
 Have,Outlining,Outline Tools,Outline Level,outline.level
 Have,Outlining,Outline Tools,Demote,outline.demote
-Missing,Outlining,Outline Tools,Demote to Body Text,outline.demoteToBody
+Have,Outlining,Outline Tools,Demote to Body Text,outline.demoteToBody
 Have,Outlining,Outline Tools,Move Up,outline.moveUp
 Have,Outlining,Outline Tools,Move Down,outline.moveDown
-Missing,Outlining,Outline Tools,Expand,outline.expand
-Missing,Outlining,Outline Tools,Collapse,outline.collapse
-Missing,Outlining,Outline Tools,Show Level,outline.showLevel
-Missing,Outlining,Outline Tools,Show Text Formatting,outline.showFormatting
-Missing,Outlining,Outline Tools,Show First Line Only,outline.firstLineOnly
-Missing,Outlining,Close,Close Outline View,outline.close
+Have,Outlining,Outline Tools,Expand,outline.expand
+Have,Outlining,Outline Tools,Collapse,outline.collapse
+Have,Outlining,Outline Tools,Show Level,outline.showLevel
+Have,Outlining,Outline Tools,Show Text Formatting,outline.showFormatting
+Have,Outlining,Outline Tools,Show First Line Only,outline.firstLineOnly
+Have,Outlining,Close,Close Outline View,outline.close
 Partial,Picture Format,Adjust,Remove Background,picture.removeBackground
 Have,Picture Format,Adjust,Corrections,picture.corrections
 Have,Picture Format,Adjust,Color,picture.color

@@ -159,6 +159,8 @@ import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, table
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
 import { ART_FONTS, CROP_RATIOS, PictureTools, SHAPE_KINDS, WORDART_STYLES, artImage, cleanArt, defaultShape, defaultWordArt, iconSvg, normalAngle, shapeSvg, svgUri, wordArtSvg, type Art, type IconSpec, type ShapeKind, type ShapeSpec, type WordArtSpec } from './writer-shapes';
 import { RECOLORS, bake as bakeImage, readPicture, type Bake } from './writer-picture';
+import { OutlineView, setCollapsed, setShowLevel, showLevel, setFirstLineOnly } from './writer-outline';
+import { COMMANDS, STRUCTURES, STRUCTURE_GROUPS, JUSTIFY, linearToLatex, normalText, toLatex, toUnicode } from './writer-equations';
 import { openContextMenu, contextItems, type ContextInfo } from './writer-context';
 import type { EditorView } from '@tiptap/pm/view';
 import { RotateCw, FlipHorizontal2, FlipVertical2, Minimize2, Droplets, Image as ImageIcon, Star, Sparkles, LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
@@ -655,6 +657,7 @@ function mount(
       TableAppearance,
       TableTools,
       PictureTools,
+      OutlineView,
       Picture.configure({ allowBase64: true }),
       TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -2672,6 +2675,64 @@ function contextAt(view: EditorView, event: MouseEvent) {
   const { from, to } = editor.state.selection;
   if (hit && (from === to || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
 }
+// ── Equation tab and outline tools ──
+const equationAttrs = () => (editor.isActive('formula') ? editor.getAttributes('formula') : null);
+function patchEquation(patch: Record<string, unknown>) {
+  if (!equationAttrs()) return void message('Select an equation first.');
+  // Changing an attribute rebuilds the equation, so put the selection back on it to keep the Equation tab open.
+  const at = editor.state.selection.from;
+  chain().updateAttributes('formula', patch).setNodeSelection(at).run();
+}
+function convertEquation(how: (s: string) => string) {
+  const a = equationAttrs();
+  if (!a) return void message('Select an equation first.');
+  patchEquation({ source: how(String(a.source ?? '')) });
+}
+async function structureGallery(group: string) {
+  const box = modal(group);
+  const grid = document.createElement('div');
+  grid.className = 'structure-grid';
+  box.append(grid);
+  const { default: katex } = await import('katex');
+  await import('katex/dist/katex.min.css');
+  for (const s of STRUCTURES[group]) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', title: s.name });
+    b.setAttribute('aria-label', s.name);
+    try {
+      katex.render(s.latex, b, { throwOnError: true, trust: false, displayMode: false });
+    } catch {
+      b.textContent = s.name;
+    }
+    b.onclick = () => {
+      dialog.close();
+      const a = equationAttrs();
+      if (a) patchEquation({ source: a.source ? a.source + ' ' + s.latex : s.latex });
+      else chain().insertContent({ type: 'formula', attrs: { source: s.latex, display: false } }).run();
+    };
+    grid.append(b);
+  }
+}
+function equationCommands() {
+  const box = modal('Structure commands');
+  const table = document.createElement('table');
+  table.className = 'command-table';
+  for (const [cmd, what] of COMMANDS) {
+    const tr = table.insertRow();
+    tr.insertCell().append(Object.assign(document.createElement('code'), { textContent: cmd }));
+    tr.insertCell().textContent = what;
+  }
+  box.append(table);
+}
+function outlineActive() {
+  return showLevel(editor) > 0 || article.dataset.firstLine === 'true' || article.dataset.outlinePlain === 'true';
+}
+function closeOutline() {
+  setShowLevel(editor, 0);
+  setCollapsed(editor, false, true);
+  setFirstLineOnly(article, false);
+  article.dataset.outlinePlain = '';
+  selectTab('Home');
+}
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {
   try {
@@ -3616,6 +3677,7 @@ function sync() {
     ['Table Design', editor.isActive('table')],
     ['Picture Format', editor.isActive('image')],
     ['Shape Format', shapeSelected],
+    ['Equation', editor.isActive('formula')],
   ] as const) {
     const b = nav.querySelector<HTMLButtonElement>('[title="' + name + '"]')!;
     b.hidden = !shown;
@@ -4357,6 +4419,49 @@ for (const [label, icon, down] of [
   big(label, icon, () => {
     if (!sortParagraphs(editor, down)) message('Select at least two ordinary paragraphs to sort.');
   });
+section('Outline tools');
+small('Promote to Heading 1', ChevronsUp, () => chain().setHeading({ level: 1 }).run());
+small('Demote to Body Text', ChevronsDown, () => chain().setParagraph().run());
+line();
+small('Expand', Plus, () => setCollapsed(editor, false) || message('Put the cursor in a collapsed heading to expand it.'));
+small('Collapse', Minus, () => setCollapsed(editor, true) || message('Put the cursor in a heading to collapse what is under it.'));
+line();
+const levelButton2: HTMLElement = small('Show Level', ListTree, () =>
+  menu(levelButton2, {
+    'All levels': () => (setShowLevel(editor, 0), setCollapsed(editor, false, true)),
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['Level ' + (i + 1), () => setShowLevel(editor, i + 1)])),
+  }),
+);
+const plainButton = small('Show Text Formatting', TypeIcon, () => (article.dataset.outlinePlain = article.dataset.outlinePlain === 'true' ? '' : 'true'));
+states.push(() => plainButton.setAttribute('aria-pressed', String(article.dataset.outlinePlain !== 'true')));
+line();
+const firstLineButton = small('Show First Line Only', AlignLeft, () => setFirstLineOnly(article, article.dataset.firstLine !== 'true'));
+states.push(() => firstLineButton.setAttribute('aria-pressed', String(article.dataset.firstLine === 'true')));
+small('Close Outline View', X, closeOutline);
+tab('Equation');
+section('Tools');
+big('Edit equation', Sigma, () => equationDialog(editor, modal('Equation'), () => dialog.close()));
+section('Conversions');
+small('Unicode', Languages, () => convertEquation(toUnicode));
+small('LaTeX', FileCode2, () => convertEquation(toLatex));
+line();
+small('Convert', RefreshCw, () => convertEquation(linearToLatex));
+small('Normal Text', TypeIcon, () => convertEquation(normalText));
+section('Structures');
+for (const group of STRUCTURE_GROUPS) {
+  small(group, Sigma, () => void structureGallery(group));
+  if (STRUCTURE_GROUPS.indexOf(group) % 3 === 2) line();
+}
+section('Equation options');
+const displayButton = small('Change to Inline / Display', Minus, () => patchEquation({ display: !equationAttrs()?.display }));
+states.push(() => displayButton.setAttribute('aria-pressed', String(!!equationAttrs()?.display)));
+const justifyButton: HTMLElement = small('Justification', AlignCenter, () =>
+  menu(justifyButton, Object.fromEntries(JUSTIFY.map((j) => [j[0].toUpperCase() + j.slice(1), () => patchEquation({ align: j })]))),
+);
+line();
+const numberButton = small('Equation Number (#)', Hash, () => patchEquation({ number: !equationAttrs()?.number, display: true }));
+states.push(() => numberButton.setAttribute('aria-pressed', String(!!equationAttrs()?.number)));
+small('Structure Commands', Keyboard, equationCommands);
 tab('Developer');
 section('Fillable fields');
 for (const [kind, icon] of [
