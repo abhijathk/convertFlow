@@ -69,11 +69,11 @@ Have,Home,Font,Hidden,format.hidden
 Have,Home,Font,Emboss,format.emboss
 Have,Home,Font,Engrave,format.engrave
 Have,Home,Font,Character Spacing,format.spacing
-Missing,Home,Font,Character Scale,format.scale
+Have,Home,Font,Character Scale,format.scale
 Have,Home,Font,Character Position,format.position
 Have,Home,Font,Character Border,format.border
-Missing,Home,Font,Phonetic Guide,format.phonetic
-Missing,Home,Font,Enclose Characters,format.enclose
+Have,Home,Font,Phonetic Guide,format.phonetic
+Have,Home,Font,Enclose Characters,format.enclose
 Have,Home,Paragraph,Bullets,para.bullets
 Have,Home,Paragraph,Numbering,para.numbering
 Have,Home,Paragraph,Multilevel List,para.multilevel
@@ -110,7 +110,7 @@ Have,Home,Paragraph,Outline Level,para.outlineLevel
 Have,Home,Paragraph,Hanging Indent,para.hangingIndent
 Have,Home,Paragraph,Right-to-Left Text Direction,para.rtl
 Have,Home,Paragraph,Left-to-Right Text Direction,para.ltr
-Missing,Home,Paragraph,Asian Typography,para.asianTypography
+Have,Home,Paragraph,Asian Typography,para.asianTypography
 Have,Home,Styles,Styles Gallery,para.style
 Have,Home,Styles,Normal,para.normal
 Have,Home,Styles,Heading 1,para.heading1
@@ -134,8 +134,8 @@ Have,Home,Editing,Replace,edit.replace
 Have,Home,Editing,Replace All,edit.replaceAll
 Have,Home,Editing,Go To,edit.goto
 Have,Home,Editing,Select All,select.all
-Missing,Home,Editing,Select Objects,select.objects
-Missing,Home,Editing,Select Similar Formatting,select.similar
+Have,Home,Editing,Select Objects,select.objects
+Have,Home,Editing,Select Similar Formatting,select.similar
 Have,Home,Voice,Dictate,tools.dictate
 Have,Home,Editor,Editor,review.editor
 Have,Insert,Pages,Cover Page,insert.coverPage
@@ -483,20 +483,20 @@ Missing,Header & Footer,Position,Header from Top,hf.position
 Have,Editing,Keyboard,Type Text,text.insert
 Have,Editing,Keyboard,New Paragraph,text.newParagraph
 Have,Editing,Keyboard,Line Break,text.lineBreak
-Missing,Editing,Keyboard,Column Break,text.columnBreak
+Have,Editing,Keyboard,Column Break,text.columnBreak
 Have,Editing,Keyboard,Tab,text.tab
 Have,Editing,Keyboard,Tab Character,text.insertTab
 Have,Editing,Keyboard,Backspace,text.backspace
 Have,Editing,Keyboard,Delete,text.delete
 Have,Editing,Keyboard,Delete Previous Word,text.deleteWordBack
 Have,Editing,Keyboard,Delete Next Word,text.deleteWordForward
-Missing,Editing,Keyboard,Move Paragraph Up,para.moveUp
-Missing,Editing,Keyboard,Move Paragraph Down,para.moveDown
+Have,Editing,Keyboard,Move Paragraph Up,para.moveUp
+Have,Editing,Keyboard,Move Paragraph Down,para.moveDown
 Have,Editing,Keyboard,Promote,para.promote
 Have,Editing,Keyboard,Demote,para.demote
-Missing,Editing,Keyboard,Toggle Unicode Character,text.toggleUnicode
-Missing,Editing,Keyboard,Spike,edit.spike
-Missing,Editing,Keyboard,Insert Spike,edit.insertSpike
+Have,Editing,Keyboard,Toggle Unicode Character,text.toggleUnicode
+Have,Editing,Keyboard,Spike,edit.spike
+Have,Editing,Keyboard,Insert Spike,edit.insertSpike
 Have,Editing,Navigation,Word Left,caret.wordLeft
 Have,Editing,Navigation,Word Right,caret.wordRight
 Have,Editing,Navigation,Line Start,caret.home
@@ -512,15 +512,15 @@ Have,Editing,Selection,Select Word,select.word
 Have,Editing,Selection,Select Sentence,select.sentence
 Have,Editing,Selection,Select Paragraph,select.paragraph
 Have,Editing,Selection,Extend Selection (F8),select.extend
-Missing,Editing,Selection,Column Selection,select.column
-Missing,Editing,Fields,Show Field Codes,view.fieldCodes
-Missing,Editing,Fields,Toggle Field Codes,fields.toggleCode
-Missing,Editing,Fields,Edit Field Code,fields.setCode
-Missing,Editing,Fields,Unlink Fields,fields.unlink
-Missing,Editing,Fields,Lock Fields,fields.lock
-Missing,Editing,Fields,Unlock Fields,fields.unlock
-Missing,Editing,Fields,Next Field,fields.next
-Missing,Editing,Fields,Previous Field,fields.previous
+Have,Editing,Selection,Column Selection,select.column
+Have,Editing,Fields,Show Field Codes,view.fieldCodes
+Have,Editing,Fields,Toggle Field Codes,fields.toggleCode
+Have,Editing,Fields,Edit Field Code,fields.setCode
+Have,Editing,Fields,Unlink Fields,fields.unlink
+Have,Editing,Fields,Lock Fields,fields.lock
+Have,Editing,Fields,Unlock Fields,fields.unlock
+Have,Editing,Fields,Next Field,fields.next
+Have,Editing,Fields,Previous Field,fields.previous
 Have,Tools,Proofing,AutoCorrect Options,tools.autocorrect
 Have,Tools,Proofing,Set Proofing Language,review.language
 Have,Tools,Customize,Customize Ribbon,tools.customizeRibbon

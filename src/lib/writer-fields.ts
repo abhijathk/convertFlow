@@ -33,6 +33,8 @@ export const Field = Node.create({
       dom.className = 'writer-field';
       dom.contentEditable = 'false';
       const { kind, options, label, required, value } = node.attrs;
+      dom.dataset.code = `FORM${String(kind).replace(/\W/g, '').toUpperCase()} "${label}"`;
+      if (node.attrs.locked) dom.dataset.locked = 'true';
       const control = kind === 'Dropdown' ? document.createElement('select') : document.createElement('input');
       if (control instanceof HTMLSelectElement) {
         control.add(new Option(label, ''));
@@ -53,7 +55,7 @@ export const Field = Node.create({
       control.required = required;
       control.value = value;
       control.title = label;
-      control.disabled = !editor.isEditable;
+      control.disabled = !editor.isEditable || !!node.attrs.locked;
       dom.append(control);
       if (kind === 'Checkbox') dom.append(label);
       function commit() {
@@ -72,7 +74,7 @@ export const Field = Node.create({
       }
       control.oninput = commit;
       const toggle = () => {
-        control.disabled = !editor.isEditable;
+        control.disabled = !editor.isEditable || !!node.attrs.locked;
       };
       editor.on('transaction', toggle);
       return {

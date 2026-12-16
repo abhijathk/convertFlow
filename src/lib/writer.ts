@@ -1,4 +1,12 @@
 import { ribbonOverflow } from './writer-ribbon';
+import {
+  ColumnBreak, CharScale, Enclose, Phonetic, MoreEditing, installMoreStyles, moveBlock, toggleUnicodeAt, spikeCut, spikeInsert, spike,
+  selectSimilar, selectObject, goToField, unlinkField, lockField, editFieldCode, fieldCodeOf,
+} from './writer-more';
+import {
+  ArrowUp as UpW, ArrowDown as DownW, Columns3 as Cols3W, Hash as HashW, Unlink as UnlinkW, ChevronLeft as PrevW, ChevronRight as NextW,
+  Code as CodeW, SquareCode as EditCodeW, Circle as CircleW, MoveHorizontal as ScaleW, ScanText as SimilarW,
+} from 'lucide';
 import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
@@ -647,6 +655,11 @@ function mount(
       ),
       ParagraphLayout,
       PageBreak,
+      ColumnBreak,
+      CharScale,
+      Enclose,
+      Phonetic,
+      MoreEditing,
       CommentMark,
       FocusBlock,
       StarterKit.configure({ link: { openOnClick: false } }),
@@ -1503,6 +1516,7 @@ function focusTyping() {
 const nav = document.querySelector('nav')!;
 const actions = new Map<string, () => unknown>();
 const article = document.querySelector('article')!;
+installMoreStyles();
 const pageInk = pageDrawing(article, () => editor);
 let pageStarts = [0];
 const paginate = pageView(article, el('pages'), (ranges) => {
@@ -3789,6 +3803,67 @@ function draw(kind: string) {
   if (kind === 'Drawing canvas') insertCanvas(editor);
   pageInk.choose(kind === 'Rectangle' ? 'Rectangle' : kind === 'Edit drawing' ? 'Lasso' : 'Pen');
 }
+section('Select');
+big('Select similar', SimilarW, () => {
+  const r = selectSimilar(editor, 1);
+  status.textContent = r.total ? `${r.total} passage${r.total === 1 ? '' : 's'} with this formatting. Press again for the next.` : 'No text with this formatting';
+});
+big('Select objects', MousePointer2, () => {
+  const n = selectObject(editor, 1);
+  status.textContent = n ? `${n} object${n === 1 ? '' : 's'} in the document. Press again for the next.` : 'There are no pictures, shapes or text boxes';
+});
+big('Select column', Cols3W, () => {
+  if (!selectTablePart(editor, 'column')) message('Click inside a table first.');
+});
+section('Characters');
+const scaleMenu = big('Character scale', ScaleW, () =>
+  menu(
+    scaleMenu,
+    Object.fromEntries(
+      [50, 66, 80, 100, 120, 150, 200].map((p) => [p + '%', () => (p === 100 ? chain().unsetMark('charScale').run() : chain().setMark('charScale', { pct: p }).run())]),
+    ),
+  ),
+);
+const encloseMenu = big('Enclose characters', CircleW, () =>
+  menu(encloseMenu, {
+    None: () => chain().unsetMark('enclose').run(),
+    Circle: () => chain().setMark('enclose', { shape: 'circle' }).run(),
+    Square: () => chain().setMark('enclose', { shape: 'square' }).run(),
+    'Rounded square': () => chain().setMark('enclose', { shape: 'rounded' }).run(),
+    Triangle: () => chain().setMark('enclose', { shape: 'triangle' }).run(),
+    Diamond: () => chain().setMark('enclose', { shape: 'diamond' }).run(),
+  }),
+);
+big('Phonetic guide', Languages, () =>
+  textInput(
+    'Phonetic guide (small text shown above the selection; leave empty to remove)',
+    (t) => (t.trim() ? chain().setMark('phonetic', { text: t.trim().slice(0, 40) }).run() : chain().unsetMark('phonetic').run()),
+    editor.getAttributes('phonetic').text ?? '',
+  ),
+);
+const asianMenu = big('Asian typography', Languages, () => {
+  const a = editor.getAttributes(editor.isActive('heading') ? 'heading' : 'paragraph').asian ?? {};
+  const set = (patch: Record<string, boolean>) => chain().updateAttributes(editor.isActive('heading') ? 'heading' : 'paragraph', { asian: { ...a, ...patch } }).run();
+  menu(asianMenu, {
+    [(a.strict ? '✓ ' : '') + 'Strict line-break rules']: () => set({ strict: !a.strict }),
+    [(a.hang ? '✓ ' : '') + 'Hang punctuation at line end']: () => set({ hang: !a.hang }),
+    [(a.latinBreak ? '✓ ' : '') + 'Break long Latin words anywhere']: () => set({ latinBreak: !a.latinBreak }),
+  });
+});
+section('Move and keyboard');
+big('Move paragraph up', UpW, () => moveBlock(editor, -1));
+big('Move paragraph down', DownW, () => moveBlock(editor, 1));
+big('Column break', Cols3W, () => chain().insertContent({ type: 'columnBreak' }).run());
+big('Toggle Unicode', HashW, () => {
+  if (!toggleUnicodeAt(editor)) message('Type a hex code such as 00e9 or 2603 and press this again, or select one character to see its code.');
+});
+big('Spike: cut', Scissors, () => {
+  if (spikeCut(editor)) status.textContent = `Spike holds ${spike.count} item${spike.count === 1 ? '' : 's'}`;
+  else message('Select some text to add to the spike.');
+});
+big('Spike: insert all', BookmarkPlus, () => {
+  if (!spikeInsert(editor)) message('The spike is empty. Cut text to it first.');
+});
 tab('Insert');
 section('Pages');
 big('New tab', PanelsTopLeft, () => {
@@ -4147,6 +4222,33 @@ big('Mark citation', BookMarked, () => markEntry('Authorities'));
 big('Table of authorities', Scale, () => addList('Authorities', 'Mark a legal citation first.'));
 section('Fields');
 big('Update fields', RefreshCw, () => refreshReferences());
+section('Field tools');
+const codesButton = big('Show field codes', CodeW, () => {
+  article.dataset.codes = article.dataset.codes === 'true' ? '' : 'true';
+});
+states.push(() => codesButton.setAttribute('aria-pressed', String(article.dataset.codes === 'true')));
+big('Edit field code', EditCodeW, () => {
+  const c = fieldCodeOf(editor);
+  if (!c) return message('Click a field or an equation first.');
+  textInput(c.label, (v) => { if (!editFieldCode(editor, v, c.pos)) message('This field is locked or the code is empty.'); }, c.value);
+});
+big('Unlink field', UnlinkW, () => {
+  if (!unlinkField(editor)) message('Select an unlocked field or equation first.');
+});
+big('Lock fields', Lock, () => {
+  const n = lockField(editor, true);
+  status.textContent = n ? `${n} field${n === 1 ? '' : 's'} locked` : 'No unlocked fields to lock';
+});
+big('Unlock fields', LockOpen, () => {
+  const n = lockField(editor, false);
+  status.textContent = n ? `${n} field${n === 1 ? '' : 's'} unlocked` : 'No locked fields to unlock';
+});
+big('Next field', NextW, () => {
+  if (!goToField(editor, 1)) message('This document has no fields or equations.');
+});
+big('Previous field', PrevW, () => {
+  if (!goToField(editor, -1)) message('This document has no fields or equations.');
+});
 actions.set('References / Update table of figures', () => refreshReferences('Figures'));
 actions.set('References / Update index', () => refreshReferences('Index'));
 actions.set('References / Update authorities', () => refreshReferences('Authorities'));
