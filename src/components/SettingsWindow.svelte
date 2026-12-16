@@ -26,6 +26,8 @@
   let small = $state(false);
   let moving = $state(false);
   let message = $state('');
+  let messageIn = $state<SectionKey>('workspace');
+  const notify = (section: SectionKey, text: string) => ((messageIn = section), (message = text));
   let confirming = $state<null | 'clear' | { json: string; name: string }>(null);
   let fileInput = $state<HTMLInputElement>();
   let updateStatus = $state<'idle' | 'checking' | 'uptodate' | 'available' | 'error'>('idle');
@@ -207,7 +209,7 @@
     const a = Object.assign(document.createElement('a'), { href: url, download: `convertflow-workspace_${stamp}.json` });
     a.click();
     URL.revokeObjectURL(url);
-    message = $tr('set.workspaceExported');
+    notify('workspace', $tr('set.workspaceExported'));
   }
   function pickFile() {
     message = '';
@@ -221,7 +223,7 @@
       (await import('../lib/workspace')).parseWorkspace(json); // check it before asking to replace anything
       confirming = { json, name: file.name };
     } catch (err) {
-      message = `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`;
+      notify('workspace', `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   async function confirmImport() {
@@ -230,7 +232,7 @@
       (await import('../lib/workspace')).importWorkspaceJson(confirming.json);
       location.reload();
     } catch (err) {
-      message = `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`;
+      notify('workspace', `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`);
       confirming = null;
     }
   }
@@ -249,7 +251,7 @@
     switch (d.action) {
       case 'exportWorkspace': return void exportWorkspace();
       case 'importWorkspace': return pickFile();
-      case 'clearHfToken': clearHfHubToken(); message = 'Hugging Face token cleared.'; return;
+      case 'clearHfToken': clearHfHubToken(); notify('privacy', 'Hugging Face token cleared.'); return;
       case 'clearAll': confirming = 'clear'; return;
       case 'checkUpdates': return void checkForUpdates();
       case 'openSupport': return void openExternal('https://convertflow.live/support');
@@ -453,7 +455,7 @@
             {#if s.key === 'workspace'}
               <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={onFile} />
             {/if}
-            {#if message && (s.key === 'workspace' || s.key === 'privacy')}<p class="note" role="status">{message}</p>{/if}
+            {#if message && s.key === messageIn}<p class="note" role="status">{message}</p>{/if}
           </section>
         {/each}
       </div>
