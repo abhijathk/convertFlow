@@ -1,5 +1,7 @@
 ---
 import '../styles/globals.css';
+import '../styles/aqua.css';
+import '../styles/home.css';
 ---
 <!doctype html>
 <html lang="en">
@@ -8,7 +10,7 @@ import '../styles/globals.css';
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0e1116" />
 
-  <title>convertFlow — Free JSONL Fine-Tuning Data Converter & RAG Chunker for LLMs</title>
+  <title>convertFlow — Free data, image and document tools</title>
   <meta name="description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral, Llama fine-tuning. Chunk docs for RAG. 180+ in-browser tools. 100% in-browser, no signup, no upload. Free." />
   <meta name="keywords" content="JSONL converter, fine-tuning dataset, ChatML to Alpaca, ShareGPT converter, Harmony format, RAG chunking, OpenAI fine-tuning, Anthropic fine-tuning, Mistral fine-tuning, LLM data prep, token counter, JSONL validator, schema migrator, PII detector" />
   <meta name="author" content="convertFlow" />
@@ -142,10 +144,7 @@ import '../styles/globals.css';
       try {
         if (location.hash.indexOf('#t=') === 0) { location.replace('/app/' + location.hash); return; }
         if ('__TAURI_INTERNALS__' in window) { location.replace('/app/'); return; }
-        // The loading animation plays once per session.
-        if (sessionStorage.getItem('dataprep:home-booted')) document.documentElement.setAttribute('data-booted', '');
-        sessionStorage.setItem('dataprep:home-booted', '1');
-      } catch (e) { /* storage blocked: play the animation */ }
+      } catch (e) { /* Storage may be blocked. */ }
     })();
   </script>
   <script is:inline>
@@ -173,7 +172,7 @@ import '../styles/globals.css';
     })();
   </script>
 </head>
-<body class="home">
+<body class="home tools-chrome">
   <slot />
   <script>
     // Same offline support as the app: register the service worker in production browsers.
@@ -181,21 +180,5 @@ import '../styles/globals.css';
       addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').then(r => r.update().catch(() => {})).catch(() => { /* best-effort */ }); });
     }
   </script>
-  <style is:global>
-    body.home { background: var(--bg); color: var(--ink); font-family: 'IBM Plex Mono', ui-monospace, monospace; margin: 0; min-height: 100vh; overflow-x: hidden; }
-    body.home a { color: inherit; }
-    .boot { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; transition: opacity .45s ease, visibility .45s; }
-    .boot.boot-out { opacity: 0; visibility: hidden; }
-    :root[data-booted] .boot { display: none; }
-    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 2px; border: 1px solid var(--border); font: 500 14px 'IBM Plex Mono', monospace; text-decoration: none; cursor: pointer; background: transparent; color: var(--ink); transition: border-color .15s, background .15s, transform .15s; }
-    .btn:hover { border-color: var(--accent); }
-    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-    .btn.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
-    .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
-    body.ready .reveal, :root[data-booted] .reveal { opacity: 1; transform: none; }
-    body.ready .reveal.d1 { transition-delay: .08s; } body.ready .reveal.d2 { transition-delay: .16s; } body.ready .reveal.d3 { transition-delay: .24s; } body.ready .reveal.d4 { transition-delay: .32s; }
-    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; } }
-    :root[data-a11y-motion='reduce'] .reveal { opacity: 1; transform: none; transition: none; }
-  </style>
 </body>
 </html>

@@ -10,7 +10,7 @@
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = shellState.subscribe(s => {
-      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=aqua-notepad-fullwidth-2&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
+      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=tools-notepad-3&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
     });
     return () => { unsub(); clearTimeout(timer); };
   });
@@ -62,27 +62,14 @@
 
 <style>
   .photo {
-    --bg: #12181f;
-    --ink: #edf5f7;
-    --ink-dim: #a9bcc6;
-    --accent: #50e0e0;
-    --accent-ink: #003638;
-    --border: #40515d;
-    font-family: Inter, system-ui, sans-serif;
-    position: relative; flex: 1; min-height: 0; display: flex; background: var(--bg); }
-  :global([data-theme="light"]) .photo {
-    --bg: #f4f8fa;
-    --ink: #10212b;
-    --ink-dim: #52646f;
-    --accent: #007e87;
-    --accent-ink: white;
-    --border: #cfdce2;
+    font-family: var(--font-family-mono);
+    position: relative; flex: 1; min-height: 0; display: flex; background: var(--bg);
   }
   iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--bg); min-height: 0; }
   .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .cover p { margin: 0; max-width: 46ch; } .cover .t { color: var(--ink); font-size: 15px; font-weight: 600; }
-  .progress { width: min(240px, 70vw); height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
+  .progress { width: min(240px, 70vw); height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
   .progress span { display: block; height: 100%; background: var(--accent); transition: width .15s ease; }
-  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 3px; font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .progress span { transition: none; } }
 </style>

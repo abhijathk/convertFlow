@@ -22,8 +22,9 @@
     { label: 'Switch to Data tab — Data Editor', shortcut: isMac() ? '⌥3' : 'Alt+3', handler: () => setTab('editor') },
     { label: 'Switch to Image Editor tab', shortcut: shortcut('2'), handler: () => setTab('photo') },
     { label: 'Switch to Word Editor tab', shortcut: shortcut('3'), handler: () => setTab('word') },
-    { label: 'Switch to Notepad tab', shortcut: shortcut('4'), handler: () => setTab('notepad') },
-    { label: 'Switch to Tools tab', shortcut: shortcut('5'), handler: () => setTab('tools') },
+    { label: 'Switch to Sheet Editor tab', shortcut: shortcut('4'), handler: () => setTab('sheet') },
+    { label: 'Switch to Notepad tab', shortcut: shortcut('5'), handler: () => setTab('notepad') },
+    { label: 'Switch to Tools tab', shortcut: shortcut('6'), handler: () => setTab('tools') },
     { label: 'Open help docs (new tab)', shortcut: '', handler: () => window.open('/help', '_blank') },
     { label: 'Open privacy policy (new tab)', shortcut: '', handler: () => window.open('/privacy', '_blank') },
   ];
@@ -133,7 +134,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} class="palette aqua-chrome" aria-label="Search commands and tools" oncancel={closePalette}
+<dialog bind:this={dialog} class="palette tools-chrome" aria-label="Search commands and tools" oncancel={closePalette}
   onpointerdown={(e)=>{if(e.target===dialog)closePalette()}}>
   <div class="input-row">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
@@ -176,11 +177,11 @@
     width:min(600px,94vw);max-height:72dvh;margin:12dvh auto auto;
     padding:0;color:var(--ink);background:var(--surface);
     border:1px solid var(--border);border-radius:var(--cf-radius-16);overflow:hidden;
-    box-shadow:var(--cf-elevation-3);font-family:var(--aqua-font);
+    box-shadow:var(--cf-elevation-3);font-family:var(--font-family-mono);
   }
   .palette[open]{display:flex;flex-direction:column}
   .palette::backdrop{background:#06090e80;backdrop-filter:blur(3px)}
-  .input-row button{border:1px solid var(--border);padding:3px 7px;background:var(--bg);color:var(--ink-dim);font-family:inherit;font-size:11px;cursor:pointer;border-radius:4px}
+  .input-row button{border:1px solid var(--border);padding:3px 7px;background:var(--bg);color:var(--ink-dim);font-family:inherit;font-size:11px;cursor:pointer;border-radius: 4px}
   .input-row svg{color:var(--accent)}
   .input-row input{min-width:0}
   .input-row {

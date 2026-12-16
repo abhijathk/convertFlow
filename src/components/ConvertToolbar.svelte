@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataOptionsToggle from './DataOptionsToggle.svelte';
   import DataIcon from './DataIcon.svelte';
   import { convertState } from '../stores/convertState';
   import type { ExportFormat } from '../stores/convertState';
@@ -175,6 +176,10 @@
   );
   let isStale = $derived(daysSinceVerified > 60);
 
+  const providerLabels: Record<string, string> = {
+    openai: 'OpenAI', deepseek: 'DeepSeek', ibm: 'IBM', bigcode: 'BigCode',
+    xai: 'xAI', tii: 'TII', '01ai': '01.AI',
+  };
   const providers = [...new Set(presetsJson.map(p => p.provider))];
   function presetsForProvider(provider: string) {
     return presetsJson.filter(p => p.provider === provider);
@@ -310,216 +315,228 @@
   </div>
 </div>
 
+<DataOptionsToggle summary={formats.find(f => f.id === fmt)?.label ?? fmt} />
+
 <!-- Row 2: Dynamic settings/info zone per format -->
-<div class="toolbar-row toolbar-info">
-  {#if fmt === 'jsonl'}
-    <div class="info-left">
-      <span class="dot" aria-hidden="true">●</span>
-      {#key $convertState.presetSelectVersion}
-        <select
-          class="setting-select preset-provider"
-          class:locked={presetLocked}
-          value={selectedProvider}
-          onchange={(e) => onProviderChange(e.currentTarget.value)}
-          aria-label="Select provider"
-          disabled={presetLocked}
-          title={presetLocked ? 'Locked — click the lock icon to unlock' : 'Select provider'}
-        >
-          {#each providers as provider (provider)}
-            <option value={provider}>{provider}</option>
-          {/each}
-        </select>
-        <select
-          class="setting-select preset-model"
-          class:locked={presetLocked}
-          value={$convertState.presetId}
-          onchange={(e) => selectPreset(e.currentTarget.value)}
-          aria-label="Select model"
-          disabled={presetLocked}
-          title={presetLocked ? 'Locked — click the lock icon to unlock' : 'Select model'}
-        >
-          {#each modelsForSelected as p (p.id)}
-            <option value={p.id}>{p.name} — {p.pricing.trainingPerMTokens > 0 ? `$${p.pricing.trainingPerMTokens}/M train` : 'no hosted training'}</option>
-          {/each}
-        </select>
-      {/key}
-      {#if advancedOn && hasContent}
-        <button
-          type="button"
-          class="lock-btn"
-          class:locked={presetLocked}
-          class:unlocked={!presetLocked}
-          onclick={requestUnlockOrLock}
-          title={presetLocked ? 'Locked — click to unlock provider/model (with confirmation)' : `Unlocked — auto-locks in ${autoLockSecondsLeft}s. Click to re-lock now.`}
-          aria-label={presetLocked ? 'Unlock provider and model' : 'Re-lock provider and model'}
-        >
-          {#if presetLocked}
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="7" width="10" height="7" rx="1"/>
-              <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
-            </svg>
-          {:else}
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="7" width="10" height="7" rx="1"/>
-              <path d="M5 7V5a3 3 0 0 1 5.4-1.8"/>
-            </svg>
+<div class="format-settings" class:conversation={fmt === 'jsonl'} class:with-prep={['jsonl','alpaca','sharegpt'].includes(fmt)}>
+  <div class="toolbar-row toolbar-info">
+    {#if fmt === 'jsonl'}
+      <div class="info-left">
+        {#key $convertState.presetSelectVersion}
+          <label class="setting-field provider-field">
+            <span>{$tr('jsonl.provider')}</span>
+            <select
+              class="setting-select preset-provider"
+              class:locked={presetLocked}
+              value={selectedProvider}
+              onchange={(e) => onProviderChange(e.currentTarget.value)}
+              aria-label="Select provider"
+              disabled={presetLocked}
+              title={presetLocked ? 'Locked — click the lock icon to unlock' : 'Select provider'}
+            >
+              {#each providers as provider (provider)}
+                <option value={provider}>{providerLabels[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1)}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="setting-field model-field">
+            <span>{$tr('jsonl.model')}</span>
+            <select
+              class="setting-select preset-model"
+              class:locked={presetLocked}
+              value={$convertState.presetId}
+              onchange={(e) => selectPreset(e.currentTarget.value)}
+              aria-label="Select model"
+              disabled={presetLocked}
+              title={presetLocked ? 'Locked — click the lock icon to unlock' : 'Select model'}
+            >
+              {#each modelsForSelected as p (p.id)}
+                <option value={p.id}>{p.name} — {p.pricing.trainingPerMTokens > 0 ? `$${p.pricing.trainingPerMTokens}/M train` : 'no hosted training'}</option>
+              {/each}
+            </select>
+          </label>
+        {/key}
+        {#if advancedOn && hasContent}
+          <button
+            type="button"
+            class="lock-btn"
+            class:locked={presetLocked}
+            class:unlocked={!presetLocked}
+            onclick={requestUnlockOrLock}
+            title={presetLocked ? 'Locked — click to unlock provider/model (with confirmation)' : `Unlocked — auto-locks in ${autoLockSecondsLeft}s. Click to re-lock now.`}
+            aria-label={presetLocked ? 'Unlock provider and model' : 'Re-lock provider and model'}
+          >
+            {#if presetLocked}
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="7" width="10" height="7" rx="1"/>
+                <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
+              </svg>
+            {:else}
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="7" width="10" height="7" rx="1"/>
+                <path d="M5 7V5a3 3 0 0 1 5.4-1.8"/>
+              </svg>
+            {/if}
+          </button>
+          {#if !presetLocked && autoLockSecondsLeft > 0}
+            <span class="lock-countdown" title="Auto-locks after {$appSettings.presetAutoLockSeconds} seconds of inactivity">{autoLockSecondsLeft}s</span>
           {/if}
-        </button>
-        {#if !presetLocked && autoLockSecondsLeft > 0}
-          <span class="lock-countdown" title="Auto-locks after {$appSettings.presetAutoLockSeconds} seconds of inactivity">{autoLockSecondsLeft}s</span>
         {/if}
+      </div>
+      {#if isStale}
+        <span class="info-sep">·</span>
+        <span class="warn" title="Pricing may have changed — verify before relying on cost estimates"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><path d="M8 2L1.5 13h13L8 2Z"/><line x1="8" y1="6" x2="8" y2="9.5"/><circle cx="8" cy="11.5" r="0.6" fill="currentColor" stroke="none"/></svg>verify</span>
       {/if}
-    </div>
-    {#if isStale}
+
+    {:else if fmt === 'json'}
+      <span class="info-text dim">{$tr('fmt.indent')}</span>
+      <select class="setting-select" value={settings.json.indent} onchange={e => updateSetting('json', 'indent', Number(e.currentTarget.value))}>
+        <option value={2}>{$tr('fmt.spaces2')}</option>
+        <option value={4}>{$tr('fmt.spaces4')}</option>
+        <option value={0}>{$tr('fmt.minified')}</option>
+      </select>
+
+    {:else if fmt === 'csv'}
+      <select class="setting-select" value={settings.csv.delimiter} onchange={e => updateSetting('csv', 'delimiter', e.currentTarget.value)}>
+        <option value=",">{$tr('fmt.comma')}</option>
+        <option value={'\t'}>{$tr('fmt.tab')}</option>
+        <option value="|">{$tr('fmt.pipe')}</option>
+        <option value=";">{$tr('fmt.semicolon')}</option>
+      </select>
       <span class="info-sep">·</span>
-      <span class="warn" title="Pricing may have changed — verify before relying on cost estimates"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><path d="M8 2L1.5 13h13L8 2Z"/><line x1="8" y1="6" x2="8" y2="9.5"/><circle cx="8" cy="11.5" r="0.6" fill="currentColor" stroke="none"/></svg>verify</span>
+      <label class="inline-toggle">
+        <input type="checkbox" checked={settings.csv.header} onchange={e => updateSetting('csv', 'header', e.currentTarget.checked)} />
+        <span>{$tr('fmt.headerRow')}</span>
+      </label>
+
+    {:else if fmt === 'tsv'}
+      <select class="setting-select" value={settings.tsv.delimiter} onchange={e => updateSetting('tsv', 'delimiter', e.currentTarget.value)}>
+        <option value={'\t'}>{$tr('fmt.tab')}</option>
+        <option value=",">{$tr('fmt.comma')}</option>
+        <option value="|">{$tr('fmt.pipe')}</option>
+        <option value=";">{$tr('fmt.semicolon')}</option>
+      </select>
+      <span class="info-sep">·</span>
+      <label class="inline-toggle">
+        <input type="checkbox" checked={settings.tsv.header} onchange={e => updateSetting('tsv', 'header', e.currentTarget.checked)} />
+        <span>{$tr('fmt.headerRow')}</span>
+      </label>
+
+    {:else if fmt === 'parquet'}
+      <span class="info-text dim">{$tr('fmt.compression')}</span>
+      <select class="setting-select" value={settings.parquet.compression} onchange={e => updateSetting('parquet', 'compression', e.currentTarget.value)}>
+        <option value="snappy">snappy</option>
+        <option value="gzip">gzip</option>
+        <option value="uncompressed">{$tr('fmt.none')}</option>
+      </select>
+      <span class="info-sep">·</span>
+      <span class="info-text dim">{$tr('fmt.hfCompatible')}</span>
+
+    {:else if fmt === 'md'}
+      <select class="setting-select" value={settings.md.headingLevel} onchange={e => updateSetting('md', 'headingLevel', Number(e.currentTarget.value))}>
+        <option value={2}>## {$tr('fmt.heading')}</option>
+        <option value={3}>### {$tr('fmt.heading')}</option>
+      </select>
+      <span class="info-sep">·</span>
+      <select class="setting-select" value={settings.md.separator} onchange={e => updateSetting('md', 'separator', e.currentTarget.value)}>
+        <option value="---">--- {$tr('fmt.separator')}</option>
+        <option value="===">=== {$tr('fmt.separator')}</option>
+      </select>
+
+    {:else if fmt === 'txt'}
+      <span class="info-text dim">{$tr('fmt.rolePrefix')}</span>
+      <select class="setting-select" value={settings.txt.rolePrefix} onchange={e => updateSetting('txt', 'rolePrefix', e.currentTarget.value)}>
+        <option value="bracket">[ROLE]</option>
+        <option value="colon">Role:</option>
+        <option value="upper">ROLE:</option>
+      </select>
+
+    {:else if fmt === 'alpaca'}
+      <span class="info-text dim">{$tr('fmt.system')}</span>
+      <select class="setting-select" value={settings.alpaca.systemAs} onchange={e => updateSetting('alpaca', 'systemAs', e.currentTarget.value)}>
+        <option value="input">{$tr('fmt.asInput')}</option>
+        <option value="ignore">{$tr('fmt.ignore')}</option>
+      </select>
+      <span class="info-sep">·</span>
+      <label class="inline-toggle">
+        <input type="checkbox" checked={settings.alpaca.splitMultiTurn} onchange={e => updateSetting('alpaca', 'splitMultiTurn', e.currentTarget.checked)} />
+        <span>{$tr('fmt.splitMultiTurn')}</span>
+      </label>
+
+    {:else if fmt === 'sharegpt'}
+      <span class="info-text dim">{$tr('fmt.roles')}</span>
+      <select
+        class="setting-select"
+        value={`${settings.sharegpt.roleHuman}+${settings.sharegpt.roleAssistant}`}
+        onchange={e => {
+          const [h, a] = e.currentTarget.value.split('+');
+          updateSetting('sharegpt', 'roleHuman', h);
+          updateSetting('sharegpt', 'roleAssistant', a);
+        }}
+      >
+        <option value="human+gpt">human + gpt</option>
+        <option value="user+assistant">user + assistant</option>
+      </select>
+      <span class="info-sep">·</span>
+      <label class="inline-toggle">
+        <input type="checkbox" checked={settings.sharegpt.includeSystem} onchange={e => updateSetting('sharegpt', 'includeSystem', e.currentTarget.checked)} />
+        <span>{$tr('fmt.systemTurns')}</span>
+      </label>
     {/if}
+  </div>
 
-  {:else if fmt === 'json'}
-    <span class="info-text dim">{$tr('fmt.indent')}</span>
-    <select class="setting-select" value={settings.json.indent} onchange={e => updateSetting('json', 'indent', Number(e.currentTarget.value))}>
-      <option value={2}>{$tr('fmt.spaces2')}</option>
-      <option value={4}>{$tr('fmt.spaces4')}</option>
-      <option value={0}>{$tr('fmt.minified')}</option>
-    </select>
-
-  {:else if fmt === 'csv'}
-    <select class="setting-select" value={settings.csv.delimiter} onchange={e => updateSetting('csv', 'delimiter', e.currentTarget.value)}>
-      <option value=",">{$tr('fmt.comma')}</option>
-      <option value={'\t'}>{$tr('fmt.tab')}</option>
-      <option value="|">{$tr('fmt.pipe')}</option>
-      <option value=";">{$tr('fmt.semicolon')}</option>
-    </select>
-    <span class="info-sep">·</span>
-    <label class="inline-toggle">
-      <input type="checkbox" checked={settings.csv.header} onchange={e => updateSetting('csv', 'header', e.currentTarget.checked)} />
-      <span>{$tr('fmt.headerRow')}</span>
+  <!-- Row 3: JSONL conversation settings (role rename, filter, system prompt) -->
+  {#if fmt === 'jsonl'}
+  <div class="toolbar-row toolbar-jsonl-settings">
+    <label class="setting-field user-field">
+      <span>{$tr('jsonl.user')}</span>
+      <input
+        class="role-input"
+        class:input-locked={prepLocked}
+        type="text"
+        value={settings.jsonl.roleUser}
+        placeholder="user"
+        aria-label="User role name"
+        disabled={prepLocked}
+        title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
+        oninput={e => updateSetting('jsonl', 'roleUser', e.currentTarget.value || 'user')}
+      />
     </label>
-
-  {:else if fmt === 'tsv'}
-    <select class="setting-select" value={settings.tsv.delimiter} onchange={e => updateSetting('tsv', 'delimiter', e.currentTarget.value)}>
-      <option value={'\t'}>{$tr('fmt.tab')}</option>
-      <option value=",">{$tr('fmt.comma')}</option>
-      <option value="|">{$tr('fmt.pipe')}</option>
-      <option value=";">{$tr('fmt.semicolon')}</option>
-    </select>
-    <span class="info-sep">·</span>
-    <label class="inline-toggle">
-      <input type="checkbox" checked={settings.tsv.header} onchange={e => updateSetting('tsv', 'header', e.currentTarget.checked)} />
-      <span>{$tr('fmt.headerRow')}</span>
+    <label class="setting-field assistant-field">
+      <span>{$tr('jsonl.assistant')}</span>
+      <input
+        class="role-input"
+        class:input-locked={prepLocked}
+        type="text"
+        value={settings.jsonl.roleAssistant}
+        placeholder="assistant"
+        aria-label="Assistant role name"
+        disabled={prepLocked}
+        title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
+        oninput={e => updateSetting('jsonl', 'roleAssistant', e.currentTarget.value || 'assistant')}
+      />
     </label>
-
-  {:else if fmt === 'parquet'}
-    <span class="info-text dim">{$tr('fmt.compression')}</span>
-    <select class="setting-select" value={settings.parquet.compression} onchange={e => updateSetting('parquet', 'compression', e.currentTarget.value)}>
-      <option value="snappy">snappy</option>
-      <option value="gzip">gzip</option>
-      <option value="uncompressed">{$tr('fmt.none')}</option>
-    </select>
-    <span class="info-sep">·</span>
-    <span class="info-text dim">{$tr('fmt.hfCompatible')}</span>
-
-  {:else if fmt === 'md'}
-    <select class="setting-select" value={settings.md.headingLevel} onchange={e => updateSetting('md', 'headingLevel', Number(e.currentTarget.value))}>
-      <option value={2}>## {$tr('fmt.heading')}</option>
-      <option value={3}>### {$tr('fmt.heading')}</option>
-    </select>
-    <span class="info-sep">·</span>
-    <select class="setting-select" value={settings.md.separator} onchange={e => updateSetting('md', 'separator', e.currentTarget.value)}>
-      <option value="---">--- {$tr('fmt.separator')}</option>
-      <option value="===">=== {$tr('fmt.separator')}</option>
-    </select>
-
-  {:else if fmt === 'txt'}
-    <span class="info-text dim">{$tr('fmt.rolePrefix')}</span>
-    <select class="setting-select" value={settings.txt.rolePrefix} onchange={e => updateSetting('txt', 'rolePrefix', e.currentTarget.value)}>
-      <option value="bracket">[ROLE]</option>
-      <option value="colon">Role:</option>
-      <option value="upper">ROLE:</option>
-    </select>
-
-  {:else if fmt === 'alpaca'}
-    <span class="info-text dim">{$tr('fmt.system')}</span>
-    <select class="setting-select" value={settings.alpaca.systemAs} onchange={e => updateSetting('alpaca', 'systemAs', e.currentTarget.value)}>
-      <option value="input">{$tr('fmt.asInput')}</option>
-      <option value="ignore">{$tr('fmt.ignore')}</option>
-    </select>
-    <span class="info-sep">·</span>
-    <label class="inline-toggle">
-      <input type="checkbox" checked={settings.alpaca.splitMultiTurn} onchange={e => updateSetting('alpaca', 'splitMultiTurn', e.currentTarget.checked)} />
-      <span>{$tr('fmt.splitMultiTurn')}</span>
+    <label class="inline-toggle" class:toggle-locked={prepLocked}>
+      <input type="checkbox" checked={settings.jsonl.filterIncomplete} disabled={prepLocked} onchange={e => updateSetting('jsonl', 'filterIncomplete', e.currentTarget.checked)} />
+      <span>{$tr('jsonl.filterIncomplete')}</span>
     </label>
-
-  {:else if fmt === 'sharegpt'}
-    <span class="info-text dim">{$tr('fmt.roles')}</span>
-    <select
-      class="setting-select"
-      value={`${settings.sharegpt.roleHuman}+${settings.sharegpt.roleAssistant}`}
-      onchange={e => {
-        const [h, a] = e.currentTarget.value.split('+');
-        updateSetting('sharegpt', 'roleHuman', h);
-        updateSetting('sharegpt', 'roleAssistant', a);
-      }}
-    >
-      <option value="human+gpt">human + gpt</option>
-      <option value="user+assistant">user + assistant</option>
-    </select>
-    <span class="info-sep">·</span>
-    <label class="inline-toggle">
-      <input type="checkbox" checked={settings.sharegpt.includeSystem} onchange={e => updateSetting('sharegpt', 'includeSystem', e.currentTarget.checked)} />
-      <span>{$tr('fmt.systemTurns')}</span>
+    <label class="setting-field sys-field">
+      <span>{$tr('jsonl.fallback')}</span>
+      <input
+        class="sys-input"
+        class:input-locked={prepLocked}
+        type="text"
+        value={settings.jsonl.systemPrompt}
+        placeholder={$tr('jsonl.sysPlaceholder')}
+        aria-label="Default system prompt"
+        disabled={prepLocked}
+        title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
+        oninput={e => updateSetting('jsonl', 'systemPrompt', e.currentTarget.value)}
+      />
     </label>
+  </div>
   {/if}
 </div>
-
-<!-- Row 3: JSONL conversation settings (role rename, filter, system prompt) -->
-{#if fmt === 'jsonl'}
-<div class="toolbar-row toolbar-jsonl-settings">
-  <span class="info-text dim">{$tr('jsonl.user')} →</span>
-  <input
-    class="role-input"
-    class:input-locked={prepLocked}
-    type="text"
-    value={settings.jsonl.roleUser}
-    placeholder="user"
-    aria-label="User role name"
-    disabled={prepLocked}
-    title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
-    oninput={e => updateSetting('jsonl', 'roleUser', e.currentTarget.value || 'user')}
-  />
-  <span class="info-sep">·</span>
-  <span class="info-text dim">{$tr('jsonl.assistant')} →</span>
-  <input
-    class="role-input"
-    class:input-locked={prepLocked}
-    type="text"
-    value={settings.jsonl.roleAssistant}
-    placeholder="assistant"
-    aria-label="Assistant role name"
-    disabled={prepLocked}
-    title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
-    oninput={e => updateSetting('jsonl', 'roleAssistant', e.currentTarget.value || 'assistant')}
-  />
-  <span class="info-sep">·</span>
-  <label class="inline-toggle" class:toggle-locked={prepLocked}>
-    <input type="checkbox" checked={settings.jsonl.filterIncomplete} disabled={prepLocked} onchange={e => updateSetting('jsonl', 'filterIncomplete', e.currentTarget.checked)} />
-    <span>{$tr('jsonl.filterIncomplete')}</span>
-  </label>
-  <span class="info-sep">·</span>
-  <span class="info-text dim">{$tr('jsonl.sys')}</span>
-  <input
-    class="sys-input"
-    class:input-locked={prepLocked}
-    type="text"
-    value={settings.jsonl.systemPrompt}
-    placeholder={$tr('jsonl.sysPlaceholder')}
-    aria-label="Default system prompt"
-    disabled={prepLocked}
-    title={prepLocked ? 'Locked — click the lock icon to unlock prep settings' : undefined}
-    oninput={e => updateSetting('jsonl', 'systemPrompt', e.currentTarget.value)}
-  />
-</div>
-{/if}
 
 {#if confirmingUnlock}
   <div class="unlock-overlay" role="dialog" aria-modal="true" aria-labelledby="unlock-dialog-title">
@@ -917,7 +934,7 @@
     z-index: 15;
   }
 
-  .toolbar-jsonl-settings .info-text.dim {
+  .toolbar-jsonl-settings .setting-field > span {
     color: var(--ink-dim);
     margin-right: 5px;
     white-space: nowrap;

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import DataIcon from './DataIcon.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { convertState, type DatasetFile, type ExportFormat } from '../stores/convertState';
   import { shellState, openPalette, clearPaletteAction, consumePendingConvertSource, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, pushFinetuneProvider, magpieDialogOpen } from '../stores/shellState';
@@ -969,7 +968,6 @@
            pass through around the card so file drops still hit the editor. -->
       <div class="empty-state" aria-hidden="false">
         <div class="empty-card">
-          <DataIcon name="table" large />
           <p class="empty-title">{$tr('cv.noDataset').replace(/^\/\/\s*/, '')}</p>
           <p class="empty-hint">{$tr('cv.dropHint')} <button class="inline-import" onclick={() => (showImportPanel = true)}>{$tr('cv.importAction')}</button>{$tr('cv.dropHintTail')} ({isMac() ? '⌥3' : 'Alt+3'})</p>
           <div class="empty-examples">
@@ -978,7 +976,7 @@
             <button class="empty-example-btn" onclick={() => loadExample('classifier')}>{$tr('cv.exClassifier')}</button>
             <button class="empty-example-btn" onclick={() => loadExample('code-review')}>{$tr('cv.exCodeReview')}</button>
           </div>
-          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–5' : 'Ctrl+1–5'}</kbd> {$tr('cv.switchTabs')}</p>
+          <p class="empty-kbd"><kbd>{isMac() ? '⌘K' : 'Ctrl+K'}</kbd> {$tr('cv.commandPalette')} · <kbd>{isMac() ? '⌘1–6' : 'Ctrl+1–6'}</kbd> {$tr('cv.switchTabs')}</p>
         </div>
       </div>
     {/if}

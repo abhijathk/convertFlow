@@ -16,19 +16,19 @@
     'qa': {
       label: 'Q&A skeleton',
       defaultPrompt: 'You are a helpful assistant.',
-      description: 'Each chunk → user message. Leave assistant blank to fill in your answers.',
+      description: 'Each chunk becomes a user message. Add the answers later.',
       preview: '{"messages":[{"role":"system","content":"…"},{"role":"user","content":"<chunk>"},{"role":"assistant","content":""}]}',
     },
     'context-answer': {
       label: 'Context-answer',
       defaultPrompt: 'Answer the question based only on the provided context.',
-      description: 'Each chunk → system context. Leave user message blank — fill in questions later.',
+      description: 'Each chunk provides context. Add the questions and answers later.',
       preview: '{"messages":[{"role":"system","content":"Context:\\n<chunk>"},{"role":"user","content":""},{"role":"assistant","content":""}]}',
     },
     'instruct': {
       label: 'Instruction',
       defaultPrompt: 'Summarize the following passage.',
-      description: 'Alpaca-style. System prompt = instruction field, chunk = input field.',
+      description: 'The system prompt sets the instruction. Each chunk supplies the input.',
       preview: '{"instruction":"<system prompt>","input":"<chunk>","output":""}',
     },
   };
@@ -244,7 +244,10 @@
         aria-expanded={!collapsed}
         title={collapsed ? 'Expand prep settings' : 'Collapse prep settings to one line'}
       >
-        <span class="chev" aria-hidden="true">{collapsed ? '▸' : '▾'}</span> {$tr('prep.prep')}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={collapsed ? 'M9 6l6 6-6 6' : 'M6 9l6 6 6-6'} />
+        </svg>
+        <span>{$tr('prep.prep')}</span>
       </button>
       {#if collapsed}
         <span class="prep-summary" title={summary}>{summary}</span>
@@ -256,12 +259,13 @@
     {#if showTemplates}
       <!-- Template picker -->
       <div class="prep-row options-row">
-        <span class="row-label">{$tr('prep.template')}:</span>
+        <span class="row-label">{$tr('prep.template')}</span>
         <div class="template-buttons">
           {#each templateIds as id}
             <button
               class="template-btn"
               class:active={template === id}
+              aria-pressed={template === id}
               class:locked={prepLocked}
               onclick={() => { if (!prepLocked) pickTemplate(id); }}
               disabled={prepLocked}
@@ -273,20 +277,15 @@
         <PrepLockButton />
       </div>
 
-      <!-- Output preview -->
-      <div class="prep-row preview-row">
-        <span class="row-label">{$tr('prep.output')}:</span>
-        <code class="preview-code">{currentDef.preview}</code>
-      </div>
-
       <!-- Combined row: System prompt + Advanced button + Chunk size.
            Wraps to multiple lines on narrow screens. -->
       <div class="prep-row combined-row">
         <div class="prompt-cluster">
-          <span class="row-label">{$tr('prep.systemPrompt')}:</span>
+          <span class="row-label">{$tr('prep.systemPrompt')}</span>
           <input
             type="text"
             class="prompt-input"
+            aria-label={$tr('prep.systemPrompt')}
             class:input-locked={prepLocked}
             value={systemPrompt}
             oninput={(e) => setSystemPrompt((e.target as HTMLInputElement).value)}
@@ -323,13 +322,14 @@
 
         {#if showChunkSize}
           <div class="chunk-cluster">
-            <span class="row-label">{$tr('prep.chunkSize')}:</span>
+            <span class="row-label">{$tr('prep.chunkSize')}</span>
             <input
               type="range"
               min="128"
               max="2048"
               step="64"
               value={chunkSize}
+              style:--fill={`${(chunkSize - 128) / 1920 * 100}%`}
               oninput={(e) => { if (!prepLocked) setChunkSize(Number((e.target as HTMLInputElement).value)); }}
               class="slider"
               class:input-locked={prepLocked}
@@ -341,16 +341,23 @@
           </div>
         {/if}
       </div>
+      <!-- Output preview -->
+      <div class="prep-row preview-row">
+        <span class="row-label">{$tr('prep.output')}</span>
+        <code class="preview-code">{currentDef.preview}</code>
+      </div>
+
     {:else if showChunkSize}
       <!-- Non-JSONL formats (alpaca/sharegpt) still need chunk size on its own row -->
       <div class="prep-row controls-row">
-        <span class="row-label">{$tr('prep.chunkSize')}:</span>
+        <span class="row-label">{$tr('prep.chunkSize')}</span>
         <input
           type="range"
           min="128"
           max="2048"
           step="64"
           value={chunkSize}
+          style:--fill={`${(chunkSize - 128) / 1920 * 100}%`}
           oninput={(e) => { if (!prepLocked) setChunkSize(Number((e.target as HTMLInputElement).value)); }}
           class="slider"
           class:input-locked={prepLocked}
@@ -657,48 +664,6 @@
   :global(.jsonl-prep-panel .reset-btn:hover) { color: var(--ink); }
 
   /* Chunk size slider */
-  :global(.jsonl-prep-panel .slider) {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 130px;
-    height: 12px;
-    background: transparent;
-    outline: none;
-    cursor: pointer;
-    flex-shrink: 0;
-    padding: 0;
-    margin: 0;
-  }
-  :global(.jsonl-prep-panel .slider::-webkit-slider-runnable-track) {
-    height: 1px;
-    background: var(--accent);
-    border: none;
-  }
-  :global(.jsonl-prep-panel .slider::-webkit-slider-thumb) {
-    -webkit-appearance: none;
-    width: 12px;
-    height: 12px;
-    margin-top: -5.5px;
-    background: transparent url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><text x='6' y='10' text-anchor='middle' font-size='14' font-family='monospace' fill='%23e0a84e'>*</text></svg>") no-repeat center;
-    background-size: 12px 12px;
-    border: none;
-    cursor: pointer;
-  }
-  :global(.jsonl-prep-panel .slider::-moz-range-track) {
-    height: 1px;
-    background: var(--accent);
-    border: none;
-  }
-  :global(.jsonl-prep-panel .slider::-moz-range-thumb) {
-    width: 12px;
-    height: 12px;
-    background: transparent url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><text x='6' y='10' text-anchor='middle' font-size='14' font-family='monospace' fill='%23e0a84e'>*</text></svg>") no-repeat center;
-    background-size: 12px 12px;
-    border: none;
-    border-radius: 0;
-    cursor: pointer;
-  }
-  :global(.jsonl-prep-panel .chunk-val) { color: var(--accent); font-weight: 500; min-width: 36px; flex-shrink: 0; }
   :global(.jsonl-prep-panel .slider:disabled),
   :global(.jsonl-prep-panel .slider.input-locked) {
     opacity: 0.45;

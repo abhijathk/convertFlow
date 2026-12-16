@@ -23,26 +23,27 @@
   --aqua-font: 'Aqua Inter', var(--cf-font);
 }
 
-/* Restrict shell palette aliases to the app navigation and its dialogs. */
-.aqua-chrome {
-  --surface: var(--cf-surface);
-  --bg: var(--cf-surface-low);
-  --accent: var(--cf-primary);
-  --accent-ink: var(--cf-on-primary);
-  --ok: var(--cf-success);
-  --err: var(--cf-error);
-  --syntax-key: var(--cf-primary);
-  font-family: var(--aqua-font);
+/* Use the same inherited palette as Tools without changing editor themes. */
+.tools-chrome {
+  --cf-background: var(--bg);
+  --cf-workspace: var(--bg);
+  --cf-surface-high: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  --cf-primary-container: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --cf-on-primary-container: var(--accent);
+  --cf-outline: var(--muted);
+  --cf-outline-variant: var(--border);
+  --cf-inverse-surface: var(--ink);
+  --cf-inverse-on-surface: var(--bg);
+  --cf-on-disabled: var(--muted);
+  --cf-success: var(--ok);
+  --cf-warning: var(--warn);
+  --cf-radius-16: 4px;
+  --cf-radius-8: 3px;
+  font-family: var(--font-family-mono);
   color: var(--ink);
   accent-color: var(--accent);
 }
-html:not([data-a11y-contrast="high"]) .aqua-chrome {
-  --ink: var(--cf-on-surface);
-  --ink-dim: var(--cf-on-surface-variant);
-  --muted: var(--cf-on-surface-variant);
-  --border: var(--cf-outline-variant);
-}
-.aqua-chrome :focus-visible {
-  outline: 2px solid var(--cf-focus);
+.tools-chrome :focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

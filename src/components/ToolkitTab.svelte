@@ -82,9 +82,7 @@
       </div>
     {/each}
   </nav>
-  {#if !meta}
-    <div class="chips" role="tablist" aria-label="Sections"><button role="tab" aria-selected={active === 'all'} class:on={active === 'all'} onclick={() => pickSection('all')}>All</button>{#each sections as s (s.cat)}<button role="tab" aria-selected={active === s.cat} class:on={active === s.cat} onclick={() => pickSection(s.cat)}>{CATEGORY_LABELS[s.cat]}</button>{/each}</div>
-  {/if}
+  <div class="main">
 <div class="toolkit" bind:this={scroller}>
   <div class="wrap" class:wide={!!meta && def?.id === meta.id && !!def?.wide}>
     {#if meta}
@@ -105,12 +103,11 @@
           <div class="list">{#each related as t (t.id)}<button onclick={() => open(t.id)} onpointerenter={() => prefetchTool(t.id)} onfocus={() => prefetchTool(t.id)}><ToolIcon name={t.icon} category={t.category} /><span>{t.name}</span></button>{/each}</div></div>
       {/if}
     {:else}
-      {#if active !== 'all' && SECTION_OK(active)}<SectionBanner cat={active as ToolCategory} count={ALL_META.filter(t => t.category === active).length} />{:else}<h1>Tools</h1>
-      <p class="sub">Everyday tools that run in your browser. Nothing is uploaded.</p>{/if}
+      <SectionBanner cat={active as ToolCategory | 'all'} count={active === 'all' ? ALL_META.length : shown[0]?.items.length ?? 0} />
       <div class="searchrow"><label class="search"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg><input type="search" bind:this={searchEl} bind:value={q} placeholder="Search tools" aria-label="Search {ALL_META.length} tools" autocomplete="off" spellcheck="false" />{#if q}<button class="clear" onclick={() => { q = ''; searchEl?.focus(); }} aria-label="Clear search">×</button>{:else}<kbd aria-hidden="true">/</kbd>{/if}</label>{#if q.trim()}<span class="found">{hits.length} found</span>{/if}</div>
       {#each shown as g (g.cat)}
         <section class="cat">
-          <h2>{CATEGORY_LABELS[g.cat]} <b>{g.items.length}</b></h2>
+          {#if active === 'all'}<h2>{CATEGORY_LABELS[g.cat]} <b>{g.items.length}</b></h2>{/if}
           <div class="list">{#each g.items as t (t.id)}
             <button onclick={() => open(t.id)} onpointerenter={() => { prefetchTool(t.id); void viewLoader(); }} onfocus={() => prefetchTool(t.id)}>
               <ToolIcon name={t.icon} category={t.category} /><span>{t.name}<small>{t.description}</small></span>
@@ -124,6 +121,7 @@
   </div>
 </div>
 </div>
+</div>
 
 <style>
   .shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
@@ -134,16 +132,14 @@
   .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 600; }
   .side button :global(svg) { color: var(--muted); flex: none; } .side button.on :global(svg) { color: var(--accent); }
   .chev { font-style: normal; margin-left: 4px; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; text-align: center; } .chev.open { transform: rotate(90deg); }
-  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
   .side .all { font-weight: 600; margin-bottom: 4px; }
   .side ul { list-style: none; margin: 2px 0 6px 16px; padding: 0 0 0 8px; border-left: 1px solid var(--border); }
   .side .leaf { font-size: 12.5px; padding: 5px 8px; min-height: 28px; color: var(--ink-dim); } .side .leaf.cur { color: var(--accent); font-weight: 600; background: none; }
-  .chips { display: none; }
+  .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .toolkit { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .wrap { max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; }
   .wrap.wide { max-width: 1600px; }
   .abouttool { margin: 28px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); max-width: 80ch; } .abouttool h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); } .abouttool p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink-dim); }
-  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; color: var(--ink); }
   .sub { color: var(--ink-dim); margin: 0 0 18px; font-size: 14px; }
   .searchrow { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; }
   .search { position: relative; display: flex; align-items: center; width: min(100%, 260px); }
@@ -178,10 +174,6 @@
   .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
   .link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; }
   @media (max-width: 860px) {
-    .shell { flex-direction: column; } .side { display: none; }
-    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--border); flex: none; scrollbar-width: thin; }
-    .chips button { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; min-height: 34px; }
-    .chips button.on { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
-  }
+        }
   @media (max-width: 600px) { .wrap { padding: 16px 14px 48px; } .list { columns: 1; } }
 </style>

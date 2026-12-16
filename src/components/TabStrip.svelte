@@ -18,11 +18,12 @@
   let k3 = $state('⌘3');
   let k4 = $state('⌘4');
   let k5 = $state('⌘5');
+  let k6 = $state('⌘6');
   let a1 = $state('⌥1');
   let a2 = $state('⌥2');
   let a3 = $state('⌥3');
   let k0 = $state('⌘0');
-  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
+  $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k6 = shortcut('6'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
 
   let settingsOpen = $state(false);
   let confirmingClear = $state(false);
@@ -141,22 +142,24 @@
     if (mod && !e.altKey && e.key === '1') { e.preventDefault(); setTab(lastData); }
     if (mod && !e.altKey && e.key === '2') { e.preventDefault(); setTab('photo'); }
     if (mod && !e.altKey && e.key === '3') { e.preventDefault(); setTab('word'); }
-    if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('notepad'); }
-    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('tools'); }
+    if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('sheet'); }
+    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('notepad'); }
+    if (mod && !e.altKey && e.key === '6') { e.preventDefault(); setTab('tools'); }
     if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); navigateHome(); }
     if (e.key === 'Escape') settingsOpen = false;
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'notepad';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
     { key: 'convert',   label: 'Convert',   kbd: () => a1 },
     { key: 'chunk',     label: 'Chunk',     kbd: () => a2 },
     { key: 'editor',    label: 'Data Editor', kbd: () => a3 },
     { key: 'photo',     label: 'Image Editor', kbd: () => k2 },
     { key: 'word',      label: 'Word Editor', kbd: () => k3 },
-    { key: 'notepad',   label: 'Notepad',   kbd: () => k4 },
-    { key: 'tools',     label: 'Tools',     kbd: () => k5 },
+    { key: 'sheet',     label: 'Sheet Editor', kbd: () => k4 },
+    { key: 'notepad',   label: 'Notepad',   kbd: () => k5 },
+    { key: 'tools',     label: 'Tools',     kbd: () => k6 },
   ];
 
   // Convert, Chunk and Data Editor live together under one "Data" tab; the others stay top-level.
@@ -692,7 +695,7 @@
   {/snippet}
 </TopBar>
 {#if inData}
-  <div class="subtabs aqua-chrome">
+  <div class="subtabs tools-chrome">
     <div class="data-tabs" role="tablist" tabindex="-1" aria-label="Data workspaces" onkeydown={handleSubArrows}>
       {#each SUB_DEFS as td (td.key)}
         <button role="tab" id="tab-{td.key}" aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
@@ -759,9 +762,9 @@
     padding: 0 14px;
     min-height: 35px;
     text-decoration: none;
-    font: 500 13px var(--aqua-font);
+    font: 500 13px var(--font-family-mono);
     border: 0;
-    border-radius: 24px;
+    border-radius: 4px;
     color: var(--ink-dim);
     transition: background-color var(--cf-duration), color var(--cf-duration);
   }
@@ -816,7 +819,7 @@
     min-height: 30px;
     padding: 0 12px;
     border: 0;
-    border-radius: 18px;
+    border-radius: 4px;
     font-size: 12.5px;
     white-space: nowrap;
   }
@@ -851,7 +854,7 @@
   .convert-action-btn {
     background: none;
     border: 1px solid color-mix(in srgb, var(--syntax-key) 40%, transparent);
-    border-radius: 16px;
+    border-radius: 4px;
     padding: 4px 12px;
     min-height: 30px;
     white-space: nowrap;
@@ -999,7 +1002,7 @@
       right: 0;
       width: 100%;
       max-height: 80vh;
-      border-radius: 10px 10px 0 0;
+      border-radius: 4px 4px 0 0;
       border-bottom: none;
       grid-template-columns: 1fr;
       grid-template-rows: auto 1fr auto;

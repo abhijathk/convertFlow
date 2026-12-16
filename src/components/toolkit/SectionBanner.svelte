@@ -3,21 +3,54 @@
   import { CATEGORY_LABELS, type ToolCategory } from '../../lib/toolkit/types';
   import { SECTIONS } from '../../lib/toolkit/sections';
 
-  interface Props { cat: ToolCategory; count: number }
-  let { cat, count }: Props = $props();
-  const info = $derived(SECTIONS[cat]);
+  interface Props {
+    cat: ToolCategory | 'all';
+    count: number;
+    heading?: 'h1' | 'h3';
+  }
+  let { cat, count, heading = 'h1' }: Props = $props();
+  const info = $derived(cat === 'all' ? null : SECTIONS[cat]);
 </script>
 
-<header class="banner" style="--a:{info.accent}">
+<header class="banner" style:--tone={info?.accent ?? 'var(--accent)'}>
+  <span class="symbol" aria-hidden="true">
+    {#if cat === 'all'}
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.6">
+        {#each [3, 14] as x}
+          {#each [3, 14] as y}
+            <rect {x} {y} width="7" height="7" rx="1.25" />
+          {/each}
+        {/each}
+      </svg>
+    {:else}
+      <ToolIcon category={cat} size={24} />
+    {/if}
+  </span>
   <div class="copy">
-    <p class="eyebrow"><span class="chip"><ToolIcon category={cat} size={14} /></span>{CATEGORY_LABELS[cat]}<span class="sep" aria-hidden="true">/</span>{count} tool{count === 1 ? '' : 's'}</p>
-    <h1>{info.tagline}</h1>
-    <p class="blurb">{info.blurb}</p>
+    <div class="title">
+      <svelte:element this={heading} class="name">{cat === 'all' ? 'All tools' : CATEGORY_LABELS[cat]}</svelte:element>
+      <span class="count">{count} {count === 1 ? 'tool' : 'tools'}</span>
+    </div>
+    <p>{info?.tagline ?? 'Search by name or browse a category. Tools run in your browser.'}</p>
   </div>
-
   <div class="art" aria-hidden="true">
     <svg viewBox="0 0 300 168" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      {#if cat === 'llm'}
+      {#if cat === 'all'}
+        <g transform="rotate(-9 83 84)">
+          <rect x="26" y="37" width="88" height="100" rx="8" class="card"/>
+          <path d="M43 60h52M43 75h36M43 90h44M43 105h30" class="a-line"/>
+        </g>
+        <g transform="rotate(9 217 84)">
+          <rect x="186" y="37" width="88" height="100" rx="8" class="card"/>
+          <circle cx="243" cy="66" r="12" class="a"/>
+          <path d="M199 116l19-36 17 21 12-10 15 25Z" class="a2"/>
+        </g>
+        <rect x="101" y="22" width="98" height="120" rx="9" class="card"/>
+        <path d="M121 47h58M121 121h58" class="line"/>
+        <rect x="120" y="82" width="14" height="28" rx="3" class="a3"/>
+        <rect x="143" y="66" width="14" height="44" rx="3" class="a2"/>
+        <rect x="166" y="54" width="14" height="56" rx="3" class="a"/>
+      {:else if cat === 'llm'}
         <rect x="26" y="28" width="248" height="112" rx="10" class="card" />
         <rect x="44" y="46" width="70" height="8" rx="4" class="s2" /><rect x="44" y="64" width="190" height="14" rx="4" class="s1" /><rect x="44" y="64" width="128" height="14" rx="4" class="a" />
         <rect x="44" y="86" width="190" height="14" rx="4" class="s1" /><rect x="44" y="86" width="84" height="14" rx="4" class="a3" /><rect x="44" y="108" width="190" height="14" rx="4" class="s1" /><rect x="44" y="108" width="156" height="14" rx="4" class="a2" />
@@ -88,20 +121,54 @@
 </header>
 
 <style>
-  .banner { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: center; margin: 0 0 28px; padding: 28px 32px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(115deg, color-mix(in srgb, var(--a) 13%, var(--surface)) 0%, var(--surface) 64%); }
-  .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink-dim); }
-  .chip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--a) 18%, var(--bg)); color: color-mix(in srgb, var(--a) 85%, var(--ink)); }
-  .sep { color: var(--muted); font-weight: 400; }
-  h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
-  .blurb { margin: 12px 0 0; max-width: 560px; font-size: 14px; line-height: 1.6; color: var(--ink-dim); }
-  .art { justify-self: end; width: 300px; height: 168px; border-radius: 10px; background: color-mix(in srgb, var(--a) 7%, var(--bg)); border: 1px solid color-mix(in srgb, var(--a) 22%, var(--border)); overflow: hidden; }
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-block-end: 18px;
+    padding: 8px 20px;
+    background: linear-gradient(100deg, var(--surface) 55%, color-mix(in srgb, var(--tone) 9%, var(--surface)));
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--ink);
+  }
+  .symbol {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 4px;
+    color: color-mix(in srgb, var(--tone) 72%, var(--ink));
+    background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+  }
+  .copy { min-width: 0; }
+  .title { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .banner .name { margin: 0; font: 600 20px/1.3 var(--font-family-mono); letter-spacing: -.035em; }
+  .count { color: var(--ink-dim); font-size: 12px; white-space: nowrap; }
+  .count::before { content: ''; display: inline-block; height: 1em; border-inline-start: 1px solid var(--border); margin-inline-end: 12px; vertical-align: -.12em; }
+  .banner p { margin: 4px 0 0; color: var(--ink-dim); font-size: 13px; line-height: 1.55; }
+  .art {
+    margin-inline-start: auto;
+    flex: none;
+    width: clamp(120px, 16vw, 166px);
+    background: radial-gradient(circle, color-mix(in srgb, var(--tone) 19%, transparent) 1px, transparent 1.2px) center / 10px 10px;
+  }
   .art svg { width: 100%; height: 100%; display: block; stroke-width: 1.6; }
   /* artwork palette: accent tints on neutral surfaces */
-  .art :global(.card) { fill: var(--surface); stroke: color-mix(in srgb, var(--a) 28%, var(--border)); }
+  .art :global(.card) { fill: var(--bg); stroke: color-mix(in srgb, var(--tone) 28%, var(--border)); }
   .art :global(.s-dim) { opacity: .55; }
   .art :global(.line) { stroke: color-mix(in srgb, var(--ink) 12%, transparent); fill: none; }
   .art :global(.s1) { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: none; } .art :global(.s2) { fill: color-mix(in srgb, var(--ink) 22%, transparent); stroke: none; }
-  .art :global(.a) { fill: var(--a); stroke: none; } .art :global(.a2) { fill: color-mix(in srgb, var(--a) 55%, transparent); stroke: none; } .art :global(.a3) { fill: color-mix(in srgb, var(--a) 24%, transparent); stroke: none; }
-  .art :global(.a-line) { stroke: var(--a); fill: none; stroke-width: 3; } .art :global(.w) { stroke: #fff; stroke-width: 3; fill: none; } .art :global(.w-fill) { fill: #fff; stroke: none; }
-  @media (max-width: 960px) { .banner { grid-template-columns: minmax(0, 1fr); padding: 22px 20px; } .art { display: none; } h1 { font-size: 22px; } }
+  .art :global(.a) { fill: var(--tone); stroke: none; } .art :global(.a2) { fill: color-mix(in srgb, var(--tone) 55%, transparent); stroke: none; } .art :global(.a3) { fill: color-mix(in srgb, var(--tone) 24%, transparent); stroke: none; }
+  .art :global(.a-line) { stroke: var(--tone); fill: none; stroke-width: 3; } .art :global(.w) { stroke: #fff; stroke-width: 3; fill: none; } .art :global(.w-fill) { fill: #fff; stroke: none; }
+  @media (max-width: 600px) {
+    .symbol { display: none; }
+    .art { width: 23%; align-self: center; }
+
+    .banner { gap: 10px; padding: 14px; align-items: start; margin-block-end: 14px; }
+    .banner .name { font-size: 17px; }
+    .count::before { display: none; }
+    .banner p { font-size: 12px; }
+  }
 </style>

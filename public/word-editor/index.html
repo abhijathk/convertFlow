@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Word Editor</title>
-  <link rel="modulepreload" href="./word-editor.js">
-  <link rel="preload" href="./word-editor_bg.wasm.bin" as="fetch" crossorigin="anonymous">
+  <link rel="modulepreload" href="./word-editor-restored.js">
+  <link rel="preload" href="./word-editor-restored_bg.wasm.bin" as="fetch" crossorigin="anonymous">
     <link rel="icon" href="./favicon.ico" />
 
   <script>
@@ -20,6 +20,29 @@
         var b = window.wasmBindings; if (b && b.set_appearance) b.set_appearance(dark);
       });
     })();
+  </script>
+  <script>
+    // Dictate (Home › Voice): the browser's speech recognition; finished phrases go to the editor.
+    window.cfDictate = function (on) {
+      var b = window.wasmBindings, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!on) { window.__cfRecOn = false; if (window.__cfRec) window.__cfRec.stop(); return; }
+      if (!SR) { if (b) b.dictation_ended("Speech recognition isn't supported in this browser. Try Chrome, Edge or Safari."); return; }
+      var r = new SR(); r.continuous = true; r.interimResults = false; r.lang = navigator.language || 'en-US';
+      r.onresult = function (e) {
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (!e.results[i].isFinal) continue;
+          var t = e.results[i][0].transcript.trim(); if (t && b) b.dictation_text(t + ' ');
+        }
+      };
+      r.onerror = function (e) {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        window.__cfRecOn = false;
+        if (b) b.dictation_ended(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Microphone access was blocked. Allow it for this site and press Dictate again.' : 'Dictation stopped (' + e.error + ').');
+      };
+      r.onend = function () { if (window.__cfRecOn) { try { r.start(); } catch (x) {} } };
+      window.__cfRec = r; window.__cfRecOn = true;
+      try { r.start(); } catch (x) { window.__cfRecOn = false; if (b) b.dictation_ended('Dictation could not start.'); }
+    };
   </script>
   <style>
     @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
@@ -37,9 +60,9 @@
   <canvas id="wordcraft_canvas"></canvas>
   <div id="wordcraft_loading"><div class="spin"></div><div id="wordcraft_progress">Loading Word Editor&hellip;</div></div>
   <script type="module">
-    import init, * as bindings from './word-editor.js';
+    import init, * as bindings from './word-editor-restored.js';
     // The WebAssembly ships gzip-compressed and is inflated as it downloads.
-    const res = await fetch('./word-editor_bg.wasm.bin');
+    const res = await fetch('./word-editor-restored_bg.wasm.bin');
     if (!res.ok || !res.body) throw new Error('download failed');
     const total = res.headers.has('content-encoding') ? 0 : Number(res.headers.get('content-length'));
     let received = 0;

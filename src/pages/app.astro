@@ -9,6 +9,7 @@ import EditorTab from '../components/EditorTab.svelte';
 import ToolkitTab from '../components/ToolkitTab.svelte';
 import PhotoEditorTab from '../components/PhotoEditorTab.svelte';
 import WordEditorTab from '../components/WordEditorTab.svelte';
+import SheetEditorTab from '../components/SheetEditorTab.svelte';
 import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
 import '../styles/aqua.css';
@@ -93,15 +94,15 @@ import '../styles/data-workspace.css';
     <TabStrip client:load />
 
     <main id="main-content">
-    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace aqua-chrome" data-tab="convert">
+    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace tools-chrome" data-tab="convert">
       <ConvertTab client:load />
     </div>
 
-    <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel data-workspace aqua-chrome" data-tab="chunk" hidden>
+    <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel data-workspace tools-chrome" data-tab="chunk" hidden>
       <ChunkTab client:load />
     </div>
 
-    <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel data-workspace aqua-chrome" data-tab="editor" hidden>
+    <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel data-workspace tools-chrome" data-tab="editor" hidden>
       <EditorTab client:load />
     </div>
 
@@ -115,6 +116,10 @@ import '../styles/data-workspace.css';
 
     <div id="panel-word" role="tabpanel" aria-labelledby="tab-word" class="tab-panel" data-tab="word" hidden>
       <WordEditorTab client:load />
+    </div>
+
+    <div id="panel-sheet" role="tabpanel" aria-labelledby="tab-sheet" class="tab-panel" data-tab="sheet" hidden>
+      <SheetEditorTab client:load />
     </div>
 
     <div id="panel-notepad" role="tabpanel" aria-labelledby="tab-notepad" class="tab-panel" data-tab="notepad" hidden>

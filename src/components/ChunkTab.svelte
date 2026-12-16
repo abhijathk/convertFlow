@@ -143,7 +143,7 @@
   function startEditorDrag(e: MouseEvent) {
     e.preventDefault();
     const startX = e.clientX;
-    const startW = editorWidth;
+    const startW = chunkBodyEl?.querySelector('.editor-side')?.clientWidth ?? editorWidth;
     isPanelDragging = true;
     function onMove(ev: MouseEvent) {
       editorWidth = Math.max(minEditorWidth, startW + ev.clientX - startX);
@@ -160,7 +160,7 @@
   function startListDrag(e: MouseEvent) {
     e.preventDefault();
     const startX = e.clientX;
-    const startW = listWidth;
+    const startW = chunkBodyEl?.querySelector('.list-pane')?.clientWidth ?? listWidth;
     isPanelDragging = true;
     function onMove(ev: MouseEvent) {
       const bodyWidth = chunkBodyEl?.clientWidth ?? Infinity;
@@ -936,7 +936,7 @@
     class="editor-side"
     class:dragging={isDragging}
     class:collapsed={editorCollapsed}
-    style={editorCollapsed ? 'flex: 0 0 32px; min-width: 32px' : `flex: 0 0 ${editorWidth}px; min-width: ${minEditorWidth}px`}
+    style={editorCollapsed ? 'flex: 0 0 32px; min-width: 32px' : `flex: 0 1 ${editorWidth}px; min-width: ${minEditorWidth}px`}
     ondragover={handleDragOver}
     ondragleave={handleDragLeave}
     ondrop={handleDrop}
@@ -1026,7 +1026,7 @@
     <div class="panel-handle" onmousedown={startEditorDrag} aria-hidden="true"></div>
   {/if}
 
-  <div class="list-pane" style="flex: 0 0 {listWidth}px; min-width: {MIN_LIST}px">
+  <div class="list-pane" style="flex: 0 1 {listWidth}px; min-width: {MIN_LIST}px">
     <div class="list-scroll">
       <ChunksList
         selectedIndex={selectedChunkIndex}

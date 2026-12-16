@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataOptionsToggle from './DataOptionsToggle.svelte';
   import DataIcon from './DataIcon.svelte';
   import { chunkState } from '../stores/chunkState';
   import type { ChunkStrategy } from '../stores/chunkState';
@@ -147,6 +148,8 @@
   {/if}
 </div>
 
+<DataOptionsToggle summary={$tr('chunk.chunkSize') + ' · ' + chunkSize + 't'} />
+
 <!-- Row 2: Chunk Size + Overlap sliders -->
 <div class="sliders-row">
   <div class="slider-col" class:full-width={strategy === 'paragraph'}>
@@ -160,6 +163,7 @@
       max="2048"
       step="64"
       value={chunkSize}
+      style:--fill={`${(chunkSize - 128) / 1920 * 100}%`}
       oninput={setChunkSize}
       aria-label={$tr('chunk.chunkSizeTokens')}
       class="slider"
@@ -179,6 +183,7 @@
         max={Math.floor(chunkSize * 0.5)}
         step="8"
         value={chunkOverlap}
+        style:--fill={`${chunkOverlap / Math.floor(chunkSize * 0.5) * 100}%`}
         oninput={setChunkOverlap}
         aria-label={$tr('chunk.chunkOverlapTokens')}
         class="slider"
@@ -393,47 +398,6 @@
     color: var(--accent);
     font-weight: 500;
     font-family: inherit;
-  }
-
-  .slider {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 12px;
-    background: transparent;
-    outline: none;
-    cursor: pointer;
-    padding: 0;
-    margin: 2px 0;
-  }
-  .slider::-webkit-slider-runnable-track {
-    height: 1px;
-    background: var(--accent);
-    border: none;
-  }
-  .slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 12px;
-    height: 12px;
-    margin-top: -5.5px;
-    background: transparent url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><text x='6' y='10' text-anchor='middle' font-size='14' font-family='monospace' fill='%23e0a84e'>*</text></svg>") no-repeat center;
-    background-size: 12px 12px;
-    border: none;
-    cursor: pointer;
-  }
-  .slider::-moz-range-track {
-    height: 1px;
-    background: var(--accent);
-    border: none;
-  }
-  .slider::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    background: transparent url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><text x='6' y='10' text-anchor='middle' font-size='14' font-family='monospace' fill='%23e0a84e'>*</text></svg>") no-repeat center;
-    background-size: 12px 12px;
-    border: none;
-    border-radius: 0;
-    cursor: pointer;
   }
 
   .slider-hint {

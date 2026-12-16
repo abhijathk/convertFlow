@@ -8,3 +8,4 @@ OpenSans-Italic.ttf
 OpenSans.ttf
 PlayfairDisplay.ttf
 SourceCodePro.ttf
+NotoEmoji.ttf

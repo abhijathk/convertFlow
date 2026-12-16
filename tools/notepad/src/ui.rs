@@ -33,29 +33,27 @@ fn check(ui: &mut Ui, cmds: &mut Vec<Cmd>, label: &str, shortcut: &str, on: bool
     item(ui, cmds, &format!("{mark}{label}"), shortcut, cmd);
 }
 
-/// Aqua interface typography with a fixed-width face for document text.
+/// Use the Tools typeface for both the interface and document.
 pub fn install_fonts(ctx: &egui::Context) {
     use egui::FontFamily::{Monospace, Proportional, Name};
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
-        ("inter", include_bytes!("../assets/Inter-Regular-latin.ttf").as_slice()),
-        ("medium", include_bytes!("../assets/Inter-Medium-latin.ttf").as_slice()),
-        ("strong", include_bytes!("../assets/Inter-SemiBold-latin.ttf").as_slice()),
+        ("strong", include_bytes!("../assets/IBMPlexMono-SemiBold.ttf").as_slice()),
         ("plex", include_bytes!("../assets/IBMPlexMono-Regular.ttf").as_slice()),
     ] {
         fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
     }
     for weight in ["medium", "strong"] {
         let mut family = fonts.families[&Proportional].clone();
-        family.insert(0, weight.into());
+        family.insert(0, if weight == "medium" { "plex" } else { "strong" }.into());
         fonts.families.insert(Name(weight.into()), family);
     }
-    fonts.families.entry(Proportional).or_default().insert(0, "inter".into());
+    fonts.families.entry(Proportional).or_default().insert(0, "plex".into());
     fonts.families.entry(Monospace).or_default().insert(0, "plex".into());
     ctx.set_fonts(fonts);
 }
 
-/// Aqua roles from ConvertFlow-UI-Kit/css/tokens.css.
+/// Tools palette from src/styles/globals.css.
 pub struct Pal {
     pub bg: Color32,
     pub surface: Color32,
@@ -78,37 +76,37 @@ pub fn pal(dark: bool) -> Pal {
     let c = |r, g, b| Color32::from_rgb(r, g, b);
     if dark {
         Pal {
-            bg: c(0x12, 0x18, 0x1f),
-            surface: c(0x1c, 0x25, 0x2e),
-            panel: c(0x18, 0x21, 0x29),
-            border: c(0x40, 0x51, 0x5d),
-            ink: c(0xed, 0xf5, 0xf7),
-            dim: c(0xb5, 0xcc, 0xd0),
-            muted: c(0xa9, 0xbc, 0xc6),
-            accent: c(0x50, 0xe0, 0xe0),
-            accent_ink: c(0x00, 0x36, 0x38),
-            hover: c(0x26, 0x34, 0x3e),
-            sel: c(0x00, 0x4f, 0x55),
-            err: c(0xff, 0xb4, 0xab),
-            ok: c(0x86, 0xef, 0xac),
-            warn: c(0xfc, 0xd3, 0x4d),
+            bg: c(0x0e, 0x11, 0x16),
+            surface: c(0x16, 0x1a, 0x21),
+            panel: c(0x13, 0x17, 0x1e),
+            border: c(0x24, 0x29, 0x33),
+            ink: c(0xe6, 0xe1, 0xd7),
+            dim: c(0xa8, 0xa2, 0x96),
+            muted: c(0x8a, 0x83, 0x75),
+            accent: c(0xe0, 0xa8, 0x4e),
+            accent_ink: c(0x0e, 0x11, 0x16),
+            hover: c(0x24, 0x29, 0x33),
+            sel: c(0x43, 0x35, 0x22),
+            err: c(0xe0, 0x75, 0x75),
+            ok: c(0x8a, 0xb5, 0x6b),
+            warn: c(0xd4, 0xa2, 0x4a),
         }
     } else {
         Pal {
-            bg: c(0xf4, 0xf8, 0xfa),
+            bg: c(0xfb, 0xfa, 0xf8),
             surface: c(0xff, 0xff, 0xff),
-            panel: c(0xf0, 0xf5, 0xf7),
-            border: c(0xcf, 0xdc, 0xe2),
-            ink: c(0x10, 0x21, 0x2b),
-            dim: c(0x50, 0x65, 0x6a),
-            muted: c(0x52, 0x64, 0x6f),
-            accent: c(0x00, 0x7e, 0x87),
+            panel: c(0xfb, 0xfa, 0xf8),
+            border: c(0xe2, 0xdf, 0xd5),
+            ink: c(0x1a, 0x1d, 0x21),
+            dim: c(0x57, 0x60, 0x6a),
+            muted: c(0x6e, 0x6a, 0x60),
+            accent: c(0x8c, 0x54, 0x08),
             accent_ink: c(0xff, 0xff, 0xff),
-            hover: c(0xe8, 0xf0, 0xf3),
-            sel: c(0xc5, 0xf5, 0xf5),
-            err: c(0xb4, 0x23, 0x18),
-            ok: c(0x15, 0x80, 0x3d),
-            warn: c(0x9a, 0x5b, 0x00),
+            hover: c(0xee, 0xec, 0xe4),
+            sel: c(0xf4, 0xe5, 0xcc),
+            err: c(0xb4, 0x26, 0x1e),
+            ok: c(0x2e, 0x7d, 0x32),
+            warn: c(0x8a, 0x6d, 0x15),
         }
     }
 }
@@ -125,14 +123,15 @@ pub fn apply_visuals(ctx: &egui::Context, theme: usize) {
     v.override_text_color = Some(p.ink);
     v.hyperlink_color = p.accent;
     v.window_stroke = Stroke::new(1.0, p.border);
-    v.window_corner_radius = egui::CornerRadius::same(16);
-    v.menu_corner_radius = egui::CornerRadius::same(8);
+    v.window_corner_radius = egui::CornerRadius::same(4);
+    v.menu_corner_radius = egui::CornerRadius::same(3);
     // Soft shadow: 0 2px 8px rgba(0, 0, 0, 0.08), a little deeper in the dark theme.
     v.window_shadow = egui::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(if dark { 90 } else { 20 }) };
     v.popup_shadow = v.window_shadow;
     v.selection.bg_fill = p.sel;
+    v.slider_trailing_fill = true;
     v.selection.stroke = Stroke::new(1.0, p.accent);
-    let r = egui::CornerRadius::same(8);
+    let r = egui::CornerRadius::same(3);
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = r;
     }
@@ -158,6 +157,7 @@ pub fn apply_visuals(ctx: &egui::Context, theme: usize) {
         st.spacing.button_padding = egui::vec2(10.0, 4.0);
         st.spacing.menu_margin = Margin::symmetric(6, 6);
         st.spacing.interact_size.y = 28.0;
+        st.spacing.slider_rail_height = 2.0;
         use egui::{FontFamily::Proportional, TextStyle};
         // Compact monospace type: 13 body, 11.5 caption, 16 headings.
         st.text_styles.insert(TextStyle::Body, FontId::new(13.0, Proportional));
@@ -708,7 +708,7 @@ impl NotepadApp {
                     let pal = pal(dark);
 
                     let bg = if active { pal.sel } else { Color32::TRANSPARENT };
-                    let frame = egui::Frame::new().fill(bg).inner_margin(Margin::symmetric(12, 2)).corner_radius(egui::CornerRadius::same(12));
+                    let frame = egui::Frame::new().fill(bg).inner_margin(Margin::symmetric(12, 2)).corner_radius(egui::CornerRadius::same(3));
                     let tab = frame
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {

@@ -35,6 +35,5 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   model3d: () => import('./custom/ModelView.svelte'),
   whiteboard: () => import('./custom/WhiteboardView.svelte'),
   diagrams: () => import('./custom/DiagramView.svelte'),
-  spreadsheet: () => import('./custom/SpreadsheetView.svelte'),
   slides: () => import('./custom/SlidesView.svelte'),
 };

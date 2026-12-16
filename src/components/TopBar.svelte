@@ -1,5 +1,4 @@
 <script lang="ts">
-  import brandMark from '../../ConvertFlow-UI-Kit/icons/brand.svg?url';
   import type { Snippet } from 'svelte';
   let { children, settings }: { children:Snippet; settings:Snippet } = $props();
   import { openPalette, shellState, navigateHome } from '../stores/shellState';
@@ -78,9 +77,8 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<header class="topbar aqua-chrome">
+<header class="topbar tools-chrome">
   <a href="/" class="brand" onclick={navigateHome} aria-label="convertFlow home">
-    <img src={brandMark} alt="" width="29" height="29" />
     <span>convert<span class="flow">Flow</span></span>
   </a>
 
@@ -109,7 +107,6 @@
         <path d="M11 7h1.5a1.5 1.5 0 0 1 0 3H11"/>
         <path d="M5 2v2M7 2v2M9 2v2"/>
       </svg>
-      <span>{$tr('top.support')}</span>
     </button>
     {@render settings()}
   </nav>
@@ -137,7 +134,7 @@
     letter-spacing: -.045em;
     font-weight: 600;
     text-decoration: none;
-    border-radius: 8px;
+    border-radius: 4px;
   }
   .flow, .brand:hover { color: var(--accent); }
   .actions {
@@ -187,38 +184,27 @@
     background: var(--cf-inverse-surface);
     color: var(--cf-inverse-on-surface);
     box-shadow: var(--cf-elevation-2);
-    border-radius: 10px;
+    border-radius: 4px;
     padding: 9px 13px;
     white-space: nowrap;
   }
   .actions button.support-link {
     background: var(--cf-primary-container);
     color: var(--cf-on-primary-container);
-    width: auto;
-    height: 33px;
-    padding: 0 14px;
-    margin: 0 5px;
-    gap: 6px;
-    border-radius: 24px;
-    font-weight: 600;
-    text-transform: capitalize;
+    border-radius: 4px;
   }
   .actions .support-link svg { stroke-width: 1.25; }
   .actions button.support-link:hover { background: var(--accent); color: var(--accent-ink); }
-  @media (max-width: 1150px) {
-    .actions button.support-link { width: 36px; height: 36px; padding: 0; margin: 0; }
-    .support-link span { display: none; }
-  }
   @media (max-width: 950px) {
     .topbar { grid-template-columns: 1fr auto; grid-template-rows: 46px 40px; padding: 0 10px; }
   }
   @media (max-width: 440px) {
     .topbar { padding: 0 6px; column-gap: 4px; }
     .brand { font-size: 16px; gap: 6px; }
-    .brand img { width: 25px; height: 25px; }
     .actions { gap: 0; }
   }
   @media (max-width: 335px) {
-    .brand > span { display: none; }
+    .brand { font-size: 14px; }
+    .actions :is(button, a) { min-width: 32px; width: 32px; }
   }
 </style>

@@ -20,8 +20,9 @@ export const TABS = [
   { id: 'editor', key: '3', name: 'Data Editor', line: 'Edit JSONL, JSON and CSV datasets line by line with validation, repair and token counts.' },
   { id: 'photo', key: '2', name: 'Image Editor', line: 'A full photo editor with layers, masks, adjustments, filters and 70+ tools, running on your device.' },
   { id: 'word', key: '3', name: 'Word Editor', line: 'A word processor for documents: styles, tables, images and DOCX files, running on your device.' },
-  { id: 'notepad', key: '4', name: 'Notepad', line: 'A tabbed code and text editor with syntax colouring, find and replace, macros and more, running on your device.' },
-  { id: 'tools', key: '5', name: 'Tools', line: `${TOOL_META.length} focused tools, from token pricing to PDF editing, physics and chemistry labs.` },
+  { id: 'sheet', key: '4', name: 'Sheet Editor', line: 'A spreadsheet with 70+ formulas, formats, and Excel, ODS and CSV files, running on your device.' },
+  { id: 'notepad', key: '5', name: 'Notepad', line: 'A tabbed code and text editor with syntax colouring, find and replace, macros and more, running on your device.' },
+  { id: 'tools', key: '6', name: 'Tools', line: `${TOOL_META.length} focused tools, from token pricing to PDF editing, physics and chemistry labs.` },
 ] as const;
 export const PROVIDERS = ['OpenAI', 'Anthropic', 'Google', 'Meta', 'Mistral', 'xAI', 'DeepSeek', 'Cohere', 'Microsoft', 'Alibaba', 'IBM', 'BigCode', 'TII', '01.AI'];
 export const FAQ = [

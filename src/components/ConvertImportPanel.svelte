@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataIcon from './DataIcon.svelte';
   import { get } from 'svelte/store';
   import { fileToConversationalJsonl, fileToConversationalJsonlMulti, datasetJsonlFromFile } from '../lib/convert-import';
   import { chunkText } from '../lib/chunk';
@@ -326,9 +327,19 @@
           <span class="file-change">· click to change</span>
         </span>
       {:else}
-        <span class="drop-hint">drop files here, or click to select · <button class="folder-btn" onclick={(e) => { e.stopPropagation(); if (folderInput) { folderInput.value = ''; folderInput.click(); } }}>select folder</button></span>
+        <span class="drop-hint">Drop files here or click to select</span>
       {/if}
     </div>
+
+    {#if !isProcessing && !loadedFiles.length}
+      <button type="button" class="folder-btn" onclick={() => {
+        if (!folderInput) return;
+        folderInput.value = '';
+        folderInput.click();
+      }}>
+        <DataIcon name="folder" /> Select folder
+      </button>
+    {/if}
 
     <button
       class="generate-btn"
@@ -440,18 +451,20 @@
   :global(.import-panel .file-loaded) { color: var(--ink); }
   :global(.import-panel .file-name) { color: var(--ok); font-weight: 500; }
   :global(.import-panel .file-change) { color: var(--ink-dim); margin-left: 6px; }
-  :global(.import-panel .folder-btn) {
-    background: none;
-    border: none;
+  .folder-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 7px 12px;
+    background: var(--cf-primary-container);
     color: var(--accent);
-    font-family: inherit;
-    font-size: 12px;
+    font: 500 12px var(--font-family-mono);
     cursor: pointer;
-    padding: 0;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
-  :global(.import-panel .folder-btn:hover) { color: var(--ink); }
+  .folder-btn:hover { background: var(--accent); color: var(--accent-ink); }
 
   :global(.import-panel .generate-btn) {
     flex: 0 0 auto;
