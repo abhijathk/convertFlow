@@ -6,7 +6,7 @@
   import { EQ_BANDS, EQ_LABELS, EQ_PRESETS, SKINS, binsToBars, cleanBalance, cleanGains, cleanVolume, clampDb, fallCaps, fmtTime, isAudioFile, moveItem, nextIndex, prevIndex, skinByName, titleOf } from '../../../lib/toolkit/retro-player-core';
 
   interface Track { id: number; name: string; title: string; url: string; dur: number }
-  const KEY = 'cf-retro-player-v1';
+  const KEY = 'cf-retro-player-v2';
   const BARS = 19;
   let tracks = $state<Track[]>([]);
   let current = $state(-1);
@@ -16,7 +16,7 @@
   let gains = $state<number[]>(EQ_PRESETS.Flat.slice());
   let skinName = $state(SKINS[0].name);
   let shuffle = $state(false), repeat = $state<'off' | 'all' | 'one'>('off');
-  let showEq = $state(true), showPl = $state(true), scale = $state<number>(2), remaining = $state(false);
+  let showEq = $state(true), showPl = $state(true), scale = $state<number>(1.75), remaining = $state(false);
   let viz = $state<'bars' | 'scope' | 'off'>('bars');
   let skinMenu = $state(false), presetMenu = $state(false), shade = $state(false);
   let seeking = $state(false), seekValue = $state(0), message = $state('');
@@ -47,7 +47,7 @@
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
       skinName = skinByName(s.skin).name; volume = cleanVolume(s.volume); balance = cleanBalance(s.balance); eqOn = s.eqOn !== false; preamp = clampDb(s.preamp); gains = cleanGains(s.gains);
-      shuffle = !!s.shuffle; repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off'; showEq = s.showEq !== false; showPl = s.showPl !== false; scale = [1, 1.5, 2, 3].includes(s.scale) ? s.scale : 2;
+      shuffle = !!s.shuffle; repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off'; showEq = s.showEq !== false; showPl = s.showPl !== false; scale = [1, 1.5, 1.75, 2, 3].includes(s.scale) ? s.scale : 1.75;
       viz = ['bars', 'scope', 'off'].includes(s.viz) ? s.viz : 'bars';
     } catch { /* first visit */ }
   }
@@ -213,6 +213,11 @@
   const sprite = (sheet: string, x: number, y: number) => `background-image:url(${classic?.urls[sheet] ?? ''});background-position:-${x}px -${y}px`;
   const textCells = (t: string, n: number) => Array.from(t.toUpperCase().padEnd(n).slice(0, n), (c) => glyph(c));
   const clock4 = $derived(clockDigits(clock));
+  let eqAuto = $state(false);
+  /** The coloured bar behind an equalizer slider: 28 frames on eqmain.bmp, 14 per row. */
+  const eqFill = (db: number) => { const f = Math.max(0, Math.min(27, Math.round(((db + 12) / 24) * 27))); return sprite('eqmain', 13 + (f % 14) * 15, 164 + Math.floor(f / 14) * 65); };
+  const PLH = 174;
+  const plRows = $derived(Math.ceil((PLH - 58) / 29));
   const visGrad = (c: CanvasRenderingContext2D, H: number) => { const g = c.createLinearGradient(0, H, 0, 0); const v = classic!.vis; [17, 14, 11, 8, 5, 2].forEach((k, i, a) => g.addColorStop(i / (a.length - 1), v[k])); return g; };
   const plColors = $derived(classic ? `--pl-n:${classic.playlist.normal};--pl-c:${classic.playlist.current};--pl-bg:${classic.playlist.normalBg};--pl-sel:${classic.playlist.selectedBg};--pl-font:${classic.playlist.font}` : '');
   
@@ -239,7 +244,7 @@
   {#snippet skinMenuList()}
     <ul class="menu" role="menu" aria-label="Skins">
       <li class="hd">Size</li>
-      <li class="sizes">{#each [1, 1.5, 2, 3] as z (z)}<button class="tog" aria-pressed={scale === z} onclick={() => (scale = z)}>{z}×</button>{/each}</li>
+      <li class="sizes">{#each [1, 1.5, 1.75, 2, 3] as z (z)}<button class="tog" aria-pressed={scale === z} onclick={() => (scale = z)}>{z}×</button>{/each}</li>
       <li class="hd">Built-in skins</li>
       {#each SKINS as s (s.name)}
         <li><button role="menuitemradio" aria-checked={!classic && skinName === s.name} onclick={() => useBuiltIn(s.name)}><i style="background:linear-gradient(135deg,{s.vars['--rp-frame']} 50%,{s.vars['--rp-lcd-fg']} 50%)"></i>{s.name}</button></li>
@@ -338,10 +343,12 @@
       <section class="win ceq" aria-label="Equalizer" style="background-image:url({classic.urls.eqmain})">
         <div class="ctitle" style={sprite('eqmain', 0, 134)} onpointerdown={(e) => startStack(e, 'eq')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack} role="presentation"></div>
         <button class="c" style="left:14px;top:18px;width:26px;height:12px;{sprite('eqmain', eqOn ? 69 : 10, 119)}" aria-pressed={eqOn} aria-label="Equalizer on" onclick={() => (eqOn = !eqOn)}></button>
+        <button class="c" style="left:39px;top:18px;width:32px;height:12px;{sprite('eqmain', eqAuto ? 94 : 35, 119)}" aria-pressed={eqAuto} aria-label="Auto" onclick={() => (eqAuto = !eqAuto)}></button>
+        <svg class="c noevt" style="left:86px;top:17px" width="113" height="19" viewBox="0 0 113 19" aria-hidden="true"><polyline fill="none" stroke="#e8d84a" stroke-width="1" points={[preamp, ...gains].slice(1).map((g, i) => `${Math.round((i / 9) * 112)},${Math.round(9 - (g / 12) * 8)}`).join(' ')} /></svg>
         <button class="c" style="left:217px;top:18px;width:44px;height:12px;{sprite('eqmain', 224, 164)}" aria-label="Presets" aria-expanded={presetMenu} onclick={() => (presetMenu = !presetMenu)}></button>
         {#if presetMenu}<ul class="menu" role="menu" style="top:32px;left:150px;right:auto">{#each Object.keys(EQ_PRESETS) as p (p)}<li><button role="menuitem" onclick={() => preset(p)}>{p}</button></li>{/each}</ul>{/if}
         {#each [{ x: 21, v: preamp, label: 'Preamp', set: (n: number) => (preamp = n) }, ...EQ_BANDS.map((_, i) => ({ x: 78 + i * 18, v: gains[i], label: EQ_LABELS[i] + ' Hz', set: (n: number) => (gains[i] = n) }))] as b (b.label)}
-          <div class="c vsl" style="left:{b.x}px;top:38px;width:14px;height:63px"><i style="left:1px;top:{Math.round((1 - (b.v + 12) / 24) * 52)}px;width:11px;height:11px;{sprite('eqmain', 0, 164)}"></i>
+          <div class="c vsl" style="left:{b.x}px;top:38px;width:14px;height:63px;{eqFill(b.v)}"><i style="left:1px;top:{Math.round((1 - (b.v + 12) / 24) * 52)}px;width:11px;height:11px;{sprite('eqmain', 0, 164)}"></i>
             <input type="range" min="-12" max="12" step="0.5" value={b.v} oninput={(e) => b.set(clampDb(e.currentTarget.value))} aria-label="{b.label} gain" ondblclick={() => b.set(0)} /></div>
         {/each}
       </section>
@@ -367,6 +374,35 @@
   {/snippet}
 
   {#snippet plWin()}
+    {#if classic?.urls.pledit}
+      <section class="win cpl" aria-label="Playlist" style="height:{PLH}px">
+        <div class="ctop" onpointerdown={(e) => startStack(e, 'pl')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack} role="presentation">
+          <i style="left:0;width:25px;height:20px;{sprite('pledit', 0, 21)}"></i>
+          {#each Array(9) as _, k (k)}<i style="left:{25 + k * 25}px;width:25px;height:20px;{sprite('pledit', 127, 21)}"></i>{/each}
+          <i style="left:87px;width:100px;height:20px;{sprite('pledit', 26, 21)}"></i>
+          <i style="right:0;width:25px;height:20px;{sprite('pledit', 153, 21)}"></i>
+        </div>
+        {#each Array(plRows) as _, k (k)}
+          <i class="c noevt" style="left:0;top:{20 + k * 29}px;width:12px;height:29px;{sprite('pledit', 0, 42)}"></i>
+          <i class="c noevt" style="right:0;top:{20 + k * 29}px;width:20px;height:29px;{sprite('pledit', 31, 42)}"></i>
+        {/each}
+        <ol class="list" style="left:12px;right:20px;top:20px;bottom:38px">
+          {#each tracks as t, i (t.id)}
+            <li class:cur={i === current} class:sel={i === selected} draggable="true" ondragstart={() => (dragFrom = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.stopPropagation(); e.preventDefault(); tracks = moveItem(tracks, dragFrom, i); if (current === dragFrom) current = i; }}>
+              <button onclick={() => (selected = i)} ondblclick={() => play(i)} aria-label="Track {i + 1}: {t.title}"><span class="n">{i + 1}.</span><span class="ti">{t.title}</span><span class="d">{t.dur ? fmtTime(t.dur) : ''}</span></button>
+            </li>
+          {:else}
+            <li class="empty">Drop audio files here, or press ADD.</li>
+          {/each}
+        </ol>
+        <div class="c noevt" style="left:0;bottom:0;width:125px;height:38px;{sprite('pledit', 0, 72)}"></div>
+        <div class="c noevt" style="right:0;bottom:0;width:150px;height:38px;{sprite('pledit', 126, 72)}"></div>
+        {#each [['Add files', 11, () => fileInput.click()], ['Remove selected', 40, () => selected >= 0 && remove(selected)], ['Sort', 69, sort], ['Clear', 98, clear]] as [name, x, fn] (name)}
+          <button class="c" style="left:{x}px;bottom:8px;width:25px;height:18px" aria-label={name as string} title={name as string} onclick={fn as () => void}></button>
+        {/each}
+        <div class="c noevt txt" style="left:{275 - 150 + 15}px;bottom:21px;width:90px;height:6px">{#each textCells(`${fmtTime(shown)}/${fmtTime(total)}`, 18) as g, i (i)}<i style="left:{i * 5}px;{sprite('text', g[0] * 5, g[1] * 6)}"></i>{/each}</div>
+      </section>
+    {:else}
     <section class="win pl" class:classic aria-label="Playlist">
       <header class="bar" onpointerdown={(e) => startStack(e, 'pl')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack}><span class="grip"></span><b>PLAYLIST</b><span class="grip"></span></header>
       <ol class="list">
@@ -387,6 +423,7 @@
         <span class="tot">{tracks.length} · {fmtTime(total)}</span>
       </footer>
     </section>
+    {/if}
   {/snippet}
 
   {#each order as id (id)}
@@ -488,6 +525,11 @@
   .c.vsl input { writing-mode: vertical-lr; direction: rtl; }
   .c.slider input:focus-visible, .c.vsl input:focus-visible { opacity: 0.25; }
   .ceq .menu { z-index: 8; } .cmain .menu { top: 14px; left: 0; right: auto; z-index: 8; }
+  .cpl { position: relative; width: 275px; background: #000; image-rendering: pixelated; border: 0; box-shadow: none; padding: 0; overflow: hidden; }
+  .ctop { position: absolute; left: 0; top: 0; width: 275px; height: 20px; overflow: hidden; } .ctop i { position: absolute; top: 0; background-repeat: no-repeat; }
+  .cpl .list { position: absolute; margin: 0; height: auto; background: var(--pl-bg); border: 0; font: 9px/1.45 var(--pl-font), Arial, sans-serif; }
+  .cpl .list li button { color: var(--pl-n); } .cpl .list li.cur button { color: var(--pl-c); } .cpl .list li.sel button { background: var(--pl-sel); }
+  .cpl .list .empty { color: var(--pl-n); opacity: 0.6; }
   .pl.classic { background: var(--pl-bg); } .pl.classic .list { background: var(--pl-bg); font-family: var(--pl-font), Arial, sans-serif; }
   .pl.classic .list li button { color: var(--pl-n); } .pl.classic .list li.cur button { color: var(--pl-c); } .pl.classic .list li.sel button { background: var(--pl-sel); }
   .rp { --w: 275px; }
