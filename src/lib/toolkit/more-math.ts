@@ -324,3 +324,48 @@ export function unitCircle(degrees: number): Trig {
   }
   return { deg: d, quadrant: q, reference: +ref.toFixed(10), sin: fmtN(Math.sin(rad)), cos: fmtN(Math.cos(rad)), tan: Math.abs(Math.cos(rad)) < 1e-12 ? 'undefined' : fmtN(Math.tan(rad)), exact: false, radians };
 }
+
+// ── Function plotting ──
+export function niceStep(range: number, target = 8): number {
+  const raw = range / target, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+export const ticks = (lo: number, hi: number, step: number) => { const out: number[] = []; for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + step * 1e-9; t += step) out.push(+t.toFixed(12)); return out; };
+export interface PlotOpts { xmin: number; xmax: number; ymin?: number; ymax?: number; width?: number; height?: number; samples?: number }
+export interface PlotResult { svg: string; xmin: number; xmax: number; ymin: number; ymax: number; pieces: number[] }
+const COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2'];
+/** Draws y = f(x) for each expression. Lines break at gaps and asymptotes instead of joining across them. */
+export function plot(exprs: string[], o: PlotOpts): PlotResult {
+  if (!exprs.length) throw new ToolError('Enter at least one function of x, for example sin(x).');
+  if (exprs.length > COLORS.length) throw new ToolError(`Plot up to ${COLORS.length} functions at once.`);
+  if (!(o.xmax > o.xmin)) throw new ToolError('x max must be larger than x min.');
+  const W = o.width ?? 720, H = o.height ?? 480, n = o.samples ?? 1200, fs = exprs.map((e) => { const a = parse(e); return (x: number) => evaluate(a, x); });
+  const xs = Array.from({ length: n + 1 }, (_, i) => o.xmin + ((o.xmax - o.xmin) * i) / n), ys = fs.map((f) => xs.map(f));
+  let ymin = o.ymin, ymax = o.ymax;
+  if (ymin === undefined || ymax === undefined || !(ymax > ymin)) {
+    const all = ys.flat().filter(Number.isFinite).sort((a, b) => a - b);
+    if (!all.length) throw new ToolError('The function has no real values in this range.');
+    const lo = all[Math.floor(all.length * 0.02)], hi = all[Math.ceil(all.length * 0.98) - 1], pad = (hi - lo || 1) * 0.08;
+    ymin = lo - pad; ymax = hi + pad;
+  }
+  const L = 48, R = 14, T = 14, B = 30, X = (x: number) => L + ((x - o.xmin) / (o.xmax - o.xmin)) * (W - L - R), Y = (y: number) => T + (1 - (y - ymin!) / (ymax! - ymin!)) * (H - T - B);
+  const xt = ticks(o.xmin, o.xmax, niceStep(o.xmax - o.xmin)), yt = ticks(ymin, ymax, niceStep(ymax - ymin)), f = (v: number) => String(+v.toPrecision(6));
+  const parts: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui,sans-serif" font-size="11"><rect width="${W}" height="${H}" fill="#fff"/><clipPath id="c"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath>`];
+  for (const t of xt) parts.push(`<line x1="${X(t)}" y1="${T}" x2="${X(t)}" y2="${H - B}" stroke="${t === 0 ? '#555' : '#e5e5e5'}"/><text x="${X(t)}" y="${H - B + 14}" text-anchor="middle" fill="#555">${f(t)}</text>`);
+  for (const t of yt) parts.push(`<line x1="${L}" y1="${Y(t)}" x2="${W - R}" y2="${Y(t)}" stroke="${t === 0 ? '#555' : '#e5e5e5'}"/><text x="${L - 5}" y="${Y(t) + 4}" text-anchor="end" fill="#555">${f(t)}</text>`);
+  parts.push(`<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="#999"/>`);
+  const span = ymax - ymin, pieces: number[] = [];
+  ys.forEach((col, k) => {
+    let d = '', pen = false, count = 0;
+    for (let i = 0; i <= n; i++) {
+      const y = col[i], ok = Number.isFinite(y) && Math.abs(y - (ymin! + ymax!) / 2) < span * 20, jump = pen && i > 0 && Number.isFinite(col[i - 1]) && Math.abs(y - col[i - 1]) > span * 0.9 && Math.sign(y) !== Math.sign(col[i - 1]);
+      if (!ok || jump) { pen = false; if (!ok) continue; }
+      d += `${pen ? 'L' : 'M'}${X(xs[i]).toFixed(1)},${Y(y).toFixed(1)}`; if (!pen) count++; pen = true;
+    }
+    pieces.push(count);
+    parts.push(`<path d="${d}" fill="none" stroke="${COLORS[k]}" stroke-width="2" clip-path="url(#c)"/>`);
+  });
+  exprs.forEach((e, k) => parts.push(`<text x="${L + 8}" y="${T + 16 + k * 14}" fill="${COLORS[k]}">y = ${e.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`));
+  parts.push('</svg>');
+  return { svg: parts.join(''), xmin: o.xmin, xmax: o.xmax, ymin, ymax, pieces };
+}

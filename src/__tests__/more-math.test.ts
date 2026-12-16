@@ -141,3 +141,31 @@ describe('unit circle', () => {
     expect(() => unitCircle(NaN)).toThrow(/Enter an angle/);
   });
 });
+
+import { niceStep, plot, ticks } from '../lib/toolkit/more-math';
+describe('plotting', () => {
+  it('chooses tidy ticks', () => {
+    expect(niceStep(10)).toBe(2);
+    expect(niceStep(1)).toBe(0.2);
+    expect(niceStep(100)).toBe(20);
+    expect(ticks(0, 10, 2)).toEqual([0, 2, 4, 6, 8, 10]);
+    expect(ticks(-1, 1, 0.5)).toEqual([-1, -0.5, 0, 0.5, 1]);
+  });
+  it('breaks lines at asymptotes and keeps smooth curves whole', () => {
+    expect(plot(['sin(x)'], { xmin: -6, xmax: 6 }).pieces).toEqual([1]);
+    expect(plot(['1/x'], { xmin: -5, xmax: 5, ymin: -5, ymax: 5 }).pieces[0]).toBe(2);
+    expect(plot(['tan(x)'], { xmin: -4, xmax: 4, ymin: -5, ymax: 5 }).pieces[0]).toBeGreaterThanOrEqual(3);
+    expect(plot(['sqrt(x)'], { xmin: -4, xmax: 4 }).pieces).toEqual([1]);
+  });
+  it('picks a sensible range and validates', () => {
+    const r = plot(['x^2'], { xmin: -3, xmax: 3 });
+    expect(r.ymin).toBeLessThan(0.2);
+    expect(r.ymax).toBeGreaterThan(8.5);
+    expect(r.svg).toContain('y = x^2');
+    expect(plot(['x', 'x^2'], { xmin: 0, xmax: 1 }).svg.match(/<path/g)).toHaveLength(2);
+    expect(() => plot([], { xmin: 0, xmax: 1 })).toThrow(/at least one/);
+    expect(() => plot(['x'], { xmin: 1, xmax: 1 })).toThrow(/larger than x min/);
+    expect(() => plot(['sqrt(x)'], { xmin: -5, xmax: -1 })).toThrow(/no real values/);
+    expect(() => plot(Array(7).fill('x'), { xmin: 0, xmax: 1 })).toThrow(/up to 6/);
+  });
+});
