@@ -349,16 +349,16 @@ Have,View,SharePoint,Properties,file.properties
 Missing,Read Mode,View,Column Width,view.readColumnWidth
 Have,Read Mode,View,Page Color,view.readPageColor
 Missing,Read Mode,View,Layout,view.readLayout
-Missing,Developer,Controls,Rich Text Content Control,developer.richText
-Missing,Developer,Controls,Plain Text Content Control,developer.plainText
-Missing,Developer,Controls,Picture Content Control,developer.picture
-Missing,Developer,Controls,Building Block Gallery Content Control,developer.buildingBlock
+Have,Developer,Controls,Rich Text Content Control,developer.richText
+Have,Developer,Controls,Plain Text Content Control,developer.plainText
+Have,Developer,Controls,Picture Content Control,developer.picture
+Have,Developer,Controls,Building Block Gallery Content Control,developer.buildingBlock
 Have,Developer,Controls,Check Box Content Control,developer.checkBox
-Missing,Developer,Controls,Combo Box Content Control,developer.comboBox
-Missing,Developer,Controls,Drop-Down List Content Control,developer.dropDown
-Missing,Developer,Controls,Date Picker Content Control,developer.datePicker
-Missing,Developer,Controls,Repeating Section Content Control,developer.repeatingSection
-Missing,Developer,Controls,Design Mode,developer.designMode
+Have,Developer,Controls,Combo Box Content Control,developer.comboBox
+Have,Developer,Controls,Drop-Down List Content Control,developer.dropDown
+Have,Developer,Controls,Date Picker Content Control,developer.datePicker
+Have,Developer,Controls,Repeating Section Content Control,developer.repeatingSection
+Have,Developer,Controls,Design Mode,developer.designMode
 Have,Developer,Controls,Properties,developer.properties
 Have,Table Design,Table Style Options,Table Style Options,table.look
 Have,Table Design,Table Styles,Table Styles,table.style

@@ -160,6 +160,8 @@ import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, table
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
 import { ART_FONTS, CROP_RATIOS, PictureTools, SHAPE_KINDS, WORDART_STYLES, artImage, cleanArt, defaultShape, defaultWordArt, iconSvg, normalAngle, shapeSvg, svgUri, wordArtSvg, type Art, type IconSpec, type ShapeKind, type ShapeSpec, type WordArtSpec } from './writer-shapes';
 import { RECOLORS, bake as bakeImage, readPicture, type Bake } from './writer-picture';
+import { ListPlus } from 'lucide';
+import { ContentControl, CONTROL_KINDS, addRepeat, controlJson, findControl, kindName, removeRepeat, setControlProps, type ControlKind } from './writer-controls';
 import { PAPER_NAMES, isPaper, pageSizeCss, paperPx } from './writer-paper';
 import { OutlineView, setCollapsed, setShowLevel, showLevel, setFirstLineOnly } from './writer-outline';
 import { COMMANDS, STRUCTURES, STRUCTURE_GROUPS, JUSTIFY, linearToLatex, normalText, toLatex, toUnicode } from './writer-equations';
@@ -662,6 +664,7 @@ function mount(
       PictureTools,
       OutlineView,
       MergeHighlight,
+      ContentControl,
       Picture.configure({ allowBase64: true }),
       TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -4818,6 +4821,46 @@ for (const [kind, icon] of [
 ] as const) {
   big(kind, icon, () => fieldDialog(editor, modal('Add ' + kind.toLowerCase() + ' field'), () => dialog.close(), kind));
 }
+section('Content controls');
+function insertControl(kind: ControlKind) {
+  if (kind === 'building') {
+    const parts = loadParts();
+    if (!parts.length) return message('Save a quick part first (Insert → Quick parts), then add it as a building block control.');
+    const box = modal('Building block control');
+    for (const part of parts)
+      button(box, part.name, () => {
+        dialog.close();
+        chain().insertContent(controlJson('building', part.name, part.content)).run();
+      });
+    return;
+  }
+  chain().insertContent(controlJson(kind)).run();
+}
+const controlIcons = { rich: TypeIcon, picture: ImageIcon, building: Boxes, repeating: ListPlus } as const;
+for (const kind of CONTROL_KINDS) small(kindName(kind) + ' control', controlIcons[kind] ?? TypeIcon, () => insertControl(kind));
+small('Add repeating item', Plus, () => {
+  const err = addRepeat(editor);
+  if (err) message(err);
+});
+small('Remove repeating item', Minus, () => {
+  const err = removeRepeat(editor);
+  if (err) message(err);
+});
+small('Control properties', Settings, () => {
+  const c = findControl(editor);
+  if (!c) return message('Put the cursor inside a content control first.');
+  const box = modal('Content control properties');
+  const title = textField(box, 'Title', c.node.attrs.title, 40);
+  const tag = textField(box, 'Tag', c.node.attrs.tag, 40);
+  const lock = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!c.node.attrs.locked });
+  labelled(box, 'Locked (cannot add or remove items)', lock);
+  button(box, 'Apply', () => {
+    dialog.close();
+    setControlProps(editor, { title: title.value, tag: tag.value, locked: lock.checked });
+  });
+});
+const designButton = small('Design Mode', Eye, () => (article.dataset.designMode = article.dataset.designMode === 'true' ? '' : 'true'));
+states.push(() => designButton.setAttribute('aria-pressed', String(article.dataset.designMode === 'true')));
 section('Manage');
 big('Fields', ClipboardCheck, () => listFields(editor, modal('Document fields'), () => dialog.close()));
 big('Properties', Settings, () => {

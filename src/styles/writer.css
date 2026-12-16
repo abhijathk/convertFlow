@@ -2583,3 +2583,9 @@ article[data-outline-plain='true'] .tiptap :is(p, li, h1, h2, h3, h4, h5, h6) * 
 .recipient-table button { min-height: 22px; padding: 0 6px; }
 .condition { display: flex; gap: 6px; margin: 4px 0; }
 .condition > * { flex: 1; min-width: 0; }
+
+/* Content controls */
+.tiptap [data-cc] { margin: 6px 0; padding: 2px 0; border-radius: 4px; }
+.tiptap [data-cc][data-locked='true'] { background: color-mix(in srgb, currentColor 3%, transparent); }
+article[data-design-mode='true'] .tiptap [data-cc] { position: relative; outline: 1px dashed var(--accent, #1ec8c8); outline-offset: 2px; padding-top: 14px; }
+article[data-design-mode='true'] .tiptap [data-cc]::before { content: attr(data-title) ' · ' attr(data-kind); position: absolute; top: 0; left: 0; font: 600 10px var(--ui, sans-serif); color: #fff; background: var(--accent, #1ec8c8); padding: 1px 6px; border-radius: 3px 3px 3px 0; }

@@ -319,6 +319,9 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
           );
           result.push(...(await blocks(rest, depth + 1)));
         }
+      } else if (node.type === 'contentControl') {
+        // Word content controls need a full structured-document tag; the content itself is kept as ordinary blocks.
+        result.push(...(await blocks(content, depth)));
       } else if (node.type === 'textBox') {
         // A text box is a single bordered cell, which every Word processor draws the same way.
         const edge = { style: BorderStyle.SINGLE, size: 6, color: '768192' };
