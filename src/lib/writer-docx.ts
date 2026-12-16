@@ -10,6 +10,8 @@ import {
   Header,
   UnderlineType,
   BorderStyle,
+  HeightRule,
+  TableLayoutType,
   Footer,
   PageNumber,
   PageBreak,
@@ -58,6 +60,7 @@ type Layout = {
   paperColor?: string;
   styles?: Record<string, unknown>;
   props?: Record<string, string>;
+  tableStyles?: Record<string, { header: string; band: string; border: string }>;
 };
 
 function textRun(node: JSONContent, id: number, hideAuthor = false) {
@@ -183,8 +186,10 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
           for (const cell of row.content || []) {
             const children = await blocks(cell.content);
             if (!(children.at(-1) instanceof Paragraph)) children.push(new Paragraph(''));
+            const custom = page.tableStyles?.[String(node.attrs?.look).replace(/^style:/, '')];
             const fill =
               cell.attrs?.shade?.slice(1) ||
+              (custom && (rows.length === 0 ? custom.header.slice(1) : rows.length % 2 === 0 ? undefined : custom.band.slice(1))) ||
               (node.attrs?.look === 'bands' && rows.length % 2
                 ? 'E2EDF7'
                 : node.attrs?.look === 'ledger' && !cells.length
@@ -204,10 +209,27 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
             new TableRow({
               children: cells,
               tableHeader: row.content?.every((c) => c.type === 'tableHeader') || undefined,
+              height: row.attrs?.height ? { value: Math.round(row.attrs.height * 20), rule: HeightRule.ATLEAST } : undefined,
             }),
           );
         }
-        result.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+        const t = node.attrs ?? {};
+        const custom = page.tableStyles?.[String(t.look).replace(/^style:/, '')];
+        const colour = (t.borderColor || custom?.border || '').slice(1) || undefined;
+        const edge = t.borderColor || t.borderWidth || custom ? { style: BorderStyle.SINGLE, size: Math.round((t.borderWidth || 1) * 8), color: colour ?? 'AAAAAA' } : undefined;
+        const widths = (content[0]?.content ?? []).flatMap((c: JSONContent) => (c.attrs?.colwidth as number[] | null) ?? [0]);
+        const sized = widths.length > 0 && widths.every((w) => w > 0);
+        const pad = Math.round((t.margins ?? 6) * 20);
+        result.push(
+          new Table({
+            rows,
+            width: sized ? { size: widths.reduce((a, b) => a + b, 0) * 15, type: WidthType.DXA } : t.fit === 'contents' ? { size: 0, type: WidthType.AUTO } : { size: 100, type: WidthType.PERCENTAGE },
+            columnWidths: sized ? widths.map((w) => w * 15) : undefined,
+            layout: t.fit === 'fixed' || sized ? TableLayoutType.FIXED : TableLayoutType.AUTOFIT,
+            margins: { top: pad / 2, bottom: pad / 2, left: pad, right: pad },
+            borders: edge ? { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge } : undefined,
+          }),
+        );
       } else if (node.type === 'image') {
         const src = node.attrs?.src || '';
         const type = src.match(/^data:image\/(png|jpeg|gif|webp);base64,/i)?.[1].toLowerCase();

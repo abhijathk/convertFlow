@@ -142,10 +142,10 @@ Have,Insert,Pages,Cover Page,insert.coverPage
 Have,Insert,Pages,Blank Page,insert.blankPage
 Have,Insert,Pages,Page Break,insert.pageBreak
 Have,Insert,Tables,Insert Table,insert.table
-Missing,Insert,Tables,Draw Table,table.draw
+Partial,Insert,Tables,Draw Table,table.draw
 Have,Insert,Tables,Convert Text to Table,table.fromText
 Missing,Insert,Tables,Excel Spreadsheet,insert.spreadsheet
-Missing,Insert,Tables,Quick Tables,table.quick
+Have,Insert,Tables,Quick Tables,table.quick
 Have,Insert,Illustrations,Pictures,insert.picture
 Service,Insert,Illustrations,Online Pictures,insert.onlinePicture
 Have,Insert,Illustrations,Shapes,insert.shape
@@ -362,23 +362,23 @@ Missing,Developer,Controls,Design Mode,developer.designMode
 Have,Developer,Controls,Properties,developer.properties
 Have,Table Design,Table Style Options,Table Style Options,table.look
 Have,Table Design,Table Styles,Table Styles,table.style
-Missing,Table Design,Table Styles,New Table Style,table.newStyle
-Missing,Table Design,Table Styles,Modify Table Style,table.modifyStyle
-Missing,Table Design,Table Styles,Delete Table Style,table.deleteStyle
+Have,Table Design,Table Styles,New Table Style,table.newStyle
+Have,Table Design,Table Styles,Modify Table Style,table.modifyStyle
+Have,Table Design,Table Styles,Delete Table Style,table.deleteStyle
 Have,Table Design,Table Styles,Shading,table.shading
 Have,Table Design,Borders,Borders,table.borders
-Missing,Table Design,Borders,Border Painter,table.borderPainter
+Partial,Table Design,Borders,Border Painter,table.borderPainter
 Have,Table Layout,Table,Select Table,table.selectTable
 Have,Table Layout,Table,Select Row,table.selectRow
 Have,Table Layout,Table,Select Column,table.selectColumn
 Have,Table Layout,Table,Select Cell,table.selectCell
-Missing,Table Layout,Table,View Gridlines,table.viewGridlines
+Have,Table Layout,Table,View Gridlines,table.viewGridlines
 Have,Table Layout,Table,Properties,table.properties
 Have,Table Layout,Table,Alt Text,table.altText
 Have,Table Layout,Table,Table Direction,table.rtl
-Missing,Table Layout,Draw,Draw Table,table.draw
+Partial,Table Layout,Draw,Draw Table,table.draw
 Have,Table Layout,Draw,Eraser,table.eraser
-Missing,Table Layout,Rows & Columns,Delete Cells,table.deleteCells
+Partial,Table Layout,Rows & Columns,Delete Cells,table.deleteCells
 Have,Table Layout,Rows & Columns,Delete Rows,table.deleteRow
 Have,Table Layout,Rows & Columns,Delete Columns,table.deleteColumn
 Have,Table Layout,Rows & Columns,Delete Table,table.deleteTable
@@ -388,15 +388,15 @@ Have,Table Layout,Rows & Columns,Insert Left,table.insertColumnLeft
 Have,Table Layout,Rows & Columns,Insert Right,table.insertColumnRight
 Have,Table Layout,Merge,Merge Cells,table.merge
 Have,Table Layout,Merge,Split Cells,table.split
-Missing,Table Layout,Merge,Split Table,table.splitTable
-Missing,Table Layout,Cell Size,AutoFit,table.autofit
-Missing,Table Layout,Cell Size,Row Height,table.rowHeight
-Missing,Table Layout,Cell Size,Column Width,table.columnWidth
-Missing,Table Layout,Cell Size,Distribute Rows,table.distributeRows
-Missing,Table Layout,Cell Size,Distribute Columns,table.distributeColumns
+Have,Table Layout,Merge,Split Table,table.splitTable
+Have,Table Layout,Cell Size,AutoFit,table.autofit
+Have,Table Layout,Cell Size,Row Height,table.rowHeight
+Have,Table Layout,Cell Size,Column Width,table.columnWidth
+Have,Table Layout,Cell Size,Distribute Rows,table.distributeRows
+Have,Table Layout,Cell Size,Distribute Columns,table.distributeColumns
 Have,Table Layout,Alignment,Alignment,table.cellAlign
 Have,Table Layout,Alignment,Text Direction,table.textDirection
-Missing,Table Layout,Alignment,Cell Margins,table.cellMargins
+Have,Table Layout,Alignment,Cell Margins,table.cellMargins
 Have,Table Layout,Data,Sort,table.sort
 Have,Table Layout,Data,Repeat Header Rows,table.repeatHeader
 Have,Table Layout,Data,Convert to Text,table.toText

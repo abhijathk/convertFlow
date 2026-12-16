@@ -33,6 +33,10 @@
 }
 body {
   --ui: Plex, ui-monospace, monospace;
+  --cf-canvas: #fff;
+  --cf-elevation-1: 0 1px 3px #00000016;
+  --cf-elevation-2: 0 4px 16px #00000020;
+  --cf-elevation-3: 0 12px 40px #00000030;
   --soft: color-mix(in srgb, var(--accent) 16%, var(--panel));
   --cf-on-primary-container: var(--accent);
   --cf-workspace: var(--bg);
@@ -260,7 +264,7 @@ article {
 td,
 th {
   border: 1px solid #aaa;
-  padding: 6px;
+  padding: var(--cell-pad, 6px);
   vertical-align: top;
 }
 th,
@@ -2519,3 +2523,12 @@ article[data-dir='rtl'] .tiptap { direction: rtl; text-align: right; }
 /* Mixed groups: small buttons stack neatly beside the large one */
 #bar .group:has(.big) > .line { align-items: center; }
 #bar .group > .line:has(.small) { justify-content: flex-start; gap: 10px; }
+
+/* Tables: fit, borders, margins, gridlines, size picker */
+.tiptap table :is(td, th) { border-color: var(--tb-color, #aaa); border-width: var(--tb-width, 1px); }
+.tiptap table[data-fit='contents'] { width: auto !important; table-layout: auto; }
+.tiptap table[data-fit='fixed'] { table-layout: fixed; }
+article.show-grid .tiptap table[data-edges='none'] :is(td, th) { border: 1px dotted #8a94a3; }
+.table-grid { display: grid; grid-template-columns: repeat(10, 22px); gap: 3px; margin: 8px 0; }
+.table-grid button { width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
+.table-grid button.on { background: var(--accent); border-color: var(--accent); }

@@ -155,8 +155,9 @@ import { accessibilityIssues, CommentMark, FocusBlock, comments, matches } from 
 import { Editor, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { TableTools, QUICK_TABLES, quickTable, tableCss, cleanTableStyles, tableStyleName, styleLook, columnWidths, setColumnWidths, findTable, distributeColumns, selectedRect, setRowHeights, setSelectedColumnWidth, setTableAttrs, splitTable, clampNumber, MAX_TABLE_STYLES, type TableStyles, type TableStyle, type QuickTable } from './writer-tables';
 import { Bookmark, SignatureLine, TextBox, bookmarkId, cleanKey, cleanProps, coverPage, crossRefTargets, emptyProps, ensureHeadingBookmark, findBookmark, parseParts, plainToHtml, withPart, PROPERTY_KEYS, type CoverStyle, type Part } from './writer-insert';
-import { FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
+import { LayoutGrid, Maximize2, MoveVertical, MoveHorizontal, Frame, Split, FilePlus2, BookmarkPlus as BookmarkAdd, Link2, SquareDashedBottom, PenLine, FileText, Boxes, Type as TypeIcon, FileInput, ArrowUpToLine, ArrowDownToLine, ListTree, ListRestart, Hash, PanelRight, SquarePlus, ScanSearch, Stamp, Space, Smile, QrCode, ClipboardPaste, FileCode2, Copy as CopyIcon } from 'lucide';
 import { ListFormat, NUMBER_FORMATS, BULLETS, SCHEMES, applyScheme, changeListLevel, cleanBullet, listLevel, restartNumbering, setBullet, setNumberFormat, setNumberingValue } from './writer-lists';
 import { BUILT_IN, CharacterStyle, ParagraphStyle, cleanName, cleanSheet, cleanStyle, cssFor, describe, detach, styleFromSelection, usage, type StyleDef, type StyleSheet } from './writer-styles';
 import { fxDefaults, paintLineNumbers, watermarkImage } from './writer-pagefx';
@@ -251,6 +252,7 @@ const defaultPage = {
   ...fxDefaults,
   styles: {} as StyleSheet,
   props: emptyProps() as Record<string, string>,
+  tableStyles: {} as TableStyles,
   citationStyle: 'Numbered',
   sources: [] as { author: string; title: string; year: string }[],
 };
@@ -647,6 +649,7 @@ function mount(
       Field,
       Formula,
       TableAppearance,
+      TableTools,
       Picture.configure({ allowBase64: true }),
       TableKit.configure({ table: { View: WriterTableView, resizable: true } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -1340,13 +1343,14 @@ function applyPage() {
   article.style.setProperty('--watermark', watermarkImage(page.watermark, page.watermarkColor, page.watermarkLayout));
   page.styles = cleanSheet(page.styles);
   page.props = cleanProps(page.props);
+  page.tableStyles = cleanTableStyles(page.tableStyles);
   let custom = document.querySelector<HTMLStyleElement>('#custom-styles');
   if (!custom) {
     custom = document.createElement('style');
     custom.id = 'custom-styles';
     document.head.append(custom);
   }
-  custom.textContent = cssFor(page.styles);
+  custom.textContent = cssFor(page.styles) + '\n' + tableCss(page.tableStyles);
   article.dataset.hyphens = String(page.hyphenate);
   article.dataset.dir = page.rtl ? 'rtl' : 'ltr';
   paintLineNumbers(article, el('body'), page.lineNumbers);
@@ -2111,6 +2115,164 @@ async function textFromFile() {
   };
   input.click();
 }
+const needTable = () => {
+  const t = findTable(editor);
+  if (!t) message('Put the cursor in a table first.');
+  return t;
+};
+const tableDom = (t: { pos: number }) => (editor.view.nodeDOM(t.pos) as HTMLElement | null)?.querySelector('table') ?? null;
+function numberDialog(heading: string, label: string, value: number, min: number, max: number, apply: (n: number) => string | null) {
+  const box = modal(heading);
+  const input = textField(box, label, String(value));
+  Object.assign(input, { type: 'number', min: String(min), max: String(max), step: 'any' });
+  const note = statusLine(box);
+  const run = () => {
+    const n = Number(input.value);
+    if (!input.value.trim() || !Number.isFinite(n) || n < min || n > max) return void (note.textContent = 'Enter a number from ' + min + ' to ' + max + '.');
+    const err = apply(n);
+    if (err) return void (note.textContent = err);
+    dialog.close();
+  };
+  button(box, 'Apply', run);
+  input.onkeydown = (e) => e.key === 'Enter' && run();
+  input.select();
+}
+const clearWidths = () => {
+  const t = findTable(editor);
+  if (t) setColumnWidths(editor, t, Array(t.map.width).fill(null));
+};
+function autoFit(kind: 'window' | 'contents' | 'fixed') {
+  if (!needTable()) return;
+  if (kind !== 'fixed') clearWidths();
+  setTableAttrs(editor, { fit: kind });
+}
+function rowHeightDialog() {
+  const t = needTable();
+  if (!t) return;
+  const rect = selectedRect(editor, t);
+  const row = rect ? tableDom(t)?.rows[rect.top] : null;
+  numberDialog('Row height', 'Height in points (selected rows)', Math.round((row?.offsetHeight ?? 32) * 0.75), 8, 600, (n) => setRowHeights(editor, 'selected', n));
+}
+function columnWidthDialog() {
+  const t = needTable();
+  if (!t) return;
+  const rect = selectedRect(editor, t);
+  const now = rect ? columnWidths(t)[rect.left] ?? tableDom(t)?.rows[0]?.cells[rect.left]?.offsetWidth ?? 100 : 100;
+  numberDialog('Column width', 'Width in pixels (selected columns)', Math.round(now), 24, 1200, (n) => setSelectedColumnWidth(editor, n));
+}
+function distribute(kind: 'rows' | 'columns') {
+  const t = needTable();
+  const dom = t && tableDom(t);
+  if (!t || !dom) return;
+  if (kind === 'columns') return void distributeColumns(editor, dom.offsetWidth);
+  const heights = Array.from(dom.rows, (r) => r.offsetHeight * 0.75);
+  setRowHeights(editor, 'all', Math.max(8, Math.round(heights.reduce((a, b) => a + b, 0) / heights.length)));
+}
+function cellMarginsDialog() {
+  const t = needTable();
+  if (t) numberDialog('Cell margins', 'Space inside each cell, in points', t.node.attrs.margins ?? 6, 0, 24, (n) => setTableAttrs(editor, { margins: n }));
+}
+function borderPainter() {
+  const t = needTable();
+  if (!t) return;
+  const box = modal('Border painter');
+  const color = Object.assign(document.createElement('input'), { type: 'color', value: t.node.attrs.borderColor ?? '#aaaaaa' });
+  color.setAttribute('aria-label', 'Border colour');
+  const width = textField(box, 'Width in points', String(t.node.attrs.borderWidth ?? 1));
+  Object.assign(width, { type: 'number', min: '0.25', max: '6', step: '0.25' });
+  box.append('Colour', color);
+  const note = statusLine(box);
+  button(box, 'Apply to table borders', () => {
+    const w = Number(width.value);
+    if (!Number.isFinite(w) || w < 0.25 || w > 6) return void (note.textContent = 'Width must be from 0.25 to 6 points.');
+    setTableAttrs(editor, { borderColor: color.value, borderWidth: w, edges: t.node.attrs.edges === 'none' ? 'all' : t.node.attrs.edges });
+    dialog.close();
+  });
+  button(box, 'Reset', () => {
+    setTableAttrs(editor, { borderColor: null, borderWidth: null });
+    dialog.close();
+  });
+}
+function insertGrid() {
+  const box = modal('Insert table');
+  const label = document.createElement('p');
+  label.setAttribute('role', 'status');
+  label.textContent = 'Choose the size';
+  const grid = document.createElement('div');
+  grid.className = 'table-grid';
+  const paint = (r: number, c: number) => {
+    grid.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', +b.dataset.r! <= r && +b.dataset.c! <= c));
+    label.textContent = r ? c + ' columns × ' + r + ' rows' : 'Choose the size';
+  };
+  for (let r = 1; r <= 8; r++)
+    for (let c = 1; c <= 10; c++) {
+      const b = Object.assign(document.createElement('button'), { type: 'button' });
+      b.dataset.r = String(r);
+      b.dataset.c = String(c);
+      b.setAttribute('aria-label', c + ' columns by ' + r + ' rows');
+      b.onmouseenter = b.onfocus = () => paint(r, c);
+      b.onclick = () => {
+        dialog.close();
+        chain().insertTable({ rows: r, cols: c, withHeaderRow: true }).run();
+        selectTab('Table Layout');
+      };
+      grid.append(b);
+    }
+  grid.onmouseleave = () => paint(0, 0);
+  box.append(grid, label);
+}
+function insertQuickTable(name: QuickTable) {
+  chain().insertContent([quickTable(name), { type: 'paragraph' }]).run();
+  selectTab('Table Layout');
+}
+function tableStyleDialog(editing?: string) {
+  const box = modal(editing ? 'Modify table style' : 'New table style');
+  const t = findTable(editor);
+  const base: TableStyle = (editing && page.tableStyles[editing]) || { header: '#255571', headerText: '#ffffff', band: '#edf5f9', border: '#aaaaaa' };
+  const name = textField(box, 'Style name', editing ?? '', 30);
+  if (editing) name.readOnly = true;
+  const picks = Object.fromEntries(
+    (['header', 'headerText', 'band', 'border'] as const).map((k) => {
+      const input = Object.assign(document.createElement('input'), { type: 'color', value: base[k] });
+      const text = { header: 'Header fill', headerText: 'Header text', band: 'Banded row fill', border: 'Border colour' }[k];
+      input.setAttribute('aria-label', text);
+      const wrap = document.createElement('label');
+      wrap.className = 'style-field';
+      wrap.append(text, input);
+      box.append(wrap);
+      return [k, input];
+    }),
+  ) as Record<keyof TableStyle, HTMLInputElement>;
+  const note = statusLine(box);
+  button(box, editing ? 'Save style' : 'Create style', () => {
+    const n = tableStyleName(name.value);
+    if (!n) return void (note.textContent = 'Give the style a name.');
+    if (!editing && page.tableStyles[n]) return void (note.textContent = 'A style called “' + n + '” already exists.');
+    if (!editing && Object.keys(page.tableStyles).length >= MAX_TABLE_STYLES) return void (note.textContent = 'You can keep ' + MAX_TABLE_STYLES + ' table styles; delete one first.');
+    const def = Object.fromEntries((Object.keys(picks) as (keyof TableStyle)[]).map((k) => [k, picks[k].value])) as unknown as TableStyle;
+    layout({ tableStyles: { ...page.tableStyles, [n]: def } });
+    if (t && !editing) setTableAttrs(editor, { look: styleLook(n) });
+    dialog.close();
+  });
+  (editing ? picks.header : name).focus();
+}
+function pickTableStyle(anchor: HTMLElement, run: (name: string) => unknown, empty = 'Create a table style first.') {
+  const names = Object.keys(page.tableStyles);
+  if (!names.length) return message(empty);
+  menu(anchor, Object.fromEntries(names.map((n) => [n, () => run(n)])));
+}
+function deleteTableStyle(name: string) {
+  const rest = { ...page.tableStyles };
+  delete rest[name];
+  const tr = editor.state.tr;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'table' && node.attrs.look === styleLook(name)) tr.setNodeMarkup(pos, null, { ...node.attrs, look: 'plain' });
+    return true;
+  });
+  editor.view.dispatch(tr);
+  layout({ tableStyles: rest });
+}
+let gridlines = false;
 const goalKey = 'cf-writer-word-goal';
 function wordGoal(): number {
   try {
@@ -3167,6 +3329,10 @@ big('Blank page', File, () => {
 });
 section('Tables');
 big('Table', Table, table);
+const quickButton: HTMLElement = big('Quick tables', LayoutGrid, () =>
+  menu(quickButton, Object.fromEntries(QUICK_TABLES.map((n) => [n, () => insertQuickTable(n)]))),
+);
+big('Table grid', Grid3x3, insertGrid);
 big('Text to table', FileSpreadsheet, () =>
   textInput(
     'Tab or comma separated text',
@@ -3932,10 +4098,51 @@ big('Merge cells', TableCellsMerge, () => chain().mergeCells().run());
 big('Split cell', TableCellsSplit, () => chain().splitCell().run());
 big('Header row', PanelTop, () => chain().toggleHeaderRow().run());
 big('Header column', PanelLeft, () => chain().toggleHeaderColumn().run());
+section('Cell size');
+const fitButton: HTMLElement = small('AutoFit', Maximize2, () =>
+  menu(fitButton, { 'AutoFit to window': () => autoFit('window'), 'AutoFit to contents': () => autoFit('contents'), 'Fixed column width': () => autoFit('fixed') }),
+);
+small('Row height', MoveVertical, rowHeightDialog);
+line();
+small('Column width', MoveHorizontal, columnWidthDialog);
+small('Cell margins', Frame, cellMarginsDialog);
+line();
+small('Distribute rows', Rows3, () => distribute('rows'));
+small('Distribute columns', Columns2, () => distribute('columns'));
+section('Table tools');
+small('Split table', Split, () => {
+  const err = splitTable(editor);
+  if (err) message(err);
+});
+const deleteCellsButton: HTMLElement = small('Delete cells', Eraser, () =>
+  menu(deleteCellsButton, { 'Delete row': () => chain().deleteRow().run(), 'Delete column': () => chain().deleteColumn().run(), 'Delete table': () => chain().deleteTable().run() }),
+);
+line();
+const gridButton = small('View gridlines', Grid3x3, () => {
+  gridlines = !gridlines;
+  article.classList.toggle('show-grid', gridlines);
+});
+states.push(() => gridButton.setAttribute('aria-pressed', String(gridlines)));
+section('Select');
+small('Select table', TableProperties, () => {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--)
+    if ($from.node(depth).type.name === 'table') {
+      chain().setNodeSelection($from.before(depth)).run();
+      return;
+    }
+});
+line();
+small('Select row', Rows3, () => selectTablePart(editor, 'row'));
+small('Select column', Columns2, () => selectTablePart(editor, 'column'));
+line();
+small('Select cell', SquareDashed, () => selectTablePart(editor, 'cell'));
 section('Delete');
-big('Delete row', lineIcons.removeRow, () => chain().deleteRow().run());
-big('Delete column', lineIcons.removeColumn, () => chain().deleteColumn().run());
-big('Delete table', Trash2, () => chain().deleteTable().run());
+small('Delete row', lineIcons.removeRow, () => chain().deleteRow().run());
+line();
+small('Delete column', lineIcons.removeColumn, () => chain().deleteColumn().run());
+line();
+small('Delete table', Trash2, () => chain().deleteTable().run());
 section('Data');
 big('Table to text', WrapText, () => {
   const { $from } = editor.state.selection;
@@ -3955,24 +4162,13 @@ big('Table to text', WrapText, () => {
     return;
   }
 });
-big('Select table', TableProperties, () => {
-  const { $from } = editor.state.selection;
-  for (let depth = $from.depth; depth > 0; depth--)
-    if ($from.node(depth).type.name === 'table') {
-      chain().setNodeSelection($from.before(depth)).run();
-      return;
-    }
-});
-big('Select row', Rows3, () => selectTablePart(editor, 'row'));
-big('Select column', Columns2, () => selectTablePart(editor, 'column'));
-big('Select cell', SquareDashed, () => selectTablePart(editor, 'cell'));
 section('Vertical alignment');
 for (const [name, value, icon] of [
   ['Top', 'top', AlignVerticalJustifyStart],
   ['Middle', 'middle', AlignVerticalJustifyCenter],
   ['Bottom', 'bottom', AlignVerticalJustifyEnd],
 ] as const)
-  big(name, icon, () => chain().setCellAttribute('vertical', value).run());
+  small(name, icon, () => chain().setCellAttribute('vertical', value).run());
 tab('Table Design');
 section('Style');
 for (const [label, look, icon] of [
@@ -3989,6 +4185,15 @@ for (const [label, edges, icon] of [
   ['No borders', 'none', SquareDashed],
 ] as const)
   big(label, icon, () => chain().updateAttributes('table', { edges }).run());
+big('Border painter', Paintbrush, borderPainter);
+section('My styles');
+const myStyles: HTMLElement = small('Apply table style', Table, () =>
+  pickTableStyle(myStyles, (n) => setTableAttrs(editor, { look: styleLook(n) }), 'Create a table style first (New table style).'),
+);
+small('New table style', SquarePlus, () => tableStyleDialog());
+line();
+const editTableStyle: HTMLElement = small('Modify table style', Paintbrush, () => pickTableStyle(editTableStyle, (n) => tableStyleDialog(n)));
+const removeTableStyle: HTMLElement = small('Delete table style', Trash2, () => pickTableStyle(removeTableStyle, deleteTableStyle));
 section('Cell');
 big('Shading', PaintBucket, () => {
   const box = modal('Cell shading'),

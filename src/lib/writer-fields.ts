@@ -309,8 +309,15 @@ export class WriterTableView extends TableView {
     this.paint(args[0]);
   }
   private paint(node: ProseNode) {
-    this.table.dataset.look = node.attrs.look;
-    this.table.dataset.edges = node.attrs.edges;
+    const t = this.table;
+    t.dataset.look = node.attrs.look;
+    t.dataset.edges = node.attrs.edges;
+    t.dataset.fit = node.attrs.fit ?? 'window';
+    t.style.setProperty('--cell-pad', (node.attrs.margins ?? 6) + 'pt');
+    if (node.attrs.borderColor) t.style.setProperty('--tb-color', node.attrs.borderColor);
+    else t.style.removeProperty('--tb-color');
+    if (node.attrs.borderWidth) t.style.setProperty('--tb-width', node.attrs.borderWidth + 'pt');
+    else t.style.removeProperty('--tb-width');
   }
   update(node: ProseNode) {
     if (!super.update(node)) return false;
