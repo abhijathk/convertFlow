@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { DEFAULT_PLAYLIST, balanceFrame, clockDigits, glyph, isSheetFile, parsePleditTxt, parseViscolor, readSkin, sheetName, skinUrlOk, thumbX, volumeFrame } from '../lib/toolkit/retro-skin';
+import { TITLES, findGap, DEFAULT_PLAYLIST, balanceFrame, clockDigits, glyph, isSheetFile, parsePleditTxt, parseViscolor, readSkin, sheetName, skinUrlOk, thumbX, volumeFrame } from '../lib/toolkit/retro-skin';
 
 describe('skin text files', () => {
   it('reads playlist colours and keeps defaults for bad lines', () => {
@@ -78,5 +78,37 @@ describe('reading a skin file', () => {
   it('refuses things that are not skins', async () => {
     await expect(readSkin(new TextEncoder().encode('not a zip').buffer as ArrayBuffer, 'x.wsz')).rejects.toThrow(/not a skin/);
     await expect(readSkin(await zipOf({ 'cbuttons.bmp': 'x' }), 'x.wsz')).rejects.toThrow(/main\.bmp/);
+  });
+});
+
+describe('retitling', () => {
+  const W = 100, H = 14;
+  const make = (paint: (x: number, y: number) => number[] | null) => {
+    const d = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d.set([...(paint(x, y) ?? [60, 40, 90]), 255], (y * W + x) * 4);
+    return d;
+  };
+  const cream = [250, 240, 210];
+  it('finds the gap between the stripes and the rows the text covers', () => {
+    // stripes on row 6 from x=2..39 and x=60..97; text in the middle on rows 4..9
+    const d = make((x, y) => ((y === 6 && ((x >= 2 && x < 40) || (x >= 60 && x < 98))) ? cream : x >= 45 && x < 55 && y >= 4 && y <= 9 && (x + y) % 2 === 0 ? [255, 255, 255] : null));
+    expect(findGap(d, W, H)).toEqual({ x0: 40, x1: 59, y0: 4, y1: 9 });
+  });
+  it('treats a title with no stripes as one gap across its width', () => {
+    const d = make((x, y) => (x >= 20 && x < 80 && y >= 5 && y <= 9 && x % 2 === 0 ? [255, 255, 255] : null));
+    expect(findGap(d, W, H)).toMatchObject({ x0: 4, x1: 95, y0: 5, y1: 9 });
+  });
+  it('ignores stripe pieces at the very edges of a title tile', () => {
+    const d = make((x, y) => (y === 6 && (x < 3 || x > 96) ? cream : x >= 20 && x < 80 && y >= 5 && y <= 9 && x % 2 === 0 ? [255, 255, 255] : null));
+    const gap = findGap(d, W, H)!;
+    expect(gap.x0).toBeGreaterThanOrEqual(3);
+    expect(gap.x1).toBeLessThanOrEqual(96);
+  });
+  it('returns null when there is nothing light', () => {
+    expect(findGap(make(() => null), W, H)).toBeNull();
+  });
+  it('covers the three windows with the new names', () => {
+    expect(TITLES.map((t) => t.text)).toEqual(['RETRO', 'RETRO EQUALIZER', 'RETRO PLAYLIST']);
+    for (const t of TITLES) for (const sp of t.sprites) expect(sp.w).toBeGreaterThan(50);
   });
 });

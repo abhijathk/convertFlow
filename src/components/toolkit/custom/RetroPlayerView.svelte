@@ -2,10 +2,10 @@
   // A classic-style desktop audio player in the page: stacked main, equalizer and playlist windows, an LCD with a
   // spectrum analyser, and swappable skins. The artwork is drawn here with CSS and SVG; files stay on your device.
   import { onDestroy, onMount } from 'svelte';
-  import { readSkin, releaseSkin, skinUrlOk, volumeFrame, balanceFrame, thumbX, glyph, clockDigits, type ClassicSkin } from '../../../lib/toolkit/retro-skin';
+  import { retitleSkin, readSkin, releaseSkin, skinUrlOk, volumeFrame, balanceFrame, thumbX, glyph, clockDigits, type ClassicSkin } from '../../../lib/toolkit/retro-skin';
   import { EQ_BANDS, EQ_LABELS, EQ_PRESETS, SKINS, binsToBars, cleanBalance, cleanGains, cleanVolume, clampDb, fallCaps, fmtTime, isAudioFile, moveItem, nextIndex, prevIndex, skinByName, titleOf } from '../../../lib/toolkit/retro-player-core';
 
-  interface Track { id: number; name: string; title: string; url: string; dur: number }
+  interface Track { id: number; name: string; title: string; url: string; dur: number; file: Blob }
   const KEY = 'cf-retro-player-v2';
   const BARS = 19;
   let tracks = $state<Track[]>([]);
@@ -15,6 +15,10 @@
   let volume = $state(0.8), balance = $state(0), preamp = $state(0), eqOn = $state(true);
   let gains = $state<number[]>(EQ_PRESETS.Flat.slice());
   let skinName = $state(SKINS[0].name);
+  let builtin = $state(false);
+  let minimized = $state(false), closed = $state(false), eqShade = $state(false), plShade = $state(false), eqAuto = $state(false);
+  let eqMemory = $state<Record<string, number[]>>({});
+  let listMenu = $state(false), about = $state(false), restored = false;
   let shuffle = $state(false), repeat = $state<'off' | 'all' | 'one'>('off');
   let showEq = $state(true), showPl = $state(true), scale = $state<number>(1.75), remaining = $state(false);
   let viz = $state<'bars' | 'scope' | 'off'>('bars');
@@ -46,15 +50,21 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      skinName = skinByName(s.skin).name; volume = cleanVolume(s.volume); balance = cleanBalance(s.balance); eqOn = s.eqOn !== false; preamp = clampDb(s.preamp); gains = cleanGains(s.gains);
+      skinName = skinByName(s.skin).name; builtin = !!s.builtin; volume = cleanVolume(s.volume); balance = cleanBalance(s.balance); eqOn = s.eqOn !== false; preamp = clampDb(s.preamp); gains = cleanGains(s.gains);
       shuffle = !!s.shuffle; repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off'; showEq = s.showEq !== false; showPl = s.showPl !== false; scale = [1, 1.5, 1.75, 2, 3].includes(s.scale) ? s.scale : 1.75;
       viz = ['bars', 'scope', 'off'].includes(s.viz) ? s.viz : 'bars';
+      if (Array.isArray(s.order) && s.order.length === 3 && ['main', 'eq', 'pl'].every((k) => s.order.includes(k))) order = s.order;
+      remaining = !!s.remaining; eqAuto = !!s.eqAuto;
+      if (s.eqMemory && typeof s.eqMemory === 'object') eqMemory = Object.fromEntries(Object.entries(s.eqMemory).slice(0, 200).map(([k, v]) => [k, cleanGains(v)]));
     } catch { /* first visit */ }
+    loaded = true;
   }
+  let loaded = false;
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ skin: skinName, volume, balance, eqOn, preamp, gains, shuffle, repeat, showEq, showPl, scale, viz })); } catch { /* private mode */ }
+    if (!loaded) return; // never save the defaults over what was saved
+    try { localStorage.setItem(KEY, JSON.stringify({ order, remaining, eqAuto, eqMemory, builtin, skin: skinName, volume, balance, eqOn, preamp, gains, shuffle, repeat, showEq, showPl, scale, viz })); } catch { /* private mode */ }
   }
-  $effect(() => { void [skinName, volume, balance, eqOn, preamp, gains.join(), shuffle, repeat, showEq, showPl, scale, viz]; save(); });
+  $effect(() => { void [order.join(), remaining, eqAuto, JSON.stringify(eqMemory), builtin, skinName, volume, balance, eqOn, preamp, gains.join(), shuffle, repeat, showEq, showPl, scale, viz]; save(); });
 
   // ── Audio graph (built on the first play, because browsers need a click first) ──
   function graph() {
@@ -73,17 +83,19 @@
     if (pre) pre.gain.value = eqOn ? Math.pow(10, preamp / 20) : 1;
   }
   $effect(() => { void [eqOn, preamp, gains.join()]; applyEq(); });
+  $effect(() => { const g = gains.join(); if (eqAuto && track && restored) eqMemory[track.name] = gains.slice(); void g; });
+  function recallEq() { if (eqAuto && track && eqMemory[track.name]) gains = eqMemory[track.name].slice(); }
   $effect(() => { if (audio) audio.volume = volume; });
   $effect(() => { if (panner) panner.pan.value = balance; });
 
   // ── Playlist ──
-  async function add(files: FileList | File[]) {
+  async function add(files: FileList | File[], autoplay = true) {
     const audioFiles = Array.from(files).filter(isAudioFile);
     if (!audioFiles.length) return void (message = 'No audio files found. Try MP3, WAV, OGG, M4A or FLAC.');
     message = '';
     const first = tracks.length;
     for (const f of audioFiles) {
-      const t: Track = { id: nextId++, name: f.name, title: titleOf(f.name), url: URL.createObjectURL(f), dur: 0 };
+      const t: Track = { id: nextId++, name: f.name, title: titleOf(f.name), url: URL.createObjectURL(f), dur: 0, file: f };
       sizes.set(t.id, f.size);
       tracks.push(t);
       const probe = new Audio();
@@ -91,7 +103,8 @@
       probe.onloadedmetadata = () => { t.dur = Number.isFinite(probe.duration) ? probe.duration : 0; probe.src = ''; };
       probe.src = t.url;
     }
-    if (current < 0) play(first);
+    if (current < 0 && autoplay) play(first);
+    queueSave();
   }
   function remove(i: number) {
     const t = tracks[i];
@@ -103,9 +116,14 @@
     if (wasCurrent) { stop(); current = -1; }
     else if (i < current) current--;
     selected = -1;
+    queueSave(!tracks.length);
   }
-  function clear() { stop(); tracks.forEach((t) => URL.revokeObjectURL(t.url)); tracks = []; current = -1; selected = -1; sizes.clear(); }
-  function sort() { const cur = track?.id; tracks = tracks.slice().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })); current = tracks.findIndex((t) => t.id === cur); }
+  function clear() { stop(); tracks.forEach((t) => URL.revokeObjectURL(t.url)); tracks = []; current = -1; selected = -1; sizes.clear(); queueSave(true); }
+  function reverse() { const cur = track?.id; tracks = tracks.slice().reverse(); current = tracks.findIndex((t) => t.id === cur); queueSave(); }
+  function randomize() { const cur = track?.id; const a = tracks.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } tracks = a; current = tracks.findIndex((t) => t.id === cur); queueSave(); }
+  function scrollList(dy: number) { root?.querySelector('.cpl .list')?.scrollBy({ top: dy, behavior: 'smooth' }); }
+  function showAbout() { about = !about; }
+  function sort() { const cur = track?.id; tracks = tracks.slice().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })); current = tracks.findIndex((t) => t.id === cur); queueSave(); }
   function onDrop(e: DragEvent) { e.preventDefault(); if (e.dataTransfer?.files.length) void add(e.dataTransfer.files); }
 
   // ── Transport ──
@@ -115,7 +133,7 @@
     void ctx?.resume();
     if (i !== current || status === 'stopped') { current = Math.max(0, Math.min(tracks.length - 1, i)); audio.src = tracks[current].url; time = 0; }
     audio.play().then(() => (status = 'playing')).catch(() => (message = 'This file could not be played.'));
-    startViz(); marquee = 0;
+    recallEq(); startViz(); marquee = 0;
   }
   function pause() { if (status === 'playing') { audio.pause(); status = 'paused'; } else if (status === 'paused') play(); }
   function stop() { audio?.pause(); if (audio) audio.currentTime = 0; time = 0; status = 'stopped'; }
@@ -156,6 +174,30 @@
   }
 
 
+  // ── Remember the playlist (the audio files themselves, kept in this browser) ──
+  const PL_LIMIT = 150_000_000;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  async function savePlaylist(cleared = false) {
+    if (!tracks.length && !cleared) return;
+    try {
+      const db = await idb(); const tx = db.transaction(STORE, 'readwrite');
+      const bytes = tracks.reduce((n, t) => n + t.file.size, 0);
+      if (bytes > PL_LIMIT) { tx.objectStore(STORE).delete('playlist'); message = 'The playlist is too large to remember (150 MB limit); it will be empty next time.'; return; }
+      if (!tracks.length) tx.objectStore(STORE).delete('playlist');
+      else tx.objectStore(STORE).put(tracks.map((t) => ({ name: t.name, file: t.file })), 'playlist');
+    } catch { /* storage unavailable */ }
+  }
+  /** Save soon after a real change. An empty list is only written when the user actually cleared it. */
+  function queueSave(cleared = false) { if (!restored) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => void savePlaylist(cleared), 400); }
+  async function restorePlaylist() {
+    try {
+      const db = await idb();
+      const saved = await new Promise<{ name: string; file: Blob }[] | undefined>((res) => { const q = db.transaction(STORE).objectStore(STORE).get('playlist'); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); });
+      if (Array.isArray(saved)) await add(saved.map((x) => new File([x.file], String(x.name))), false);
+    } catch { /* nothing saved */ }
+    restored = true;
+  }
+
   // ── Window stack: drag a title bar up or down to reorder ──
   type WinId = 'main' | 'eq' | 'pl';
   let order = $state<WinId[]>(['main', 'eq', 'pl']);
@@ -193,7 +235,8 @@
   async function applySkin(buf: ArrayBuffer, name: string, keep = true) {
     try {
       const next = await readSkin(buf, name);
-      releaseSkin(classic); classic = next; message = '';
+      await retitleSkin(next);
+      releaseSkin(classic); classic = next; builtin = false; message = '';
       if (keep) void remember({ name, buf });
     } catch (e) { message = e instanceof Error ? e.message : 'That skin could not be read.'; }
   }
@@ -209,11 +252,20 @@
     } catch { message = 'That site does not let pages load skins directly. Download the .wsz file and use “Load skin file”.'; }
     loadingSkin = false;
   }
-  function useBuiltIn(name: string) { skinName = name; releaseSkin(classic); classic = null; void remember(null); skinMenu = false; }
+  function useBuiltIn(name: string) { skinName = name; builtin = true; releaseSkin(classic); classic = null; void remember(null); skinMenu = false; }
+  /** The classic skin that ships with the app: used until you choose something else. */
+  async function loadDefault(keep = false) {
+    try {
+      const r = await fetch('/skins/base-2.91.wsz'); if (!r.ok) throw new Error(String(r.status));
+      await applySkin(await r.arrayBuffer(), 'Classic (default)', keep);
+      if (keep) void remember(null);
+    } catch { /* the built-in skins still work without it */ }
+    skinMenu = false;
+  }
+  async function startup() { if (builtin) return; await recall(); if (!classic) await loadDefault(); }
   const sprite = (sheet: string, x: number, y: number) => `background-image:url(${classic?.urls[sheet] ?? ''});background-position:-${x}px -${y}px`;
   const textCells = (t: string, n: number) => Array.from(t.toUpperCase().padEnd(n).slice(0, n), (c) => glyph(c));
   const clock4 = $derived(clockDigits(clock));
-  let eqAuto = $state(false);
   /** The coloured bar behind an equalizer slider: 28 frames on eqmain.bmp, 14 per row. */
   const eqFill = (db: number) => { const f = Math.max(0, Math.min(27, Math.round(((db + 12) / 24) * 27))); return sprite('eqmain', 13 + (f % 14) * 15, 164 + Math.floor(f / 14) * 65); };
   const PLH = 174;
@@ -228,7 +280,7 @@
     const acts: Record<string, () => void> = { z: () => step(-1), x: () => play(), c: pause, v: stop, b: () => step(1), ' ': () => (status === 'stopped' ? play() : pause()), arrowleft: () => audio && (audio.currentTime = Math.max(0, audio.currentTime - 5)), arrowright: () => audio && (audio.currentTime = Math.min(duration, audio.currentTime + 5)), arrowup: () => (volume = Math.min(1, volume + 0.05)), arrowdown: () => (volume = Math.max(0, volume - 0.05)) };
     if (acts[k]) { e.preventDefault(); acts[k](); }
   }
-  onMount(() => { load(); void recall(); marqueeTimer = setInterval(() => (marquee += 1), 220); });
+  onMount(() => { load(); void startup(); void restorePlaylist(); marqueeTimer = setInterval(() => (marquee += 1), 220); });
   onDestroy(() => { releaseSkin(classic); cancelAnimationFrame(raf); clearInterval(marqueeTimer); audio?.pause(); tracks.forEach((t) => URL.revokeObjectURL(t.url)); void ctx?.close(); });
   const scroll = $derived(title.length > 28 ? (title + '   ***   ').repeat(2).slice(marquee % (title.length + 9)).slice(0, 28) : title);
   const preset = (name: string) => { gains = EQ_PRESETS[name].slice(); presetMenu = false; };
@@ -251,6 +303,7 @@
       {/each}
       <li class="hd">Classic .wsz skins</li>
       {#if classic}<li><button role="menuitemradio" aria-checked="true" onclick={() => (skinMenu = false)}><i class="wsz"></i>{classic.name}</button></li>{/if}
+      <li><button role="menuitemradio" aria-checked={!!classic && classic.name === 'Classic (default)'} onclick={() => loadDefault(true)}>Classic (default)</button></li>
       <li><button role="menuitem" disabled={loadingSkin} onclick={() => skinInput.click()}>Load skin file…</button></li>
       <li class="url"><input type="url" placeholder="https://…/skin.wsz" aria-label="Skin address" bind:value={urlText} onkeydown={(e) => e.key === 'Enter' && loadSkinUrl()} /><button class="tog" onclick={loadSkinUrl} disabled={loadingSkin}>GO</button></li>
       <li><a role="menuitem" href="https://skins.webamp.org/" target="_blank" rel="noopener noreferrer">Browse skins.webamp.org ↗</a></li>
@@ -259,13 +312,16 @@
 
   {#snippet mainWin()}
     {#if classic}
-      <section class="win cmain" aria-label="Player" style="background-image:url({classic.urls.main})">
+      <section class="win cmain" aria-label="Player" style="background-image:url({classic.urls.main});{shade || minimized ? 'height:14px;overflow:hidden' : ''}">
         <div class="ctitle" style={sprite('titlebar', 27, 0)} onpointerdown={(e) => startStack(e, 'main')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack} role="presentation"></div>
         <button class="c" style="left:6px;top:3px;width:9px;height:9px;{sprite('titlebar', 0, 0)}" aria-label="Skins" aria-expanded={skinMenu} onclick={() => (skinMenu = !skinMenu)}></button>
-        <button class="c" style="left:244px;top:3px;width:9px;height:9px;{sprite('titlebar', 9, 0)}" aria-label="Toggle compact view" onclick={() => (shade = !shade)}></button>
-        <button class="c" style="left:264px;top:3px;width:9px;height:9px;{sprite('titlebar', 18, 0)}" aria-label="Stop" onclick={stop}></button>
+        <button class="c" style="left:244px;top:3px;width:9px;height:9px;{sprite('titlebar', 9, 0)}" aria-label="Minimize: show only the title bar" aria-pressed={minimized} onclick={() => (minimized = !minimized)}></button>
+        <button class="c" style="left:254px;top:3px;width:9px;height:9px" aria-label="Shade: compact view" aria-pressed={shade} onclick={() => (shade = !shade)}></button>
+        <button class="c" style="left:264px;top:3px;width:9px;height:9px;{sprite('titlebar', 18, 0)}" aria-label="Close player" onclick={() => { stop(); closed = true; }}></button>
         {#if skinMenu}{@render skinMenuList()}{/if}
-        {#if !shade}
+        {#if !shade && !minimized}
+          <button class="c" style="left:253px;top:91px;width:20px;height:20px" aria-label="About this player" aria-expanded={about} onclick={showAbout}></button>
+          {#if about}<div class="c about" role="dialog" aria-label="About"><b>Retro Player</b><span>Z previous · X play · C pause · V stop · B next</span><span>Space play/pause · ←/→ seek · ↑/↓ volume</span><span>Click the clock to switch elapsed/remaining. Click the analyser to change it. Drag title bars to reorder the windows.</span><button class="tog" onclick={showAbout}>OK</button></div>{/if}
           <div class="c noevt" style="left:26px;top:28px;width:9px;height:9px;{sprite('playpaus', status === 'playing' ? 0 : status === 'paused' ? 9 : 18, 0)}"></div>
           {#if remaining}<div class="c noevt minus" style="left:36px;top:32px"></div>{/if}
           {#each clock4 as d, i (i)}<button class="c dig" aria-label="Time, click to switch elapsed and remaining" style="left:{[48, 60, 78, 90][i]}px;top:26px;width:9px;height:13px;{sprite('numbers', d * 9, 0)}" onclick={() => (remaining = !remaining)}></button>{/each}
@@ -295,7 +351,7 @@
           <button class="tb" title="Window shade" aria-label="Toggle compact view" aria-pressed={shade} onclick={() => (shade = !shade)}>–</button>
         </header>
         {#if skinMenu}{@render skinMenuList()}{/if}
-        {#if shade}
+        {#if shade || minimized}
           <div class="shade"><span class="lcdtxt">{fmtTime(clock)}</span><span class="marq">{scroll}</span></div>
         {:else}
           <div class="body">
@@ -340,7 +396,9 @@
 
   {#snippet eqWin()}
     {#if classic?.urls.eqmain}
-      <section class="win ceq" aria-label="Equalizer" style="background-image:url({classic.urls.eqmain})">
+      <section class="win ceq" aria-label="Equalizer" style="background-image:url({classic.urls.eqmain});{eqShade ? 'height:14px;overflow:hidden' : ''}">
+        <button class="c" style="left:254px;top:3px;width:9px;height:9px" aria-label="Shade the equalizer" aria-pressed={eqShade} onclick={() => (eqShade = !eqShade)}></button>
+        <button class="c" style="left:264px;top:3px;width:9px;height:9px" aria-label="Close the equalizer" onclick={() => (showEq = false)}></button>
         <div class="ctitle" style={sprite('eqmain', 0, 134)} onpointerdown={(e) => startStack(e, 'eq')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack} role="presentation"></div>
         <button class="c" style="left:14px;top:18px;width:26px;height:12px;{sprite('eqmain', eqOn ? 69 : 10, 119)}" aria-pressed={eqOn} aria-label="Equalizer on" onclick={() => (eqOn = !eqOn)}></button>
         <button class="c" style="left:39px;top:18px;width:32px;height:12px;{sprite('eqmain', eqAuto ? 94 : 35, 119)}" aria-pressed={eqAuto} aria-label="Auto" onclick={() => (eqAuto = !eqAuto)}></button>
@@ -375,12 +433,14 @@
 
   {#snippet plWin()}
     {#if classic?.urls.pledit}
-      <section class="win cpl" aria-label="Playlist" style="height:{PLH}px">
+      <section class="win cpl" aria-label="Playlist" style="height:{plShade ? 20 : PLH}px">
+        <button class="c" style="left:254px;top:5px;width:9px;height:9px;z-index:2" aria-label="Shade the playlist" aria-pressed={plShade} onclick={() => (plShade = !plShade)}></button>
+        <button class="c" style="left:264px;top:5px;width:9px;height:9px;z-index:2" aria-label="Close the playlist" onclick={() => (showPl = false)}></button>
         <div class="ctop" onpointerdown={(e) => startStack(e, 'pl')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack} role="presentation">
-          <i style="left:0;width:25px;height:20px;{sprite('pledit', 0, 21)}"></i>
-          {#each Array(9) as _, k (k)}<i style="left:{25 + k * 25}px;width:25px;height:20px;{sprite('pledit', 127, 21)}"></i>{/each}
-          <i style="left:87px;width:100px;height:20px;{sprite('pledit', 26, 21)}"></i>
-          <i style="right:0;width:25px;height:20px;{sprite('pledit', 153, 21)}"></i>
+          <i style="left:0;width:25px;height:20px;{sprite('pledit', 0, 0)}"></i>
+          {#each Array(9) as _, k (k)}<i style="left:{25 + k * 25}px;width:25px;height:20px;{sprite('pledit', 127, 0)}"></i>{/each}
+          <i style="left:87px;width:100px;height:20px;{sprite('pledit', 26, 0)}"></i>
+          <i style="right:0;width:25px;height:20px;{sprite('pledit', 153, 0)}"></i>
         </div>
         {#each Array(plRows) as _, k (k)}
           <i class="c noevt" style="left:0;top:{20 + k * 29}px;width:12px;height:29px;{sprite('pledit', 0, 42)}"></i>
@@ -388,7 +448,7 @@
         {/each}
         <ol class="list" style="left:12px;right:20px;top:20px;bottom:38px">
           {#each tracks as t, i (t.id)}
-            <li class:cur={i === current} class:sel={i === selected} draggable="true" ondragstart={() => (dragFrom = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.stopPropagation(); e.preventDefault(); tracks = moveItem(tracks, dragFrom, i); if (current === dragFrom) current = i; }}>
+            <li class:cur={i === current} class:sel={i === selected} draggable="true" ondragstart={() => (dragFrom = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.stopPropagation(); e.preventDefault(); tracks = moveItem(tracks, dragFrom, i); if (current === dragFrom) current = i; queueSave(); }}>
               <button onclick={() => (selected = i)} ondblclick={() => play(i)} aria-label="Track {i + 1}: {t.title}"><span class="n">{i + 1}.</span><span class="ti">{t.title}</span><span class="d">{t.dur ? fmtTime(t.dur) : ''}</span></button>
             </li>
           {:else}
@@ -400,6 +460,13 @@
         {#each [['Add files', 11, () => fileInput.click()], ['Remove selected', 40, () => selected >= 0 && remove(selected)], ['Sort', 69, sort], ['Clear', 98, clear]] as [name, x, fn] (name)}
           <button class="c" style="left:{x}px;bottom:8px;width:25px;height:18px" aria-label={name as string} title={name as string} onclick={fn as () => void}></button>
         {/each}
+        {#each [['Previous', () => step(-1)], ['Play', () => play()], ['Pause', pause], ['Stop', stop], ['Next', () => step(1)], ['Open files', eject]] as [name, fn], i (name)}
+          <button class="c" style="left:{133 + i * 8}px;bottom:6px;width:8px;height:9px" aria-label={name as string} title={name as string} onclick={fn as () => void}></button>
+        {/each}
+        <button class="c" style="left:227px;bottom:8px;width:25px;height:22px" aria-label="List options" aria-expanded={listMenu} onclick={() => (listMenu = !listMenu)}></button>
+        {#if listMenu}<ul class="menu up" role="menu" style="left:150px;bottom:34px;top:auto;right:auto"><li><button role="menuitem" onclick={() => { sort(); listMenu = false; }}>Sort by title</button></li><li><button role="menuitem" onclick={() => { reverse(); listMenu = false; }}>Reverse list</button></li><li><button role="menuitem" onclick={() => { randomize(); listMenu = false; }}>Randomize list</button></li><li><button role="menuitem" onclick={() => { clear(); listMenu = false; }}>Clear list</button></li></ul>{/if}
+        <button class="c" style="left:256px;bottom:42px;width:12px;height:8px" aria-label="Scroll up" onclick={() => scrollList(-52)}></button>
+        <button class="c" style="left:256px;bottom:33px;width:12px;height:8px" aria-label="Scroll down" onclick={() => scrollList(52)}></button>
         <div class="c noevt txt" style="left:{275 - 150 + 15}px;bottom:21px;width:90px;height:6px">{#each textCells(`${fmtTime(shown)}/${fmtTime(total)}`, 18) as g, i (i)}<i style="left:{i * 5}px;{sprite('text', g[0] * 5, g[1] * 6)}"></i>{/each}</div>
       </section>
     {:else}
@@ -407,7 +474,7 @@
       <header class="bar" onpointerdown={(e) => startStack(e, 'pl')} onpointermove={moveStack} onpointerup={endStack} onpointercancel={endStack}><span class="grip"></span><b>PLAYLIST</b><span class="grip"></span></header>
       <ol class="list">
         {#each tracks as t, i (t.id)}
-          <li class:cur={i === current} class:sel={i === selected} draggable="true" ondragstart={() => (dragFrom = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.stopPropagation(); e.preventDefault(); tracks = moveItem(tracks, dragFrom, i); if (current === dragFrom) current = i; }}>
+          <li class:cur={i === current} class:sel={i === selected} draggable="true" ondragstart={() => (dragFrom = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.stopPropagation(); e.preventDefault(); tracks = moveItem(tracks, dragFrom, i); if (current === dragFrom) current = i; queueSave(); }}>
             <button onclick={() => (selected = i)} ondblclick={() => play(i)} aria-label="Track {i + 1}: {t.title}"><span class="n">{i + 1}.</span><span class="ti">{t.title}</span><span class="d">{t.dur ? fmtTime(t.dur) : ''}</span></button>
           </li>
         {:else}
@@ -426,13 +493,14 @@
     {/if}
   {/snippet}
 
-  {#each order as id (id)}
-    {#if (id === 'main') || (id === 'eq' && showEq && !shade) || (id === 'pl' && showPl && !shade)}
+  {#if closed}<button class="reopen" onclick={() => (closed = false)}>▶ Open Retro Player</button>{:else}{#each order as id (id)}
+    {#if (id === 'main') || (id === 'eq' && showEq && !shade && !minimized) || (id === 'pl' && showPl && !shade && !minimized)}
       <div class="slot" class:lifted={dragWin === id} data-slot={id} style={dragWin === id ? `transform:translateY(${dragDy}px)` : ''}>
         {#if id === 'main'}{@render mainWin()}{:else if id === 'eq'}{@render eqWin()}{:else}{@render plWin()}{/if}
       </div>
     {/if}
   {/each}
+  {/if}
   <p class="hint">Drag a window's title bar up or down to reorder the stack. {classic ? 'Skin: ' + classic.name + '.' : ''}</p>
   {#if message}<p class="msg" role="status">{message}</p>{/if}
 </div>
@@ -533,4 +601,7 @@
   .pl.classic { background: var(--pl-bg); } .pl.classic .list { background: var(--pl-bg); font-family: var(--pl-font), Arial, sans-serif; }
   .pl.classic .list li button { color: var(--pl-n); } .pl.classic .list li.cur button { color: var(--pl-c); } .pl.classic .list li.sel button { background: var(--pl-sel); }
   .rp { --w: 275px; }
+  .reopen { padding: 6px 12px; font: 600 11px system-ui, sans-serif; color: var(--rp-text); background: var(--rp-frame2); border: 1px solid var(--rp-dark); border-radius: 4px; }
+  .c.about { left: 20px; top: 20px; width: 235px; height: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; background: #101018f2; color: #cfe; border: 1px solid #556; font: 9px/1.3 Arial, sans-serif; z-index: 9; cursor: default; }
+  .c.about b { font-size: 11px; color: #7dff7d; } .c.about .tog { align-self: flex-end; }
 </style>
