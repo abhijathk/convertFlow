@@ -6,7 +6,7 @@ export type Prim =
   | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number; c: string; dash?: number[] }
   | { t: 'rect'; x: number; y: number; w: number; h: number; sw?: number; stroke?: string; fill?: string }
   | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number }
-  | { t: 'text'; x: number; y: number; s: string; size: number; c?: string; bold?: boolean; anchor?: 'start' | 'middle' | 'end' }
+  | { t: 'text'; x: number; y: number; s: string; size: number; c?: string; bold?: boolean; anchor?: 'start' | 'middle' | 'end'; rot?: number }
   | { t: 'path'; d: string; w: number; c: string; fill?: string };
 export interface Page { w: number; h: number; prims: Prim[] }
 export const PAPERS: Record<string, [number, number, string]> = { a4: [210, 297, 'A4'], letter: [215.9, 279.4, 'US Letter'], a5: [148, 210, 'A5'], legal: [215.9, 355.6, 'US Legal'], a3: [297, 420, 'A3'] };
@@ -236,7 +236,7 @@ export function pageToSvg(p: Page, width?: number): string {
       case 'line': return `<line x1="${q.x1.toFixed(2)}" y1="${q.y1.toFixed(2)}" x2="${q.x2.toFixed(2)}" y2="${q.y2.toFixed(2)}" stroke="${q.c}" stroke-width="${q.w}"${q.dash ? ` stroke-dasharray="${q.dash.join(' ')}"` : ''} stroke-linecap="round"/>`;
       case 'rect': return `<rect x="${q.x.toFixed(2)}" y="${q.y.toFixed(2)}" width="${q.w.toFixed(2)}" height="${q.h.toFixed(2)}" fill="${q.fill ?? 'none'}"${q.stroke ? ` stroke="${q.stroke}" stroke-width="${q.sw ?? 0.3}"` : ''}/>`;
       case 'circle': return `<circle cx="${q.cx.toFixed(2)}" cy="${q.cy.toFixed(2)}" r="${q.r}" fill="${q.fill ?? 'none'}"${q.stroke ? ` stroke="${q.stroke}" stroke-width="${q.sw ?? 0.3}"` : ''}/>`;
-      case 'text': return `<text x="${q.x.toFixed(2)}" y="${q.y.toFixed(2)}" font-size="${q.size.toFixed(2)}" font-family="Helvetica, Arial, sans-serif"${q.bold ? ' font-weight="700"' : ''} fill="${q.c ?? '#000'}"${q.anchor && q.anchor !== 'start' ? ` text-anchor="${q.anchor}"` : ''}>${esc(q.s)}</text>`;
+      case 'text': return `<text x="${q.x.toFixed(2)}" y="${q.y.toFixed(2)}" font-size="${q.size.toFixed(2)}" font-family="Helvetica, Arial, sans-serif"${q.bold ? ' font-weight="700"' : ''} fill="${q.c ?? '#000'}"${q.anchor && q.anchor !== 'start' ? ` text-anchor="${q.anchor}"` : ''}${q.rot ? ` transform="rotate(${q.rot} ${q.x.toFixed(2)} ${q.y.toFixed(2)})"` : ''}>${esc(q.s)}</text>`;
       case 'path': return `<path d="${q.d}" fill="${q.fill ?? 'none'}" stroke="${q.c}" stroke-width="${q.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
   }).join('');

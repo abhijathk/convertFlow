@@ -78,4 +78,5 @@ const puzzleBase: ToolDef = combine({ id: 'puzzle-maker', name: 'Puzzle Maker: M
   [member('maze', 'Maze', maze), member('ws', 'Word search', ws), member('bingo', 'Bingo cards', bingo)]);
 export const puzzleMaker = puzzleBase;
 
-export const printTools: ToolDef[] = [printablePaper, puzzleMaker];
+import { printTools2 } from './print2';
+export const printTools: ToolDef[] = [printablePaper, puzzleMaker, ...printTools2];
