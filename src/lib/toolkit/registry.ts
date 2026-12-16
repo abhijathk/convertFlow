@@ -17,12 +17,13 @@ import { llmTools } from './defs/llm';
 import { unitTools } from './defs/units';
 import { printTools } from './defs/print';
 import { makingTools } from './defs/making';
+import { moreTools } from './defs/more';
 
 /** Tool groups: one lazy chunk each (see loader.ts). Keep in sync with GROUP_LOADERS. */
 export const GROUPS: Record<string, ToolDef[]> = {
   text: textTools, data: dataTools, dev: devTools, utilities: utilityTools, security: securityTools, files: fileTools, pdf: pdfTools,
   business: businessTools, design: designTools, social: socialTools, codes: codeTools, media: mediaTools,
-  interactive: interactiveTools, images: imageTools, llm: llmTools, units: unitTools, print: printTools, making: makingTools,
+  interactive: interactiveTools, images: imageTools, llm: llmTools, units: unitTools, print: printTools, making: makingTools, more: moreTools,
 };
 export const ALL_TOOLS: ToolDef[] = Object.values(GROUPS).flat();
 
