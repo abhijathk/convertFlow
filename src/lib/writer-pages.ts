@@ -101,7 +101,7 @@ export function pageView(article: HTMLElement, stats: HTMLElement, onPages: (ran
       const even = i % 2 === 1 && article.dataset.even === 'true';
       const first = i === 0 && article.dataset.first === 'true';
       for (const [text, pos] of [
-        [first ? header.dataset.first : even ? header.dataset.even : header.textContent, start + margin * 0.35],
+        [first ? header.dataset.first : even ? header.dataset.even : header.textContent, start + (Number(article.dataset.headerTop) ? Number(article.dataset.headerTop) * 96 : margin * 0.35)],
         [
           first
             ? footer.dataset.first
@@ -109,7 +109,7 @@ export function pageView(article: HTMLElement, stats: HTMLElement, onPages: (ran
               (footer.dataset.numbered === 'true'
                 ? '   ' + formatter.format(i + (Number(article.dataset.start) || 1))
                 : ''),
-          bottom - lower * 0.55,
+          bottom - (Number(article.dataset.footerBottom) ? Number(article.dataset.footerBottom) * 96 + 14 : lower * 0.55),
         ],
       ] as const) {
         if (!text) continue;

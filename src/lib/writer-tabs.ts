@@ -1,7 +1,7 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 
-export type Sheet = { name: string; body: JSONContent };
+export type Sheet = { name: string; body: JSONContent; header?: string; footer?: string; headerLinked?: boolean; footerLinked?: boolean };
 export type Sections = { current: number; items: Sheet[] };
 
 export function joinSections(sections: Sections): JSONContent {
@@ -29,6 +29,10 @@ export class DocumentTabs {
   }
   get names() {
     return this.items.map((s) => s.name);
+  }
+  /** The sheets themselves, for reading and editing their header and footer settings. */
+  get all(): Sheet[] {
+    return this.items;
   }
   get index() {
     return this.current;

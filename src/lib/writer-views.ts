@@ -23,6 +23,7 @@ export function installViewStyles() {
 #pane2 .pane-body{flex:1;overflow:auto;padding:16px}#pane2 .pane-paper{background:#fff;color:#222;margin:0 auto;width:min(100%,794px);min-height:300px;box-shadow:0 1px 8px #0004}#pane2 .pane-paper.tiptap{padding:10% 11%;min-height:0;column-count:1}
 #work[data-flow='side'] main{overflow-x:auto;overflow-y:hidden}#work[data-flow='side'] article{width:max-content;max-width:none;margin:0 auto;background:transparent!important;box-shadow:none!important;border:0!important}#work[data-flow='side'] #paperLayer{display:none}
 #work[data-flow='side'] article .tiptap{box-sizing:border-box;height:var(--paper-height,1123px);min-height:0;padding:var(--margin,1in) var(--right-margin,1in) var(--bottom-margin,1in) var(--left-margin,1in);column-width:calc(var(--paper-width,794px) - var(--left-margin,1in) - var(--right-margin,1in));column-gap:calc(var(--left-margin,1in) + var(--right-margin,1in) + 40px);column-count:auto;column-fill:auto;overflow:visible;background-image:linear-gradient(to right,var(--paper-color,#fff) 0,var(--paper-color,#fff) var(--paper-width,794px),transparent var(--paper-width,794px));background-size:calc(var(--paper-width,794px) + 40px) 100%;background-repeat:repeat-x}
+article[data-hf='true'] .pageLabel{outline:1px dashed #2f8ef7;outline-offset:3px}
 #work[data-reading='true'] article{width:min(100%,var(--read-width,794px))}
 #work[data-reading='true'][data-read-layout='Columns'] article .tiptap{column-count:2;column-gap:48px}`;
   document.head.append(s);

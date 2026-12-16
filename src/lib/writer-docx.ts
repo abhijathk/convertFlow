@@ -46,6 +46,8 @@ type Layout = {
   rightMargin?: number;
   header?: string;
   footer?: string;
+  headerTop?: number;
+  footerBottom?: number;
   numbered?: boolean;
   columns?: number;
   startNumber?: number;
@@ -452,7 +454,7 @@ export async function wordBlob(doc: JSONContent, page: Layout) {
               borders: page.pageBorder
                 ? { pageBorderTop: border, pageBorderLeft: border, pageBorderBottom: border, pageBorderRight: border }
                 : undefined,
-              margin: { top: margin, right, bottom: Math.round((page.bottomMargin ?? page.margin) * 1440), left },
+              margin: { top: margin, right, bottom: Math.round((page.bottomMargin ?? page.margin) * 1440), left, header: page.headerTop ? Math.round(page.headerTop * 1440) : undefined, footer: page.footerBottom ? Math.round(page.footerBottom * 1440) : undefined },
             },
           },
         },

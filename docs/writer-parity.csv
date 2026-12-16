@@ -165,15 +165,15 @@ Have,Insert,Comments,Comment,review.newComment
 Have,Insert,Header & Footer,Header,insert.header
 Have,Insert,Header & Footer,Footer,insert.footer
 Have,Insert,Header & Footer,Page Number,insert.pageNumber
-Missing,Insert,Header & Footer,Edit Header,insert.editHeader
-Missing,Insert,Header & Footer,Edit Footer,insert.editFooter
+Have,Insert,Header & Footer,Edit Header,insert.editHeader
+Have,Insert,Header & Footer,Edit Footer,insert.editFooter
 Have,Insert,Header & Footer,Remove Header,insert.removeHeader
 Have,Insert,Header & Footer,Remove Footer,insert.removeFooter
 Have,Insert,Header & Footer,Format Page Numbers,layout.pageNumberFormat
-Missing,Insert,Header & Footer,Close Header and Footer,insert.closeHeader
+Have,Insert,Header & Footer,Close Header and Footer,insert.closeHeader
 Have,Insert,Header & Footer,Different First Page,layout.differentFirstPage
 Have,Insert,Header & Footer,Different Odd & Even,layout.differentOddEven
-Missing,Insert,Header & Footer,Link to Previous,layout.linkToPrevious
+Have,Insert,Header & Footer,Link to Previous,layout.linkToPrevious
 Have,Insert,Text,Text Box,insert.textBox
 Have,Insert,Text,Quick Parts,insert.quickParts
 Missing,Insert,Text,AutoText,insert.autoText
@@ -475,11 +475,11 @@ Missing,Shape Format,WordArt Styles,Text Effects Transform,wordArt.transform
 Have,Shape Format,Text,Text Direction,shape.textDirection
 Missing,Shape Format,Text,Align Text,shape.alignText
 Missing,Shape Format,Text,Create Link,shape.link
-Missing,Header & Footer,Navigation,Go to Header,insert.editHeader
-Missing,Header & Footer,Navigation,Go to Footer,insert.editFooter
-Missing,Header & Footer,Navigation,Previous Section,hf.previous
-Missing,Header & Footer,Navigation,Next Section,hf.next
-Missing,Header & Footer,Position,Header from Top,hf.position
+Have,Header & Footer,Navigation,Go to Header,insert.editHeader
+Have,Header & Footer,Navigation,Go to Footer,insert.editFooter
+Have,Header & Footer,Navigation,Previous Section,hf.previous
+Have,Header & Footer,Navigation,Next Section,hf.next
+Have,Header & Footer,Position,Header from Top,hf.position
 Have,Editing,Keyboard,Type Text,text.insert
 Have,Editing,Keyboard,New Paragraph,text.newParagraph
 Have,Editing,Keyboard,Line Break,text.lineBreak

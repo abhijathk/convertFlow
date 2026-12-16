@@ -3,6 +3,7 @@ import {
   ColumnBreak, CharScale, Enclose, Phonetic, MoreEditing, installMoreStyles, moveBlock, toggleUnicodeAt, spikeCut, spikeInsert, spike,
   selectSimilar, selectObject, goToField, unlinkField, lockField, editFieldCode, fieldCodeOf,
 } from './writer-more';
+import { Link2 as Link2Icon } from 'lucide';
 import { Shrink, Move3d, BringToFront as BringToFrontW, SendToBack as SendToBackW, Layers as LayersW, Group as GroupW } from 'lucide';
 import {
   ArrowUp as UpW, ArrowDown as DownW, Columns3 as Cols3W, Hash as HashW, Unlink as UnlinkW, ChevronLeft as PrevW, ChevronRight as NextW,
@@ -15,6 +16,7 @@ import {
 import { Panes, fitSideWidth, clearSideWidth, installViewStyles, zoomForPages, toggleFullscreen, READ_WIDTHS, cleanReadWidth, cleanReadLayout, READ_LAYOUTS, type ReadWidth } from './writer-views';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { Files as FilesW, SquareSplitHorizontal as SplitW, ArrowLeftRight as SwapW, Maximize as MaxW, Link2 as SyncW } from 'lucide';
+import { effective, isLinked, setLinked, writeText, cleanOffset, type HFKind } from './writer-headers';
 import { designCss, loadDefaults, resetDefaults, saveDefaults, SPACINGS, THEMES } from './writer-design';
 import { lockedText, toggleLock } from './writer-lock';
 import { Lock, LockOpen } from 'lucide';
@@ -276,6 +278,8 @@ const defaultPage = {
   spacing: 'Default',
   grid: 'None',
   vAlign: 'Top',
+  headerTop: undefined as number | undefined,
+  footerBottom: undefined as number | undefined,
   fontScale: 1,
   paperColor: '#ffffff',
   columns: 1,
@@ -488,6 +492,7 @@ function refreshTab(edit = true) {
   if (edit && editor.isEditable) changed();
 }
 function renderTabs() {
+  applyHeaderFooter();
   const root = el('sections');
   root.replaceChildren();
   const names = sections.names;
@@ -765,6 +770,7 @@ function mount(
     },
   });
   sections.reset(editor, parts);
+  applyHeaderFooter();
   rememberDocument();
   renderTabs();
   outline.hidden = sections.names.length === 1;
@@ -1385,8 +1391,10 @@ function applyPage() {
   article.classList.toggle('pageless', page.pageless);
   article.dataset.width = page.textWidth;
   el('work').classList.toggle('continuous', page.pageless);
-  el('pageHeader').textContent = page.header;
-  el('pageFooter').textContent = page.footer;
+  el('pageHeader').textContent = effective(sections.all, sections.index, 'header', page.header).text;
+  el('pageFooter').textContent = effective(sections.all, sections.index, 'footer', page.footer).text;
+  article.dataset.headerTop = page.headerTop ? String(page.headerTop) : '';
+  article.dataset.footerBottom = page.footerBottom ? String(page.footerBottom) : '';
   article.dataset.even = String(page.differentEven);
   el('pageHeader').dataset.even = page.evenHeader;
   el('pageFooter').dataset.even = page.evenFooter;
@@ -3774,6 +3782,7 @@ function sync() {
     ['Picture Format', editor.isActive('image')],
     ['Shape Format', shapeSelected],
     ['Equation', editor.isActive('formula')],
+    ['Header & Footer', hfMode],
   ] as const) {
     const b = nav.querySelector<HTMLButtonElement>('[title="' + name + '"]')!;
     b.hidden = !shown;
@@ -3858,6 +3867,44 @@ function visitFootnote() {
   const target = items.find((item) => item.pos > editor.state.selection.from) ?? items[0];
   if (target) chain().setNodeSelection(target.pos).scrollIntoView().run();
   else message('This tab has no footnotes.');
+}
+let hfMode = false;
+const hfInputs = {} as Record<HFKind, HTMLInputElement>;
+let hfStatus: HTMLElement | undefined;
+function applyHeaderFooter() {
+  el('pageHeader').textContent = effective(sections.all, sections.index, 'header', page.header).text;
+  el('pageFooter').textContent = effective(sections.all, sections.index, 'footer', page.footer).text;
+  paginate();
+  for (const kind of ['header', 'footer'] as const) {
+    const input = hfInputs[kind];
+    if (input && document.activeElement !== input) input.value = effective(sections.all, sections.index, kind, page[kind]).text;
+  }
+  if (hfStatus) {
+    const linked = isLinked(sections.all, sections.index, 'header') && isLinked(sections.all, sections.index, 'footer');
+    hfStatus.textContent = `Section ${sections.index + 1} of ${sections.names.length}${sections.index ? (linked ? ' · linked to previous' : ' · own header and footer') : ''}`;
+  }
+}
+function openHeaderFooter(kind: HFKind) {
+  hfMode = true;
+  article.dataset.hf = 'true';
+  sync();
+  selectTab('Header & Footer');
+  applyHeaderFooter();
+  hfInputs[kind]?.focus();
+}
+function closeHeaderFooter() {
+  hfMode = false;
+  article.dataset.hf = '';
+  sync();
+  selectTab('Home');
+  editor.commands.focus();
+}
+function goSection(delta: number) {
+  const to = sections.index + delta;
+  if (to < 0 || to >= sections.names.length) return message(delta < 0 ? 'This is the first section.' : 'This is the last section.');
+  disconnect();
+  sections.activate(editor, to);
+  refreshTab(false);
 }
 function pagePart(kind: 'header' | 'footer') {
   textInput(kind === 'header' ? 'Header' : 'Footer', (text) => layout({ [kind]: text }), page[kind]);
@@ -3996,6 +4043,8 @@ small('Text from file', FileInput, textFromFile);
 section('Header & Footer');
 big('Header', PanelTop, () => pagePart('header'));
 big('Footer', PanelBottom, () => pagePart('footer'));
+big('Edit header', PanelTop, () => openHeaderFooter('header'));
+big('Edit footer', PanelBottom, () => openHeaderFooter('footer'));
 big('Page options', FilePenLine, () => {
   const box = modal('Headers and page numbers');
   function field(name: string, value: string | boolean, type = 'text') {
@@ -5363,6 +5412,71 @@ big('Customize keyboard', Keyboard, personal.keyboard);
 section('Macros');
 big('Record macro', CircleDot, personal.record);
 big('Macros', ListVideo, personal.library);
+tab('Header & Footer');
+section('Header and footer');
+function hfField(label: string, kind: HFKind) {
+  const wrap = document.createElement('label');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:2px;font-size:11px';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 200;
+  input.style.width = '230px';
+  input.setAttribute('aria-label', label);
+  input.oninput = () => {
+    const r = writeText(sections.all, sections.index, kind, page[kind], input.value);
+    if (r.base !== page[kind]) layout({ [kind]: r.base });
+    else {
+      applyHeaderFooter();
+      changed();
+    }
+  };
+  wrap.append(label, input);
+  row.append(wrap);
+  hfInputs[kind] = input;
+}
+hfField('Header text', 'header');
+line();
+hfField('Footer text', 'footer');
+section('Navigation');
+big('Go to header', PanelTop, () => hfInputs.header.focus());
+big('Go to footer', PanelBottom, () => hfInputs.footer.focus());
+big('Previous section', ChevronLeft, () => goSection(-1));
+big('Next section', ChevronRight, () => goSection(1));
+const linkButton = big('Link to previous', Link2Icon, () => {
+  if (sections.index === 0) return message('The first section has no previous section to link to.');
+  const linked = isLinked(sections.all, sections.index, 'header') && isLinked(sections.all, sections.index, 'footer');
+  for (const kind of ['header', 'footer'] as const) setLinked(sections.all, sections.index, kind, !linked, page[kind]);
+  applyHeaderFooter();
+  changed();
+  for (const f of states) f();
+});
+states.push(() => linkButton.setAttribute('aria-pressed', String(sections.index > 0 && isLinked(sections.all, sections.index, 'header') && isLinked(sections.all, sections.index, 'footer'))));
+hfStatus = Object.assign(document.createElement('div'), { id: 'hfStatus' });
+hfStatus.style.cssText = 'font-size:11px;opacity:.8;padding:2px 6px';
+group.append(hfStatus);
+section('Position');
+for (const [label, key] of [['Header from top (in)', 'headerTop'], ['Footer from bottom (in)', 'footerBottom']] as const) {
+  const wrap = document.createElement('label');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:2px;font-size:11px';
+  const input = Object.assign(document.createElement('input'), { type: 'number', min: '0.1', max: '2', step: '0.05', placeholder: 'Auto' });
+  input.style.width = '90px';
+  input.setAttribute('aria-label', label);
+  input.value = page[key] ? String(page[key]) : '';
+  input.onchange = () => layout({ [key]: cleanOffset(input.value) });
+  states.push(() => { if (document.activeElement !== input) input.value = page[key] ? String(page[key]) : ''; });
+  wrap.append(label, input);
+  row.append(wrap);
+  line();
+}
+section('Options');
+const hfNumbers = big('Page number', Hash, pageNumbers);
+states.push(() => hfNumbers.setAttribute('aria-pressed', String(page.numbered)));
+const hfFirst = big('Different first page', FilePenLine, () => layout({ differentFirst: !page.differentFirst }));
+states.push(() => hfFirst.setAttribute('aria-pressed', String(page.differentFirst)));
+const hfEven = big('Different odd and even', FilePenLine, () => layout({ differentEven: !page.differentEven }));
+states.push(() => hfEven.setAttribute('aria-pressed', String(page.differentEven)));
+section('Close');
+big('Close header and footer', X, closeHeaderFooter);
 tab('Table Layout');
 section('Rows & columns');
 big('Above', lineIcons.above, () => chain().addRowBefore().run());
