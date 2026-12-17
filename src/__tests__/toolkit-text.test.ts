@@ -11,7 +11,8 @@ const run = async (id: string, input: string, opts: Record<string, string | numb
 
 describe('registry', () => {
   // Tools that, by design, need something typed in before they can work.
-  const NEEDS_INPUT = new Set(['text-encryption']);
+  // pgp-tools: openpgp.js needs a real Uint8Array realm (jsdom's differs), and most modes need pasted keys; pgp-core.test.ts covers it in Node.
+  const NEEDS_INPUT = new Set(['text-encryption', 'pgp-tools']);
   // Draw on a <canvas>, which jsdom lacks. Covered by the headless-Chrome checks instead.
   const BROWSER_ONLY = new Set(['icon-generator', 'image-maker']);
   it('has unique ids and every tool (in every mode) runs on its example', async () => {
