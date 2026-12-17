@@ -3,7 +3,7 @@ import { ALL_TOOLS, defaultOpts, runTool } from '../lib/toolkit/registry';
 
 // Every tool that takes text or options runs on its own example (or defaults) and produces something readable.
 // text-encryption needs a password the example cannot hold; image-maker needs a real canvas (checked in the browser sweep).
-const skip = new Set(['text-encryption', 'image-maker']);
+const skip = new Set(['text-encryption', 'image-maker', 'pgp-tools']); // pgp-tools is covered by pgp-core.test.ts (openpgp needs a real Uint8Array realm)
 const runnable = ALL_TOOLS.filter((t) => !t.custom && t.input !== 'files' && !skip.has(t.id));
 
 describe('every runnable tool', () => {
