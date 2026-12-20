@@ -6,7 +6,7 @@ import type { ToolDef, ToolOpts, ToolOutput } from '../types';
 import { LinkError, identify, ytdlp, INSTALL, RIGHTS, parseUrl, advise, direct, siteOf, type DlOptions, type Site, type Tool } from '../download-cmd';
 import { human } from '../files-core';
 
-const M = 'media' as const;
+const M = 'downloader' as const;
 const VIDEO_Q: [string, string][] = [['best', 'Best available'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p'], ['240', '240p'], ['144', '144p']];
 const AUDIO_Q: [string, string][] = [['best', 'Best (VBR)'], ['320', '320 kbps'], ['256', '256 kbps'], ['192', '192 kbps'], ['128', '128 kbps'], ['96', '96 kbps']];
 
@@ -103,4 +103,12 @@ export const downloadAnything: ToolDef = {
   },
 };
 
-export const downloaderTools: ToolDef[] = [youtubeDownloader, instagramDownloader, tiktokDownloader, downloadAnything];
+/** The Downloader app (components/VideoTab.svelte): pick a link and a format, and the convertFlow app or helper saves it. */
+export const downloaderApp: ToolDef = {
+  id: 'downloader', name: 'Downloader', category: M, audience: 'consumer', icon: 'globe', input: 'none', custom: 'downloader', ownHeader: true, wide: true,
+  description: 'Save video, audio or any file from a link: MP4, MKV, MOV or GIF video, MP3, FLAC, WAV and more audio, or the thumbnail.',
+  keywords: ['download', 'downloader', 'youtube', 'tiktok', 'instagram', 'vimeo', 'soundcloud', 'video', 'audio', 'mp4', 'mp3', 'flac', 'wav', 'gif', 'yt-dlp', 'save', 'link', 'convert'],
+  run: () => '',
+};
+
+export const downloaderTools: ToolDef[] = [downloaderApp, youtubeDownloader, instagramDownloader, tiktokDownloader, downloadAnything];

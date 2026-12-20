@@ -27,12 +27,12 @@ const RECIPES: { from: string; to: string; what: string; go: string }[] = [
 const link = (g: string) => (g.startsWith('tab:') ? { 'data-tab': g.slice(4) } : { 'data-tab': 'tools', 'data-tool': g });
 
 const spaces = [
-  {id:'convert', name:'Data', icon:'table', detail:'Convert, chunk and edit datasets.'},
-  {id:'photo', name:'Image Editor', icon:'image', detail:'Crop, retouch and layer images.'},
-  {id:'word', name:'Word Editor', icon:'document', detail:'Write and format documents.'},
-  {id:'sheet', name:'Sheet Editor', icon:'table', detail:'Build spreadsheets with formulas.'},
-  {id:'video', name:'Downloader', icon:'play', detail:'Save video, audio or files from a link.'},
-  {id:'notepad', name:'Notepad', icon:'pen', detail:'Keep notes and edit code.'},
+  {id:'convert', name:'Data', key:'1', icon:'table', detail:'Convert, chunk and edit datasets.'},
+  {id:'photo', name:'Image Editor', key:'2', icon:'image', detail:'Crop, retouch and layer images.'},
+  {id:'word', name:'Word Editor', key:'3', icon:'document', detail:'Write and format documents.'},
+  {id:'sheet', name:'Sheet Editor', key:'4', icon:'table', detail:'Build spreadsheets with formulas.'},
+  {id:'video', name:'Downloader', key:'5', icon:'play', detail:'Save video, audio or files from a link.', tool:'downloader'},
+  {id:'notepad', name:'Notepad', key:'6', icon:'pen', detail:'Keep notes and edit code.'},
 ];
 const ELEMENTS = [['H', 'n'], ['He', 'g'], ['Li', 'a'], ['Be', 'e'], ['B', 'm'], ['C', 'n'], ['N', 'n'], ['O', 'n'], ['F', 'h'], ['Ne', 'g'], ['Na', 'a'], ['Mg', 'e'], ['Al', 'p'], ['Si', 'm'], ['P', 'n'], ['S', 'n'], ['Cl', 'h'], ['Ar', 'g']];
 const FIRST = 12;
@@ -109,7 +109,7 @@ const FIRST = 12;
       <div class="bh"><h2>Workspaces</h2><a href="#toolkit">Browse all tools <svg><use href={icons+'#cf-arrow-right'} /></svg></a></div>
       <div class="ws">
         {spaces.map((space,i) => (
-          <a class="wcard" href="/app/" data-tab={space.id} title={`${space.name} (⌘${i+1})`}>
+          <a class="wcard" href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={`${space.name} (⌘${space.key})`}>
             <div class="wt"><svg><use href={icons+'#cf-'+space.icon} /></svg><h3>{space.name}</h3><svg class="go"><use href={icons+'#cf-arrow-right'} /></svg></div>
             <p>{space.detail}</p>
             <div class="sample" aria-hidden="true">

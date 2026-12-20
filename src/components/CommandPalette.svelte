@@ -23,7 +23,7 @@
     { label: 'Switch to Image Editor tab', shortcut: shortcut('2'), handler: () => setTab('photo') },
     { label: 'Switch to Word Editor tab', shortcut: shortcut('3'), handler: () => setTab('word') },
     { label: 'Switch to Sheet Editor tab', shortcut: shortcut('4'), handler: () => setTab('sheet') },
-    { label: 'Switch to Downloader tab', shortcut: shortcut('5'), handler: () => setTab('video') },
+    { label: 'Open the Downloader', shortcut: shortcut('5'), handler: () => openTool('downloader') },
     { label: 'Switch to Notepad tab', shortcut: shortcut('6'), handler: () => setTab('notepad') },
     { label: 'Switch to Tools tab', shortcut: shortcut('7'), handler: () => setTab('tools') },
     { label: 'Open help docs (new tab)', shortcut: '', handler: () => window.open('/help', '_blank') },
