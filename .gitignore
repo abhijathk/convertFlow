@@ -34,3 +34,4 @@ src-tauri/Cargo.lock
 
 # wrangler local cache/state
 .wrangler/
+dist-flavor/

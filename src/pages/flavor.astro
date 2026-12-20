@@ -1,0 +1,44 @@
+---
+import MobileShell from '../components/flavor/MobileShell.svelte';
+import '../styles/globals.css';
+import '../styles/aqua.css';
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#0e1116" />
+  <title>convertFlow section app</title>
+  <script is:inline>
+    (function () {
+      try {
+        var el = document.documentElement;
+        var s = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
+        var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        el.setAttribute('data-theme', mode);
+        el.dataset.accent = s.accent || 'amber'; el.dataset.density = s.density || 'normal';
+        // Android WebViews draw under the status and gesture bars; keep a minimum gap when they report no inset.
+        if (/Android/i.test(navigator.userAgent)) { el.style.setProperty('--sat', '28px'); el.style.setProperty('--sab', '14px'); }
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+</head>
+<body>
+  <div id="app">
+    <main id="main-content">
+      <div id="panel-tools" class="tab-panel" data-tab="tools"><MobileShell client:only="svelte" /></div>
+    </main>
+  </div>
+</body>
+</html>
+
+<style>
+  html { background: #f1f4f2; } @media (prefers-color-scheme: dark) { html { background: #20242c; } }
+  #app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: transparent; }
+  #main-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .tab-panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; }
+</style>

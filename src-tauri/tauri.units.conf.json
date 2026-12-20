@@ -1,0 +1,12 @@
+{
+  "productName": "UnitsFlow",
+  "identifier": "live.convertflow.units",
+  "build": {
+    "frontendDist": "../dist-flavor/units",
+    "beforeBuildCommand": "node scripts/build-flavor.mjs units"
+  },
+  "bundle": {
+    "shortDescription": "Convert length, mass, temperature, energy and hundreds of other units — offline.",
+    "longDescription": "UnitsFlow converts measurements across common and specialised units. Everything runs on your device."
+  }
+}

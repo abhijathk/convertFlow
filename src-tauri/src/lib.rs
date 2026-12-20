@@ -12,12 +12,17 @@
 //   - on setup: eval a one-shot snippet inside the webview so it can apply
 //     `desktopStartMinimized` and restore the last `dataprep:windowSize`.
 
+#[cfg(desktop)]
 use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init());
+
+    // Window close/size handling is desktop-only; Android has no window chrome to manage.
+    #[cfg(desktop)]
+    let builder = builder
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Always defer to the frontend — it owns the user pref and
@@ -60,7 +65,9 @@ pub fn run() {
             );
 
             Ok(())
-        })
+        });
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running convertFlow");
 }

@@ -15,6 +15,8 @@ export default defineConfig({
   site: 'https://convertflow.live',
   integrations: [svelte()],
   output: 'static',
+  // Section apps (scripts/build-flavor.mjs) build into their own folder.
+  outDir: process.env.APP_OUT_DIR || './dist',
   vite: {
     plugins: [
       tailwindcss(),

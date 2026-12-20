@@ -32,7 +32,11 @@ const about = (qty: Quantity) => {
   return { title: `${qty.name} converter`, text: [`Convert ${qty.name.toLowerCase()} between ${qty.units.length} units — for example ${sample}.`, qty.note ?? 'Pick the unit you have and the unit you want. The table lists the same value in every other unit.'] };
 };
 
+/** Each tool's groups and quantities, so a phone app can list them without loading the tool itself. */
+export const UNIT_PARTS: Record<string, [group: string, quantities: Quantity[]][]> = {};
+
 const tool = (id: string, name: string, description: string, icon: string, keywords: string[], parts: [string, Quantity[]][]): ToolDef => {
+  UNIT_PARTS[id] = parts;
   const members: Member[] = [], aboutByMode: NonNullable<ToolDef['aboutByMode']> = {}, kw = new Set(keywords);
   for (const [group, list] of parts) for (const qty of list) { members.push(member(qty.id, qty.name, leaf(qty), group)); aboutByMode[qty.id] = about(qty); kw.add(qty.name.toLowerCase()); }
   return combine({ id, name, description, icon, category: 'units', audience: 'consumer', keywords: [...kw], calcLayout: true, aboutByMode, modeLabel: 'Quantity' }, members);

@@ -1,0 +1,685 @@
+<script lang="ts">
+  // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
+  import { onMount } from 'svelte';
+  import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
+  import { loadToolDef } from '../../lib/toolkit/loader';
+  import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
+  import { defaultOpts, runTool } from '../../lib/toolkit/run';
+  import { FLAVOR, FLAVOR_NAME, APP_VERSION } from '../../lib/flavor';
+  import { CATEGORY_LABELS } from '../../lib/toolkit/types';
+  import { SECTIONS } from '../../lib/toolkit/sections';
+  // Hero banners live in src/assets/flavor/<section>/hero.png and hero-dark.png (centred cover crop).
+  const BANNERS = import.meta.glob('../../assets/flavor/*/hero*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+  const LOGOS = import.meta.glob('../../assets/flavor/*/logo.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+  const logo = LOGOS[`../../assets/flavor/${FLAVOR}/logo.png`];
+  const banner = (dark: boolean) => BANNERS[`../../assets/flavor/${FLAVOR}/hero${dark ? '-dark' : ''}.png`];
+  import { UNIT_PARTS } from '../../lib/toolkit/defs/units';
+  import { makeCard } from './share-card';
+  import { convert, fmtNum, unitLabel, type Quantity } from '../../lib/toolkit/units-core';
+
+  // Icon paths are the kit's own.
+  const P: Record<string, string> = {
+    search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+    arrow: 'M4 12h16m-6-6 6 6-6 6',
+    back: 'M20 12H4m6-6-6 6 6 6',
+    chev: 'm9 5 7 7-7 7',
+    up: 'M6 18 18 6M7 6h11v11',
+    ruler: 'M3 16 16 3l5 5L8 21Zm4-4 3 3m0-6 2 2m1-5 3 3',
+    weight: 'M5 8h14l2 13H3ZM15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    home: 'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+    bookmark: 'M6 3h12v18l-6-4-6 4Z',
+    star: 'm12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.7l6.2-.9Z',
+    swap: 'M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4',
+    copy: 'M8 8h12v13H8zM4 16V3h12',
+    share: 'M12 15V3m-4 4 4-4 4 4M5 10H3v11h18V10h-2',
+    check: 'm4 12 5 5L20 6',
+    flow: 'M4 8h15l-4-4M20 16H5l4 4M4 8v3m16 5v-3',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z',
+    shoe: 'M3 17v-4l4-1 3-4 3 3 5 2a3 3 0 0 1 3 3v1ZM10 13l-1 2',
+    ring: 'M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM9 6l1.5-3h3L15 6l-3 3Z',
+    file: 'M6 3h8l5 5v13H5V3h1Zm8 0v6h5M9 13h6m-6 4h4',
+    sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+    moon: 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
+    close: 'M6 6l12 12M6 18 18 6',
+    // One icon per tool, drawn to match the kit (24 grid, 1.75 outline, round caps); ruler and weight are the kit's own.
+    shirt: 'M8 3 3 6l2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3q-1 2-4 2T8 3Z',
+    thermo: 'M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0ZM12 9v8',
+    gauge: 'M4 18a9 9 0 1 1 16 0M12 18l4-6M12 4v2M5.6 7.6l1.4 1.4M18.4 7.6 17 9',
+    bolt: 'M13 3 5 14h6l-1 7 8-11h-6Z',
+    database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    plug: 'M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4',
+    magnet: 'M5 4h5v8a2 2 0 0 0 4 0V4h5v8a7 7 0 0 1-14 0V4ZM5 8h5m4 0h5',
+    drop: 'M12 3s6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 6-11 6-11Z',
+    sound: 'M4 9h4l5-4v14l-5-4H4ZM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+    chef: 'M7 14a4 4 0 0 1-.5-7.9A5 5 0 0 1 16 4a4 4 0 0 1 1 7.9V20H7v-6ZM7 16h10',
+  };
+  const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
+  const tint = (i: number) => TINTS[i % TINTS.length];
+
+  type View =
+    | { k: 'home' | 'tools' | 'saved' | 'history' | 'settings' }
+    | { k: 'tool'; id: string }
+    | { k: 'conv'; tool: string; qty: string }
+    | { k: 'mode'; tool: string; mode: string };
+  type Tab = 'home' | 'tools' | 'saved' | 'history' | 'settings';
+  const NAV: { id: Tab; label: string; icon: string }[] = [
+    { id: 'home', label: 'Home', icon: 'home' }, { id: 'tools', label: 'Tools', icon: 'grid' },
+    { id: 'saved', label: 'Saved', icon: 'bookmark' }, { id: 'history', label: 'History', icon: 'clock' }, { id: 'settings', label: 'Settings', icon: 'gear' },
+  ];
+
+  const metas = TOOL_META.filter(t => !FLAVOR || t.category === FLAVOR);
+  const partsOf = (id: string) => UNIT_PARTS[id];
+  const qtyOf = (toolId: string, qid: string): Quantity | undefined => partsOf(toolId)?.flatMap(g => g[1]).find(q => q.id === qid);
+  const toolOfQty = (qid: string) => metas.find(m => partsOf(m.id)?.some(g => g[1].some(q => q.id === qid)));
+  // Tools that are not unit tables (clothing sizes) load their own definition and list their modes instead.
+  let loaded = $state<Record<string, ToolDef>>({});
+  const modeGroups = (id: string) => { const g = new Map<string, { value: string; label: string }[]>(); for (const m of loaded[id]?.modes ?? []) g.set(m.group ?? '', [...(g.get(m.group ?? '') ?? []), m]); return [...g]; };
+  // Short line under a tool: its group names.
+  const brief = (id: string) => partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? '');
+  const TOOL_ICON: Record<string, string> = {
+    'size-converter': 'shirt', 'convert-length-area-volume': 'ruler', 'convert-mass-density': 'weight', 'convert-temperature-heat': 'thermo',
+    'convert-time-speed-angle': 'gauge', 'convert-force-pressure-energy': 'bolt', 'convert-data-prefixes': 'database', 'convert-electricity': 'plug',
+    'convert-magnetism-radiation': 'magnet', 'convert-flow-viscosity': 'drop', 'convert-light-sound': 'sound', 'convert-cooking': 'chef',
+  };
+  const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
+  const MODE_ICON: Record<string, string> = { shoes: 'shoe', womens: 'shirt', mens: 'shirt', rings: 'ring', paper: 'file' };
+  const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);
+  const count = (q: Quantity) => `${q.units.length} units`;
+
+  let trail = $state<View[]>([{ k: 'home' }]);
+  const view = $derived(trail[trail.length - 1]);
+  const tab = $derived<Tab>(['home', 'tools', 'saved', 'history', 'settings'].includes(view.k) ? (view.k as Tab) : trail.find(v => ['home', 'tools', 'saved', 'history', 'settings'].includes(v.k))?.k as Tab ?? 'home');
+  let q = $state('');
+  let dark = $state(true);
+  let toast = $state('');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let scroller: HTMLDivElement | undefined = $state();
+
+  // Persisted lists (ids only, plus saved conversions).
+  let favs = $state<string[]>([]), recent = $state<string[]>([]), saved = $state<{ text: string; qid: string; name: string; at: number }[]>([]);
+  const KEY = 'cf:flavor-' + (FLAVOR ?? 'all');
+  const load = (k: string, d: unknown) => { try { return JSON.parse(localStorage.getItem(`${KEY}:${k}`) || 'null') ?? d; } catch { return d; } };
+  const store = (k: string, v: unknown) => { try { localStorage.setItem(`${KEY}:${k}`, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+
+  // Android bridge (see scripts/apply-android-native.mjs); every call is optional so the page also runs in a browser.
+  type Bridge = { setDark?: (d: boolean) => void; insets?: () => string; share?: (t: string) => void; shareImage?: (b64: string, t: string) => void; haptic?: () => void };
+  const bridge = () => (window as unknown as { AndroidBars?: Bridge }).AndroidBars;
+  let haptics = $state(true), hasHaptics = $state(false);
+  const buzz = () => { if (haptics) bridge()?.haptic?.(); };
+  function applyInsets(v?: string) {
+    const [t, b, l, r] = (v ?? bridge()?.insets?.() ?? '').split(',').map(Number);
+    if ([t, b, l, r].some(n => !Number.isFinite(n))) return;
+    const st = document.documentElement.style;
+    st.setProperty('--sat', `${t}px`); st.setProperty('--sab', `${b}px`); st.setProperty('--sal', `${l}px`); st.setProperty('--sar', `${r}px`);
+  }
+  function shareText(t: string) {
+    const b = bridge(); if (b?.share) { buzz(); b.share(t); return; }
+    if (navigator.share) { navigator.share({ text: t }).catch(() => { /* cancelled */ }); return; }
+    void copyText(t);
+  }
+  // Share card: draw the conversion as a picture, preview it, then hand it to Android's share sheet.
+  let card = $state<{ url: string; blob: Blob; text: string } | null>(null);
+  const unitName = (k: string) => { const u = conv?.units.find(x => x[0] === k); return u ? unitLabel(u) : k; };
+  async function openCard() {
+    if (!conv || result.text === undefined) return;
+    buzz();
+    try {
+      const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(amount)), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
+      card = { url: URL.createObjectURL(blob), blob, text: summary };
+      try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ }
+    } catch { shareText(summary); }
+  }
+  function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; if (window.history.state?.sheet) window.history.back(); }
+  async function sendCard() {
+    if (!card) return;
+    const { blob, text } = card, b = bridge();
+    if (b?.shareImage) {
+      const data = await new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.readAsDataURL(blob); });
+      b.shareImage(data, text); closeCard(); return;
+    }
+    const file = new File([blob], 'conversion.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file], text }).catch(() => { /* cancelled */ }); closeCard(); return; }
+    const a = document.createElement('a'); a.href = card.url; a.download = 'conversion.png'; a.click(); closeCard();
+  }
+  function notify(t: string) { toast = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 2200); }
+  async function copyText(t: string) { try { await navigator.clipboard.writeText(t); buzz(); notify('Copied · ' + t); } catch { notify('Copy is not available here'); } }
+
+  function go(v: View) {
+    trail = [...trail, v];
+    try { window.history.pushState({ cf: trail.length - 1 }, ''); } catch { /* ignore */ }
+    scroller?.scrollTo({ top: 0 });
+  }
+  const back = () => { if (trail.length > 1) window.history.back(); };
+  const onPop = () => { sheet = null; if (card) { URL.revokeObjectURL(card.url); card = null; } trail = trail.slice(0, (window.history.state?.cf ?? 0) + 1); scroller?.scrollTo({ top: 0 }); };
+  function pickTab(t: Tab) { trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 }); }
+
+  // Round-number steppers (the kit's − / + buttons) replace the browser's spinner.
+  const tidy = (n: number) => String(Number(n.toFixed(10)));
+  const stepped = (v: string, d: number) => { buzz(); return tidy((Number(v) || 0) + d); };
+  const stepOpt = (o: ToolOption, d: number) => {
+    buzz();
+    let n = (Number(mOpts[o.key]) || 0) + d * (o.step ?? 1);
+    if (o.min !== undefined) n = Math.max(o.min, n); if (o.max !== undefined) n = Math.min(o.max, n);
+    return Number(tidy(n));
+  };
+
+  // Result precision (a setting): Auto keeps up to 10 significant digits.
+  let precision = $state<'auto' | '4' | '6' | '8'>('auto');
+  const fmt = (v: number) => {
+    if (precision === 'auto' || !Number.isFinite(v) || v === 0) return fmtNum(v);
+    const a = Math.abs(v); if (a >= 1e15 || a < 1e-6) return fmtNum(v);
+    return Number(v.toPrecision(Number(precision))).toLocaleString('en-US', { maximumSignificantDigits: Number(precision), useGrouping: a >= 1e4 });
+  };
+
+  // ── converter ──
+  let amount = $state('1'), from = $state(''), to = $state('');
+  const conv = $derived(view.k === 'conv' ? qtyOf(view.tool, view.qty) : undefined);
+  const result = $derived.by(() => {
+    if (!conv) return { text: '0' };
+    if (amount.trim() === '') return { text: '0' };
+    const v = Number(amount);
+    if (!Number.isFinite(v)) return { err: 'Enter a number' };
+    try {
+      const bad = conv.check?.(v, from); if (bad) return { err: bad };
+      const r = convert(conv, v, from, to);
+      return Number.isFinite(r) ? { text: fmt(r) } : { err: 'No equivalent in this unit' };
+    } catch { return { err: 'Unknown unit' }; }
+  });
+  const formula = $derived.by(() => { if (!conv) return ''; try { return `1 ${from} = ${fmt(convert(conv, 1, from, to))} ${to}`; } catch { return ''; } });
+  // The same value in every unit of the quantity (the "All units" list under each converter).
+  const allRows = $derived.by(() => {
+    if (!conv) return [];
+    const v = amount.trim() === '' ? 0 : Number(amount), ok = Number.isFinite(v) && !conv.check?.(v, from);
+    return conv.units.map(u => { let t = '—'; if (ok) { try { const r = convert(conv, v, from, u[0]); if (Number.isFinite(r)) t = fmt(r); } catch { /* unit stays blank */ } } return { key: u[0], label: unitLabel(u), text: t }; });
+  });
+  const summary = $derived(`${amount || 0} ${from} → ${(result.text ?? '—')} ${to}`);
+
+  function openConv(toolId: string, qid: string) {
+    const qty = qtyOf(toolId, qid); if (!qty) return;
+    from = qty.def[0]; to = qty.def[1]; amount = '1';
+    recent = [qid, ...recent.filter(x => x !== qid)].slice(0, 12); store('recent', recent);
+    if (view.k === 'conv') trail = [...trail.slice(0, -1), { k: 'conv', tool: toolId, qty: qid }]; else go({ k: 'conv', tool: toolId, qty: qid });
+  }
+  function openTool(id: string) { go({ k: 'tool', id }); }
+  function swap() { buzz(); [from, to] = [to, from]; }
+  // Picker: a scrollable in-app sheet instead of the browser's drop-down (units and size options).
+  type Sheet = { title: string; items: { value: string; label: string; sub?: string }[]; current: string; set: (v: string) => void };
+  let sheet = $state<Sheet | null>(null), pq = $state('');
+  const pickList = $derived.by(() => { const s = pq.trim().toLowerCase(); return (sheet?.items ?? []).filter(i => !s || (i.label + ' ' + (i.sub ?? '')).toLowerCase().includes(s)); });
+  function openSheet(c: Sheet) { sheet = c; pq = ''; try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ } }
+  const openPicker = (w: 'from' | 'to') => conv && openSheet({ title: w === 'from' ? 'From' : 'To', items: conv.units.map(u => ({ value: u[0], label: u[1], sub: u[0] })), current: w === 'from' ? from : to, set: v => (w === 'from' ? (from = v) : (to = v)) });
+  function pick(v: string) { sheet?.set(v); sheet = null; if (window.history.state?.sheet) window.history.back(); }
+  const closePicker = () => { sheet = null; if (window.history.state?.sheet) window.history.back(); };
+  const labelOf = (key: string) => { const u = conv?.units.find(x => x[0] === key); return u ? unitLabel(u) : key; };
+  function saveConversion() {
+    if (!conv || result.text === undefined) return;
+    saved = [{ text: summary, qid: conv.id, name: conv.name, at: Date.now() }, ...saved].slice(0, 20); store('saved', saved);
+    buzz(); notify('Conversion saved');
+  }
+  function toggleFav(qid: string) {
+    favs = favs.includes(qid) ? favs.filter(x => x !== qid) : [qid, ...favs]; store('favs', favs);
+    buzz(); notify(favs.includes(qid) ? 'Added to favourites' : 'Removed from favourites');
+  }
+  const when = (t: number) => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(t).toLocaleDateString(); };
+
+  // ── size tools: one live form per mode ──
+  let mOpts = $state<ToolOpts>({}), mOut = $state<ToolOutput | null>(null), mErr = $state('');
+  const mDef = $derived(view.k === 'mode' ? loaded[view.tool] : undefined);
+  const mFields = $derived.by((): ToolOption[] => {
+    if (!mDef || view.k !== 'mode') return [];
+    const pre = view.mode + '.';
+    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
+  });
+  function openMode(toolId: string, mode: string) { const d = loaded[toolId]; if (!d) return; mOpts = { ...defaultOpts(d), mode }; mOut = null; mErr = ''; go({ k: 'mode', tool: toolId, mode }); }
+  $effect(() => {
+    const d = mDef, o = { ...mOpts }; if (!d) return;
+    let live = true;
+    runTool(d, '', o).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
+    return () => { live = false; };
+  });
+  const choiceLabel = (o: ToolOption) => o.choices?.find(c => c.value === String(mOpts[o.key]))?.label ?? String(mOpts[o.key]);
+  const openChoice = (o: ToolOption) => openSheet({ title: o.label, items: (o.choices ?? []).map(c => ({ value: c.value, label: c.label })), current: String(mOpts[o.key]), set: v => (mOpts[o.key] = v) });
+  const aboutLine = (id: string, mode: string) => loaded[id]?.aboutByMode?.[mode]?.text?.[0] ?? '';
+
+  // Search across every converter in the section.
+  const results = $derived.by(() => {
+    const s = q.trim().toLowerCase(); if (!s) return [];
+    return metas.flatMap(m => (partsOf(m.id) ?? []).flatMap(([g, list]) => list.filter(x => (x.name + ' ' + g + ' ' + m.name + ' ' + x.units.map(u => u[0] + ' ' + u[1]).join(' ')).toLowerCase().includes(s)).map(x => ({ m, g, x }))))
+      .concat(searchMeta(metas.filter(m => !partsOf(m.id)), q).map(m => ({ m, g: '', x: undefined as unknown as Quantity })));
+  });
+  const recentRows = $derived(recent.map(id => { const m = toolOfQty(id); const x = m && qtyOf(m.id, id); return m && x ? { m, x } : null; }).filter((r): r is NonNullable<typeof r> => !!r));
+  const favRows = $derived(favs.map(id => { const m = toolOfQty(id); const x = m && qtyOf(m.id, id); return m && x ? { m, x } : null; }).filter((r): r is NonNullable<typeof r> => !!r));
+  const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
+
+  // ── settings ──
+  const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
+  const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
+  let confirmBox = $state<{ title: string; text: string; ok: () => void } | null>(null);
+  const ask = (title: string, text: string, ok: () => void) => (confirmBox = { title, text, ok });
+  const clearSaved = () => { saved = []; store('saved', saved); notify('Saved conversions cleared'); };
+  const clearFavs = () => { favs = []; store('favs', favs); notify('Favourites cleared'); };
+  const clearHistory = () => { recent = []; store('recent', recent); notify('History cleared'); };
+  function openLink(url: string) { import('@tauri-apps/plugin-opener').then(m => m.openUrl(url)).catch(() => window.open(url, '_blank', 'noopener')); }
+  // Text size: Medium is the default. Small is the original size; each step is a notch bigger.
+  const SIZES: [string, string, number][] = [['small', 'Small', 1], ['medium', 'Medium', 1.15], ['large', 'Large', 1.3], ['xl', 'Extra large', 1.45]];
+  let textSize = $state('medium');
+  const scale = $derived(SIZES.find(x => x[0] === textSize)?.[2] ?? 1);
+  function setHaptics(on: boolean) { haptics = on; store('haptics', on); if (on) bridge()?.haptic?.(); }
+  function setTextSize(v: string) { textSize = v; store('text', v); }
+  function setPrecision(p: 'auto' | '4' | '6' | '8') { precision = p; store('precision', p); }
+
+  // Day / night: follows the phone until the toggle is used, then remembers the choice.
+  let theme = $state<'system' | 'dark' | 'light'>('system'), mq: MediaQueryList | undefined;
+  function applyTheme() { dark = theme === 'system' ? !(mq?.matches ?? false) : theme === 'dark'; document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); document.documentElement.style.backgroundColor = dark ? '#20242c' : '#f1f4f2'; (window as unknown as { AndroidBars?: { setDark?: (d: boolean) => void } }).AndroidBars?.setDark?.(dark); }
+  let switching = $state(false), switchTimer: ReturnType<typeof setTimeout> | undefined;
+  const fade = () => { switching = true; clearTimeout(switchTimer); switchTimer = setTimeout(() => (switching = false), 500); };
+  function setTheme(t: 'system' | 'dark' | 'light') { fade(); theme = t; store('theme', t); applyTheme(); }
+  const onSystemTheme = () => { fade(); applyTheme(); };
+
+  onMount(() => {
+    favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
+    haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
+    (window as unknown as { __setInsets?: (v: string) => void }).__setInsets = applyInsets; applyInsets();
+    const ts = load('text', 'medium'); textSize = SIZES.some(x => x[0] === ts) ? ts : 'medium';
+    const pr = load('precision', 'auto'); precision = pr === '4' || pr === '6' || pr === '8' ? pr : 'auto';
+    const t = load('theme', 'system'); theme = t === 'dark' || t === 'light' ? t : 'system';
+    mq = window.matchMedia('(prefers-color-scheme: light)');
+    applyTheme(); mq.addEventListener('change', onSystemTheme);
+    for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => (loaded[m.id] = d)).catch(() => { /* listed again on next open */ });
+    return () => mq?.removeEventListener('change', onSystemTheme);
+  });
+</script>
+
+{#snippet ic(k: string)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[k]} /></svg>{/snippet}
+{#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}{#if logo}<img class="applogo" src={logo} alt={FLAVOR_NAME} width="38" height="38" />{/if}</div>{/snippet}
+{#snippet themeBtn()}<button class="circle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onclick={() => setTheme(dark ? 'light' : 'dark')}>{@render ic(dark ? 'sun' : 'moon')}</button>{/snippet}
+{#snippet row(i: number, icon: string, title: string, sub: string, onclick: () => void, end: string = 'chev')}
+  <button class="list" {onclick}><div class="icon {tint(i)}">{@render ic(icon)}</div><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic(end)}</button>
+{/snippet}
+
+<svelte:window onpopstate={onPop} />
+
+<div class="shell" class:dark class:switching style:--ts={scale}>
+  <div class="scroll" bind:this={scroller}>
+    <div class="content">
+      {#if view.k === 'home'}
+        <div class="between"><h2>{greeting}</h2>{@render topEnd()}</div>
+        <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
+        {#if q.trim()}
+          <div class="card">
+            {#each results as r, i (r.m.id + (r.x?.id ?? ''))}
+              {#if i}<div class="divider"></div>{/if}
+              {@render row(i, iconOf(r.m.id), r.x ? r.x.name : r.m.name, r.x ? `${r.g} · ${count(r.x)}` : brief(r.m.id), () => (r.x ? openConv(r.m.id, r.x.id) : openTool(r.m.id)))}
+            {:else}<small>No matching tools</small>{/each}
+          </div>
+        {:else}
+          <div class="hero">
+            <div class="bg lt" style:background-image={banner(false) ? `url(${banner(false)})` : undefined}></div>
+            <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
+            <small>{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</small>
+            <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
+            <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); }}>Open converter {@render ic('arrow')}</button>
+          </div>
+          <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => pickTab('tools')}>See all</button></div>
+          <div class="toolgrid">
+            {#each metas.slice(0, 6) as m, i (m.id)}
+              <button class="tool" onclick={() => openTool(m.id)}>
+                <div class="icon {tint(i)}">{@render ic(iconOf(m.id))}</div><span class="arr">{@render ic('up')}</span>
+                <strong>{m.name}</strong><small>{brief(m.id)}</small>
+              </button>
+            {/each}
+          </div>
+          {#if recentRows.length}
+            <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => pickTab('history')}>History</button></div>
+            <div class="card">
+              {#each recentRows.slice(0, 3) as r, i (r.x.id)}{#if i}<div class="divider"></div>{/if}{@render row(i + 2, iconOf(r.m.id), r.x.name, r.m.name, () => openConv(r.m.id, r.x.id))}{/each}
+            </div>
+          {/if}
+        {/if}
+
+      {:else if view.k === 'tools'}
+        <div class="between"><h2>Tools</h2>{@render topEnd()}</div>
+        <div class="card sp">
+          {#each metas as m, i (m.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, iconOf(m.id), m.name, brief(m.id), () => openTool(m.id))}{/each}
+        </div>
+
+      {:else if view.k === 'saved' || view.k === 'history'}
+        <div class="between"><h2>{view.k === 'saved' ? 'Saved' : 'History'}</h2>{@render topEnd()}</div>
+        {#each [view.k === 'saved' ? favRows : recentRows] as list}
+          {#if list.length}
+            <div class="card sp">{#each list as r, i (r.x.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, iconOf(r.m.id), r.x.name, `${r.m.name} · ${count(r.x)}`, () => openConv(r.m.id, r.x.id))}{/each}</div>
+          {:else}
+            <div style="text-align:center;padding:15px"><div class="icon blue" style="margin:0 auto 15px">{@render ic(view.k === 'saved' ? 'bookmark' : 'clock')}</div>
+              <strong>{view.k === 'saved' ? 'No saved tools yet' : 'No history yet'}</strong></div>
+          {/if}
+        {/each}
+
+      {:else if view.k === 'settings'}
+        <div class="between"><h2>Settings</h2>{@render topEnd(false)}</div>
+        <div class="between sub"><h3>Appearance</h3></div>
+        <div class="card">
+          <strong>Theme</strong>
+          <div class="seg" role="group" aria-label="Theme">
+            {#each [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as [v, l] (v)}<button class:active={theme === v} aria-pressed={theme === v} onclick={() => setTheme(v as 'system' | 'light' | 'dark')}>{l}</button>{/each}
+          </div>
+          <div class="divider"></div>
+          <strong>Text size</strong><small>Applies across the app</small>
+          <div class="seg sizes" role="group" aria-label="Text size">
+            {#each SIZES as [v, l] (v)}<button class:active={textSize === v} aria-pressed={textSize === v} onclick={() => setTextSize(v)}>{l}</button>{/each}
+          </div>
+          {#if hasHaptics}
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Haptic feedback</strong><small>A light tap on swap, copy and save</small></div>
+              <button class="toggle" class:on={haptics} aria-pressed={haptics} aria-label="Haptic feedback" onclick={() => setHaptics(!haptics)}></button></div>
+          {/if}
+        </div>
+        <div class="between sub"><h3>Results</h3></div>
+        <div class="card">
+          <strong>Precision</strong><small>Significant digits shown in a result</small>
+          <div class="seg" role="group" aria-label="Precision">
+            {#each [['auto', 'Auto'], ['4', '4'], ['6', '6'], ['8', '8']] as [v, l] (v)}<button class:active={precision === v} aria-pressed={precision === v} onclick={() => setPrecision(v as 'auto' | '4' | '6' | '8')}>{l}</button>{/each}
+          </div>
+        </div>
+        <div class="between sub"><h3>Your data</h3></div>
+        <div class="card">
+          {#each [['Saved conversions', saved.length, clearSaved], ['Favourites', favs.length, clearFavs], ['History', recent.length, clearHistory]] as [label, n, fn], i (label)}
+            {#if i}<div class="divider"></div>{/if}
+            <div class="between res"><div><strong>{label}</strong><small>{n} {n === 1 ? 'item' : 'items'}</small></div>
+              <button class="link" disabled={!n} onclick={() => ask(`Clear ${String(label).toLowerCase()}?`, 'This removes them from this phone and cannot be undone.', fn as () => void)}>Clear</button></div>
+          {/each}
+        </div>
+        <div class="between sub"><h3>About</h3></div>
+        <div class="card">
+          {#each [[FLAVOR_NAME, 'App'], [APP_VERSION, 'Version'], [`${converters} · ${unitTotal.toLocaleString('en-US')}`, 'Converters · units'], ['convertFlow', 'Made by']] as [v, l], i (l)}
+            {#if i}<div class="divider"></div>{/if}
+            <div class="between res"><small>{l}</small><strong>{v}</strong></div>
+          {/each}
+        </div>
+        <div class="card">
+          <small>{FLAVOR_NAME} is part of ConvertFlow. Conversions run on your device and nothing is uploaded.</small>
+          {#each [['ConvertFlow website', 'https://convertflow.live'], ['Privacy policy', 'https://convertflow.live/privacy'], ['Support', 'https://convertflow.live/support']] as [l, u] (l)}
+            <div class="divider"></div>
+            <button class="list" onclick={() => openLink(u)}><div><strong>{l}</strong></div>{@render ic('chev')}</button>
+          {/each}
+        </div>
+        <div class="formula">© 2026 convertFlow</div>
+
+      {:else if view.k === 'tool'}
+        {@const m = getMeta(view.id)}
+        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{m?.name}</h3><span class="circle ghost"></span></div>
+        {#if partsOf(view.id)}
+          {#each partsOf(view.id) ?? [] as [group, list], gi (group)}
+            <div class="between sub"><h3>{group}</h3></div>
+            <div class="card">
+              {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, iconOf(view.id), x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
+            </div>
+          {/each}
+        {:else}
+          {#each modeGroups(view.id) as [group, list], gi (group)}
+            {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
+            <div class="card" class:sp={!group}>
+              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
+            </div>
+          {:else}<small aria-busy="true">Loading…</small>{/each}
+        {/if}
+
+      {:else if view.k === 'conv' && conv}
+        {@const tid = view.tool}
+        <div class="between bar">
+          <button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{getMeta(tid)?.name}</h3>
+          <button class="circle" class:fav={favs.includes(conv.id)} aria-pressed={favs.includes(conv.id)} aria-label="Favourite" onclick={() => toggleFav(conv.id)}>{@render ic('star')}</button>
+        </div>
+        <div class="chips">
+          {#each (partsOf(tid) ?? []).flatMap(g => g[1]) as x (x.id)}<button class="chip" class:active={x.id === conv.id} onclick={() => openConv(tid, x.id)}>{x.name}</button>{/each}
+        </div>
+        <div class="card convert" style="margin:0">
+          <div class="between"><small>From</small><button class="link" onclick={() => (amount = '')}>Clear</button></div>
+          <div class="amtrow">
+            <input class="amount" type="number" inputmode="decimal" step="any" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
+            <div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (amount = stepped(amount, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (amount = stepped(amount, 1))}>+</button></div>
+          </div>
+          <button class="unit" aria-label="From unit" aria-haspopup="dialog" onclick={() => openPicker('from')}><span>{labelOf(from)}</span>{@render ic('chev')}</button>
+        </div>
+        <button class="swap" aria-label="Swap units" onclick={swap}>{@render ic('swap')}</button>
+        <div class="result convert">
+          <div class="between"><small>To</small></div>
+          <div class="amount copy" role="button" tabindex="0" aria-label="Copy result" onclick={() => result.text && copyText(result.text)} onkeydown={(e) => e.key === 'Enter' && result.text && copyText(result.text)}>{(result.text ?? '—')}</div>
+          <button class="unit" aria-label="To unit" aria-haspopup="dialog" onclick={() => openPicker('to')}><span>{labelOf(to)}</span>{@render ic('chev')}</button>
+        </div>
+        {#if result.err !== undefined}<div class="formula err" role="alert">{result.err}</div>{:else}<div class="formula">{formula}</div>{/if}
+        <div class="actionrow">
+          <button class="btn" onclick={saveConversion}>{@render ic('bookmark')} Save conversion</button>
+          <button class="circle" aria-label="Share as a card" onclick={openCard}>{@render ic('share')}</button>
+        </div>
+        <div class="between sub"><h3>Recent conversions</h3><button class="link" onclick={() => { saved = []; store('saved', saved); }}>Clear</button></div>
+        <div class="card">
+          {#each saved as s, i (s.at)}{#if i}<div class="divider"></div>{/if}
+            <div class="list"><div class="icon {tint(i)}">{@render ic('ruler')}</div><div><strong>{s.text}</strong><small>{s.name} · {when(s.at)}</small></div>{@render ic('clock')}</div>
+          {:else}<small>No conversions yet</small>{/each}
+        </div>
+
+        <div class="between sub"><h3>All units</h3></div>
+        <div class="card all">
+          <div class="between thead"><small>Unit</small><small>Value</small></div>
+          <div class="divider"></div>
+          {#each allRows as r, i (r.key)}
+            {#if i}<div class="divider"></div>{/if}
+            <button class="between res unitrow" class:hl={r.key === to} aria-label={`Convert to ${r.label}`} onclick={() => (to = r.key)}><small>{r.label}</small><strong>{r.text}</strong></button>
+          {/each}
+        </div>
+
+      {:else if view.k === 'mode' && mDef}
+        {@const md = mDef.modes?.find(x => x.value === (view as { mode: string }).mode)}
+        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3><span class="circle ghost"></span></div>
+        <div class="card form">
+          {#each mFields as o, i (o.key)}
+            {#if i}<div class="divider"></div>{/if}
+            <small>{o.label}</small>
+            {#if o.type === 'select'}
+              <button class="unit pill" aria-haspopup="dialog" onclick={() => openChoice(o)}><span>{choiceLabel(o)}</span>{@render ic('chev')}</button>
+            {:else if o.type === 'checkbox'}
+              <div class="between"><span>{o.label}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
+            {:else}
+              <div class="amtrow">
+                <input class="entry" type={o.type === 'number' ? 'number' : 'text'} inputmode={o.type === 'number' ? 'decimal' : undefined} step="any" aria-label={o.label} value={mOpts[o.key] as string | number}
+                  oninput={(e) => (mOpts[o.key] = o.type === 'number' ? (e.currentTarget.value === '' ? '' : Number(e.currentTarget.value)) : e.currentTarget.value)} />
+                {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (mOpts[o.key] = stepOpt(o, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (mOpts[o.key] = stepOpt(o, 1))}>+</button></div>{/if}
+              </div>
+            {/if}
+          {/each}
+        </div>
+        {#if mErr}<div class="formula err" role="alert">{mErr}</div>
+        {:else if mOut}
+          <div class="card">
+            {#each mOut.calc?.tables?.[0]?.rows ?? [] as r, i}{#if i}<div class="divider"></div>{/if}
+              <div class="between res"><small>{r.cells[0]}</small><strong>{r.cells[1]}</strong></div>
+            {:else}<strong>{mOut.text}</strong>{/each}
+          </div>
+          {#each mOut.calc?.notes ?? [] as n}<div class="formula">{n}</div>{/each}
+        {/if}
+      {/if}
+    </div>
+  </div>
+
+  <div class="nav">
+    {#each NAV as n (n.id)}
+      <button class:active={tab === n.id} aria-label={n.label} aria-current={tab === n.id ? 'page' : undefined} onclick={() => pickTab(n.id)}>{@render ic(n.icon)}{#if tab === n.id}{n.label}{/if}</button>
+    {/each}
+  </div>
+  {#if card}
+    <div class="overlay" role="presentation" onclick={closeCard}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Share conversion" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <div class="between"><h3>Share</h3><button class="circle" aria-label="Close" onclick={closeCard}>{@render ic('close')}</button></div>
+        <img class="cardimg" src={card.url} alt="Conversion card: {card.text}" />
+        <div class="stack">
+          <button class="btn" onclick={sendCard}>{@render ic('share')} Share card</button>
+          <button class="btn outline" onclick={() => { const t = card?.text ?? ''; closeCard(); shareText(t); }}>Share as text</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+  {#if confirmBox}
+    <div class="overlay center" role="presentation" onclick={() => (confirmBox = null)}>
+      <div class="modal" role="alertdialog" aria-modal="true" aria-label={confirmBox.title} tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <h3>{confirmBox.title}</h3><p>{confirmBox.text}</p>
+        <div class="stack"><button class="btn danger" onclick={() => { confirmBox?.ok(); confirmBox = null; }}>Clear</button><button class="btn outline" onclick={() => (confirmBox = null)}>Cancel</button></div>
+      </div>
+    </div>
+  {/if}
+  {#if sheet}
+    <div class="overlay" role="presentation" onclick={closePicker}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={sheet.title} tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <div class="between"><h3>{sheet.title}</h3><button class="circle" aria-label="Close" onclick={closePicker}>{@render ic('close')}</button></div>
+        {#if sheet.items.length > 8}<label class="search sheetsearch">{@render ic('search')}<input type="search" placeholder="Search" aria-label="Search" bind:value={pq} /></label>{/if}
+        <div class="pick">
+          {#each pickList as u, i (u.value)}
+            {#if i}<div class="divider"></div>{/if}
+            <button class="list" onclick={() => pick(u.value)} aria-current={sheet.current === u.value ? 'true' : undefined}>
+              <div><strong>{u.label}</strong>{#if u.sub}<small>{u.sub}</small>{/if}</div>
+              {#if sheet.current === u.value}{@render ic('check')}{/if}
+            </button>
+          {:else}<small>No matches</small>{/each}
+        </div>
+      </div>
+    </div>
+  {/if}
+  {#if toast}<div class="toast" role="status">{toast}</div>{/if}
+</div>
+
+<style>
+  /* Tokens, type and component rules copied from preview.html. */
+  .shell {
+    --bg: #f1f4f2; --card: #fff; --ink: #292d37; --muted: #68717c; --line: #e6eae9; --primary: #292d37; --on: #fff;
+    --blue: #d9edf9; --cream: #f8f1e2; --purple: #e9e5f4; --mint: #dceee7; --red: #ffe4df; --shadow: 0 4px 15px #20363305;
+    /* names the existing tool screens read */
+    --surface: var(--card); --border: var(--line); --ink-dim: var(--ink); --accent: #2f7fc4;
+    display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); color: var(--ink);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: calc(14px * var(--ts, 1));
+    padding-top: max(env(safe-area-inset-top, 0px), var(--sat, 0px));
+    padding-left: max(env(safe-area-inset-left, 0px), var(--sal, 0px)); padding-right: max(env(safe-area-inset-right, 0px), var(--sar, 0px));
+  }
+  .shell.dark {
+    --bg: #20242c; --card: #2b303a; --ink: #f4f5f7; --muted: #b1bac8; --line: #3c424e; --primary: #b3d4dd; --on: #20242c;
+    --blue: #263f50; --cream: #493e30; --purple: #403950; --mint: #253f39; --red: #503336; --shadow: none; --accent: #7cc0f2;
+  }
+  * { box-sizing: border-box; }
+  .shell.switching, .shell.switching * { transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, stroke .35s ease, box-shadow .35s ease; }
+  svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: middle; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; transition: .2s; }
+  button:active { transform: scale(.96); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #55b3fa; outline-offset: 3px; }
+  h2, h3, p { margin: 0; }
+  strong { display: block; }
+  .card > small { display: block; margin: 2px 0 0; }
+  h2 { font-size: calc(24px * var(--ts, 1)); letter-spacing: -.9px; font-weight: 650; }
+  h3 { font-size: calc(17px * var(--ts, 1)); letter-spacing: -.45px; font-weight: 650; }
+  small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  .content { padding: 10px 18px 20px; }
+  .between { display: flex; align-items: center; justify-content: space-between; }
+  .bar h3 { flex: 1; text-align: center; padding: 0 8px; }
+  .sub { margin: 22px 0 13px; }
+  .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
+  .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
+  .endcap { display: flex; align-items: center; gap: 10px; }
+  .applogo { width: 38px; height: 38px; border-radius: 12px; display: block; }
+  .circle.ghost { background: none; }
+  .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
+  .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
+  .icon svg { width: 23px; height: 23px; }
+  .dark .icon { color: var(--ink); }
+  .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 14px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
+  .search input { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
+  .search input::placeholder { color: var(--muted); }
+  .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
+  .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
+  .hero small { font-weight: 500; color: var(--ink); }
+  .hero small, .hero .btn { position: relative; }
+  .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
+  .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
+  .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
+  .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 36px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
+  .toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+  .tool strong { display: block; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; margin: 12px 0 3px; overflow-wrap: anywhere; }
+  .tool small { font-size: calc(11px * var(--ts, 1)); display: block; overflow-wrap: anywhere; }
+  .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
+  .arr svg { width: 16px; height: 16px; }
+  .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; }
+  .card.sp { margin-top: 19px; }
+  .list { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+  .list strong { display: block; font-size: calc(13px * var(--ts, 1)); margin-bottom: 3px; }
+  .list > div:not(.icon) { flex: 1; min-width: 0; }
+  .list small { font-size: calc(11px * var(--ts, 1)); }
+  .list small.one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .divider { height: 1px; background: var(--line); margin: 14px 0; }
+  .chips { display: flex; align-items: center; gap: 7px; overflow: auto; scrollbar-width: none; margin: 20px 0 15px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { white-space: nowrap; background: var(--card); padding: 11px 15px; border-radius: 30px; font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); flex-shrink: 0; }
+  .chip.active { background: var(--primary); color: var(--on); }
+  .convert { padding: 19px; border-radius: 25px; }
+  .convert .amount { font-size: calc(37px * var(--ts, 1)); letter-spacing: -1.5px; font-weight: 600; margin: 12px 0 15px; line-height: 1.3; }
+  .card.convert input.amount { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; display: block; padding: 0; }
+  .convert .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .unit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unit svg { width: 16px; height: 16px; color: var(--muted); transform: rotate(90deg); }
+  .amtrow { display: flex; align-items: center; gap: 12px; }
+  .amtrow .amount, .amtrow .entry { flex: 1; min-width: 0; }
+  .stepper { display: flex; gap: 8px; flex-shrink: 0; }
+  .stepper .circle { width: 40px; height: 40px; background: var(--bg); font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: 500; }
+  input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+  input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; display: none; }
+  .unitrow { width: 100%; text-align: left; border-radius: 12px; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); }
+  .unitrow.hl { background: var(--blue); }
+  .unitrow small { color: var(--ink); }
+  .all .divider { margin: 8px 0; }
+  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 650; }
+  .bar + .card { margin-top: 19px; }
+  .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .form small { display: block; margin: 0 0 8px; }
+  .form .entry { border: 0; background: var(--bg); border-radius: 14px; padding: 13px; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
+  .form .unit.pill { margin-bottom: 0; }
+  .form .divider { margin: 16px 0; }
+  .res { gap: 16px; padding: 2px 0; } .res small { flex: 1; } .res > div strong { text-align: left; } .amount.copy { cursor: pointer; } .res strong { text-align: right; font-size: calc(14px * var(--ts, 1)); }
+  .seg { display: flex; align-items: center; padding: 4px; border-radius: 30px; background: var(--bg); gap: 3px; margin-top: 12px; }
+  .seg button { flex: 1; padding: 10px 12px; border-radius: 24px; color: var(--muted); font-weight: 550; font-size: calc(13px * var(--ts, 1)); }
+  .seg.sizes button { padding: 10px 4px; font-size: calc(12px * var(--ts, 1)); white-space: nowrap; }
+  .seg button.active { background: var(--primary); color: var(--on); }
+  .link:disabled { opacity: .4; cursor: default; }
+  .overlay.center { align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: var(--card); border-radius: 28px; padding: 24px; width: min(360px, 100%); color: var(--ink); }
+  .modal p { margin: 12px 0 20px; line-height: 1.6; color: var(--muted); }
+  .stack { display: grid; gap: 13px; }
+  .btn.danger { background: #b93632; color: white; }
+  .btn.outline { background: none; border: 1px solid var(--muted); color: var(--ink); }
+  .toggle { background: #c2c9cb; width: 43px; height: 25px; border-radius: 20px; padding: 3px; flex-shrink: 0; }
+  .toggle::before { content: ""; display: block; background: white; width: 19px; height: 19px; border-radius: 50%; transition: .2s; box-shadow: 0 1px 4px #0002; }
+  .toggle.on { background: #388b79; } .toggle.on::before { transform: translateX(18px); }
+  .swap { width: 45px; height: 45px; border: 4px solid var(--bg); margin: -23px 20px -23px auto; border-radius: 50%; position: relative; z-index: 2; display: grid; place-items: center; background: var(--primary); color: var(--on); }
+  .result { background: var(--blue); padding: 23px 19px; border-radius: 25px; }
+  .result .unit { background: #ffffff42; }
+  .result .amount { overflow-wrap: anywhere; }
+  .formula { font-size: calc(12px * var(--ts, 1)); text-align: center; margin: 17px 0; color: var(--muted); }
+  .formula.err { color: #c34640; }
+  .actionrow { display: flex; gap: 9px; }
+  .actionrow .circle { width: 50px; height: 50px; border-radius: 17px; }
+  .nav { display: flex; align-items: center; background: var(--card); margin: 0 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); padding: 8px; justify-content: space-around; border-radius: 26px; box-shadow: var(--shadow); }
+  .nav button { color: var(--muted); padding: 11px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--ts, 1)); font-weight: 600; }
+  .nav button.active { background: var(--primary); color: var(--on); }
+  .nav svg { width: 20px; height: 20px; }
+  .overlay { position: fixed; inset: 0; background: #18212b55; z-index: 10; display: flex; align-items: flex-end; backdrop-filter: blur(4px); }
+  .sheet { background: var(--bg); width: 100%; max-height: 82%; border-radius: 28px 28px 0 0; padding: 18px 18px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); display: flex; flex-direction: column; color: var(--ink); }
+  .cardimg { display: block; width: auto; max-width: 100%; max-height: 58vh; margin: 14px auto 16px; border-radius: 22px; box-shadow: var(--shadow); border: 1px solid var(--line); object-fit: contain; }
+  .sheet .sheetsearch { margin: 14px 0; }
+  .pick { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--card); border-radius: 23px; padding: 6px 16px; min-height: 0; }
+  .pick .list { padding: 12px 0; min-height: 48px; }
+  .pick .list svg { color: var(--primary); }
+  .pick .divider { margin: 0; }
+  .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--on); border-radius: 20px; padding: 14px 24px; z-index: 20; box-shadow: 0 6px 35px #0002; max-width: 90%; text-align: center; }
+</style>
