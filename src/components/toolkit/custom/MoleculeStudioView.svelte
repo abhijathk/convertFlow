@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
+  import DOMPurify from 'dompurify';
   import { loadOCL, analyseMol, analyse, smilesRows, parseMolecule, embed3D, enantiomer, molToSvg, SAMPLES, type Analysis, type Mol, type Struct3 } from '../../../lib/toolkit/chem-ocl';
   let { def }: { def: ToolDef } = $props();
   type Tab = 'draw' | 'view' | 'stereo' | 'predict' | 'batch';
@@ -63,7 +64,7 @@
     <div class="editor" bind:this={editorEl} aria-label="Structure editor"></div>
     <div class="info">
       {#if a}{@const d = a}
-        <div class="depict">{@html svg}</div>
+        <!-- Molfiles can carry free-text atom labels, so the depiction is sanitised. --><div class="depict">{@html DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true } })}</div>
         <dl><dt>Formula</dt><dd>{d.formula}</dd><dt>Molar mass</dt><dd>{f(d.mass, 3)} g/mol</dd><dt>Exact mass</dt><dd>{f(d.exactMass, 4)}</dd><dt>Heavy atoms / bonds</dt><dd>{d.heavy} / {d.bonds}</dd><dt>cLogP (OpenChemLib)</dt><dd>{f(d.logP)}</dd><dt>Solubility logS</dt><dd>{f(d.logS)}</dd><dt>Topological polar surface area</dt><dd>{f(d.psa, 1)} Å²</dd><dt>H-bond donors / acceptors (N + O)</dt><dd>{d.hbd} / {d.hba}</dd><dt>Rotatable bonds</dt><dd>{d.rotatable}</dd><dt>Stereocentres</dt><dd>{d.stereocenters}</dd></dl>
         <div class="row"><button onclick={() => copy(d.smiles, 'SMILES')}>Copy SMILES</button><button onclick={() => mol && copy(mol.toMolfile(), 'MOL file')}>Copy MOL</button><button onclick={() => mol && download('molecule.mol', mol.toMolfile())}>Download .mol</button><button onclick={() => download('molecule.svg', svg, 'image/svg+xml')}>Download SVG</button><span class="dim">{flash}</span></div>
       {:else}<p class="dim">Draw a molecule on the left (or enter a SMILES above) to see its properties.</p>{/if}

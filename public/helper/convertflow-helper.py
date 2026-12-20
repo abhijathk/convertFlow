@@ -205,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self):
         n = int(self.headers.get('Content-Length') or 0)
-        if n > 20000: raise ValueError('Too large.')
+        if n < 0 or n > 20000: raise ValueError('Too large.')
         return json.loads(self.rfile.read(n) or b'{}')
 
     def do_GET(self): self._route('GET')
@@ -249,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/jobs' and method == 'GET': return self._send(200, [j.public() for j in list(JOBS.values())[-20:]])
             if path == '/open' and method == 'POST':
                 target = self.server.out_dir; fp = (self._body().get('file') or '')
-                if fp and os.path.isfile(fp) and os.path.abspath(fp).startswith(os.path.abspath(self.server.out_dir)): target = fp
+                if fp and os.path.isfile(fp) and os.path.commonpath([os.path.realpath(fp), os.path.realpath(self.server.out_dir)]) == os.path.realpath(self.server.out_dir): target = fp
                 if platform.system() == 'Darwin': subprocess.Popen(['open', '-R', target] if target != self.server.out_dir else ['open', target])
                 elif IS_WIN: subprocess.Popen(['explorer', '/select,' + target] if target != self.server.out_dir else ['explorer', target])
                 else: subprocess.Popen(['xdg-open', os.path.dirname(target) if os.path.isfile(target) else target])

@@ -1,3 +1,30 @@
+export const HF_TOKEN_KEY = 'dataprep:hf-token';
+
+// The Hugging Face token is a write credential, so it is kept for this browser tab session only
+// (sessionStorage), never in localStorage. Older builds saved it in localStorage: drop that copy.
+function store(kind: 'localStorage' | 'sessionStorage'): Storage | null {
+  try { return typeof globalThis[kind] === 'undefined' ? null : globalThis[kind]; } catch { return null; }
+}
+export function loadHfToken(): string {
+  const local = store('localStorage'), session = store('sessionStorage');
+  try {
+    const legacy = local?.getItem(HF_TOKEN_KEY);
+    if (legacy !== null && legacy !== undefined) {
+      local!.removeItem(HF_TOKEN_KEY);
+      if (legacy && !session?.getItem(HF_TOKEN_KEY)) session?.setItem(HF_TOKEN_KEY, legacy);
+    }
+    return session?.getItem(HF_TOKEN_KEY) ?? '';
+  } catch { return ''; }
+}
+export function saveHfToken(token: string, remember: boolean) {
+  try {
+    store('localStorage')?.removeItem(HF_TOKEN_KEY);
+    if (remember && token) store('sessionStorage')?.setItem(HF_TOKEN_KEY, token);
+    else store('sessionStorage')?.removeItem(HF_TOKEN_KEY);
+  } catch { /* storage unavailable */ }
+}
+export function clearHfToken() { saveHfToken('', false); }
+
 function sanitize(msg: string): string {
   return msg
     .replace(/hf_[A-Za-z0-9]{20,}/g, 'hf_***')

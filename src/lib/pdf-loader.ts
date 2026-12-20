@@ -4,6 +4,23 @@
 // Wrapping the source in an IIFE that shadows process+require prevents this entirely.
 const PDFJS_VERSION = '3.11.174';
 const PDFJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}`;
+// Subresource integrity for the two CDN files (cdnjs's published SHA-512). The script is executed from a Blob,
+// so the browser cannot check `integrity` itself: verify the bytes before running them.
+const SRI: Record<string, string> = {
+  'pdf.min.js': 'q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==',
+  'pdf.worker.min.js': 'BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==',
+};
+export async function fetchVerified(name: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const res = await fetcher(`${PDFJS_BASE}/${name}`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!res.ok) throw new Error(`Failed to fetch pdf.js: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-512', bytes));
+  let bin = ''; for (const b of digest) bin += String.fromCharCode(b);
+  if (btoa(bin) !== SRI[name]) throw new Error('pdf.js failed its integrity check, so it was not loaded.');
+  return new TextDecoder().decode(bytes);
+}
+/** Options for every getDocument call: never compile font programs with eval (CVE-2024-4367 in pdf.js < 4.2.67). */
+export const SAFE_PDF = { isEvalSupported: false } as const;
 
 let loading: Promise<any> | null = null;
 
@@ -13,9 +30,7 @@ export async function loadPdfJs(): Promise<any> {
   if (loading) return loading;
 
   loading = (async () => {
-    const res = await fetch(`${PDFJS_BASE}/pdf.min.js`);
-    if (!res.ok) throw new Error(`Failed to fetch pdf.js: HTTP ${res.status}`);
-    const source = await res.text();
+    const [source, worker] = await Promise.all([fetchVerified('pdf.min.js'), fetchVerified('pdf.worker.min.js')]);
 
     // Shadow process and require so pdfjs sees isNodeJS=false and never calls require()
     const wrapped =
@@ -32,7 +47,7 @@ export async function loadPdfJs(): Promise<any> {
       document.head.appendChild(script);
     });
 
-    win.pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.js`;
+    win.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([worker], { type: 'application/javascript' }));
     return win.pdfjsLib;
   })();
 
@@ -41,7 +56,7 @@ export async function loadPdfJs(): Promise<any> {
 
 export async function extractPdfText(file: File): Promise<string> {
   const pdfjsLib = await loadPdfJs();
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), ...SAFE_PDF }).promise;
   const pageTexts: string[] = [];
 
   for (let i = 1; i <= pdf.numPages; i++) {
@@ -59,7 +74,7 @@ export async function extractPdfTextWithOcr(
   onProgress?: (msg: string) => void
 ): Promise<string> {
   const pdfjsLib = await loadPdfJs();
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), ...SAFE_PDF }).promise;
   const pageTexts: string[] = [];
   const ocrPages: number[] = [];
 

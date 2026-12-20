@@ -1,7 +1,7 @@
 {
   "name": "dataprep",
   "type": "module",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -22,7 +22,7 @@
     "prebuild": "node scripts/gen-toolkit-meta.mjs"
   },
   "dependencies": {
-    "@astrojs/svelte": "^8.0.5",
+    "@astrojs/svelte": "^8.1.2",
     "@bokuweb/zstd-wasm": "^0.0.28",
     "@cantoo/pdf-lib": "^2.11.1",
     "@codemirror/commands": "^6.10.3",
@@ -54,12 +54,12 @@
     "@types/seedrandom": "^3.0.8",
     "7z-wasm": "^1.2.0",
     "apache-arrow": "^21.1.0",
-    "astro": "^6.1.9",
+    "astro": "^6.4.8",
     "brotli-wasm": "^3.0.1",
     "codemirror": "^6.0.2",
     "dictionary-en": "^4.0.0",
     "docx": "^9.16.2",
-    "dompurify": "^3.4.12",
+    "dompurify": "^3.5.1",
     "emojibase-data": "^18.0.0",
     "figlet": "^1.13.0",
     "gifenc": "^1.0.3",
@@ -90,13 +90,13 @@
     "qrcode": "^1.5.4",
     "roughjs": "^4.6.6",
     "seedrandom": "^3.0.5",
-    "svelte": "^5.55.5",
+    "svelte": "^5.62.0",
     "tailwindcss": "^4.2.4",
     "tesseract.js": "^7.0.0",
     "three": "^0.187.0",
     "typescript": "^5.9.3",
     "wawoff2": "^2.0.1",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

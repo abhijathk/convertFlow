@@ -75,8 +75,23 @@ export function decodeShareFragment(hash: string): SharePayload | null {
     if (!s) return null;
     const json = LZString.decompressFromEncodedURIComponent(s);
     if (!json) return null;
-    return JSON.parse(json) as SharePayload;
+    return validShare(JSON.parse(json));
   } catch {
     return null;
   }
+}
+
+// A share link is untrusted input: accept only the documented shapes, with bounded sizes.
+const str = (v: unknown, max: number) => typeof v === 'string' && v.length <= max;
+const int = (v: unknown, min: number, max: number) => v === undefined || (Number.isInteger(v) && (v as number) >= min && (v as number) <= max);
+function validShare(p: unknown): SharePayload | null {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const o = p as Record<string, unknown>;
+  if (o.tab === 'convert' && str(o.presetId, 80) && Array.isArray(o.lines) && o.lines.length <= 1000 && o.lines.every(l => str(l, 1_000_000)))
+    return { tab: 'convert', presetId: o.presetId as string, lines: o.lines as string[] };
+  if (o.tab === 'chunk' && ['fixed', 'paragraph', 'semantic', 'embedding'].includes(o.strategy as string) && str(o.embedderId, 120) && int(o.chunkSize, 16, 200000) && int(o.chunkOverlap, 0, 100000))
+    return { tab: 'chunk', strategy: o.strategy as string, embedderId: o.embedderId as string, chunkSize: o.chunkSize as number | undefined, chunkOverlap: o.chunkOverlap as number | undefined };
+  if (o.tab === 'editor' && str(o.name, 255) && str(o.content, 10_000_000))
+    return { tab: 'editor', name: o.name as string, content: o.content as string };
+  return null;
 }

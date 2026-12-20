@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import DOMPurify from 'dompurify';
   // Diagrams as code: Mermaid (flowcharts, sequence, class, state, ER, Gantt, pie, timeline…) and Markdown mind maps
   // (markmap). Both libraries load once from jsDelivr; diagrams render in this tab and export as SVG or PNG.
   const MERMAID = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
@@ -34,11 +35,13 @@
   async function renderMind() {
     try {
       if (!transformer) { loading = true; const [lib, view] = await Promise.all([import(/* @vite-ignore */ MM_LIB), import(/* @vite-ignore */ MM_VIEW)]); transformer = new lib.Transformer(); (window as unknown as { __mmView: unknown }).__mmView = view; loading = false; }
-      const { root } = transformer!.transform(md); const view = (window as unknown as { __mmView: { Markmap: { create(s: SVGSVGElement, o?: object, d?: unknown): typeof mm } } }).__mmView;
+      const { root } = transformer!.transform(md); cleanNode(root); const view = (window as unknown as { __mmView: { Markmap: { create(s: SVGSVGElement, o?: object, d?: unknown): typeof mm } } }).__mmView;
       if (!mm) mm = view.Markmap.create(mmSvg!, { duration: 300, maxWidth: 260 }, root); else { mm.setData(root); mm.fit(); }
       err = '';
     } catch (e) { loading = false; err = (e as Error).message; }
   }
+  // markmap renders each node's Markdown-to-HTML with innerHTML; strip any raw HTML handlers or scripts first.
+  function cleanNode(n: unknown) { const x = n as { content?: unknown; children?: unknown[] }; if (typeof x?.content === 'string') x.content = DOMPurify.sanitize(x.content); x?.children?.forEach(cleanNode); }
   $effect(() => { if (tab !== 'mind') return; void md; clearTimeout(timer); timer = window.setTimeout(renderMind, 300); });
   function currentSvg(): string {
     if (tab === 'mermaid') return svg;

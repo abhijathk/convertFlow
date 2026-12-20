@@ -4,6 +4,10 @@ import { ToolError } from './define';
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 const isObj = (v: unknown): v is { [k: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v);
+// Keys come from the user's document: read only own properties and refuse "__proto__", so a crafted file can never
+// walk into Object.prototype and change every object in the page.
+const own = (o: object, k: string): unknown => (Object.hasOwn(o, k) ? (o as Record<string, unknown>)[k] : undefined);
+const safe = (k: string) => { if (k === '__proto__') throw new ToolError('The key "__proto__" is not allowed.'); return k; };
 export function parseJson(s: string): Json {
   try {
     return JSON.parse(s) as Json;
@@ -33,13 +37,13 @@ export function xmlToJson(xml: string, o: XmlOptions): Json {
   if (bad || !doc.documentElement) throw new ToolError('That is not well-formed XML: ' + (bad?.textContent ?? 'no root element').replace(/\s+/g, ' ').trim().slice(0, 200));
   const conv = (el: Element): Json => {
     const out: { [k: string]: Json } = {};
-    for (const a of Array.from(el.attributes)) out[o.attrPrefix + a.name] = typed(a.value, o.typed);
+    for (const a of Array.from(el.attributes)) out[safe(o.attrPrefix + a.name)] = typed(a.value, o.typed);
     let text = '';
     for (const n of Array.from(el.childNodes)) {
       if (n.nodeType === 3 || n.nodeType === 4) text += n.nodeValue ?? '';
       else if (n.nodeType === 1) {
         const c = n as Element, v = conv(c);
-        if (c.nodeName in out) {
+        if (Object.hasOwn(out, safe(c.nodeName))) {
           const prev = out[c.nodeName];
           out[c.nodeName] = Array.isArray(prev) ? [...prev, v] : [prev, v];
         } else out[c.nodeName] = v;
@@ -233,13 +237,13 @@ class TomlReader {
   assign(obj: Record<string, unknown>, path: string[], v: unknown) {
     let cur = obj;
     for (const p of path.slice(0, -1)) {
-      const next = cur[p];
+      const next = own(cur, safe(p));
       if (next === undefined) cur = cur[p] = {} as Record<string, unknown>;
       else if (isObj(next)) cur = next as Record<string, unknown>;
       else this.fail(`"${p}" is already defined as a value`);
     }
     const last = path[path.length - 1];
-    if (last in cur) this.fail(`the key "${path.join('.')}" is defined twice`);
+    if (Object.hasOwn(cur, safe(last))) this.fail(`the key "${path.join('.')}" is defined twice`);
     cur[last] = v;
   }
 }
@@ -260,7 +264,7 @@ export function parseToml(src: string): Record<string, unknown> {
       let cur = root;
       path.forEach((p, idx) => {
         const last = idx === path.length - 1;
-        let next = cur[p];
+        let next = own(cur, safe(p));
         if (last && arr) {
           if (next === undefined) next = cur[p] = [];
           if (!Array.isArray(next)) r.fail(`"${p}" is not an array of tables`);
@@ -343,19 +347,19 @@ export function parseIni(src: string, infer: boolean, nest: boolean): Json {
     if (sec) {
       cur = root;
       const parts = nest ? sec[1].split('.').map((s) => s.trim()) : [sec[1].trim()];
-      for (const p of parts) {
-        if (!isObj(cur[p])) cur[p] = {};
+      for (const p of parts.map(safe)) {
+        if (!isObj(own(cur, p))) cur[p] = {};
         cur = cur[p] as { [k: string]: Json };
       }
       continue;
     }
     const m = /^([^=:]+?)\s*[=:]\s*(.*)$/.exec(line);
     if (!m) throw new ToolError(`INI error on line ${n + 1}: expected "key = value" or "[section]".`);
-    let k = m[1].trim();
+    let k = safe(m[1].trim());
     const v = iniValue(m[2], infer);
     if (k.endsWith('[]')) {
-      k = k.slice(0, -2);
-      const prev = cur[k];
+      k = safe(k.slice(0, -2));
+      const prev = own(cur, k);
       cur[k] = Array.isArray(prev) ? [...prev, v] : [v];
     } else cur[k] = v;
   }
@@ -401,9 +405,9 @@ export function parseProperties(src: string, nest: boolean): Json {
   const root: { [k: string]: Json } = {};
   for (const [k, v] of flat) {
     let cur = root;
-    const parts = k.split('.');
+    const parts = k.split('.').map(safe);
     parts.slice(0, -1).forEach((p) => {
-      if (!isObj(cur[p])) cur[p] = {};
+      if (!isObj(own(cur, p))) cur[p] = {};
       cur = cur[p] as { [k: string]: Json };
     });
     cur[parts[parts.length - 1]] = v;

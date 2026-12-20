@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { pushToHfHub } from '../lib/hf-hub';
+  import {onMount} from 'svelte';
+  onMount(()=>{
+    const clear=()=>{token='';rememberToken=false};
+    window.addEventListener('cf-forget-credentials',clear);
+    return ()=>window.removeEventListener('cf-forget-credentials',clear);
+  });
+  import { pushToHfHub, loadHfToken, saveHfToken } from '../lib/hf-hub';
 
   interface Props {
     content: string;
@@ -9,10 +15,8 @@
 
   let { content, defaultFileName = 'dataset.jsonl', onclose }: Props = $props();
 
-  const TOKEN_KEY = 'dataprep:hf-token';
-
-  let token = $state(typeof localStorage !== 'undefined' ? (localStorage.getItem(TOKEN_KEY) ?? '') : '');
-  let rememberToken = $state(typeof localStorage !== 'undefined' && !!localStorage.getItem(TOKEN_KEY));
+  let token = $state(loadHfToken());
+  let rememberToken = $state(!!token);
   let repo = $state('');
   let fileName = $state(defaultFileName);
   let isPrivate = $state(false);
@@ -24,11 +28,7 @@
     e.preventDefault();
     if (!token.trim() || !repo.trim() || !fileName.trim()) return;
 
-    if (rememberToken) {
-      localStorage.setItem(TOKEN_KEY, token.trim());
-    } else {
-      localStorage.removeItem(TOKEN_KEY);
-    }
+    saveHfToken(token.trim(), rememberToken);
 
     status = 'pushing';
     statusMsg = 'Creating repo…';
@@ -94,7 +94,7 @@
 
         <label class="field checkbox-field">
           <input type="checkbox" bind:checked={rememberToken} />
-          <span class="checkbox-label">remember on this device <span class="warn-note">(stores in localStorage)</span></span>
+          <span class="checkbox-label">remember until this tab closes <span class="warn-note">(session only, never saved to disk)</span></span>
         </label>
 
         <label class="field">

@@ -37,15 +37,17 @@ export function parseTar(bytes: Uint8Array): { items: TarItem[]; skipped: number
     let name = (prefix && str(h, 257, 5) === 'ustar' ? prefix + '/' : '') + str(h, 0, 100); const mtime = parseInt(str(h, 136, 12).trim() || '0', 8), mode = parseInt(str(h, 100, 8).trim() || '0', 8);
     off += 512; const data = bytes.subarray(off, off + size); if (off + size > bytes.length) throw new Error('The TAR file is truncated.'); off += size + pad(size);
     if (type === 'L') { longName = dec.decode(data).replace(/\0+$/, ''); continue; }
-    if (type === 'x' || type === 'g') { if (type === 'x') { pax = {}; let p = 0; const t = dec.decode(data); const raw = data; while (p < raw.length) { const sp = raw.indexOf(0x20, p), len = parseInt(dec.decode(raw.subarray(p, sp)), 10); if (!len) break; const rec = dec.decode(raw.subarray(sp + 1, p + len - 1)), eq = rec.indexOf('='); if (eq > 0) pax[rec.slice(0, eq)] = rec.slice(eq + 1); p += len; } void t; } continue; }
+    if (type === 'x' || type === 'g') { if (type === 'x') { pax = {}; let p = 0; const t = dec.decode(data); const raw = data; while (p < raw.length) { const sp = raw.indexOf(0x20, p), len = parseInt(dec.decode(raw.subarray(p, sp)), 10); if (!(len > 0) || sp < 0) break; const rec = dec.decode(raw.subarray(sp + 1, p + len - 1)), eq = rec.indexOf('='); if (eq > 0) pax[rec.slice(0, eq)] = rec.slice(eq + 1); p += len; } void t; } continue; }
     if (longName) { name = longName; longName = ''; } if (pax.path) { name = pax.path; pax = {}; }
     if (type === '0' || type === '\0' || type === '7') items.push({ name, data: data.slice(), type: '0', mtime, mode }); else if (type !== '5') skipped++;
   }
   return { items, skipped };
 }
+// Caps (de)compressed output so a small crafted stream (a "decompression bomb") cannot exhaust the tab's memory.
+export const MAX_STREAM = 1024 * 1024 * 1024;
 async function pipe(data: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const src = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(data); c.close(); } }), reader = src.pipeThrough(t as unknown as ReadableWritablePair<Uint8Array, Uint8Array>).getReader(), parts: Uint8Array[] = []; let n = 0;
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; if (n > MAX_STREAM) { void reader.cancel().catch(() => {}); throw new Error('The decompressed data exceeds 1 GiB.'); } }
   const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
 }
 export const gzip = (data: Uint8Array) => pipe(data, new CompressionStream('gzip'));
