@@ -24,6 +24,10 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build (e.g. v1.0.0)"
+        required: true
 
 jobs:
   build:
@@ -33,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-14"
+          - platform: "macos-15"  # macos-14 runners were retired
             args: "--target universal-apple-darwin"
             label: "macos"
           - platform: "ubuntu-24.04"
@@ -46,6 +50,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -118,8 +124,8 @@ jobs:
           # WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           # WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "convertFlow ${{ github.ref_name }}"
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "convertFlow ${{ inputs.tag || github.ref_name }}"
           releaseBody: "See the release notes on https://convertflow.live."
           releaseDraft: false
           prerelease: false
