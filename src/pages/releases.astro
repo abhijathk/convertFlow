@@ -13,6 +13,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { label: 'releases' },
   ]}
   toc={[
+    { id: 'v1-0-0', label: 'v1.0.0 — The toolkit' },
     { id: 'v0-2-0', label: 'v0.2.0 — Phase 2' },
     { id: 'v0-1-5', label: 'v0.1.5' },
     { id: 'v0-1-1', label: 'v0.1.1' },
@@ -21,6 +22,40 @@ import DocLayout from '../layouts/DocLayout.astro';
 >
 
 <p>Every release of convertFlow, newest first. The app is 100% in-browser — updates ship the moment they land at <a href="/">convertflow.live</a>; the desktop build follows on the.</p>
+
+<!-- ───────────────────────── v1.0.0 ───────────────────────── -->
+<h2 id="v1-0-0">v1.0.0 — The toolkit <span class="rel-date">· December 20, 2026</span></h2>
+
+<p>convertFlow grows from an LLM dataset tool into a full in-browser toolkit: more than 340 tools, four office-style apps, a new home page, and a security and performance pass. Everything still runs on your device, with no account.</p>
+
+<h3>New home and workspace</h3>
+<ul>
+  <li><strong>Home page</strong> at <code>/</code> with recipes, search and a toolkit explorer; the workspace moves to <code>/app/</code>.</li>
+  <li><strong>Tools tab</strong> with 340+ tools in sections: text, data, developer, PDF, images, media, design, files, security, business &amp; finance, print &amp; classroom, units, chemistry, physics, maths and hardware.</li>
+  <li><strong>Favourites</strong> (a star on every tool and in the header), a floating <strong>Settings window</strong>, and a Home option for what opens on startup.</li>
+</ul>
+
+<h3>Apps</h3>
+<ul>
+  <li><strong>Word Editor</strong> — styles, tables, shapes, WordArt, mail merge, tracked changes with Compare and Combine, headers and footers, views and a context menu.</li>
+  <li><strong>Sheet Editor</strong>, <strong>Image Editor</strong> and <strong>Notepad</strong> as their own tabs, plus a <strong>Video</strong> tab with a local download helper.</li>
+  <li><strong>Teacher Hub</strong> — gradebook, attendance, seating, quizzes, rubrics, planner and reports.</li>
+</ul>
+
+<h3>Highlights in the toolkit</h3>
+<ul>
+  <li>Unit converters for 89 categories, from length and temperature to radiation and fuel economy.</li>
+  <li>Chemistry (periodic table, structure editor, 3D viewer, titration and more) and a Physics Lab with live simulations.</li>
+  <li>Financial calculators, PDF Studio, archive tools, a scientific calculator, PGP tools, a spelling and grammar checker, and printable worksheets, labels and certificates.</li>
+  <li><strong>UnitsFlow</strong>, the unit converters as their own Android app, is coming soon to Google Play.</li>
+</ul>
+
+<h3>Faster and safer</h3>
+<ul>
+  <li>Tools open about ten times faster; live tools and the Convert editor no longer re-process large inputs on every keystroke.</li>
+  <li>Tool previews are sanitised; PDFs open with font eval disabled and the PDF engine is integrity-checked; config and archive parsers resist prototype pollution, hostile TAR files and decompression bombs.</li>
+  <li>The Hugging Face token is kept for the browser session only, share links are validated, and dependencies are updated (Svelte, Astro, Vite, SheetJS, DOMPurify).</li>
+</ul>
 
 <!-- ───────────────────────── v0.2.0 ───────────────────────── -->
 <h2 id="v0-2-0">v0.2.0 — Phase 2 <span class="rel-date">· July 8, 2026</span></h2>

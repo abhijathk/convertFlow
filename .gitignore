@@ -35,3 +35,12 @@ src-tauri/Cargo.lock
 # wrangler local cache/state
 .wrangler/
 dist-flavor/
+
+# Rust build output of the embedded editors (the shipped bundles live in public/)
+tools/*/target/
+tools/notepad/web/pkg/
+
+# Local design references and screenshots
+previews/
+ConvertFlow-UI-Kit/
+banner ad/
