@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Word Editor</title>
   <link rel="modulepreload" href="./word-editor-restored.js">
-  <link rel="preload" href="./word-editor-restored_bg.wasm.bin" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="./word-editor-restored_bg.wasm.part-aa" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="./word-editor-restored_bg.wasm.part-ab" as="fetch" crossorigin="anonymous">
     <link rel="icon" href="./favicon.ico" />
 
   <script>
@@ -15,7 +16,7 @@
       function paint() { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
       paint();
       addEventListener('message', function (e) {
-        if (e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
+        if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
         dark = e.data.theme !== 'light'; paint();
         var b = window.wasmBindings; if (b && b.set_appearance) b.set_appearance(dark);
       });
@@ -61,10 +62,21 @@
   <div id="wordcraft_loading"><div class="spin"></div><div id="wordcraft_progress">Loading Word Editor&hellip;</div></div>
   <script type="module">
     import init, * as bindings from './word-editor-restored.js';
-    // The WebAssembly ships gzip-compressed and is inflated as it downloads.
-    const res = await fetch('./word-editor-restored_bg.wasm.bin');
-    if (!res.ok || !res.body) throw new Error('download failed');
-    const total = res.headers.has('content-encoding') ? 0 : Number(res.headers.get('content-length'));
+    // The WebAssembly ships gzip-compressed and is inflated as it downloads. It is split into parts because the
+    // host limits a single file to 25 MiB; the parts download together and are joined in order.
+    const PARTS = ['./word-editor-restored_bg.wasm.part-aa', './word-editor-restored_bg.wasm.part-ab'];
+    const parts = await Promise.all(PARTS.map(p => fetch(p)));
+    if (parts.some(r => !r.ok || !r.body)) throw new Error('download failed');
+    const total = parts.some(r => r.headers.has('content-encoding')) ? 0 : parts.reduce((n, r) => n + Number(r.headers.get('content-length')), 0);
+    const joined = new ReadableStream({
+      async start(controller) {
+        for (const r of parts) {
+          const reader = r.body.getReader();
+          for (;;) { const { done, value } = await reader.read(); if (done) break; controller.enqueue(value); }
+        }
+        controller.close();
+      }
+    });
     let received = 0;
     let lastPercent = -1;
     const report = (progress) => {
@@ -72,7 +84,7 @@
       if (label) label.textContent = progress === null ? 'Preparing editor…' : `Downloading editor… ${progress}%`;
       if (window.parent !== window) window.parent.postMessage({ type: 'cf-word-progress', progress }, location.origin);
     };
-    const counted = res.body.pipeThrough(new TransformStream({
+    const counted = joined.pipeThrough(new TransformStream({
       transform(chunk, controller) {
         received += chunk.byteLength;
         if (total > 0) {
