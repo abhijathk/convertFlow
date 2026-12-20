@@ -4,6 +4,7 @@ import icons from '../../ConvertFlow-UI-Kit/icons/sprite.svg?url';
 import ToolIcon from '../components/toolkit/ToolIcon.svelte';
 import SectionBanner from '../components/toolkit/SectionBanner.svelte';
 import HomeSettings from '../components/HomeSettings.svelte';
+import AppsMenu from '../components/AppsMenu.svelte';
 import { TOOL_META } from '../lib/toolkit/meta.generated';
 import { toolCount, simCount, sections as bySize, searchIndex, TABS } from '../lib/home/data';
 
@@ -50,12 +51,23 @@ const FIRST = 12;
       <button id="showSearch" aria-haspopup="dialog" aria-label="Search tools"><svg><use href={icons+'#cf-search'} /></svg></button>
       <a href="/help" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v1"/></svg></a>
       <a href="/support" class="support" aria-label="Support convertFlow" title="Support convertFlow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 3v3m4-3v3m4-3v3"/></svg></a>
+      <AppsMenu variant="home" client:idle />
           <button id="openSettings" class="gear" title="Settings" aria-label="Settings" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
       </svg></button>
     </nav>
   </header>
+  <dialog id="removeFavourite" aria-labelledby="removeTitle" aria-describedby="removeName">
+    <form method="dialog">
+      <h2 id="removeTitle">Remove from favourites?</h2>
+      <p id="removeName"></p>
+      <div class="fconfirm">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="remove" class="yes">Remove</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="homeSearch" aria-label="Search tools">
     <div class="cmd">
       <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
@@ -145,8 +157,8 @@ const FIRST = 12;
       </div>
       <div class="banners">{sections.map(s => <div class="bn" data-bn={s.id} hidden><SectionBanner heading="h3" cat={s.id} count={s.count} /></div>)}</div>
       <div class="grid" id="grid">
-        {sections.flatMap(s => TOOL_META.filter(t => t.category === s.id)).map((t, i) => (
-          <div class="tc" data-c={t.category} data-id={t.id} hidden={i >= FIRST} data-first={i < FIRST ? '1' : '0'}>
+        {sections.flatMap(s => TOOL_META.filter(t => t.category === s.id)).slice(0, FIRST).map(t => (
+          <div class="tc" data-c={t.category} data-id={t.id}>
             <a href="/app/" data-tab="tools" data-tool={t.id}><span class="ti"><ToolIcon name={t.icon} category={t.category} size={16} /></span><span class="tx"><b>{t.name}</b><small>{t.description}</small></span></a>
             <button type="button" class="star" data-pin={t.id} aria-label={`Pin ${t.name}`}>☆</button>
           </div>
@@ -174,6 +186,7 @@ const FIRST = 12;
 </HomeLayout>
 
 <script>
+  import {iconFor} from '../lib/toolkit/icons';
   import {stageFile,limit} from '../lib/home/transfer';
   import { cleanLegacy, queueAction, sensitive } from '../lib/toolkit/discovery';
   cleanLegacy();
@@ -183,11 +196,22 @@ const FIRST = 12;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const index: Hit[] = JSON.parse($('idx').textContent!).map((t:Hit)=>({...t,k:'',d:''}));
   let fullIndex:Promise<void>|undefined;
+  let catalog:typeof import('../lib/toolkit/meta.generated').TOOL_META | undefined;
   function enrich(){
     fullIndex??=import('../lib/toolkit/meta.generated').then(({TOOL_META})=>{
       for(const t of TOOL_META){const item=byId.get(t.id);if(item){item.d=t.description;item.k=(t.keywords??[]).join(' ')}}
-      if(homeSearch.open){render();filter()}
-    }).catch(()=>{fullIndex=undefined});
+      const order = [...document.querySelectorAll<HTMLElement>('.fchip')].map(el => el.dataset.cat);
+      catalog = [...TOOL_META].sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
+      if(homeSearch.open) render();
+      if(cat !== 'all' || expanded) filter();
+    }).catch(()=>{
+      fullIndex=undefined;
+      if(cat !== 'all' || expanded){
+        $('none').textContent='Unable to load tools. Select the section to retry.';
+        $('none').hidden=false;
+        $('grid').removeAttribute('aria-busy');
+      }
+    });
   }
   const byId = new Map(index.map(t => [t.id, t]));
   wireLinks(document.querySelector('main')!); wireLinks(document.querySelector('.tabstrip')!);
@@ -203,7 +227,7 @@ const FIRST = 12;
   $('findTool').onclick=openSearch;
   $('hideSearch').onclick=()=>homeSearch.close();
   homeSearch.onpointerdown=e=>{if(e.target===homeSearch)homeSearch.close()};
-  homeSearch.onclose=()=>{q.value='';sel=0;render();filter()};
+  homeSearch.onclose=()=>{q.value='';sel=0;render()};
   const q = $<HTMLInputElement>('q'), hits = $<HTMLUListElement>('hits'); let sel = 0, found: Hit[] = [];
   addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); openSearch(); } else if (mod && ['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'sheet', 'video', 'notepad', 'tools'][Number(e.key) - 1]); } });
   const render = () => { found = search(index, q.value, 12); $('searchHint').textContent=found.length?'↑↓ Navigate · Enter to open':q.value.trim()?'No matching tools':'Type a tool name or keyword';
@@ -251,23 +275,73 @@ const FIRST = 12;
   });
   document.addEventListener('click', e => { if (!favMenu.hidden && !e.composedPath().some(n => (n as HTMLElement).classList?.contains('favwrap'))) setFav(false); }); // composedPath: the clicked button may already be re-rendered away
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !favMenu.hidden) { setFav(false); favBtn.focus(); } });
-  document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]'); if (!b) return; e.preventDefault(); const id = b.dataset.pin!, pins = read(PINS); if (pins.includes(id) && !confirm('Remove this tool from your favourites?')) return; write(PINS, pins.includes(id) ? pins.filter(x => x !== id) : [...pins, id]); paint(); });
+  const removal = $<HTMLDialogElement>('removeFavourite');
+  removal.onclose = () => {
+    if (removal.returnValue !== 'remove') return;
+    write(PINS, read(PINS).filter(id => id !== removal.dataset.tool));
+    paint();
+  };
+  document.addEventListener('click', e => {
+    const star = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]');
+    if (!star) return;
+    e.preventDefault();
+    const id = star.dataset.pin!, pins = read(PINS);
+    if (pins.includes(id)) {
+      $('removeName').textContent = byId.get(id)?.n ?? id;
+      removal.dataset.tool = id;
+      removal.returnValue = '';
+      removal.showModal();
+      return;
+    }
+    write(PINS, [...pins, id]);
+    paint();
+  });
   paint();
 
   // ── Toolkit explorer: section filter + live text filter ───────────
   let cat = 'all', expanded = false;
-  const cards = [...document.querySelectorAll<HTMLElement>('.tc')];
-  const keywords = new Map(index.map(t => [t.id, [t.n,t.d,t.k].join(' ').toLowerCase()]));
+  // Keep the first screen static. Only materialise cards for the requested section.
+  const grid = $('grid');
+  const first = [...grid.querySelectorAll<HTMLElement>('.tc')];
+  const cards = new Map(first.map(card => [card.dataset.id!,card]));
+  function cardFor(t: NonNullable<typeof catalog>[number]) {
+    const existing = cards.get(t.id);
+    if (existing) return existing;
+    const card = first[0].cloneNode(true) as HTMLElement;
+    card.dataset.c = t.category;
+    card.dataset.id = t.id;
+    card.querySelector('a')!.dataset.tool = t.id;
+    card.querySelector('b')!.textContent = t.name;
+    card.querySelector('small')!.textContent = t.description;
+    card.querySelector('svg')!.innerHTML = iconFor(t.icon,t.category);
+    const star = card.querySelector('button')!;
+    star.dataset.pin = t.id;
+    star.setAttribute('aria-label','Pin '+t.name);
+    wireLinks(card);
+    cards.set(t.id,card);
+    return card;
+  }
   function filter() {
-    const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean); let shown = 0;
-    cards.forEach(c => { const ok = (cat === 'all' || c.dataset.c === cat) && words.every(w => keywords.get(c.dataset.id!)?.includes(w)) && (expanded || cat !== 'all' || words.length > 0 || c.dataset.first === '1'); c.hidden = !ok; if (ok) shown++; });
-    $('showall').hidden = expanded || cat !== 'all' || words.length > 0; $('none').hidden = shown > 0;
+    const compact = cat === 'all' && !expanded;
+    $('none').hidden = true;
+    if (!compact && !catalog) {
+      grid.setAttribute('aria-busy','true');
+      $('none').textContent='Loading tools…';
+      $('none').hidden=false;
+      enrich();
+      return;
+    }
+    grid.removeAttribute('aria-busy');
+    const visible = compact ? first : catalog!.filter(t => cat === 'all' || t.category === cat).map(cardFor);
+    grid.replaceChildren(...visible);
+    paint();
+    $('showall').hidden = !compact;
     document.querySelectorAll<HTMLElement>('[data-bn]').forEach(b => (b.hidden = b.dataset.bn !== cat));
   }
   document.querySelectorAll<HTMLButtonElement>('.fchip').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat!; document.querySelectorAll('.fchip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); }); filter(); }));
   $('showall').addEventListener('click', () => { expanded = true; filter(); });
-  q.addEventListener('input', filter);
-  filter();
+  $('toolkit').addEventListener('pointerover',enrich,{once:true});
+  $('toolkit').addEventListener('focusin',enrich,{once:true});
 
   // ── Flow router: show suggestions on demand ────
   type Sug = { label: string; tab: string; tool?: string; text?: boolean };

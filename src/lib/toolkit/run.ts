@@ -8,10 +8,10 @@ export function defaultOpts(def: ToolDef): ToolOpts {
   return o;
 }
 
-export async function runFileTool(def: ToolDef, files: File[], opts: ToolOpts): Promise<ToolOutput> {
+export async function runFileTool(def: ToolDef, files: File[], opts: ToolOpts, signal?: AbortSignal): Promise<ToolOutput> {
   if (!def.runFiles) throw new Error('This tool does not take files.');
   if (opts.country) setRegion(String(opts.country));
-  return def.runFiles(files, opts);
+  return def.runFiles(files, opts,signal);
 }
 
 export async function runTool(def: ToolDef, input: string, opts: ToolOpts, input2?: string): Promise<ToolOutput> {

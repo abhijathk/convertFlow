@@ -1,16 +1,18 @@
 <script lang="ts">
+  import { pythonSandbox } from '../../../lib/toolkit/python-sandbox';
   import { onDestroy } from 'svelte';
   // Python playground on Pyodide (CPython compiled to WebAssembly) in a Web Worker. Imports such as numpy, pandas,
   // matplotlib and scikit-learn are fetched automatically; matplotlib figures appear as images; files you add are in
   // the working folder and files your code writes can be downloaded.
   const PYO = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
   const WORKER = `
-import { loadPyodide } from '${PYO}pyodide.mjs';
+
 let py = null;
 const out = (kind, text) => postMessage({ type: 'out', kind, text });
 async function ready() {
   if (py) return py;
   postMessage({ type: 'status', text: 'Starting Python…' });
+  const { loadPyodide } = await import('${PYO}pyodide.mjs');
   py = await loadPyodide({ indexURL: '${PYO}', stdout: t => out('stdout', t), stderr: t => out('stderr', t) });
   py.FS.mkdirTree('/home/pyodide'); py.FS.chdir('/home/pyodide');
   await py.runPythonAsync("import os, sys, io, base64\\nos.environ['MPLBACKEND'] = 'AGG'");
@@ -49,21 +51,29 @@ self.onmessage = async (e) => {
   };
   let code = $state(EXAMPLES.Hello), lines = $state<{ kind: string; text: string }[]>([]), figs = $state<string[]>([]), files = $state<{ name: string; size: number }[]>([]);
   let running = $state(false), status = $state(''), started = $state(false), ms = $state(0), value = $state<string | null>(null);
-  let w: Worker | null = null;
-  function worker(): Worker {
-    if (w) return w; const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })); w = new Worker(url, { type: 'module' }); URL.revokeObjectURL(url);
-    w.onmessage = e => { const m = e.data;
+  let w: ReturnType<typeof pythonSandbox> | null = null;
+  let requested = '';
+  function download(name: string) {
+    if (typeof name !== 'string' || !name || /[\\/\x00-\x1f]/.test(name)) return;
+    requested = name;
+    worker().postMessage({ type: 'get', name });
+  }
+  function worker() {
+    if (w) return w;
+    w = pythonSandbox(WORKER);
+    w.port.onmessage = e => {
+      const m = e.data;
+      if (!m || typeof m !== 'object') return;
       if (m.type === 'out') lines = [...lines, { kind: m.kind, text: m.text }].slice(-2000);
       else if (m.type === 'status') status = m.text;
       else if (m.type === 'files') files = m.files;
-      else if (m.type === 'blob') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m.data])); a.download = m.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+      else if (m.type === 'blob' && requested && requested === m.name && m.data instanceof Uint8Array) { requested = ''; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m.data])); a.download = m.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
       else if (m.type === 'done') { running = false; status = ''; ms = m.ms; value = m.value; figs = m.figs; files = m.files; started = true; }
-      else if (m.type === 'fatal') { running = false; status = ''; lines = [...lines, { kind: 'stderr', text: `Python could not start: ${m.text}` }]; } };
-    w.onerror = e => { running = false; status = ''; lines = [...lines, { kind: 'stderr', text: `Worker error: ${e.message}` }]; };
+      else if (m.type === 'fatal') { w?.terminate(); w = null; started = false; requested = ''; running = false; status = ''; lines = [...lines, { kind: 'stderr', text: `Python could not start: ${m.text}` }]; } };
     return w;
   }
   function run() { if (running) return; running = true; lines = []; figs = []; value = null; status = started ? 'Running…' : 'Downloading Python (about 12 MB the first time)…'; worker().postMessage({ type: 'run', code }); }
-  function stop() { w?.terminate(); w = null; running = false; status = ''; started = false; files = []; lines = [...lines, { kind: 'stderr', text: 'Stopped. Python was restarted, so variables and files were cleared.' }]; }
+  function stop() { requested = ''; w?.terminate(); w = null; running = false; status = ''; started = false; files = []; lines = [...lines, { kind: 'stderr', text: 'Stopped. Python was restarted, so variables and files were cleared.' }]; }
   async function addFiles(list: FileList | null) { if (!list) return; for (const f of [...list]) { const data = await f.arrayBuffer(); worker().postMessage({ type: 'file', name: f.name, data }, [data]); } if (!started) status = 'Starting Python…'; }
   function key(e: KeyboardEvent) { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run(); } else if (e.key === 'Tab') { e.preventDefault(); const t = e.currentTarget as HTMLTextAreaElement, s = t.selectionStart; code = code.slice(0, s) + '    ' + code.slice(t.selectionEnd); queueMicrotask(() => t.setSelectionRange(s + 4, s + 4)); } }
   const human = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`);
@@ -73,7 +83,7 @@ self.onmessage = async (e) => {
 <div class="pyv">
   <div class="row"><label>Example <select onchange={e => { code = EXAMPLES[(e.currentTarget as HTMLSelectElement).value]; }}>{#each Object.keys(EXAMPLES) as k (k)}<option>{k}</option>{/each}</select></label>
     <label class="file">Add files<input type="file" multiple onchange={e => addFiles((e.currentTarget as HTMLInputElement).files)} /></label>
-    {#each files as f (f.name)}<button class="fchip" title="Download {f.name}" onclick={() => worker().postMessage({ type: 'get', name: f.name })}>⤓ {f.name} <small>{human(f.size)}</small></button>{/each}</div>
+    {#each files as f (f.name)}<button class="fchip" title="Download {f.name}" onclick={() => download(f.name)}>⤓ {f.name} <small>{human(f.size)}</small></button>{/each}</div>
   <textarea bind:value={code} onkeydown={key} spellcheck="false" rows="14" aria-label="Python code"></textarea>
   <div class="row"><button class="primary" onclick={run} disabled={running}>{running ? 'Running…' : 'Run ⌘↵'}</button>{#if running}<button onclick={stop}>Stop</button>{/if}<button onclick={() => { lines = []; figs = []; value = null; }}>Clear output</button>
     <span class="st">{status || (ms && !running ? `Finished in ${(ms / 1000).toFixed(2)} s` : '')}</span></div>
@@ -82,7 +92,7 @@ self.onmessage = async (e) => {
 </span>{/each}{#if value !== null}<span class="v">{value}</span>{/if}</pre>
     {#each figs as f, i (i)}<img src="data:image/png;base64,{f}" alt="Figure {i + 1}" class="fig" />{/each}
   {/if}
-  <p class="hint">Real CPython 3.14 compiled to WebAssembly (Pyodide), running in a background thread. numpy, pandas, matplotlib, scipy, scikit-learn, sympy and 350+ other packages load automatically when you import them. <code>input()</code> isn’t available; Stop restarts Python. Python downloads from jsDelivr once; your code and files stay on this device.</p>
+  <p class="hint">Real CPython 3.14 compiled to WebAssembly (Pyodide), running in a background thread. numpy, pandas, matplotlib, scipy, scikit-learn, sympy and 350+ other packages load automatically when you import them. <code>input()</code> isn’t available; Stop restarts Python. Only run trusted code. The isolated runtime downloads packages from jsDelivr. Code can read files you add.</p>
 </div>
 
 <style>

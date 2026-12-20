@@ -6,15 +6,23 @@
   import { isDesktop } from '../lib/tauri-runtime';
   import { t as tr } from '../lib/i18n';
   import { favorites, removeFavorite } from '../stores/favorites';
-  import { getMeta } from '../lib/toolkit/meta';
+  import type { ToolMeta } from '../lib/toolkit/meta';
+  let lookup = $state<typeof import('../lib/toolkit/meta').getMeta>();
+  let failed = $state(false);
+  $effect(() => {
+    if (!favOpen || lookup || !$favorites.length) return;
+    failed = false;
+    import('../lib/toolkit/meta').then(m => lookup = m.getMeta).catch(() => failed = true);
+  });
   import { openTool } from '../stores/toolkitState';
   import { CATEGORY_LABELS } from '../lib/toolkit/types';
   import ToolIcon from './toolkit/ToolIcon.svelte';
+  import AppsMenu from './AppsMenu.svelte';
 
   // Favourite tools: starred on a tool's page (or on the home page) and listed here for one-click access.
   let favOpen = $state(false), favBtn = $state<HTMLButtonElement>(), confirmFav = $state('');
   $effect(() => { if (!favOpen) confirmFav = ''; });
-  const favTools = $derived($favorites.map(id => getMeta(id)).filter((m): m is NonNullable<ReturnType<typeof getMeta>> => !!m));
+  const favTools = $derived($favorites.map(id => lookup?.(id)).filter((m): m is ToolMeta => !!m));
   function pickFav(id: string) { favOpen = false; openTool(id); }
   function favKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { favOpen = false; favBtn?.focus(); return; }
@@ -59,14 +67,16 @@
   {@render children()}
   <nav class="actions" aria-label="Workspace actions">
     <div class="favwrap">
-      <button bind:this={favBtn} class="fav-trigger" class:has={favTools.length > 0} onclick={() => (favOpen = !favOpen)} aria-label="Favourite tools ({favTools.length})" aria-haspopup="menu" aria-expanded={favOpen} title="Favourite tools">
-        <svg viewBox="0 0 24 24" aria-hidden="true" style:fill={favTools.length ? 'currentColor' : 'none'}><path d="m12 3.3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.6l6-.8L12 3.3Z"/></svg>
-        {#if favTools.length}<span class="favn" aria-hidden="true">{favTools.length}</span>{/if}
+      <button bind:this={favBtn} class="fav-trigger" class:has={$favorites.length > 0} onclick={() => (favOpen = !favOpen)} aria-label="Favourite tools ({$favorites.length})" aria-haspopup="menu" aria-expanded={favOpen} title="Favourite tools">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style:fill={$favorites.length ? 'currentColor' : 'none'}><path d="m12 3.3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.6l6-.8L12 3.3Z"/></svg>
+        {#if $favorites.length}<span class="favn" aria-hidden="true">{$favorites.length}</span>{/if}
       </button>
       {#if favOpen}
         <div class="favmenu" role="menu" aria-label="Favourite tools" tabindex="-1" onkeydown={favKey}>
           <div class="fh">Favourite tools</div>
-          {#if favTools.length}
+          {#if $favorites.length && !lookup}
+            <p role="status">{failed ? 'Could not load favourites. Reopen to retry.' : 'Loading favourites…'}</p>
+          {:else if favTools.length}
             {#each favTools as m (m.id)}
               <div class="frow" class:asking={confirmFav === m.id}>
                 <button class="fi" role="menuitem" onclick={() => pickFav(m.id)}><ToolIcon name={m.icon} category={m.category} size={16} /><span class="fn">{m.name}</span><span class="fc">{CATEGORY_LABELS[m.category]}</span></button>
@@ -100,6 +110,7 @@
         <path d="M5 2v2M7 2v2M9 2v2"/>
       </svg>
     </button>
+    <AppsMenu />
     {@render settings()}
   </nav>
 </header>
@@ -180,13 +191,8 @@
   .fconfirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); padding-right: 4px; white-space: nowrap; }
   .favmenu .fconfirm button { width: auto; height: 26px; padding: 0 9px; border-radius: 4px; font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); } .favmenu .fconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; } .favmenu .fconfirm .yes:hover { color: #fff; background: var(--err, #e5484d); filter: brightness(1.1); }
   .fe { margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
-  .actions button.support-link {
-    background: var(--cf-primary-container);
-    color: var(--cf-on-primary-container);
-    border-radius: 4px;
-  }
+  .actions button.support-link { color: var(--accent); }
   .actions .support-link svg { stroke-width: 1.25; }
-  .actions button.support-link:hover { background: var(--accent); color: var(--accent-ink); }
   @media (max-width: 950px) {
     .topbar { grid-template-columns: 1fr auto; grid-template-rows: 46px 40px; padding: 0 10px; }
   }

@@ -1,6 +1,8 @@
+import { intent } from '../toolkit/discovery';
 // Deep links from the home page into the app: elements carry data-tab="convert|chunk|editor|tools" and optionally data-tool="<tool id>".
 const TAB_KEY = 'dataprep-active-tab', TOOL_KEY = 'dataprep:toolkit-selected';
 export function openApp(tab = 'convert', tool?: string | null) {
+  try { sessionStorage.setItem('cf-explicit-tab',tab); } catch {}
   try { localStorage.setItem(TAB_KEY, tab); if (tab === 'tools') tool ? localStorage.setItem(TOOL_KEY, tool) : localStorage.removeItem(TOOL_KEY); } catch { /* private mode: open the default tab */ }
   location.href = '/app/';
 }
@@ -16,6 +18,7 @@ export function finishBoot(ms: number) {
 }
 export interface Hit { id: string; n: string; s: string; a: string; d: string; k: string }
 export function search(index: Hit[], q: string, limit = 8): Hit[] {
+  const id = intent(q).id, direct = index.find(h=>h.id===id); if(direct) return [direct].slice(0,limit);
   const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean); if (!terms.length) return [];
   const score = (h: Hit) => { const n = h.n.toLowerCase(), all = `${n} ${h.k.toLowerCase()} ${h.s.toLowerCase()} ${h.d.toLowerCase()}`; if (!terms.every(t => all.includes(t))) return -1; return terms.reduce((a, t) => a + (n.startsWith(t) ? 6 : n.includes(t) ? 4 : h.k.toLowerCase().includes(t) ? 2 : 1), 0); };
   return index.map(h => [score(h), h] as const).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, limit).map(([, h]) => h);

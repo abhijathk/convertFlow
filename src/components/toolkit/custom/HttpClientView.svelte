@@ -14,7 +14,9 @@
     } catch (e) { err = (e as Error).name === 'AbortError' ? 'Cancelled.' : 'Request failed. Most often the server does not allow cross-origin requests (CORS), the URL is unreachable, or you are offline. Browsers do not reveal which.'; }
     finally { busy = false; }
   }
+  const destination=$derived.by(()=>{try{return new URL(url).origin}catch{return 'a valid URL'}})
 </script>
+<p>Send request headers and body to {destination}. Check the destination before sending.</p>
 <div class="h">
   <div class="line"><select bind:value={method} aria-label="Method">{#each ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as m}<option>{m}</option>{/each}</select><input type="url" bind:value={url} placeholder="https://api.example.com/items" aria-label="URL" onkeydown={e => e.key === 'Enter' && send()} /><button class="primary" onclick={send} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button></div>
   <label>Headers (one per line)<textarea rows="3" bind:value={headers} spellcheck="false"></textarea></label>

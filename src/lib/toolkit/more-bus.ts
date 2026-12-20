@@ -3,7 +3,9 @@ import { ToolError } from './define';
 
 const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 export function bytesFromHex(s: string): number[] {
-  const t = s.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+  const chunks=s.trim().split(/[\s,:;-]+/).filter(Boolean).map(v=>v.replace(/^0x/i,''));
+  if(chunks.some(v=>!/^(?:[a-fA-F0-9]{2})+$/.test(v))) throw new ToolError('Use pairs of hex digits, e.g. 01 0A FF.');
+  const t = chunks.join('');
   if (t.length % 2) throw new ToolError('Hex bytes come in pairs of digits, for example 01 03 00 00.');
   return Array.from({ length: t.length / 2 }, (_, i) => parseInt(t.slice(2 * i, 2 * i + 2), 16));
 }

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import {appSettings} from '../../stores/appSettings';
   import { untrack } from 'svelte';
   import type { ToolDef, ToolOpts, ToolOutput } from '../../lib/toolkit/types';
   import { defaultOpts, runTool, runFileTool } from '../../lib/toolkit/run';
+  import DOMPurify from 'dompurify';
   import { CUSTOM_VIEWS } from './customViews';
   import ToolIcon from './ToolIcon.svelte';
   import CalcResults from './CalcResults.svelte';
@@ -11,13 +13,53 @@
   interface Props { def: ToolDef; variant: 'simple' | 'dev' }
   let { def, variant }: Props = $props();
 
-  const KEY = 'dataprep:toolkit-v1:';
+  import {legacyKey as KEY, takeMode, relatedActions, sensitive, receive, forward, takeAction, actions, actionKeys, uniqueFiles, type Action} from '../../lib/toolkit/discovery';
+  import {takeFile} from '../../lib/home/transfer';
+  import PlayBadge from './PlayBadge.svelte';
+  let job:AbortController|undefined;
+  $effect(()=>()=>{ticket++;job?.abort();setAudio(null)});
+  let sessionPdf=$state<File>();
+  import {openTool} from '../../stores/toolkitState';
+  let action=$state<Action>();
+  const bus=$derived(def.id==='bus-protocol-simulators');
+  let bench=$state(true),initialBus=$state('can');
+  const extra=$derived(actionKeys.filter(k=>actions[k][0]===def.id));
+  // Scripts, event handlers and javascript: URLs are stripped; inline styles and SVG previews are kept.
+  const safeHtml = (h: string) => DOMPurify.sanitize(h, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, FORCE_BODY: true });
+  let liveTimer: ReturnType<typeof setTimeout> | undefined;
+  function invalidate(){clearTimeout(liveTimer);job?.abort();ticket++;busy=false;out=null;err='';setAudio(null)}
+  async function captions(file:Blob){
+    const id=ticket,text=await file.text();
+    if(id!==ticket)return;
+    forward('subtitle-tools',text);openTool('subtitle-tools');
+  }
   function load(id: string): { input: string; input2: string; opts: ToolOpts } {
     const base = { input: def.example ?? '', input2: def.input === 'two' || Object.values(def.inputByMode ?? {}).includes('two') ? (def.examples2 ? Object.values(def.examples2)[0] : def.example2) ?? '' : '', opts: { ...defaultOpts(def), ...(def.countryAware ? { country: initRegion() } : {}) } };
-    try {
-      const raw = localStorage.getItem(KEY + id);
-      if (raw) { const p = JSON.parse(raw); return { input: p.input ?? base.input, input2: p.input2 ?? base.input2, opts: { ...base.opts, ...p.opts, ...(def.countryAware ? { country: base.opts.country } : {}) } }; }
-    } catch { /* storage unavailable */ }
+    for(const opt of def.options??[]){
+      const units=$appSettings.toolUnits;
+      if(units!=='auto'&&opt.choices?.some(c=>c.value==='metric')){
+        const choice=opt.choices.find(c=>c.value===units||(units==='imperial'&&['us','imp'].includes(c.value)));
+        if(choice)(base.opts as ToolOpts)[opt.key]=choice.value;
+      }
+    }
+    const requested=takeMode(id,def.options?.find(o=>o.key==='mode')?.choices);
+    if(id==='bus-protocol-simulators'){
+      bench=!requested||requested.startsWith('lab-');
+      initialBus=requested?.startsWith('lab-')?requested.slice(4):'can';
+      if(bench)return base;
+    }
+    if(requested){
+      base.opts.mode=requested;
+      base.input=def.examples?.[requested]??'';
+      base.input2=def.examples2?.[requested]??'';
+      return base;
+    }
+    const imported=receive(id);
+    if(imported!==undefined)base.input=imported;
+    else if(!sensitive(id))try{
+      const raw=localStorage.getItem(KEY+id);
+      if(raw){const p=JSON.parse(raw);base.input=p.input??base.input;base.input2=p.input2??base.input2}
+    }catch{}
     return base;
   }
 
@@ -66,9 +108,13 @@
   $effect(() => {
     const d = def;
     untrack(() => {
+      invalidate();action=takeAction(d.id);
       const s = load(d.id);
       input = s.input; input2 = s.input2; opts = s.opts; out = null; err = ''; files = []; setAudio(null);
-      prevMode = String(opts.mode ?? ''); if (!d.custom && autoRuns()) void run();
+      const transferred=takeFile(d.id);
+      sessionPdf=d.id==='pdf-studio'?transferred:undefined;
+      if(transferred && !d.custom && isFiles)files=[transferred];
+      prevMode = String(opts.mode ?? ''); if (!action && !d.custom && (autoRuns()||!!transferred&&isFiles&&!multi)) void run();
     });
   });
 
@@ -77,13 +123,22 @@
     audioUrl = b ? URL.createObjectURL(b) : '';
   }
 
-  async function run() {
+  async function run(retry?:true|MouseEvent) {
+    const previous=retry===true?out:null;
+    job?.abort();
+    job=new AbortController();
     const mine = ++ticket;
     busy = true;
     try {
       if (isFiles && files.length < minFiles) throw new Error(minFiles > 1 ? `Choose at least ${minFiles} files.` : 'Choose a file first.');
-      const r = isFiles ? await runFileTool(def, files, opts) : await runTool(def, input, opts, input2);
+      const r = isFiles ? await runFileTool(def, previous?.failed??files, $state.snapshot(opts), job.signal) : await runTool(def, input, opts, input2);
       if (mine !== ticket) return;
+      if(previous){
+        r.files=[...(previous.files??[]),...(r.files??[])];
+        r.text=previous.text+'\nRetry\n'+r.text;
+        r.stats=[['Completed',String(r.files.length)],['Failed',String(r.failed?.length??0)]];
+      }
+      if(r.files)r.files=uniqueFiles(r.files);
       out = r; err = ''; setAudio(r.audio);
     } catch (e) {
       if (mine !== ticket) return;
@@ -108,12 +163,14 @@
   function addFiles(list: FileList | File[] | null | undefined) {
     const picked = [...(list ?? [])];
     if (!picked.length) return;
+    invalidate();
     files = multi || isDir ? [...files, ...picked] : picked.slice(0, 1);
     out = null; err = '';
     if (!multi && !isDir) void run();
   }
 
   function changed() {
+    invalidate();
     const m = String(opts.mode ?? '');
     if (m !== prevMode) { // switching mode: swap in that mode's sample if the box still holds the old sample
       const old = def.examples?.[prevMode], nu = def.examples?.[m];
@@ -122,8 +179,13 @@
       if (nu2 !== undefined && (!input2.trim() || input2 === old2)) input2 = nu2;
       prevMode = m; out = null; err = ''; files = [];
     }
-    try { localStorage.setItem(KEY + def.id, JSON.stringify({ input, input2, opts })); } catch { /* ignore */ }
-    if (autoRuns()) void run();
+
+    if (!autoRuns()) return;
+    // Live tools run on the main thread: coalesce keystrokes so large inputs don't re-run on every one.
+    clearTimeout(liveTimer);
+    const size = input.length + input2.length;
+    if (size < 4000) void run();
+    else liveTimer = setTimeout(() => void run(), Math.min(500, 80 + size / 400));
   }
 
   async function copy() {
@@ -159,7 +221,11 @@
   function setColorAt(key: string, i: number, hex: string) { const t = colorTokens(opts[key]); t[i] = hex; opts[key] = t.join(', '); changed(); }
   function addColor(key: string) { opts[key] = [...colorTokens(opts[key]), '#7c9cff'].join(', '); changed(); }
   function removeColor(key: string, i: number) { const t = colorTokens(opts[key]); t.splice(i, 1); opts[key] = t.join(', '); changed(); }
-  function reset() { input = ''; input2 = ''; out = null; err = ''; changed(); }
+  function reset() {
+    invalidate();input='';input2='';files=[];
+    if(sensitive(def.id))opts={...defaultOpts(def),mode:opts.mode};
+    try{localStorage.removeItem(KEY+def.id)}catch{}
+  }
   function clearForm() { opts = { ...defaultOpts(def), mode: opts.mode }; err = ''; changed(); }
 </script>
 
@@ -170,15 +236,56 @@
       <h2>{def.name}</h2>
       <p>{def.description}</p>
     </div>
+    {#if def.category === 'units'}<PlayBadge />{/if}
   </header>{/if}
 
+  {#if bus}
+    <nav class="calcnav" aria-label="Bus workspace">
+      <button class:on={bench} onclick={()=>bench=true}>Simulator & USB</button>
+      <button class:on={!bench} onclick={()=>{bench=false;void run()}}>Calculators & decoders</button>
+    </nav>
+  {/if}
+  {#if extra.length}
+    <nav class="calcnav" aria-label="Tasks">
+      <button class:on={!action} onclick={()=>{action=undefined;if(!def.custom&&autoRuns())void run()}}>Main tools</button>
+      {#each extra as k}<button class:on={action===k} onclick={()=>{job?.abort();ticket++;busy=false;action=k}}>{actions[k][1]}</button>{/each}
+    </nav>
+  {/if}
+  {#if def.id==='pdf-studio'}
+    <div hidden={!!action}>
+      {#await CUSTOM_VIEWS.pdfstudio() then studio}
+        <studio.default {def} initial={sessionPdf} onfile={(file:File)=>sessionPdf=file}/>
+      {/await}
+    </div>
+  {/if}
+  {#if bus && bench}
+    {#await import('./BusLab.svelte') then lab}
+      <lab.default initial={initialBus}/>
+    {:catch}
+      <p role="alert">Could not load the simulator. Reload to try again.</p>
+    {/await}
+  {:else if action}
+    {#key action}
+      <div class="workflow">
+        {#if action==='form'||action==='inspect'}
+          {#await import('./PdfPanel.svelte') then pdf}<pdf.default initial={sessionPdf??files[0]} inspect={action==='inspect'}/>{/await}
+        {:else if action==='captions'}
+          {#await import('./CaptionPanel.svelte') then captionsPanel}<captionsPanel.default source={out?.text?.includes('-->')?out.text:input}/>{/await}
+        {:else}
+          {#await import('./TablePanel.svelte') then tablePanel}<tablePanel.default {action} source={input}/>{/await}
+        {/if}
+      </div>
+    {/key}
+  {:else}
   {#if def.custom}
+    {#if def.id!=='pdf-studio'}
     {#await CUSTOM_VIEWS[def.custom]() then mod}
       {@const View = mod.default}
       <View {def} />
     {:catch}
       <div class="error" role="alert">This tool could not be loaded.</div>
     {/await}
+    {/if}
   {:else if isFiles}
     <label class="drop" ondragover={e => e.preventDefault()} ondrop={e => { e.preventDefault(); addFiles(e.dataTransfer?.files); }}>
       <input type="file" hidden accept={accept} multiple={multi || isDir} webkitdirectory={isDir} onchange={e => { addFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ''; }} />
@@ -186,7 +293,7 @@
       <span>{!accept ? 'any file' : accept.length > 36 ? 'common formats' : accept} · stays on this device</span>
     </label>
     {#if files.length}
-      <ul class="flist">{#each files as f, i (f.name + i)}<li>{f.name} <small>{(f.size / 1024).toFixed(1)} KB</small>{#if multi || isDir}<button class="link" onclick={() => { files = files.filter((_, j) => j !== i); out = null; }}>remove</button>{/if}</li>{/each}</ul>
+      <ul class="flist">{#each files as f, i (f.name + i)}<li>{f.name} <small>{(f.size / 1024).toFixed(1)} KB</small>{#if multi || isDir}<button class="link" onclick={() => { invalidate(); files = files.filter((_, j) => j !== i); out = null; }}>remove</button>{/if}</li>{/each}</ul>
     {/if}
   {/if}
 
@@ -199,13 +306,13 @@
             {#if sample}· <button class="link" onclick={() => { input = sample ?? ''; changed(); }}>sample</button>{/if}
             · <button class="link" onclick={reset}>clear</button></span></div>
         {#if def.colorInput}<div class="colorrow in"><input type="color" class="swatch" aria-label="Pick a colour" value={hexOf(input)} oninput={e => { input = (e.currentTarget as HTMLInputElement).value; changed(); }} /><span class="hint">Pick a colour, or type a code (#3366ff, rgb(), hsl(), a name)</span></div>{/if}
-        <textarea id="in-{def.id}" bind:value={input} oninput={changed} ondrop={e => drop(e, 1)} placeholder={phIn ?? 'Type or paste here, or drop a text file'} spellcheck="false"></textarea>
+        <textarea autocomplete="off" id="in-{def.id}" bind:value={input} oninput={changed} ondrop={e => drop(e, 1)} placeholder={phIn ?? 'Type or paste here, or drop a text file'} spellcheck="false"></textarea>
       </div>
       {#if inputKind === 'two'}
         <div class="pane">
           <div class="lbl"><label for="in2-{def.id}">{lblIn2 ?? 'Second text'}</label>
             <span class="meta"><label class="link">open file<input type="file" hidden onchange={e => pick(e, 2)} /></label></span></div>
-          <textarea id="in2-{def.id}" bind:value={input2} oninput={changed} ondrop={e => drop(e, 2)} spellcheck="false"></textarea>
+          <textarea autocomplete="off" id="in2-{def.id}" bind:value={input2} oninput={changed} ondrop={e => drop(e, 2)} spellcheck="false"></textarea>
         </div>
       {/if}
     </div>
@@ -221,7 +328,7 @@
           <label class="chk"><input type="checkbox" bind:checked={opts[o.key] as boolean} onchange={changed} /> {L(o.label)}</label>
         {:else if o.type === 'select'}
           <label class="fld sel">{L(o.label)}
-            <select bind:value={opts[o.key]} onchange={changed}>{#each o.choices ?? [] as ch (ch.value)}<option value={ch.value}>{L(ch.label)}</option>{/each}</select></label>
+            <select bind:value={opts[o.key]} onchange={changed}>{#each (o.choices ?? []).filter(c=>!bus||o.key!=="mode"||!c.value.startsWith("lab-")) as ch (ch.value)}<option value={ch.value}>{L(ch.label)}</option>{/each}</select></label>
         {:else if o.type === 'color'}
           <div class="fld"><span>{o.label}</span>
             <span class="colorrow"><input type="color" class="swatch" class:none={isTransparent(opts[o.key])} aria-label="{o.label}: pick a colour" value={hexOf(opts[o.key])} oninput={e => { opts[o.key] = (e.currentTarget as HTMLInputElement).value; changed(); }} />
@@ -235,7 +342,7 @@
             <input type="number" bind:value={opts[o.key]} min={o.min} max={o.max} step={o.step ?? 1} oninput={changed} /></label>
         {:else}
           <label class="fld">{L(o.label)}
-            <input type="text" bind:value={opts[o.key]} oninput={changed} /></label>
+            <input type={/password|passphrase|secret/i.test(o.label) ? 'password' : 'text'} autocomplete="off" spellcheck="false" bind:value={opts[o.key]} oninput={changed} /></label>
         {/if}
       {/each}
     </div>
@@ -265,6 +372,7 @@
     <div class="row"><button class="primary" onclick={run} disabled={busy}>{busy ? 'Working…' : 'Run'}</button>{#if busy && prog}<span class="prog" aria-live="polite">{prog.label}{prog.p > 0 && prog.p < 1 ? ` — ${Math.round(prog.p * 100)}%` : ''}</span>{/if}</div>
   {:else if busy}<p class="priv" style="border:0">Working…{#if prog} {prog.label}{prog.p > 0 && prog.p < 1 ? ` — ${Math.round(prog.p * 100)}%` : ''}{/if}</p>{/if}
 
+  {#if busy}<button class="link" onclick={invalidate}>{def.id==='image-converter'?'Cancel batch':'Cancel result'}</button>{/if}
   {#if err && !cl}<div class="error" role="alert">{err}</div>{/if}
 
   {#if out}
@@ -273,11 +381,13 @@
     {/if}
     {#if out.html}
       <div class="lbl"><span>Preview</span></div>
-      <!-- HTML comes from our own markdownToHtml, which escapes the source first. -->
-      <div class="preview">{@html out.html}</div>
+      <!-- Tool HTML often embeds user input (SVG, tables, markdown); it is sanitised before it reaches the DOM. -->
+      <div class="preview">{@html safeHtml(out.html)}</div>
     {/if}
     {#if audioUrl}<audio controls src={audioUrl} style="width:100%"></audio>{/if}
     {#if out.files?.length}
+      {#if def.id==='speech-to-text'}{#each out.files as f}{#if f.name.endsWith('.srt')}<button onclick={()=>captions(f.blob)}>Edit captions</button>{/if}{/each}{/if}
+      {#if out.failed?.length}<button onclick={()=>void run(true)}>Retry {out.failed.length} failed files</button>{/if}
       <ul class="flist">{#each out.files as f (f.name)}<li>{f.name} <small>{(f.blob.size / 1024).toFixed(1)} KB</small> <button class="link" onclick={() => saveBlob(f.name, f.blob)}>download</button></li>{/each}</ul>
       {#if out.files.length > 1}<div class="row"><button class="primary" onclick={saveAll}>Download all (.zip)</button></div>{/if}
     {/if}
@@ -287,11 +397,22 @@
       <div class="row">
         <button class="primary" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
         <button onclick={download}>Download</button>
+        {#if def.id==='csv-cleaner' && mode==='clean'||def.id==='csv-studio' && opts.out==='csv'}
+          <button onclick={async()=>{const text=out?.text;if(!text)return;try{const {parseCsv}=await import('../../lib/toolkit/data-core');const {openSheet}=await import('../../lib/toolkit/sheet-transfer');openSheet(parseCsv(text))}catch(e){err=(e as Error).message}}}>Open in Sheet Editor</button>
+        {/if}
       </div>
     {/if}
   {/if}
 
-  <p class="priv">Runs on this device. Nothing is uploaded.</p>
+  {#if input.trim()&&relatedActions(def.id).length}
+    <div class="row" style="flex-wrap:wrap">
+      <span>Open input in</span>
+      {#each relatedActions(def.id) as a}<button onclick={()=>{forward(a.target,input);openTool(a.target)}}>{a.label}</button>{/each}
+    </div>
+  {/if}
+  {#if !def.custom}<button class="link"  onclick={reset}>Clear saved data</button>{/if}
+  {/if}
+  <p class="priv">{def.id==='http-client'?'Requests send headers and content to the entered URL.':def.id==='money-tools'?'Currency conversion downloads reference rates from Frankfurter.':def.id==='speech-to-text'||def.id==='background-remover'||def.id==='ai-image-tools'?'Models download on demand. Processing runs locally.':def.custom?'Check the tool’s save and export options before sharing files.':'New form inputs are not saved by this tool.'}</p>
 </section>
 
 <style>
@@ -311,6 +432,7 @@
   h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
   .dev h2 { font-size: 15px; font-weight: 700; }
   header p { margin: 2px 0 0; color: var(--ink-dim); font-size: 13px; }
+  @media (max-width: 560px) { header { flex-wrap: wrap; } }
   .panes { display: grid; gap: 14px; grid-template-columns: 1fr; }
   .panes.two { grid-template-columns: 1fr 1fr; }
   @media (max-width: 760px) { .panes.two { grid-template-columns: 1fr; } }
@@ -359,6 +481,11 @@
   .flist li { padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; }
   .flist small { color: var(--muted); }
   .priv { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
-  .dev .priv { display: none; }
+  .workflow{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);font-size:13px}
+  .workflow :global(.row){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .workflow :global(:is(button,select,input,textarea)){font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:6px 10px;max-width:100%;box-sizing:border-box}
+  .workflow :global(button){cursor:pointer;width:fit-content}
+  .workflow :global(button:hover){border-color:var(--accent)}
+  .workflow :global(button.primary){background:var(--accent);color:var(--accent-ink);font-weight:600}
   .prog { margin-left: 10px; font-size: 12px; color: var(--muted); align-self: center; }
 </style>

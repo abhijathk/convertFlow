@@ -220,8 +220,9 @@ const regexTester = T('regex-tester', 'Regex Tester', 'code', 'Test a pattern: h
 
 import { chemistryFinal } from './chemistry-all';
 import { hardwareFinal } from './hardware-all';
+import { chromatography, materials } from './lab-measurements';
 import { physicsTools } from './physics';
-export const devTools: ToolDef[] = [...chemistryFinal, ...hardwareFinal, ...physicsTools,
+export const devTools: ToolDef[] = [...chemistryFinal, chromatography, ...hardwareFinal, ...physicsTools, materials,
   encoder, numBase, asciiTable, urlTools, ghUrl, httpStatus, httpHeaders, mimeLookup, userAgent, requestCode,
   gitCmds, gitignore, convCommit, branchName, semver, sqlIn, ipTools, chmod, cronHelper,
   regexTester, regexLib, regexEscape, idGen, jwtTool, codeFormatter, certTool, validatorTools, webGenTools, dockerCompose, jqTool, idDecoder, harTool, cspTool, envTool, fontConverter,

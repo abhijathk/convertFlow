@@ -10,6 +10,7 @@
   async function open(f: File) {
     error = ''; fileName = f.name;
     try {
+      if (f.size > 64 * 1024 * 1024) throw new Error('Animation file exceeds 64 MiB.');
       const b = new Uint8Array(await f.arrayBuffer()); let json: Json;
       if (b[0] === 0x50 && b[1] === 0x4b) {
         const Z = await import('../../../lib/toolkit/zip-read'), es = Z.zipEntries(b), manifest = es.find(e => e.name === 'manifest.json');
@@ -17,16 +18,19 @@
         if (manifest) { const m = JSON.parse(new TextDecoder().decode(await Z.zipRead(b, manifest))); const id = m.animations?.[0]?.id; pick = es.find(e => e.name === `animations/${id}.json`) ?? pick; }
         if (!pick) throw new Error('No animation found inside this .lottie file.');
         json = JSON.parse(new TextDecoder().decode(await Z.zipRead(b, pick)));
+        let remaining = 32 * 1024 * 1024;
         // inline images stored in the archive so the player can show them
-        for (const a of json.assets ?? []) if (a.p && !a.p.startsWith('data:')) { const e = es.find(x => x.name === `images/${a.p}` || x.name.endsWith(`/${a.p}`)); if (e) { const bytes = await Z.zipRead(b, e); let s = ''; for (const c of bytes) s += String.fromCharCode(c); (a as Record<string, unknown>).u = ''; a.p = `data:image/${/\.jpe?g$/i.test(e.name) ? 'jpeg' : /\.webp$/i.test(e.name) ? 'webp' : 'png'};base64,${btoa(s)}`; (a as Record<string, unknown>).e = 1; } }
+        for (const a of json.assets ?? []) if (a.p && !a.p.startsWith('data:')) { const e = es.find(x => x.name === `images/${a.p}` || x.name.endsWith(`/${a.p}`)); if (e) { remaining -= e.size; if (remaining < 0) throw new Error('Embedded images exceed 32 MiB.'); const bytes = await Z.zipRead(b, e); let s = ''; for (const c of bytes) s += String.fromCharCode(c); (a as Record<string, unknown>).u = ''; a.p = `data:image/${/\.jpe?g$/i.test(e.name) ? 'jpeg' : /\.webp$/i.test(e.name) ? 'webp' : 'png'};base64,${btoa(s)}`; (a as Record<string, unknown>).e = 1; } }
       } else json = JSON.parse(new TextDecoder().decode(b));
       if (typeof json.fr !== 'number' || typeof json.op !== 'number' || !json.w) throw new Error('This JSON is not a Lottie animation (no frame rate, size or frames).');
+      if (json.assets?.some(a => a.p && !/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(a.p)) || (json as Json & { fonts?: { list?: {fPath?: string}[] } }).fonts?.list?.some(f => f.fPath))
+        throw new Error('Use embedded raster images and local fonts for offline playback.');
       data = json; await tick(); await load();
     } catch (e) { error = (e as Error).message; data = null; }
   }
   async function load() {
     anim?.destroy(); anim = null; if (!host || !data) return; host.innerHTML = '';
-    const lottie = (await import('lottie-web/build/player/lottie_svg')).default as unknown as { loadAnimation(o: object): Anim };
+    const lottie = (await import('lottie-web/build/player/lottie_light')).default as unknown as { loadAnimation(o: object): Anim };
     anim = lottie.loadAnimation({ container: host, renderer: 'svg', loop, autoplay: true, animationData: structuredClone(data), rendererSettings: { preserveAspectRatio: 'xMidYMid meet' } });
     anim.setSpeed(speed); anim.setDirection(reverse ? -1 : 1); playing = true;
     anim.addEventListener('enterFrame', () => { frame = Math.round(anim!.currentFrame); });
@@ -62,7 +66,7 @@
   {#if !data}
     <label class="drop" class:on={drag} ondragover={e => { e.preventDefault(); drag = true; }} ondragleave={() => (drag = false)} ondrop={e => { e.preventDefault(); drag = false; const f = e.dataTransfer?.files[0]; if (f) open(f); }}>
       <input type="file" accept=".json,.lottie,application/json" hidden onchange={e => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) open(f); }} />
-      <b>Open a Lottie animation</b><span>.json or .lottie (dotLottie) · stays on this device</span>
+      <b>Open a Lottie animation</b><span>.json or .lottie (dotLottie) · local playback without script expressions or external assets</span>
     </label>
     <button class="link" onclick={sample}>or try a sample animation</button>
     {#if error}<p class="err">{error}</p>{/if}

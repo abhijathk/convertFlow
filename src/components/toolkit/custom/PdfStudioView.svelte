@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, onMount } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
   import { applyOps, organize, replaceWithImages, type Op, type PagePlan } from '../../../lib/toolkit/pdf-edit';
 
-  let { def }: { def: ToolDef } = $props();
+  let { def,initial,onfile }: { def: ToolDef;initial?:File;onfile?:(f:File)=>void } = $props();
+  onMount(()=>{if(initial)void open(initial)});
   type Tool = 'text' | 'whiteout' | 'rect' | 'highlight' | 'pen' | 'sign' | 'redact';
   const MODES: Record<string, { tools: Tool[]; kind: 'edit' | 'view' | 'organize' | 'present'; hint: string }> = {
     'pdf-viewer': { tools: [], kind: 'view', hint: 'Scroll to read. Use search to find text.' },
@@ -34,8 +35,8 @@
   async function open(f: File) {
     err = ''; busy = true; ops = []; hits = []; cur = 0;
     try {
-      bytes = new Uint8Array(await f.arrayBuffer()); file = f; const L = await lib(); await pdf?.destroy?.();
-      pdf = await L.getDocument({ data: bytes.slice(), isEncrypted: false, useSystemFonts: true }).promise.catch((e: Error) => { throw new Error(/password/i.test(e.message) ? 'This PDF is password-protected. Unlock it first with PDF Unlock.' : 'Could not read this PDF: ' + e.message.slice(0, 90)); });
+      bytes = new Uint8Array(await f.arrayBuffer()); file = f; onfile?.(f); const L = await lib(); await pdf?.destroy?.();
+      pdf = await L.getDocument({ data: bytes.slice(), isEncrypted: false, useSystemFonts: true, isEvalSupported: false }).promise.catch((e: Error) => { throw new Error(/password/i.test(e.message) ? 'This PDF is password-protected. Unlock it first with PDF Unlock.' : 'Could not read this PDF: ' + e.message.slice(0, 90)); });
       const ps = []; for (let i = 1; i <= pdf.numPages; i++) { const v = (await pdf.getPage(i)).getViewport({ scale: 1 }); ps.push({ w: v.width, h: v.height }); }
       pages = ps; plan = ps.map((_, i) => ({ src: i, rotate: 0, id: uid++ })); canvases.length = 0; await tick(); observe();
     } catch (e) { err = (e as Error).message; file = null; pages = []; } finally { busy = false; }
@@ -83,7 +84,7 @@
       const normal = ops.filter(o => !isRedact(o)) as Op[], reds = ops.filter(isRedact) as (Op & { type: 'rect' })[];
       let out = normal.length ? await applyOps(bytes, normal) : bytes;
       if (reds.length) {
-        const L = await lib(), doc = await L.getDocument({ data: out.slice() }).promise, imgs = new Map<number, { png: Uint8Array }>();
+        const L = await lib(), doc = await L.getDocument({ data: out.slice(), isEvalSupported: false }).promise, imgs = new Map<number, { png: Uint8Array }>();
         for (const pg of new Set(reds.map(r => r.page))) {
           const page = await doc.getPage(pg + 1), vp = page.getViewport({ scale: 2.5 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const x = c.getContext('2d')!;
           await page.render({ canvasContext: x, viewport: vp }).promise; x.fillStyle = '#000'; for (const r of reds.filter(r => r.page === pg)) x.fillRect(r.x * 2.5, r.y * 2.5, r.w * 2.5, r.h * 2.5);

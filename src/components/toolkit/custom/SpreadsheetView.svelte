@@ -24,8 +24,10 @@
   function calculate(){manual=S.recalc(raw);captured=new Map(raw)}
   const manualMode=$derived($appSettings.sheetCalculation==='manual');
   $effect(()=>{if(manualMode)untrack(calculate)});
-  $effect(()=>{cur$=$appSettings.sheetCurrency});
-  $effect(()=>{gridlines=$appSettings.sheetGrid});
+  const defaultCurrency=$derived($appSettings.sheetCurrency);
+  const defaultGrid=$derived($appSettings.sheetGrid);
+  $effect(()=>{cur$=defaultCurrency});
+  $effect(()=>{gridlines=defaultGrid});
   $effect(()=>{const auto=$appSettings.sheetAutosave;untrack(()=>{if(autosave!==auto)setAutosave(auto)})});
   const vals = $derived.by(()=>{
     if(!manualMode)return S.recalc(raw);

@@ -410,6 +410,7 @@ impl NotepadApp {
                 if let Some(s) = st.get_string("settings").and_then(|s| serde_json::from_str::<Settings>(&s).ok()) {
                     app.settings = s;
                 }
+                if restore_session() {
                 if let Some(s) = st.get_string("docs").and_then(|s| serde_json::from_str::<Vec<Doc>>(&s).ok()) {
                     app.docs = s;
                 }
@@ -419,6 +420,7 @@ impl NotepadApp {
                     app.next_new = s.2;
                 }
                 app.renumber_new_tabs();
+                }
             }
         }
         if app.shot.is_some() {
@@ -482,6 +484,11 @@ impl NotepadApp {
         let mut d = Doc::new(self.next_id, self.next_new_title());
         self.next_id += 1;
         d.eol = Eol::native();
+        #[cfg(target_arch="wasm32")]
+        if let Some(v)=web_settings() {
+            d.eol=match v["noteEol"].as_str(){Some("CRLF")=>Eol::Crlf,Some("LF")=>Eol::Lf,_=>d.eol};
+            d.encoding=match v["noteEncoding"].as_str(){Some("UTF-8 BOM")=>Encoding::Utf8Bom,Some("UTF-16 LE")=>Encoding::Utf16Le,Some("UTF-16 BE")=>Encoding::Utf16Be,_=>Encoding::Utf8};
+        }
         self.docs.push(d);
         self.active = self.docs.len() - 1;
         self.focus_editor = true;
@@ -1142,4 +1149,15 @@ impl NotepadApp {
     pub fn session_hash(&self) -> u64 {
         hash_str(&self.docs.iter().map(|d| d.text.as_str()).collect::<String>())
     }
+}
+
+#[cfg(target_arch="wasm32")]
+pub(crate) fn web_settings() -> Option<serde_json::Value> {
+    let raw=web_sys::window()?.local_storage().ok()??.get_item("dataprep:appSettings").ok()??;
+    serde_json::from_str(&raw).ok()
+}
+pub(crate) fn restore_session() -> bool {
+    #[cfg(target_arch="wasm32")]
+    if let Some(v)=web_settings(){return v["noteRestore"].as_bool().unwrap_or(true)}
+    true
 }

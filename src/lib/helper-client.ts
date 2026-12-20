@@ -16,7 +16,7 @@ export const normaliseCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g
 async function call<T>(path: string, code: string, body?: unknown, timeout = 20000): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(HELPER_URL + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-CF-Token': code, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeout), cache: 'no-store' });
+    res = await fetch(HELPER_URL + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-CF-Token': code, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeout), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
   } catch { throw new HelperError('Could not reach the helper. Is it running?'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new HelperError((data as { error?: string }).error ?? `The helper answered ${res.status}.`);

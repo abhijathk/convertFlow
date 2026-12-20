@@ -37,9 +37,11 @@ body.home {
 .home .tabstrip a,.home .actions > * { padding: 8px 14px; border-radius: 4px; }
 .home .actions { justify-self: end; }
 .home .actions > * { padding: 9px; justify-content: center; }
-.home .actions .support { padding: 9px; }
+.home .actions .support { padding: 9px; color: var(--accent); }
+/* The apps menu (download icon) styles its own button; its wrapper takes no padding or hover. */
+.home .actions > astro-island { padding: 0; display: inline-flex; } .home .actions > astro-island:hover { background: none; }
 .home .tabstrip a:hover, .home .actions > *:hover { background: var(--bg); color: var(--ink); }
-.home .tabstrip .on,.home .actions .support,.home .fchip.on {
+.home .tabstrip .on,.home .fchip.on {
   background: var(--cf-primary-container);
   color:var(--cf-on-primary-container);
   font-weight: 600;
@@ -252,17 +254,30 @@ body.home {
 .home .favwrap > button.has svg { fill: currentColor; }
 .home #favN { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: var(--accent-ink, #0e1116); font-size: 10px; line-height: 15px; font-weight: 700; text-align: center; }
 .home .favmenu { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: 380px; max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--lift, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; text-align: left; }
+@media (max-width: 640px) {
+  .home .actions { position: relative; }
+  .home .actions .favwrap { position: static; }
+  .home .favmenu { box-sizing: border-box; width: min(380px, 88vw); }
+}
 .home .favmenu[hidden] { display: none; }
 .home .favmenu .fh { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 8px; }
 .home .favmenu .frow { display: flex; align-items: center; }
 .home .favmenu .fi { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 4px; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; } .home .favmenu .fi:hover, .home .favmenu .fi:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
 .home .favmenu .fx { width: 28px; height: 28px; background: none; border: 0; border-radius: 4px; font-size: 18px; color: var(--muted); cursor: pointer; padding: 0; } .home .favmenu .fx:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
-.home .favmenu .fe { margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.home .favmenu .fe { white-space: normal; overflow-wrap: anywhere; margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 .home .favmenu .fconfirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); padding-right: 4px; white-space: nowrap; }
-.home .favmenu .fconfirm button { height: 26px; padding: 0 9px; border-radius: 4px; font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); cursor: pointer; } .home .favmenu .fconfirm .yes { background: #e5484d; border-color: #e5484d; color: #fff; }
+.home .fconfirm button { height: 26px; padding: 0 9px; border-radius: 4px; font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); cursor: pointer; } .home .fconfirm .yes { background: #e5484d; border-color: #e5484d; color: #fff; }
 
 /* Astro puts its island <style>/<script> inside the nav that holds the settings island; keep them out of the layout */
 .home .actions > :is(style, script, link) { display: none !important; }
 
 .home .actions .gear { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: inherit; cursor: pointer; padding: 9px; border-radius: 4px; font: inherit; }
 .home .actions .gear:hover, .home .actions .gear.open { background: var(--bg); color: var(--ink); }
+
+.home #removeFavourite { width:min(380px,92vw); margin:auto; border-radius:6px; }
+.home #removeFavourite form { padding:22px; }
+.home #removeFavourite h2 { margin:0; font-size:18px; letter-spacing:normal; }
+.home #removeName { margin:8px 0 22px; font-size:14px; color:var(--ink-dim); overflow-wrap:anywhere; }
+.home #removeFavourite .fconfirm { display:flex; justify-content:flex-end; gap:8px; }
+.home #removeFavourite button { height:36px; padding:0 15px; font-size:14px; }
+.home #removeFavourite button:hover { filter:brightness(.92); }

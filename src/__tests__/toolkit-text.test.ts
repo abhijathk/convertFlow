@@ -15,7 +15,12 @@ describe('registry', () => {
   const NEEDS_INPUT = new Set(['text-encryption', 'pgp-tools']);
   // Draw on a <canvas>, which jsdom lacks. Covered by the headless-Chrome checks instead.
   const BROWSER_ONLY = new Set(['icon-generator', 'image-maker']);
-  it('has unique ids and every tool (in every mode) runs on its example', async () => {
+  it('has unique ids and every tool (in every mode) runs on its example', { timeout: 120000 }, async () => {
+    const actualFetch = globalThis.fetch;
+    const request = vi.spyOn(globalThis,'fetch').mockImplementation((url,opts) =>
+      String(url).startsWith('https://api.frankfurter.dev/v1/latest?') ?
+        Promise.resolve(Response.json({rates:{USD:1.1},date:'2026-01-02'})) : actualFetch(url,opts));
+    try {
     const ids = new Set<string>(), failures: string[] = [];
     for (const t of ALL_TOOLS) {
       expect(ids.has(t.id), t.id).toBe(false); ids.add(t.id);
@@ -30,6 +35,7 @@ describe('registry', () => {
       }
     }
     expect(failures).toEqual([]);
+    } finally {request.mockRestore()}
   });
   it('merged tools have no leftover duplicates', () => {
     const names = ALL_TOOLS.map(t => t.name.toLowerCase()); expect(new Set(names).size).toBe(names.length);

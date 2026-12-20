@@ -32,6 +32,7 @@ export interface CalcResult {
 }
 
 export interface ToolOutput {
+  failed?: File[];
   calc?: CalcResult;
   text: string;
   /** Key/value summary rows shown above the output (counts, totals…). */
@@ -104,7 +105,7 @@ export interface ToolDef {
   /** Download filename for the output. */
   filename?: string;
   run: (input: string, opts: ToolOpts, input2?: string) => string | ToolOutput | Promise<string | ToolOutput>;
-  runFiles?: (files: File[], opts: ToolOpts) => ToolOutput | Promise<ToolOutput>;
+  runFiles?: (files: File[], opts: ToolOpts, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>;
 }
 
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {

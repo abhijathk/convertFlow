@@ -624,6 +624,7 @@ function clean(html: string) {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['video', 'audio', 'source', 'style', 'iframe', 'object', 'embed', 'link'],
   });
+  if (!root) return '';
   root.querySelectorAll('img').forEach((img) => {
     if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(img.src) && !(img.hasAttribute('data-shape') && /^data:image\/svg\+xml[;,]/i.test(img.src))) img.remove();
   });
@@ -6211,7 +6212,32 @@ document.addEventListener('keydown', (e) => {
 });
 mount();
 applyPreferences(prefs);
-if (prefs.start) void library();
+function sharedAppearance(){
+  try{
+    const s=JSON.parse(localStorage.getItem('dataprep:appSettings')||'{}');
+    const font=['Arial','Verdana','Georgia','Times New Roman','Courier New'].includes(s.writerFont)?s.writerFont:'';
+    document.documentElement.style.setProperty('--cf-document-font',font);
+    document.documentElement.dataset.a11yMotion=s.a11yReduceMotion?'reduce':'';
+    document.documentElement.dataset.a11yContrast=s.a11yHighContrast?'high':'';
+    document.documentElement.style.setProperty('--cf-host-scale',s.a11yFontScale==='lg'?'1.14':s.a11yFontScale==='sm'?'.93':'1');
+  }catch{}
+}
+sharedAppearance();
+window.addEventListener('storage',e=>{
+  if(e.key==='cf-writer-preferences-v1')applyPreferences(readPreferences());
+  if(e.key==='dataprep:appSettings')sharedAppearance();
+});
+import {takeFile} from './home/transfer';
+const incomingDocument=takeFile('word');
+if(incomingDocument){
+  returnToEditor();
+  const transfer=new DataTransfer();
+  transfer.items.add(incomingDocument);
+  const openInput=el<HTMLInputElement>('open');
+  openInput.files=transfer.files;
+  openInput.dispatchEvent(new Event('change'));
+}
+else if (prefs.start) void library();
 else returnToEditor();
 db.catch(() => (status.textContent = 'Storage unavailable'));
 // A second window can be opened on one document by adding #doc=<id> to the address.

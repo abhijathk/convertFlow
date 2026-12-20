@@ -11,8 +11,8 @@ describe('every setting has a place in the window', () => {
   it('mentions no key that does not exist', () => {
     for (const d of DEFS) for (const k of keysOf(d)) expect(Object.hasOwn(settingsDefaults, k), d.id + ' → ' + String(k)).toBe(true);
   });
-  it('has the twelve sections plus desktop, each with rows, in the expected order', () => {
-    expect(SECTIONS.map((s) => s.key)).toEqual(['appearance', 'language', 'syntax', 'editor', 'convert', 'chunk', 'desktop', 'advanced', 'accessibility', 'workspace', 'privacy', 'about', 'support']);
+  it('groups application, storage and desktop settings in the expected order', () => {
+    expect(SECTIONS.map((s) => s.key)).toEqual(['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support']);
     for (const s of SECTIONS) expect(defsFor(s.key).length, s.key).toBeGreaterThan(0);
   });
   it('uses unique ids', () => {

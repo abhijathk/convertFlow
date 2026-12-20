@@ -1,0 +1,23 @@
+{
+ "app": {
+  "checks": 22,
+  "failures": [
+   "back: Back did not leave the converter"
+  ],
+  "notes": [
+   "reloading to test persistence"
+  ]
+ },
+ "persist": {
+  "checks": 2,
+  "failures": [],
+  "notes": []
+ },
+ "sweep": {
+  "failures": [
+   "script error: {\"exceptionId\": 1, \"text\": \"Uncaught\", \"lineNumber\": 0, \"columnNumber\": 0, \"scriptId\": \"80\", \"exception\": {\"type\": \"object\", \"subtype\": \"error\", \"className\": \"SyntaxError\", \"description\": \"SyntaxError: Identifier 'sleep' has already been declared\", \"objectId\": \"-1994113307254539313.3.2\"}}"
+  ],
+  "checks": 0
+ },
+ "errors": []
+}

@@ -4,59 +4,64 @@ interface Env {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+const MAX_BYTES = 4096;
+const headers = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
 };
 
-export async function onRequestOptions(): Promise<Response> {
-  return new Response(null, { headers: CORS });
+function error(status: number, code: string, message: string) {
+  return Response.json({ error: { code, message } }, { status, headers });
 }
 
-export async function onRequestPost(context: {
-  request: Request;
-  env: Env;
-}): Promise<Response> {
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { 'Content-Type': 'application/json', ...CORS },
-    });
-
-  let body: { email?: string };
+export async function onRequestPost({ request, env }: { request: Request; env: Env }): Promise<Response> {
+  const origin = request.headers.get('origin');
+  const site = request.headers.get('sec-fetch-site');
+  if ((origin !== null && origin !== new URL(request.url).origin) ||
+      (site !== null && site !== 'same-origin')) {
+    return error(403, 'forbidden', 'Use the subscription form on this site.');
+  }
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return error(415, 'unsupported_media_type', 'Expected JSON.');
+  }
+  const tooLarge = () => error(413, 'too_large', 'Request too large.');
+  if (Number(request.headers.get('content-length')) > MAX_BYTES) return tooLarge();
+  const reader = request.body?.getReader();
+  let email: string;
   try {
-    body = await context.request.json();
+    const buffer = new Uint8Array(MAX_BYTES);
+    let used = 0;
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (used + value.byteLength > MAX_BYTES) {
+        void reader.cancel().catch(() => {});
+        return tooLarge();
+      }
+      buffer.set(value, used);
+      used += value.byteLength;
+    }
+    const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, used)));
+    email = typeof body?.email === 'string' ? body.email.trim() : '';
   } catch {
-    return json({ error: { code: 'bad_request', message: 'invalid JSON' } }, 400);
+    return error(400, 'bad_request', 'Invalid JSON.');
+  } finally {
+    reader?.releaseLock();
   }
+  if (email.length > 254 || !EMAIL_RE.test(email)) return error(422, 'invalid_email', 'Invalid email.');
 
-  const email = body.email?.trim() ?? '';
-  if (!EMAIL_RE.test(email)) {
-    return json({ error: { code: 'invalid_email', message: 'invalid email' } }, 422);
+  const { CONVERTKIT_API_KEY: apiKey, CONVERTKIT_FORM_ID: formId } = env;
+  if (!apiKey || !formId) return error(503, 'unavailable', 'Subscriptions unavailable.');
+  try {
+    const response = await fetch(`https://api.convertkit.com/v3/forms/${encodeURIComponent(formId)}/subscribe`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: apiKey, email }),
+    });
+    if (response.ok) return Response.json({ ok: true }, { headers });
+  } catch {
+    // Do not log subscriber addresses, provider responses or credentials.
   }
-
-  const apiKey = context.env.CONVERTKIT_API_KEY;
-  const formId = context.env.CONVERTKIT_FORM_ID;
-
-  if (!apiKey || !formId) {
-    // Dev mode: log and return success so the form works locally
-    console.log('[subscribe] email:', email, '(ConvertKit not configured)');
-    return json({ ok: true });
-  }
-
-  const ckRes = await fetch(`https://api.convertkit.com/v3/forms/${formId}/subscribe`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ api_key: apiKey, email }),
-  });
-
-  if (!ckRes.ok) {
-    const detail = await ckRes.text().catch(() => '');
-    console.error('[subscribe] ConvertKit error:', ckRes.status, detail);
-    return json({ error: { code: 'upstream_error', message: 'subscription service error' } }, 502);
-  }
-
-  return json({ ok: true });
+  return error(502, 'upstream_error', 'Subscription service error.');
 }

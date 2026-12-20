@@ -10,22 +10,24 @@
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = shellState.subscribe(s => {
-      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=tools-notepad-3&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
+      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=preferences-4&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
     });
     return () => { unsub(); clearTimeout(timer); };
   });
-  // The editor removes its own "Loading…" element once it is running; poll for that instead of trusting the iframe load event.
+  // Older cached frames may not send the ready message. Stop the fallback check on startup.
   $effect(() => {
-    if (!src || !frame) return;
+    if (!src || !frame || ready) return;
     const iv = setInterval(() => {
       try { const d = frame!.contentDocument; if (d && d.location.pathname.startsWith('/notepad/') && !d.getElementById('loading') && d.readyState === 'complete') { ready = true; clearInterval(iv); } } catch { ready = true; clearInterval(iv); }
-    }, 250);
+    }, 1000);
     const stop = setTimeout(() => { clearInterval(iv); if (!ready) failed = true; }, 120000);
     return () => { clearInterval(iv); clearTimeout(stop); };
   });
   onMount(() => {
     const receive = (event: MessageEvent) => {
-      if (event.origin !== location.origin || event.source !== frame?.contentWindow || event.data?.type !== 'cf-notepad-progress') return;
+      if (event.origin !== location.origin || event.source !== frame?.contentWindow) return;
+      if (event.data?.type === 'cf-notepad-ready') { ready = true; return; }
+      if (event.data?.type !== 'cf-notepad-progress') return;
       const value = event.data.progress;
       progress = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
     };

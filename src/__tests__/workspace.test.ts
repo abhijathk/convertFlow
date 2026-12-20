@@ -27,9 +27,9 @@ describe('buildWorkspace', () => {
 
 describe('parseWorkspace', () => {
   it('round-trips a built workspace', () => {
-    const json = JSON.stringify(buildWorkspace({ 'dataprep:x': '1' }, 'now'));
+    const json = JSON.stringify(buildWorkspace({ 'dataprep:region': 'AU' }, 'now'));
     const wf = parseWorkspace(json);
-    expect(wf.data).toEqual({ 'dataprep:x': '1' });
+    expect(wf.data).toEqual({ 'dataprep:region': 'AU' });
   });
 
   it('rejects non-JSON', () => {
@@ -78,12 +78,23 @@ describe('export/import round-trip via localStorage', () => {
     expect(localStorage.getItem('other-app')).toBe('untouched');
   });
 
-  it('removes stale dataprep keys not present in the imported file', () => {
+  it('preserves unselected stores and ignores unrecognised entries',()=>{
     localStorage.clear();
-    localStorage.setItem('dataprep:stale', 'old');
-    const json = JSON.stringify(buildWorkspace({ 'dataprep:fresh': 'new' }, 'now'));
+    localStorage.setItem('dataprep:stale','old');
+    const json=JSON.stringify(buildWorkspace({'dataprep:region':'AU','dataprep:unknown':'secret'},'now'));
     importWorkspaceJson(json);
-    expect(localStorage.getItem('dataprep:stale')).toBeNull();
-    expect(localStorage.getItem('dataprep:fresh')).toBe('new');
+    expect(localStorage.getItem('dataprep:stale')).toBe('old');
+    expect(localStorage.getItem('dataprep:region')).toBe('AU');
+    expect(localStorage.getItem('dataprep:unknown')).toBeNull();
+  });
+  it('rejects empty, malformed and credential-only backups',()=>{
+    for(const data of [{},[],{'dataprep:appSettings':'invalid'},{'dataprep:appSettings':'{"openaiApiKey":"a"}'},{'cf-sheet-v1':'{}'}]){
+      expect(()=>parseWorkspace(JSON.stringify({app:WORKSPACE_APP,version:1,data}))).toThrow();
+    }
+  });
+  it('strips both legacy credentials in both directions',()=>{
+    const data={'dataprep:appSettings':JSON.stringify({openaiApiKey:'MARKER',anthropicApiKey:'MARKER',unknown:'MARKER',editorFontSize:16})};
+    expect(JSON.stringify(buildWorkspace(data,'now'))).not.toContain('MARKER');
+    expect(JSON.stringify(parseWorkspace(JSON.stringify({app:WORKSPACE_APP,version:1,data})))).not.toContain('MARKER');
   });
 });

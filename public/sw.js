@@ -6,21 +6,24 @@
    Bump CACHE_VERSION on every release to invalidate old caches on deploy —
    otherwise a returning visitor keeps serving a stale bundle and the app can
    fail to hydrate (dead header/buttons). Keep this in sync with package.json. */
-const CACHE_VERSION = 'convertflow-v0.2.0-writer-standalone-1';
+const CACHE_VERSION = 'convertflow-v1.0.0';
 // The home page lives at / and the workspace at /app/; both are cached for offline use.
 const APP_SHELL = '/app/';
 const PRECACHE = ['/', APP_SHELL];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
+    caches.open(CACHE_VERSION).then(cache => Promise.all(PRECACHE.map(async path => {
+      const response = await fetch(path);
+      if (cacheable(response)) await cache.put(path, response);
+    }))).then(() => self.skipWaiting()),
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('convertflow-v') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -29,56 +32,58 @@ self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') self.skipWaiting();
 });
 
-self.addEventListener('fetch', (event) => {
+function cacheable(response) {
+  return response.status === 200 && response.type === 'basic' && !response.redirected &&
+    !/\b(private|no-store|no-cache)\b/i.test(response.headers.get('cache-control') || '');
+}
+
+self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // don't touch CDNs / model downloads
+  if (req.method !== 'GET' || url.origin !== self.location.origin ||
+      req.headers.has('authorization') || req.headers.has('range') ||
+      req.cache === 'no-store' || /^\/api(?:\/|$)/i.test(url.pathname)) return;
 
-  // Navigations: network-first so fresh HTML wins when online; cache is the
-  // offline fallback.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          // Cache each page under its own path (query/hash ignored) so / and /app/ never overwrite each other.
-          // Redirected responses can't be replayed for a navigation, so they aren't cached.
-          if (res.ok && !res.redirected) caches.open(CACHE_VERSION).then((c) => c.put(url.pathname, copy));
-          return res;
-        })
-        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match(url.pathname.replace(/\/?$/, '/'))).then((hit) => hit || caches.match(APP_SHELL))),
-    );
-    return;
-  }
+  const navigation = req.mode === 'navigate';
+  const path = url.pathname;
+  const versioned = /^\?v=[\w.-]{1,80}$/.test(url.search) &&
+    /^\/(notepad|image-editor|word-editor)\//.test(path);
+  const asset = /^\/(_astro|notepad|image-editor|word-editor|wasm|fonts|home|skins|examples|data)\//.test(path) ||
+    /^\/(favicon[\w.-]*|logo\.svg|manifest\.webmanifest|apple-touch-icon\.png)$/.test(path);
+  if (!navigation && (!asset || (url.search && !versioned))) return;
 
-  // Large editor binaries are versioned with the service worker. Reuse them
-  // without downloading tens of megabytes again on every subsequent launch.
-  if (/^\/image-editor\/app\/photocraft-web-[^/]+\.part-/.test(url.pathname)) {
-    event.respondWith(caches.open(CACHE_VERSION).then(async (cache) => {
-      const cached = await cache.match(req);
+  const immutable = path.startsWith('/_astro/') ||
+    (versioned && path.startsWith('/notepad/pkg/')) ||
+    /^\/image-editor\/app\/photocraft-web-[^/]+\.part-/.test(path);
+  const key = navigation ? path : req;
+  const cache = caches.open(CACHE_VERSION).catch(() => null);
+  const hit = cache.then(c => c?.match(key)).catch(() => undefined);
+  const network = (async () => {
+    if (!navigation && immutable && await hit) return null;
+    return fetch(req);
+  })();
+
+  // Never store query-specific pages under a shared offline URL.
+  event.waitUntil(network.then(async response => {
+    if (!response || !cacheable(response) || (navigation && url.search)) return;
+    const copy = response.clone();
+    await (await cache)?.put(key, copy);
+  }).catch(() => {}));
+
+  event.respondWith((async () => {
+    if (!navigation) {
+      const cached = await hit;
       if (cached) return cached;
-      const response = await fetch(req);
-      if (response.ok) event.waitUntil(cache.put(req, response.clone()));
-      return response;
-    }));
-    return;
-  }
-
-  // Static assets: stale-while-revalidate.
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
-  );
+    }
+    try {
+      return await network;
+    } catch (error) {
+      if (navigation) {
+        const c = await cache;
+        const fallback = await hit || await c?.match(path.replace(/\/?$/, '/')) || await c?.match(APP_SHELL);
+        if (fallback) return fallback;
+      }
+      throw error;
+    }
+  })());
 });

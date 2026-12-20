@@ -22,10 +22,13 @@ const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 
 
 // ── Convert / resize / compress ──────────────────────────────────────────
 const FORMATS: [string, string][] = [['keep', 'Keep each image’s format'], ['png', 'PNG (lossless, transparency)'], ['jpeg', 'JPEG (small photos)'], ['webp', 'WebP (small, transparency)'], ['avif', 'AVIF (smallest, newer browsers)'], ['ico', 'ICO (Windows icon)']];
-const converter = it('image-converter', 'Image Converter, Resizer & Compressor', 'image', 'Convert between PNG, JPEG, WebP, AVIF and ICO — including iPhone HEIC photos; resize to exact sizes or social presets; compress to a target file size such as under 100 KB; strip metadata; rasterise SVG. Many files at once.', async (files, o) => {
+const converter = it('image-converter', 'Image Converter, Resizer & Compressor', 'image', 'Convert between PNG, JPEG, WebP, AVIF and ICO — including iPhone HEIC photos; resize to exact sizes or social presets; compress to a target file size such as under 100 KB; strip metadata; rasterise SVG. Many files at once. Re-encoding discards the original metadata.', async (files, o,signal) => {
   const L = await canvasLib(), out: { name: string; blob: Blob }[] = [], lines: string[] = []; let before = 0, after = 0; const used = new Set<string>();
   if (files.length > 200) throw new ToolError('Please convert at most 200 images at a time.');
+  const failed: File[]=[];
   for (const f of files) {
+    signal?.throwIfAborted();
+    try {
     const src = await L.decodeImage(f, { svgScale: Number(o.svgScale), name: f.name });
     try {
       const kind = sniffImage(await readBytes(f.slice(0, 600))), want = String(o.format) === 'keep' ? (kind === 'jpeg' || kind === 'webp' || kind === 'avif' ? kind : 'png') : String(o.format), mime = want === 'ico' ? 'image/png' : `image/${want}`;
@@ -39,12 +42,13 @@ const converter = it('image-converter', 'Image Converter, Resizer & Compressor',
       else if (Number(o.maxKB) > 0) { const r = await L.toBlobTarget(canvas, mime, Number(o.maxKB) * 1024, { shrink: !!o.shrink }); blob = r.blob; plan.w = r.w; plan.h = r.h; }
       else blob = await L.toBlob(canvas, mime, want === 'png' ? undefined : Number(o.quality) / 100);
       let name = `${baseName(f.name)}${o.suffix}.${ext}`; for (let k = 2; used.has(name); k++) name = `${baseName(f.name)}${o.suffix}-${k}.${ext}`; used.add(name);
-      out.push({ name, blob }); before += f.size; after += blob.size; lines.push(`${f.name}  →  ${name}   ${plan.w}×${plan.h}   ${formatKB(f.size)} → ${formatKB(blob.size)}${blob.size < f.size ? `  (−${Math.round((1 - blob.size / f.size) * 100)}%)` : ''}`);
+      out.push({ name, blob }); before += f.size; after += blob.size; lines.push(`${f.name}  →  ${name}   ${src.w}×${src.h} → ${plan.w}×${plan.h}   ${formatKB(f.size)} → ${formatKB(blob.size)}${blob.size < f.size ? `  (−${Math.round((1 - blob.size / f.size) * 100)}%)` : ''}`);
       if (Number(o.maxKB) > 0 && blob.size > Number(o.maxKB) * 1024) lines.push(`   ⚠ could not reach ${o.maxKB} KB${o.shrink ? '' : ' without reducing the dimensions — tick “Allow shrinking”'}`);
     } finally { src.close(); }
+    } catch(e){failed.push(f);lines.push(f.name+" · "+(e as Error).message)}
   }
   const html = out.length === 1 && out[0].blob.type.startsWith('image/') && out[0].blob.type !== 'image/x-icon' ? imgTag(await blobUrl(out[0].blob), 'Converted image') : undefined;
-  return { text: lines.join('\n'), html, files: out, stats: [['Images', String(out.length)], ['Before', formatKB(before)], ['After', formatKB(after)], ['Saved', `${before ? Math.max(0, Math.round((1 - after / before) * 100)) : 0}%`]] };
+  return { text: lines.join('\n'), html, failed, files: out, stats: [['Images', String(out.length)], ['Before', formatKB(before)], ['After', formatKB(after)], ['Saved', `${before ? Math.max(0, Math.round((1 - after / before) * 100)) : 0}%`]] };
 }, { multiple: true, options: [
   sel('format', 'Convert to', FORMATS), num('quality', 'Quality (JPEG / WebP / AVIF)', 85, 1, 100), num('maxKB', 'Compress to under (KB, 0 = off)', 0, 0, 100000), chk('shrink', 'If needed, shrink the dimensions to reach that size', true),
   sel('resize', 'Resize', [['none', 'Keep size'], ['fit', 'Fit inside width × height'], ['width', 'Set width'], ['height', 'Set height'], ['percent', 'Scale by percent'], ['exact', 'Exact size (stretch)'], ['fill', 'Fill & crop to width × height'], ['preset', 'Social / web preset']]),

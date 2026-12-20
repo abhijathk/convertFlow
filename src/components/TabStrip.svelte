@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { warmWorkspace } from './workspace-loaders';
   import TopBar from './TopBar.svelte';
   import { shellState, navigateHome, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
   import { convertState } from '../stores/convertState';
   import { chunkState } from '../stores/chunkState';
   import { isMac, shortcut } from '../lib/platform';
   import { t as tr } from '../lib/i18n';
-  import SettingsWindow from './SettingsWindow.svelte';
+
 
   let activeTab = $derived($shellState.activeTab);
   let k1 = $state('⌘1');
@@ -125,7 +126,7 @@
         role="tab"
         aria-selected={topActive(td.key)}
         aria-controls="panel-{topTarget(td.key)}"
-        id="tab-{td.key}"
+        id="tab-{td.key}" use:warmWorkspace
         tabindex={topActive(td.key) ? 0 : -1}
         class:active={topActive(td.key)}
         onclick={() => setTab(topTarget(td.key))}
@@ -154,7 +155,11 @@
       </svg>
     </button>
 
-    <SettingsWindow bind:open={settingsOpen} desktop={isDesktop} />
+    {#if settingsOpen}
+      {#await import('./SettingsWindow.svelte') then mod}
+        <mod.default bind:open={settingsOpen} desktop={isDesktop} />
+      {:catch}<button onclick={()=>settingsOpen=false}>Could not load settings · Close</button>{/await}
+    {/if}
   </div>
   {/snippet}
 </TopBar>
@@ -162,7 +167,7 @@
   <div class="subtabs tools-chrome">
     <div class="data-tabs" role="tablist" tabindex="-1" aria-label="Data workspaces" onkeydown={handleSubArrows}>
       {#each SUB_DEFS as td (td.key)}
-        <button role="tab" id="tab-{td.key}" aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
+        <button role="tab" id="tab-{td.key}" use:warmWorkspace aria-selected={activeTab === td.key} aria-controls="panel-{td.key}" tabindex={activeTab === td.key ? 0 : -1} class:active={activeTab === td.key} onclick={() => setTab(td.key)} title="{$tr('tab.' + td.key)} ({td.kbd()})">
           {$tr('tab.' + td.key)}
         </button>
       {/each}

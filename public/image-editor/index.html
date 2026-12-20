@@ -25,7 +25,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       function paint() { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
       paint();
       addEventListener('message', function (e) {
-        if (e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
+        if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
         dark = e.data.theme !== 'light'; paint();
         import('./app/photocraft-web.js').then(function (m) { if (m.set_appearance) m.set_appearance(dark); }).catch(function () {});
       });

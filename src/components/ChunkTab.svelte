@@ -358,7 +358,7 @@
         } else if (ext === 'pdf') {
           const { loadPdfJs } = await import('../lib/pdf-loader');
           const pdfjsLib = await loadPdfJs();
-          const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+          const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
           const pageTexts: string[] = [];
           page_offsets = [];
           let cumulative = 0;
@@ -630,7 +630,7 @@
         // Extract page_offsets alongside text so chunks can carry page numbers.
         const { loadPdfJs } = await import('../lib/pdf-loader');
         const pdfjsLib = await loadPdfJs();
-        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
         const pageTexts: string[] = [];
         page_offsets = [];
         let cumulative = 0;
@@ -654,7 +654,7 @@
             const { createWorker } = await import('tesseract.js');
             const tWorker = await createWorker('eng');
             const pdfjsLib2 = await loadPdfJs();
-            const pdf2 = await pdfjsLib2.getDocument({ data: await file.arrayBuffer() }).promise;
+            const pdf2 = await pdfjsLib2.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
             for (const pageNum of emptyPages) {
               const pg = await pdf2.getPage(pageNum);
               const viewport = pg.getViewport({ scale: 2 });

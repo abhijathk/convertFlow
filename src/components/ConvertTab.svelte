@@ -6,18 +6,13 @@
   import { isMac } from '../lib/platform';
   import { analytics } from '../lib/analytics';
   import { t as tr } from '../lib/i18n';
-  import EditorIsland from './EditorIsland.svelte';
+  import type EditorIsland from './EditorIsland.svelte';
   import ConvertToolbar from './ConvertToolbar.svelte';
   import ConvertProblemsPanel from './ConvertProblemsPanel.svelte';
   import ConvertImportPanel from './ConvertImportPanel.svelte';
   import ConvertJsonlPrep from './ConvertJsonlPrep.svelte';
   import ConvertDatasetPanel from './ConvertDatasetPanel.svelte';
   import ChunkTrustStrip from './ChunkTrustStrip.svelte';
-  import HfHubPushDialog from './HfHubPushDialog.svelte';
-  import PushFinetuneDialog from './PushFinetuneDialog.svelte';
-  import MagpieGenerateDialog from './MagpieGenerateDialog.svelte';
-  import ConvertStatsPanel from './ConvertStatsPanel.svelte';
-  import ConversationViewer from './ConversationViewer.svelte';
   import { validateJsonl } from '../lib/validate';
   import { approximateTokens } from '../lib/tokenize';
   import { calculateTrainingCost } from '../lib/pricing';
@@ -36,6 +31,15 @@
   import { get } from 'svelte/store';
 
   let editorRef: EditorIsland | undefined = $state();
+  const editorText = $derived($convertState.editorDisplayOverride ?? $convertState.editorContent);
+  // The read-only viewer can mount after an import. The store always holds the latest text.
+  let pendingLine = $state<number>();
+  $effect(() => {
+    if (editorRef && pendingLine !== undefined) {
+      editorRef.jumpToLine(pendingLine);
+      pendingLine = undefined;
+    }
+  });
   let validateTimer: ReturnType<typeof setTimeout> | undefined;
   let tokenizeWorker: Worker | undefined;
   let copyFeedback = $state('');
@@ -55,8 +59,6 @@
     try {
       const { translateText } = await import('../lib/translate');
       const translated = await translateText(text, $appSettings.locale, (pct) => { translateProgress = pct; });
-      suppressNextChange = true;
-      editorRef?.setValue(translated);
       handleEditorChange(translated);
     } catch (e) {
       translateError = e instanceof Error ? e.message : String(e);
@@ -70,7 +72,6 @@
   let showImportPanel = $state(false);
   let pendingImportFiles = $state<File[] | null>(null);
   let isDraggingFile = $state(false);
-  let suppressNextChange = false;
   let selectedDatasetFileId = $state<string | undefined>(undefined);
   let pendingFormat = $state<ExportFormat | null>(null);
   let confirmingClearDataset = $state(false);
@@ -103,6 +104,22 @@
     return (presetsData.find((p) => p.id === id) ?? presetsData[0]) as Preset;
   }
 
+  // Allocation-free line count; split().filter() copies every line of a large dataset on each keystroke.
+  function countNonEmptyLines(text: string): number {
+    let n = 0, i = 0;
+    const len = text.length;
+    while (i < len) {
+      let end = text.indexOf('\n', i);
+      if (end < 0) end = len;
+      for (let j = i; j < end; j++) {
+        const c = text.charCodeAt(j);
+        if (c !== 32 && c !== 9 && c !== 13) { n++; break; }
+      }
+      i = end + 1;
+    }
+    return n;
+  }
+
   function processContent(content: string, presetId: string) {
     if (!content.trim()) {
       convertState.update((s) => ({
@@ -119,7 +136,7 @@
     const preset = getPreset(presetId);
     const tokens = approximateTokens(content);
     const cost = calculateTrainingCost(tokens, preset);
-    const nonEmptyLines = content.split('\n').filter((l) => l.trim()).length;
+    const nonEmptyLines = countNonEmptyLines(content);
 
     convertState.update((s) => ({
       ...s,
@@ -133,14 +150,13 @@
     validateTimer = setTimeout(() => {
       const errors = validateJsonl(content, preset);
       convertState.update((s) => ({ ...s, errors }));
-    }, 200);
+    }, Math.min(1500, 200 + content.length / 5000));
   }
 
   let wasEmpty = true;
 
   function handleEditorChange(content: string) {
-    if (suppressNextChange) { suppressNextChange = false; return; }
-    convertState.update((s) => ({ ...s, editorContent: content }));
+    convertState.update((s) => ({ ...s, editorContent: content, editorDisplayOverride: null }));
     const isEmpty = !content.trim();
     if (wasEmpty && !isEmpty) {
       const lines = content.split('\n').filter(l => l.trim()).length;
@@ -174,10 +190,7 @@
   }
 
   function clearSample() {
-    const full = $convertState.editorContent;
     convertState.update(s => ({ ...s, editorDisplayOverride: null }));
-    suppressNextChange = true;
-    editorRef?.setValue(full);
   }
 
   function editFullInEditor() {
@@ -196,13 +209,9 @@
     if (lines.length > SAMPLE_THRESHOLD) {
       const display = buildSampleDisplay(lines);
       convertState.update(s => ({ ...s, editorContent: file.content, editorDisplayOverride: display }));
-      suppressNextChange = true;
-      editorRef?.setValue(display);
       processContent(file.content, $convertState.presetId);
     } else {
       convertState.update(s => ({ ...s, editorDisplayOverride: null }));
-      suppressNextChange = true;
-      editorRef?.setValue(file.content);
       handleEditorChange(file.content);
     }
   }
@@ -258,8 +267,6 @@
     } else {
       selectedDatasetFileId = undefined;
       convertState.update(s => ({ ...s, editorDisplayOverride: null, presetUnlocked: false, prepUnlocked: false }));
-      suppressNextChange = true;
-      editorRef?.setValue('');
       handleEditorChange('');
     }
     pendingRemoveFileId = null;
@@ -279,8 +286,6 @@
   function confirmClearDataset() {
     convertState.update(s => ({ ...s, datasetFiles: [], editorDisplayOverride: null, presetUnlocked: false, prepUnlocked: false }));
     selectedDatasetFileId = undefined;
-    suppressNextChange = true;
-    editorRef?.setValue('');
     handleEditorChange('');
     confirmingClearDataset = false;
   }
@@ -326,8 +331,6 @@
     } else {
       selectedDatasetFileId = undefined;
       convertState.update(s => ({ ...s, editorDisplayOverride: null, presetUnlocked: false, prepUnlocked: false }));
-      suppressNextChange = true;
-      editorRef?.setValue('');
       handleEditorChange('');
     }
   }
@@ -368,8 +371,6 @@
     convertState.update(s => ({ ...s, exportFormat: pendingFormat!, datasetFiles: [], editorDisplayOverride: null }));
     pendingFormat = null;
     selectedDatasetFileId = undefined;
-    suppressNextChange = true;
-    editorRef?.setValue('');
     handleEditorChange('');
   }
 
@@ -445,11 +446,8 @@
     });
 
     const combined = updatedFiles.map(f => f.content).filter(Boolean).join('\n');
-    convertState.update(s => ({ ...s, datasetFiles: updatedFiles, editorContent: combined }));
+    convertState.update(s => ({ ...s, datasetFiles: updatedFiles, editorContent: combined, editorDisplayOverride: null }));
 
-    // Refresh the editor display to reflect the new content.
-    suppressNextChange = true;
-    editorRef?.setValue(combined);
 
     return { regenerated, skipped };
   }
@@ -780,7 +778,6 @@
     fetch(`/examples/convert/${exampleId}.jsonl`)
       .then((r) => r.text())
       .then((text) => {
-        editorRef?.setValue(text);
         handleEditorChange(text);
         analytics.exampleLoaded(exampleId);
       })
@@ -864,33 +861,20 @@
       convertState.update((s) => ({ ...s, presetId: payload.presetId }));
       analytics.shareOpenedFromUrl();
       setTimeout(() => {
-        editorRef?.setValue(content);
         handleEditorChange(content);
       }, 50);
       return;
     }
-    // Rehydrate editor from persisted convertState. editorRef may not be
-    // bound yet, so wait a tick.
-    const persisted = $convertState.editorDisplayOverride ?? $convertState.editorContent;
-    if (persisted) {
-      queueMicrotask(() => {
-        if (editorRef) {
-          suppressNextChange = true;
-          editorRef.setValue(persisted);
-          handleEditorChange($convertState.editorContent);
-        }
-      });
+    if ($convertState.editorContent) {
+      wasEmpty = false;
+      processContent($convertState.editorContent, $convertState.presetId);
     }
   });
 
   $effect(() => {
-    if ($shellState.pendingConvertSource && editorRef) {
+    if ($shellState.pendingConvertSource) {
       const source = consumePendingConvertSource();
-      if (source) {
-        suppressNextChange = true;
-        editorRef.setValue(source);
-        handleEditorChange(source);
-      }
+      if (source) handleEditorChange(source);
     }
   });
 
@@ -955,14 +939,16 @@
   ondrop={handleBodyDrop}
 >
   <div class="editor-area" class:hidden={statsOpen || viewerOpen}>
-    <EditorIsland
-      bind:this={editorRef}
-      mode="jsonl"
-      placeholder=""
-      ariaLabel={`JSONL ${$tr('cv.datasetViewerReadonly')}`}
-      editable={false}
-      onchange={handleEditorChange}
-    />
+    {#if editorText}
+      {#await import('./EditorIsland.svelte')}
+        <div role="status">Loading dataset preview…</div>
+      {:then viewer}
+        <viewer.default bind:this={editorRef} value={editorText} mode="jsonl"
+          ariaLabel={`JSONL ${$tr('cv.datasetViewerReadonly')}`} editable={false} />
+      {:catch}
+        <p role="alert">Could not load the dataset preview. Reopen Convert to retry.</p>
+      {/await}
+    {/if}
     {#if !$convertState.editorContent.trim() && $convertState.datasetFiles.length === 0}
       <!-- Zero state: quiet guidance instead of a black void. pointer-events
            pass through around the card so file drops still hit the editor. -->
@@ -982,9 +968,13 @@
     {/if}
   </div>
   {#if statsOpen}
-    <ConvertStatsPanel />
+    {#await import('./ConvertStatsPanel.svelte') then panel}
+    <panel.default />
+  {/await}
   {:else if viewerOpen}
-    <ConversationViewer />
+    {#await import('./ConversationViewer.svelte') then panel}
+    <panel.default />
+  {/await}
   {/if}
   {#if $convertState.datasetFiles.length > 0 && !statsOpen}
     <ConvertDatasetPanel
@@ -1008,9 +998,9 @@
 </div>
 
 <ConvertProblemsPanel
-  onjumpline={(line) => editorRef?.jumpToLine(line)}
+  onjumpline={(line) => { pendingLine = line; }}
   content={$convertState.editorContent}
-  onfix={(newContent) => { editorRef?.setValue(newContent); handleEditorChange(newContent); }}
+  onfix={handleEditorChange}
   onopenateditor={openProblemInEditor}
 />
 <ChunkTrustStrip />
@@ -1103,29 +1093,35 @@
 {/if}
 
 {#if showHfDialog}
-  <HfHubPushDialog
+  {#await import('./HfHubPushDialog.svelte') then panel}
+    <panel.default
     content={getActiveContent()}
     defaultFileName={`dataset.${$convertState.exportFormat === 'parquet' ? 'parquet' : $convertState.exportFormat === 'alpaca' || $convertState.exportFormat === 'sharegpt' ? 'jsonl' : $convertState.exportFormat}`}
     onclose={() => convertHfDialogOpen.set(false)}
   />
+  {/await}
 {/if}
 
 {#if $pushFinetuneProvider !== 'none'}
-  <PushFinetuneDialog
+  {#await import('./PushFinetuneDialog.svelte') then panel}
+    <panel.default
     content={getActiveContent()}
     onclose={() => pushFinetuneProvider.set('none')}
   />
+  {/await}
 {/if}
 
 {#if $magpieDialogOpen}
-  <MagpieGenerateDialog
+  {#await import('./MagpieGenerateDialog.svelte') then panel}
+    <panel.default
     onclose={() => magpieDialogOpen.set(false)}
     onappend={(jsonl) => {
       const current = $convertState.editorContent ?? '';
       const next = current.trim() ? current.trimEnd() + '\n' + jsonl : jsonl;
-      convertState.update(s => ({ ...s, editorContent: next }));
+      convertState.update(s => ({ ...s, editorContent: next, editorDisplayOverride: null }));
     }}
   />
+  {/await}
 {/if}
 
 <style>

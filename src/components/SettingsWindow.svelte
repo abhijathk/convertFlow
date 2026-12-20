@@ -1,9 +1,9 @@
 <script lang="ts">
   // The app's settings as a floating window: draggable, resizable, searchable, and left open while you work.
   // Every row comes from settings-registry.ts, so the window always shows every setting.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { t as tr, LOCALES } from '../lib/i18n';
-  import { appSettings, settingsDefaults, setSyntaxTheme, updateAppSetting, clearAllStoredData, clearHfHubToken, type AppSettings } from '../stores/appSettings';
+  import { appSettings, settingsDefaults, setSyntaxTheme, updateAppSetting, saveWarning, refreshOwned, forgetKeys, type AppSettings } from '../stores/appSettings';
   import { shellState } from '../stores/shellState';
   import { THEMES } from '../lib/monaco-theme';
   import { DEFS, SECTIONS, defsFor, isChanged, isResettable, isVisible, keysOf, matches, type Def, type SectionKey } from '../lib/settings-registry';
@@ -12,7 +12,34 @@
 
   let { open = $bindable(false), desktop = false }: { open: boolean; desktop?: boolean } = $props();
 
-  const APP_VERSION = '0.2.0'; // keep in sync with src-tauri/tauri.conf.json and package.json
+  import {version as APP_VERSION} from '../../package.json';
+  import {newer} from '../lib/settings-extra';
+  import {COUNTRY_CHOICES} from '../lib/toolkit/countries';
+  import {TOOL_META} from '../lib/toolkit/meta';
+  import {setTab,type Tab} from '../stores/shellState';
+  let changedOnly=$state(false),pins=$state<string[]>([]),pinQuery=$state('');
+  let undo=$state<Partial<AppSettings>>({});
+  const apps:Partial<Record<SectionKey,Tab>>={word:'word',sheet:'sheet',notepad:'notepad',photo:'photo',editor:'editor',tools:'tools',chunk:'chunk',convert:'convert'};
+  const groups:Partial<Record<SectionKey,string>>={appearance:'general',editor:'data',word:'apps',connections:'system',about:'help'};
+  const scope:Partial<Record<SectionKey,string>>={
+    word:'Drafts and versions are saved on this device. Open Writer for recovery and layout settings.',
+    photo:'Applied the next time the Image Editor starts. Export your current project before reloading.',
+    sheet:'Number defaults apply to cells without a custom format. Save before replacing the current grid.',
+    notepad:'Indentation and wrapping apply now. Encoding and line endings apply to new files.',
+    tools:'Choose favourite tools for the homepage. Regional defaults apply when a tool opens.',
+    privacy:'Provider pushes and HTTP Client send data to destinations you select. Speech, translation and OCR can download models. Temporary file transfers use tab storage.',
+    convert:'Provider defaults apply on the next preset change.',chunk:'Defaults apply when starting a new workspace.',
+    syntax:'Syntax colours apply to the Data Editor.',advanced:'Set either timer to 0 to disable automatic locking.'
+  };
+  const rememberPins=(id:string)=>{
+    const next=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id];
+    try{localStorage.setItem('dataprep:toolkit-pins',JSON.stringify(next));pins=next}catch{saveWarning.set('Could not save favourites.')}
+  };
+  function diagnostics(){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({version:APP_VERSION,desktop,storageAvailable:!$saveWarning,indexedDB:typeof indexedDB!=='undefined',webSerial:'serial' in navigator,online:navigator.onLine},null,2)]));
+    a.download='convertflow-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  }
   const STORE = 'dataprep:settingsWindow';
 
   let win = $state<HTMLElement>();
@@ -28,8 +55,13 @@
   let message = $state('');
   let messageIn = $state<SectionKey>('workspace');
   const notify = (section: SectionKey, text: string) => ((messageIn = section), (message = text));
-  let confirming = $state<null | 'clear' | { json: string; name: string }>(null);
-  let fileInput = $state<HTMLInputElement>();
+  let storage=$state<'clear'|'backup'|'import'|'recovery'|'usage'>();
+  let pending=$state<Def[]>([]);
+  function confirmReset(node:HTMLDialogElement){
+    const opener=document.activeElement as HTMLElement;
+    node.showModal();node.querySelector('button')?.focus();
+    return {destroy(){node.close();opener?.focus()}};
+  }
   let updateStatus = $state<'idle' | 'checking' | 'uptodate' | 'available' | 'error'>('idle');
   let latestVersion = $state<string | null>(null);
 
@@ -40,7 +72,7 @@
     const v = $tr(i18n);
     return v && v !== i18n ? v : fallback;
   };
-  const label = (d: Def) => word(d.i18n, d.label);
+  const label = (d: Def) => word(d.i18n??'sw.'+d.id,d.label);
   const hint = (d: Def) => word(d.hintI18n, d.hint ?? '');
   const optionLabel = (o: { label: string; i18n?: string }) => word(o.i18n, o.label);
   const sectionLabel = (k: SectionKey) => word('settings.' + k, k);
@@ -49,14 +81,16 @@
   /** Rows to show, by section: filtered by the search box and by what applies right now. */
   const shown = $derived(
     sections
-      .map((s) => ({ key: s.key, rows: defsFor(s.key).filter((d) => isVisible(d, $appSettings, desktop) && matches(d, query, text(d))) }))
+      .map((s) => ({ key: s.key, rows: defsFor(s.key).filter((d) => isVisible(d,query.trim()?{advancedFeaturesEnabled:true}:$appSettings,desktop)
+        && (!changedOnly||isResettable(d)&&isChanged(d,$appSettings,settingsDefaults))
+        && matches(d,query,{label:label(d),hint:hint(d)+' '+sectionLabel(s.key)})) }))
       .filter((s) => s.rows.length),
   );
 
   // ── Position and size ──
   function place() {
     small = isSmallScreen(viewport());
-    const saved = parseRect(localStorage.getItem(STORE), viewport());
+    let saved;try{saved=parseRect(localStorage.getItem(STORE),viewport())}catch{}
     rect = saved ?? defaultRect(viewport());
   }
   function remember() {
@@ -121,17 +155,20 @@
   // ── Opening, closing, focus ──
   function close() {
     open = false;
-    confirming = null;
+    storage=undefined;pending=[];changedOnly=false;undo={};
     query = '';
     (document.querySelector('.settings-btn') as HTMLElement | null)?.focus();
   }
   $effect(() => {
     if (!open) return;
-    place();
+    untrack(()=>{
+      place();refreshOwned();
+      try{pins=JSON.parse(localStorage.getItem('dataprep:toolkit-pins')||'[]')}catch{pins=[]}
+    });
     tick().then(() => search?.focus());
   });
   function onKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || confirming) return;
+    if (e.key !== 'Escape' || storage||pending.length) return;
     e.stopPropagation();
     if (query) query = '';
     else close();
@@ -143,30 +180,23 @@
   });
 
   // ── Sections ──
-  function go(key: SectionKey) {
-    active = key;
-    content?.querySelector(`#sw-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-  function spy() {
-    if (!content || query) return;
-    const top = content.getBoundingClientRect().top + 24;
-    let current = active;
-    for (const s of shown) {
-      const el = content.querySelector(`#sw-${s.key}`) as HTMLElement | null;
-      if (el && el.getBoundingClientRect().top <= top) current = s.key;
-    }
-    active = current;
-  }
-
+  const selected=$derived(shown.find(s=>s.key===active)??shown[0]);
+  function go(key:SectionKey){active=key;message=''}
+  $effect(()=>{
+    const key=selected?.key;
+    if(key&&content)content.scrollTop=0;
+  });
   // ── Values ──
   const value = <K extends keyof AppSettings>(k: K) => $appSettings[k];
   const set = <K extends keyof AppSettings>(k: K, v: AppSettings[K]) => updateAppSetting(k, v);
-  function reset(d: Def) {
-    for (const k of keysOf(d)) set(k, structuredClone(settingsDefaults[k]) as never);
+  function resetRows(rows:Def[]){
+    const keys=rows.flatMap(keysOf);
+    undo=Object.fromEntries(keys.map(k=>[k,$appSettings[k]]));
+    appSettings.update(s=>({...s,...Object.fromEntries(keys.map(k=>[k,structuredClone(settingsDefaults[k])]))}));
+    pending=[];
   }
-  const resetSection = (key: SectionKey) => defsFor(key).filter(isResettable).forEach(reset);
-  const sectionChanged = (key: SectionKey) => defsFor(key).some((d) => isResettable(d) && isChanged(d, $appSettings, settingsDefaults));
-
+  function reset(d:Def){resetRows([d])}
+  const resettable=(rows:Def[])=>rows.filter(d=>isResettable(d)&&isChanged(d,$appSettings,settingsDefaults));
   // Syntax themes follow the light/dark mode the app is actually in.
   const visibleThemes = $derived(THEMES.filter((th) => th.mode === $shellState.theme));
   // Default preset: provider then model.
@@ -188,8 +218,9 @@
   }
   function setChunkSize(provider: string, v: string) {
     const next = { ...$appSettings.defaultChunkSizeByProvider };
-    const n = Math.round(Number(v));
-    if (v.trim() && Number.isFinite(n) && n >= 64 && n <= 200000) next[provider] = n;
+    const n = Number(v);
+    if(v.trim()&&(!Number.isInteger(n)||n<64||n>200000||n%64)){notify('convert','Use a multiple of 64 between 64 and 200000. Previous value kept.');return}
+    message='';if(v.trim())next[provider]=n;
     else delete next[provider];
     set('defaultChunkSizeByProvider', next);
   }
@@ -201,65 +232,26 @@
       await openUrl(url);
     } else window.open(url, '_blank', 'noopener,noreferrer');
   }
-  async function exportWorkspace() {
-    const { exportWorkspaceJson } = await import('../lib/workspace');
-    const now = new Date();
-    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const url = URL.createObjectURL(new Blob([exportWorkspaceJson(now.toISOString())], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `convertflow-workspace_${stamp}.json` });
-    a.click();
-    URL.revokeObjectURL(url);
-    notify('workspace', $tr('set.workspaceExported'));
-  }
-  function pickFile() {
-    message = '';
-    if (fileInput) (fileInput.value = ''), fileInput.click();
-  }
-  async function onFile(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    try {
-      const json = await file.text();
-      (await import('../lib/workspace')).parseWorkspace(json); // check it before asking to replace anything
-      confirming = { json, name: file.name };
-    } catch (err) {
-      notify('workspace', `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-  async function confirmImport() {
-    if (!confirming || confirming === 'clear') return;
-    try {
-      (await import('../lib/workspace')).importWorkspaceJson(confirming.json);
-      location.reload();
-    } catch (err) {
-      notify('workspace', `${$tr('set.importFailed')} ${err instanceof Error ? err.message : String(err)}`);
-      confirming = null;
-    }
-  }
   async function checkForUpdates() {
     updateStatus = 'checking';
     try {
       const res = await fetch('https://convertflow.live/latest.json', { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       latestVersion = ((await res.json()) as { version: string }).version;
-      updateStatus = latestVersion === APP_VERSION ? 'uptodate' : 'available';
+      updateStatus = newer(latestVersion,APP_VERSION)?'available':'uptodate';
     } catch {
       updateStatus = 'error';
     }
   }
   function run(d: Def) {
     switch (d.action) {
-      case 'exportWorkspace': return void exportWorkspace();
-      case 'importWorkspace': return pickFile();
-      case 'clearHfToken': clearHfHubToken(); notify('privacy', 'Hugging Face token cleared.'); return;
-      case 'clearAll': confirming = 'clear'; return;
+      case 'exportWorkspace': storage='backup';return;
+      case 'importWorkspace': storage='import';return;
+      case 'clearHfToken': forgetKeys(); notify('privacy','Provider keys and Hugging Face token cleared.'); return;
+      case 'clearAll': storage='clear'; return;
       case 'checkUpdates': return void checkForUpdates();
       case 'openSupport': return void openExternal('https://convertflow.live/support');
     }
-  }
-  function clearEverything() {
-    clearAllStoredData();
-    location.reload();
   }
   const actionText = (d: Def) =>
     d.action === 'checkUpdates'
@@ -310,33 +302,61 @@
     <div class="sw-body">
       <aside class="sw-nav" aria-label={$tr('set.settingsSections')}>
         <div class="sw-search">
-          <input bind:this={search} type="search" bind:value={query} placeholder="Search settings" aria-label="Search settings" autocomplete="off" />
+          <input bind:this={search} type="search" bind:value={query} oninput={e=>{
+            const term=e.currentTarget.value.trim().toLowerCase();
+            const exact=sections.find(s=>s.key===term||sectionLabel(s.key).toLowerCase()===term);
+            if(exact)go(exact.key);
+          }} placeholder={$tr('sw.search')} aria-label={$tr('sw.search')} autocomplete="off" />
+          <label class="changed"><input type="checkbox" bind:checked={changedOnly}/> {$tr('sw.changed')}</label>
         </div>
+        {#if small}
+          <select class="jump" aria-label={$tr('set.settingsSections')} value={selected?.key} onchange={e=>go(e.currentTarget.value as SectionKey)}>
+            {#each shown as s}<option value={s.key}>{sectionLabel(s.key)} {query?'('+s.rows.length+')':''}</option>{/each}
+          </select>
+        {:else}
         <nav>
           {#each shown as s (s.key)}
-            <button class="nav-btn" class:active={active === s.key} onclick={() => go(s.key)}>
+            {#if groups[s.key]&&!query&&!changedOnly}<span class="group-label">{$tr('sw.'+groups[s.key])}</span>{/if}
+            <button class="nav-btn"  class:active={selected?.key===s.key} aria-current={selected?.key===s.key?'page':undefined} data-section={s.key} onclick={() => go(s.key)}>
               {sectionLabel(s.key)}{#if query}<span class="count">{s.rows.length}</span>{/if}
             </button>
           {/each}
         </nav>
+        {/if}
       </aside>
 
-      <div class="sw-content" bind:this={content} onscroll={spy}>
+      <div class="sw-content" bind:this={content}>
         {#if !shown.length}
-          <p class="empty" role="status">No settings match “{query}”.</p>
+          <p class="empty" role="status">{$tr('sw.empty')} {query}</p>
         {/if}
-        {#each shown as s (s.key)}
+        {#each selected?[selected]:[] as s (s.key)}
           <section id="sw-{s.key}" aria-labelledby="sw-h-{s.key}">
             <div class="sec-head">
               <h3 id="sw-h-{s.key}">{sectionLabel(s.key)}</h3>
-              {#if sectionChanged(s.key)}
-                <button class="link-btn" onclick={() => resetSection(s.key)}>Reset section</button>
+              {#if resettable(s.rows).length}
+                <button class="link-btn" onclick={()=>pending=resettable(s.rows)}>{$tr('sw.reset')} ({resettable(s.rows).length})</button>
               {/if}
             </div>
 
+            {#if scope[s.key]}<p class="note">{scope[s.key]}</p>{/if}
+            {#if apps[s.key]}<button class="link-btn launch" onclick={()=>{close();setTab(apps[s.key]!)}}>{$tr('sw.open')} {sectionLabel(s.key)}</button>{/if}
+            {#if s.key==='workspace'}<div class="row"><button class="action" onclick={()=>storage='usage'}>{$tr('sw.usage')}</button><button class="action" onclick={()=>storage='recovery'}>{$tr('sw.recover')}</button></div>{/if}
+            {#if s.key==='connections'}<p class="note">OpenAI · {$appSettings.openaiApiKey?'Configured':'Empty'} · Anthropic · {$appSettings.anthropicApiKey?'Configured':'Empty'}</p>{/if}
             {#each s.rows as d (d.id)}
               {@const changed = isResettable(d) && isChanged(d, $appSettings, settingsDefaults)}
-              {#if d.control === 'toggle' && d.key}
+              {#if d.advancedOnly&&!$appSettings.advancedFeaturesEnabled}
+                <div class="row"><span class="grow">{label(d)}</span><button class="action" onclick={()=>set('advancedFeaturesEnabled',true)}>{$tr('sw.enable')}</button></div>
+              {:else if d.id==='pins'}
+                <div class="row stack"><input class="field" type="search" aria-label={label(d)} placeholder={label(d)} bind:value={pinQuery}/>
+                  {#each TOOL_META.filter(t=>pinQuery?t.name.toLowerCase().includes(pinQuery.toLowerCase()):pins.includes(t.id)).slice(0,pinQuery?10:1000) as tool}
+                    <button class="action" aria-pressed={pins.includes(tool.id)} onclick={()=>rememberPins(tool.id)}>{pins.includes(tool.id)?'★':'☆'} {tool.name}</button>
+                  {/each}
+                </div>
+              {:else if d.id==='shortcuts'}
+                <p class="note">⌘ / Ctrl + , · Settings<br/>⌘ / Ctrl + K · Command palette<br/>⌘ / Ctrl + 1–5 · Switch tabs<br/>Esc · Clear search or close settings</p>
+              {:else if d.id==='diagnostics'}
+                <div class="row"><button class="action" onclick={diagnostics}>{label(d)}</button><small>Version and capability flags only</small></div>
+              {:else if d.control === 'toggle' && d.key}
                 <div class="row">
                   <label class="grow"><span>{label(d)}</span>{#if hint(d)}<small>{hint(d)}</small>{/if}
                     <input type="checkbox" role="switch" checked={value(d.key) as boolean} onchange={(e) => set(d.key!, e.currentTarget.checked as never)} />
@@ -359,7 +379,9 @@
                 <div class="row">
                   <label class="grow"><span>{label(d)}</span>
                     <select value={String(value(d.key))} onchange={(e) => set(d.key!, e.currentTarget.value as never)}>
-                      {#if d.key === 'locale'}
+                      {#if d.key==='region'}
+                        <option value="auto">Automatic</option>{#each COUNTRY_CHOICES as c}<option value={c.value}>{c.label}</option>{/each}
+                      {:else if d.key === 'locale'}
                         {#each LOCALES as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
                       {:else}
                         {#each d.options ?? [] as o (o.value)}<option value={o.value}>{optionLabel(o)}</option>{/each}
@@ -373,7 +395,7 @@
                 <div class="row">
                   <label class="grow"><span>{label(d)}</span>
                     <input type="number" class="num" min={d.min} max={d.max} step={d.step} value={value(d.key) as number}
-                      onchange={(e) => set(d.key!, Math.min(d.max!, Math.max(d.min!, Number(e.currentTarget.value) || (settingsDefaults[d.key!] as number))) as never)} />
+                      onchange={(e)=>{const el=e.currentTarget;if(!el.value||!el.validity.valid){el.value=String(value(d.key!));notify(s.key,'Check the allowed range and step. Previous value kept.');return}message='';set(d.key!,el.valueAsNumber as never)}} />
                   </label>
                   {#if changed}<button class="reset" onclick={() => reset(d)} title="Reset to default" aria-label="Reset {label(d)} to default">↺</button>{/if}
                 </div>
@@ -387,7 +409,7 @@
                     <input class="field" type={d.control === 'secret' ? 'password' : 'text'} value={value(d.key) as string} placeholder={d.placeholder} autocomplete="off" spellcheck="false"
                       oninput={(e) => set(d.key!, e.currentTarget.value as never)} />
                   </label>
-                  {#if changed}<button class="link-btn" onclick={() => reset(d)}>Reset to default</button>{/if}
+                  {#if d.control==='secret'&&value(d.key)}<button class="link-btn" onclick={()=>set(d.key!,'')}>Forget key</button>{:else if changed}<button class="link-btn" onclick={() => reset(d)}>{$tr('sw.reset')}</button>{/if}
                 </div>
 
               {:else if d.id === 'syntaxTheme'}
@@ -410,7 +432,7 @@
                       {#each modelsOf(currentProvider) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
                     </select>
                   </div>
-                  {#if changed}<button class="link-btn" onclick={() => reset(d)}>Reset to default</button>{/if}
+                  {#if d.control==='secret'&&value(d.key)}<button class="link-btn" onclick={()=>set(d.key!,'')}>Forget key</button>{:else if changed}<button class="link-btn" onclick={() => reset(d)}>{$tr('sw.reset')}</button>{/if}
                 </div>
 
               {:else if d.id === 'providerDefaults'}
@@ -426,7 +448,7 @@
                           {#each TEMPLATES as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
                         </select>
                         <input class="num" type="number" min="64" max="200000" step="64" placeholder="default" aria-label="{p} chunk size" value={$appSettings.defaultChunkSizeByProvider[p] ?? ''}
-                          onchange={(e) => setChunkSize(p, e.currentTarget.value)} />
+                          onchange={(e)=>{setChunkSize(p,e.currentTarget.value);e.currentTarget.value=String($appSettings.defaultChunkSizeByProvider[p]??'')}} />
                       </div>
                     {/each}
                   </div>
@@ -452,17 +474,17 @@
               {/if}
             {/each}
 
-            {#if s.key === 'workspace'}
-              <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={onFile} />
-            {/if}
+
             {#if message && s.key === messageIn}<p class="note" role="status">{message}</p>{/if}
           </section>
         {/each}
       </div>
     </div>
 
+    {#if $saveWarning}<p class="note" role="alert">{$saveWarning}</p>{/if}
     <footer class="sw-foot">
-      <button class="coffee" onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title={$tr('set.coffeeTitle')}>
+      {#if Object.keys(undo).length}<button class="link-btn" onclick={()=>{appSettings.update(s=>({...s,...undo}));undo={}}}>{$tr('sw.undo')}</button>{/if}
+      <button class="coffee"  onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title={$tr('set.coffeeTitle')}>
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Z" /><path d="M11 7h1.5a1.5 1.5 0 0 1 0 3H11" /><path d="M5 2v2M7 2v2M9 2v2" /></svg>
         <span>{$tr('set.coffee')}</span>
       </button>
@@ -473,20 +495,16 @@
     {/if}
   </div>
 
-  {#if confirming}
-    <div class="overlay" role="dialog" aria-modal="true" aria-label={confirming === 'clear' ? $tr('set.confirmClearLabel') : $tr('set.confirmImportLabel')}>
-      <div class="box">
-        {#if confirming === 'clear'}
-          <p class="title">{$tr('set.clearAllTitle')}</p>
-          <p class="sub">{$tr('set.clearAllSub')}</p>
-          <div class="acts"><button class="danger" onclick={clearEverything}>{$tr('set.clearEverything')}</button><button onclick={() => (confirming = null)}>{$tr('set.cancel')}</button></div>
-        {:else}
-          <p class="title">{$tr('set.importWsTitle')}</p>
-          <p class="sub">{$tr('set.importWsSubPrefix')} <strong>{confirming.name}</strong> {$tr('set.importWsSubSuffix')}</p>
-          <div class="acts"><button class="danger" onclick={confirmImport}>{$tr('set.replaceImport')}</button><button onclick={() => (confirming = null)}>{$tr('set.cancel')}</button></div>
-        {/if}
-      </div>
-    </div>
+  {#if storage}
+    {#await import('./SettingsStorage.svelte') then panel}
+      <panel.default mode={storage} close={()=>storage=undefined}/>
+    {:catch}<p role="alert">Storage manager unavailable.</p>{/await}
+  {/if}
+  {#if pending.length}
+    <dialog class="box" use:confirmReset oncancel={()=>pending=[]} aria-label={$tr('sw.reset')}>
+      <h3>{$tr('sw.reset')}</h3><p>{pending.map(label).join(', ')}</p>
+      <div class="acts"><button onclick={()=>pending=[]}>{$tr('set.cancel')}</button><button class="danger" onclick={()=>resetRows(pending)}>{$tr('sw.reset')}</button></div>
+    </dialog>
   {/if}
 {/if}
 
@@ -522,93 +540,96 @@
   }
   .moving .sw-title { cursor: grabbing; }
   .sw-title:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .sw-title h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .sw-title h2 { margin: 0; font-size: 0.929rem; font-weight: 600; }
   .grip { fill: var(--muted); flex: none; }
   .spacer { flex: 1; }
   .icon {
     width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
-    background: none; border: 0; border-radius: 6px; color: var(--ink-dim); cursor: pointer; font-size: 15px; line-height: 1;
+    background: none; border: 0; border-radius: 6px; color: var(--ink-dim); cursor: pointer; font-size: 1.071rem; line-height: 1;
   }
   .icon:hover { background: var(--cf-surface-high, var(--bg)); color: var(--ink); }
 
   .sw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 160px minmax(0, 1fr); }
   .sw-nav { display: flex; flex-direction: column; min-height: 0; background: color-mix(in srgb, var(--bg) 70%, var(--surface)); border-right: 1px solid var(--border); }
   .sw-search { padding: 8px; }
-  .sw-search input {
-    width: 100%; box-sizing: border-box; padding: 5px 8px; font: inherit; font-size: 12px;
+  .sw-search input[type=search] {
+    width: 100%; box-sizing: border-box; padding: 5px 8px; font: inherit; font-size: 0.857rem;
     background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px;
   }
-  .sw-search input:focus { outline: none; border-color: var(--accent); }
+  .sw-search input[type=search]:focus { outline: none; border-color: var(--accent); }
   nav { display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 8px; }
   .nav-btn {
     display: flex; justify-content: space-between; align-items: center; gap: 6px;
     background: none; border: 0; border-left: 2px solid transparent; text-align: left;
-    padding: 6px 12px; font: inherit; font-size: 12px; color: var(--ink-dim); cursor: pointer; text-transform: capitalize;
+    padding: 6px 12px; font: inherit; font-size: 0.857rem; color: var(--ink-dim); cursor: pointer; text-transform: capitalize;
   }
   .nav-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 6%, transparent); }
   .nav-btn.active { color: var(--accent); border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .count { font-size: 10px; color: var(--muted); }
+  .count { font-size: 0.714rem; color: var(--muted); }
 
   .sw-content { overflow-y: auto; padding: 4px 0 12px; overflow-wrap: anywhere; scroll-padding-top: 8px; }
   section { padding: 6px 0 10px; border-bottom: 1px solid var(--border); }
   section:last-of-type { border-bottom: 0; }
   .sec-head { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 14px; }
-  h3 { margin: 0; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 5px 14px; font-size: 12px; }
+  h3 { margin: 0; font-size: 0.714rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 14px; font-size: 0.857rem; }
   .row.stack { flex-direction: column; align-items: stretch; gap: 4px; }
   .row .grow, .row label.grow { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
   .row label.grow { flex-wrap: wrap; }
   .row label.grow > small { flex-basis: 100%; order: 3; }
-  small { color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
-  small.inline { color: var(--muted); font-size: 10px; }
-  .note { margin: 2px 14px 6px; font-size: 11px; color: var(--ink-dim); line-height: 1.45; }
-  .empty { margin: 24px 14px; color: var(--ink-dim); font-size: 12px; }
+  small { color: var(--ink-dim); font-size: 0.786rem; line-height: 1.4; }
+  small.inline { color: var(--muted); font-size: 0.714rem; }
+  .note { margin: 2px 14px 6px; font-size: 0.786rem; color: var(--ink-dim); line-height: 1.45; }
+  .empty { margin: 24px 14px; color: var(--ink-dim); font-size: 0.857rem; }
   select, .num, .field {
-    background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 12px; padding: 3px 6px; min-width: 0;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 0.857rem; padding: 3px 6px; min-width: 0;
   }
   select { max-width: 190px; }
   .num { width: 84px; text-align: right; }
-  .field { width: 100%; box-sizing: border-box; padding: 5px 8px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+  .field { width: 100%; box-sizing: border-box; padding: 5px 8px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.786rem; }
   .field:focus, select:focus-visible, .num:focus { outline: none; border-color: var(--accent); }
   input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
   .two { display: flex; gap: 6px; }
   .two select { flex: 1; max-width: none; }
   .providers { margin: 2px 14px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
-  .providers summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 7px 10px; cursor: pointer; font-size: 12px; }
+  .providers summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 7px 10px; cursor: pointer; font-size: 0.857rem; }
   .providers summary small { flex-basis: 100%; }
-  .providers summary em { margin-left: auto; font-style: normal; font-size: 10px; color: var(--accent); }
+  .providers summary em { margin-left: auto; font-style: normal; font-size: 0.714rem; color: var(--accent); }
   .ptable { display: grid; gap: 2px; padding: 0 10px 8px; }
-  .phead, .prow { display: grid; grid-template-columns: minmax(70px, 1fr) 110px 90px; gap: 8px; align-items: center; font-size: 12px; }
-  .phead { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding-bottom: 2px; }
+  .phead, .prow { display: grid; grid-template-columns: minmax(70px, 1fr) 110px 90px; gap: 8px; align-items: center; font-size: 0.857rem; }
+  .phead { font-size: 0.714rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding-bottom: 2px; }
   .prow select, .prow .num { width: 100%; max-width: none; box-sizing: border-box; }
   .providers .link-btn { margin: 0 10px 8px; }
   .preview { margin: 0 14px 6px; padding: 4px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-mono, ui-monospace, monospace); white-space: nowrap; overflow-x: auto; }
   .preview .p { color: var(--ink-dim); } .preview .k { color: var(--accent); } .preview .s { color: var(--ok); }
 
   .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  .segmented button { background: none; border: 0; border-right: 1px solid var(--border); padding: 4px 10px; font: inherit; font-size: 11px; color: var(--ink-dim); cursor: pointer; text-transform: lowercase; }
+  .segmented button { background: none; border: 0; border-right: 1px solid var(--border); padding: 4px 10px; font: inherit; font-size: 0.786rem; color: var(--ink-dim); cursor: pointer; text-transform: lowercase; }
   .segmented button:last-child { border-right: 0; }
   .segmented button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
   .themes { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; padding: 0 6px; }
-  .themes button { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px; color: var(--ink-dim); cursor: pointer; text-align: left; }
+  .themes button { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 0.857rem; color: var(--ink-dim); cursor: pointer; text-align: left; }
   .themes button:hover { background: var(--bg); color: var(--ink); }
   .themes button.on { color: var(--ink); font-weight: 600; background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
-  .reset, .link-btn { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 11px; color: var(--accent); cursor: pointer; border-radius: 4px; }
-  .reset { font-size: 13px; line-height: 1; }
+  .reset, .link-btn { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 0.786rem; color: var(--accent); cursor: pointer; border-radius: 4px; }
+  .reset { font-size: 0.929rem; line-height: 1; }
   .reset:hover, .link-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .action { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--ink); cursor: pointer; }
+  .action { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 0.857rem; color: var(--ink); cursor: pointer; }
   .action:hover { border-color: var(--ink-dim); background: var(--bg); }
   .action.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, var(--border)); }
   .action.danger:hover { background: color-mix(in srgb, var(--err) 12%, transparent); }
   .action:disabled { opacity: 0.5; cursor: wait; }
-  .ext { font-size: 12px; color: var(--ink-dim); text-decoration: none; }
+  .ext { font-size: 0.857rem; color: var(--ink-dim); text-decoration: none; }
   .ext:hover { color: var(--accent); text-decoration: underline; }
-  code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: var(--ink-dim); }
+  code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.786rem; color: var(--ink-dim); }
 
-  .sw-foot { padding: 8px 12px; border-top: 1px solid var(--border); }
-  .coffee { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: var(--accent); border: 1px solid var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .sw-foot:empty{display:none}
+  /* Pinned under every section: the coffee button is always visible at the bottom of the window. */
+  .sw-foot { flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); }
+  .sw-foot .link-btn { align-self: flex-start; }
+  .coffee { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: var(--accent); border: 1px solid var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 0.857rem; font-weight: 600; cursor: pointer; }
   .coffee:hover { opacity: 0.88; }
   .sw-size { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none;
     background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 56%, transparent 56%, transparent 70%, var(--muted) 70%, var(--muted) 76%, transparent 76%); opacity: 0.7; }
@@ -625,11 +646,42 @@
 
   .overlay { position: fixed; inset: 0; z-index: 500; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; }
   .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; max-width: 400px; width: calc(100vw - 32px); }
-  .title { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
-  .sub { margin: 0 0 16px; font-size: 12px; color: var(--ink-dim); line-height: 1.5; }
+  .title { margin: 0 0 8px; font-size: 1.0rem; font-weight: 700; }
+  .sub { margin: 0 0 16px; font-size: 0.857rem; color: var(--ink-dim); line-height: 1.5; }
   .acts { display: flex; gap: 8px; justify-content: flex-end; }
-  .acts button { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 12px; color: var(--ink-dim); cursor: pointer; }
+  .acts button { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 0.857rem; color: var(--ink-dim); cursor: pointer; }
   .acts button:hover { color: var(--ink); border-color: var(--ink-dim); }
   .acts .danger { color: var(--err); border-color: var(--err); }
   .acts .danger:hover { background: color-mix(in srgb, var(--err) 14%, transparent); }
+
+  .sw-body,.sw-content,.sw-nav,nav,.sw-search,.row,.grow,.stack,.sw-title,.row label,.row input,.row select{min-width:0;box-sizing:border-box}
+  .sw .jump{margin:0 8px 8px;width:calc(100% - 16px);font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);padding:7px;border-radius:5px}
+  .sw .changed input{width:auto;accent-color:var(--accent)}
+  .sw-content{scroll-behavior:auto}
+  .sw .nav-btn{flex-shrink:0;text-align:start}
+  .sw.small .sw-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .sw.small nav{max-width:100%;flex-direction:row}
+  .sw.small .nav-btn{width:auto;flex:0 0 auto}
+  .sw.small .sw-nav {display:grid;grid-template-columns:minmax(0,1fr)}
+  .sw.small .row,.sw.small .row label{flex-wrap:wrap;gap:8px}
+  .sw.small .row select,.sw.small .row input,.sw.small .field{max-width:100%}
+  .sw.small .prow{display:grid;grid-template-columns:minmax(0,1fr) 90px}
+  .sw.small .prow span{grid-column:1/-1}
+  .sw.small .phead{display:none}
+  .sw.small .segmented {flex-wrap:wrap}
+  .sw.small .sw-content{white-space:normal}
+  .sw.small .row.stack{flex-wrap:nowrap}
+  .sw.small .stack > *{width:100%;min-width:0;box-sizing:border-box}
+  .sw.small .two{display:grid;grid-template-columns:minmax(0,1fr)}
+  .sw.small .two select{width:100%}
+  .sw.small .sec-head{flex-wrap:wrap}
+  .group-label{padding:12px 10px 4px;font-size:.75rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+  .sw.small .group-label{display:none}
+  .changed{display:flex;align-items:center;gap:6px;font-size:.84rem;margin-top:6px}
+  .launch{margin-inline:14px}
+  dialog.box{color:var(--ink);max-height:85dvh;overflow:auto}
+  dialog::backdrop{background:#0009}
+  .sw :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .row:has(.action){flex-wrap:wrap}
+  .sw button.action{white-space:normal;text-align:start}
 </style>

@@ -38,6 +38,16 @@ use eframe::egui;
 impl eframe::App for NotepadApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_arch="wasm32")]
+        if PREFS_CHANGED.swap(false,Ordering::SeqCst) {
+            if let Some(v)=app::web_settings(){
+                if let Some(n)=v["noteTab"].as_u64(){self.settings.tab_size=n.clamp(1,16) as usize;}
+                if let Some(n)=v["noteFont"].as_u64(){self.settings.font_size=n.clamp(10,32) as f32;}
+                if let Some(b)=v["noteSpaces"].as_bool(){self.settings.use_spaces=b;}
+                if let Some(b)=v["noteIndent"].as_bool(){self.settings.auto_indent=b;}
+                if let Some(b)=v["noteWrap"].as_bool(){self.settings.wrap=b;}
+            }
+        }
         // Follow the hosting page's light/dark mode while one of the two built-in themes is in use.
         let parent = PARENT_DARK.load(Ordering::SeqCst);
         if parent >= 0 && parent != PARENT_SEEN.swap(parent, Ordering::SeqCst) && self.settings.theme < 2 {
@@ -140,6 +150,7 @@ impl eframe::App for NotepadApp {
         if let Ok(s) = serde_json::to_string(&self.settings) {
             storage.set_string("settings", s);
         }
+        if !app::restore_session(){return;}
         if let Ok(s) = serde_json::to_string(&self.docs) {
             storage.set_string("docs", s);
         }
@@ -184,9 +195,18 @@ impl NotepadApp {
 }
 
 #[cfg(target_arch = "wasm32")]
+static PREFS_CHANGED: std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(true);
+
+#[cfg(target_arch="wasm32")]
 mod wasm_entry {
     use super::*;
     use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen]
+    pub fn refresh_preferences(){
+        PREFS_CHANGED.store(true,Ordering::SeqCst);
+        if let Some(ctx)=CTX.get(){ctx.request_repaint();}
+    }
 
     #[wasm_bindgen]
     pub fn set_dark(dark: bool) {

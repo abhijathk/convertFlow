@@ -1,0 +1,42 @@
+--- /private/tmp/claude-501/wc/src/tools/word-editor/overrides/home-original.rs	2026-12-13 19:29:59
++++ /private/tmp/claude-501/wc/src/crates/ui-egui/src/ribbon/home.rs	2026-12-13 19:29:59
+@@ -287,6 +287,39 @@
+     // the ribbon draws between an input method's deletion and the commit that replaces it.
+     let st = wordcraft_engine::cmd::format::cached_state(&app.session);
+     let flag = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
++    // Keep the original ribbon a single click away; no commands are removed.
++    let mut full = false;
++    row.group(ribbon_group("ribbon-view", "Tools", "more", None), |ui| {
++        let id = egui::Id::new("convertflow-full-ribbon");
++        full = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
++        if ui.button(if full { tl!("Simple tools") } else { tl!("All tools") }).clicked() {
++            full = !full;
++            ui.data_mut(|data| data.insert_temp(id, full));
++        }
++    });
++    if !full {
++        row.group(ribbon_group("simple-font", "Font", "font", Some("format.fontDialog")), |ui| {
++            font_family_box(ui, app, st.get("font").and_then(Value::as_str).unwrap_or(""));
++            let size = st.get("size").and_then(Value::as_f64).map(format_font_size).unwrap_or_default();
++            font_size_box(ui, app, &size);
++            for (icon, tip, id, on) in [("bold", "Bold", "format.bold", flag("bold")), ("italic", "Italic", "format.italic", flag("italic")), ("underline", "Underline", "format.underline", flag("underline"))] {
++                ToggleButton::command(CommandRef::new(id)).icon(crate::icons::spec(icon)).icon_only().selected(on).tooltip(tl!(tip).to_string()).show(ui);
++            }
++            crate::colors::font_color_split(ui, app, tl!("Font Color"), Target::cmd("format.color").remember(Remember::FontColor));
++        });
++        row.group(ribbon_group("simple-paragraph", "Paragraph", "paragraph", Some("para.dialog")), |ui| {
++            for (icon, tip, id) in [("alignLeft", "Align Left", "para.alignLeft"), ("alignCenter", "Center", "para.alignCenter"), ("alignRight", "Align Right", "para.alignRight"), ("bullets", "Bullets", "para.bullets"), ("numbering", "Numbering", "para.numbering")] {
++                IconButton::command(crate::icons::spec(icon), CommandRef::new(id)).label(tl!(tip).to_string()).tooltip(tl!(tip).to_string()).show(ui);
++            }
++        });
++        row.group(ribbon_group("simple-edit", "Edit", "undo", None), |ui| {
++            for (icon, tip, id) in [("undo", "Undo", "edit.undo"), ("redo", "Redo", "edit.redo")] {
++                IconButton::command(crate::icons::spec(icon), CommandRef::new(id)).label(tl!(tip).to_string()).tooltip(tl!(tip).to_string()).show(ui);
++            }
++            Button::command(CommandRef::new("tools.customizeRibbon")).label(tl!("Customize tools").to_string()).show(ui);
++        });
++        return;
++    }
+     row.group(ribbon_group("clipboard", "Clipboard", "paste", Some("edit.clipboardPane")), |ui| {
+         SplitButton::<u8>::command(
+             CommandRef::new("edit.paste"),

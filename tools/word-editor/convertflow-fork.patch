@@ -1,0 +1,1804 @@
+diff --git a/apps/wordcraft-web/Cargo.toml b/apps/wordcraft-web/Cargo.toml
+index 5cf1a2f..aa38504 100644
+--- a/apps/wordcraft-web/Cargo.toml
++++ b/apps/wordcraft-web/Cargo.toml
+@@ -32,7 +32,7 @@ web-time = "1.1"
+ wasm-bindgen = "0.2"
+ wasm-bindgen-futures = "0.4"
+ js-sys = "0.3"
+-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Blob", "Location", "CssStyleDeclaration", "Event", "EventTarget", "BeforeUnloadEvent", "ClipboardEvent", "DataTransfer", "FileList", "File", "DomStringList", "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbObjectStore", "IdbTransaction", "IdbTransactionMode", "MessageEvent", "Storage", "UrlSearchParams", "CustomEvent", "CustomEventInit"] }
++web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Blob", "Location", "CssStyleDeclaration", "Event", "EventTarget", "BeforeUnloadEvent", "ClipboardEvent", "DataTransfer", "FileList", "File", "DomStringList", "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbObjectStore", "IdbTransaction", "IdbTransactionMode", "MessageEvent", "Storage", "UrlSearchParams", "CustomEvent", "CustomEventInit", "Response"] }
+ 
+ [dev-dependencies]
+ # The in-memory settings files the host-author trial runs over.
+diff --git a/apps/wordcraft-web/index.html b/apps/wordcraft-web/index.html
+index ca6ad46..04fa8e1 100644
+--- a/apps/wordcraft-web/index.html
++++ b/apps/wordcraft-web/index.html
+@@ -3,18 +3,36 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+-  <title>WordCraft</title>
++  <title>Word Editor</title>
+   <link data-trunk rel="icon" href="../../assets/app-icon/wordcraft.ico" />
+   <link data-trunk rel="rust" data-bin="wordcraft-web" data-wasm-opt="z" data-weak-refs />
++  <script>
++    // This page runs inside convertFlow: ?theme=light|dark at start, then {type:'cf-theme'} messages from the app.
++    (function () {
++      var dark = new URLSearchParams(location.search).get('theme') !== 'light';
++      function paint() { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
++      paint();
++      addEventListener('message', function (e) {
++        if (e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
++        dark = e.data.theme !== 'light'; paint();
++        var b = window.wasmBindings; if (b && b.set_appearance) b.set_appearance(dark);
++      });
++    })();
++  </script>
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #e6e6e6; }
++    @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
++    :root { --bg: #0e1116; --ink: #e6e1d7; --dim: #a39d8f; --accent: #e0a84e; --border: #242933; }
++    :root[data-theme="light"] { --bg: #f6f5ef; --ink: #1a1d21; --dim: #57606a; --accent: #8c5408; --border: #e2dfd5; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 13px/1.6 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+     #wordcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+-    #wordcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #555; font: 14px system-ui, sans-serif; pointer-events: none; }
++    #wordcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--dim); pointer-events: none; }
++    .spin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin .9s linear infinite; }
++    @keyframes spin { to { transform: rotate(360deg); } }
++    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+   </style>
+ </head>
+ <body>
+   <canvas id="wordcraft_canvas"></canvas>
+-  <div id="wordcraft_loading">Loading WordCraft&hellip;</div>
++  <div id="wordcraft_loading"><div class="spin"></div><div>Loading Word Editor&hellip;</div></div>
+ </body>
+ </html>
+diff --git a/apps/wordcraft-web/src/host.rs b/apps/wordcraft-web/src/host.rs
+index f783063..59ac9bd 100644
+--- a/apps/wordcraft-web/src/host.rs
++++ b/apps/wordcraft-web/src/host.rs
+@@ -123,7 +123,7 @@ impl Bridge {
+ fn deliver_open(intake: &IntakeSender, name: &str, data: &FileData) {
+     let name = if name == "document" { DEFAULT_NAME } else { name }.to_string();
+     let FileData::Bytes(array) = data else {
+-        log::warn!("host file {name} came as a File; WordCraft reads bytes only; not opened");
++        log::warn!("host file {name} came as a File; Word Editor reads bytes only; not opened");
+         return;
+     };
+     if data.size() > MAX_OPEN_BYTES as f64 {
+diff --git a/apps/wordcraft-web/src/web.rs b/apps/wordcraft-web/src/web.rs
+index e7a3f04..ca0a9a0 100644
+--- a/apps/wordcraft-web/src/web.rs
++++ b/apps/wordcraft-web/src/web.rs
+@@ -2,6 +2,21 @@
+ //! unsaved-changes guard and the eframe web runner.
+ 
+ use std::cell::{Cell, RefCell};
++
++/// The page's light/dark mode: -1 not told, 0 light, 1 dark. The page passes `?theme=` at start and calls
++/// [`set_appearance`] when the user switches, so the editor follows without a reload (which would lose the open document).
++static APPEARANCE: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-1);
++static APPEARANCE_APPLIED: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-2);
++static APPEARANCE_CTX: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
++
++/// Called by the hosting page.
++#[wasm_bindgen::prelude::wasm_bindgen]
++pub fn set_appearance(dark: bool) {
++    APPEARANCE.store(dark as i8, std::sync::atomic::Ordering::SeqCst);
++    if let Some(ctx) = APPEARANCE_CTX.get() {
++        ctx.request_repaint();
++    }
++}
+ use std::rc::Rc;
+ use std::sync::Arc;
+ 
+@@ -129,6 +144,12 @@ pub fn start() {
+                     let mut app =
+                         WordApp::new(session, services).with_host(host).with_settings(settings.clone()).with_control(ControlChannel::new(requests));
+                     app.autosave = false;
++                    load_served_fonts(ctx.clone());
++                    {
++                        let dark = !web_sys::window().and_then(|w| w.location().search().ok()).is_some_and(|q| q.contains("theme=light"));
++                        let _ = APPEARANCE_CTX.set(ctx.clone());
++                        APPEARANCE.store(dark as i8, std::sync::atomic::Ordering::SeqCst);
++                    }
+                     app.tell_about_font_downloads();
+                     // The first blank document, like every other: the Normal template's formatting
+                     // (#4237), on the paper of the region chosen in File › Options, else the
+@@ -165,7 +186,7 @@ pub fn start() {
+         if let Some(el) = document.get_element_by_id(LOADING_ID) {
+             match result {
+                 Ok(()) => el.remove(),
+-                Err(e) => el.set_inner_html(&format!("<p>WordCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
++                Err(e) => el.set_inner_html(&format!("<p>Word Editor failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+             }
+         }
+     });
+@@ -208,6 +229,10 @@ impl eframe::App for WebShell {
+     /// then ticks the settings store, which writes changed preferences to browser storage at once
+     /// (a reload or closed tab never runs an exit path). The browser has no window-close path.
+     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
++        let want = APPEARANCE.load(std::sync::atomic::Ordering::SeqCst);
++        if want >= 0 && want != APPEARANCE_APPLIED.swap(want, std::sync::atomic::Ordering::SeqCst) {
++            let _ = self.app.run("ui.theme", serde_json::json!({"value": if want == 1 { "dark" } else { "light" }}));
++        }
+         let msgs = std::mem::take(&mut *self.messages.borrow_mut());
+         for msg in msgs {
+             self.app.status(msg);
+@@ -409,6 +434,41 @@ fn load_system_fonts(ctx: egui::Context, messages: Rc<RefCell<Vec<String>>>) {
+     });
+ }
+ 
++/// Installs the served fonts: `fonts/manifest.txt` (one file name per line) next to the page names open-licence faces,
++/// fetched one at a time in the background a moment after the editor starts, so they cost nothing before they are
++/// needed. Each installed face joins the font lists as soon as it arrives.
++fn load_served_fonts(ctx: egui::Context) {
++    async fn fetch(window: &web_sys::Window, url: &str) -> Option<js_sys::ArrayBuffer> {
++        let resp = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str(url)).await.ok()?;
++        let resp: web_sys::Response = resp.dyn_into().ok()?;
++        if !resp.ok() {
++            return None;
++        }
++        wasm_bindgen_futures::JsFuture::from(resp.array_buffer().ok()?).await.ok()?.dyn_into().ok()
++    }
++    wasm_bindgen_futures::spawn_local(async move {
++        let Some(window) = web_sys::window() else { return };
++        let pause = |ms: i32| {
++            let window = window.clone();
++            wasm_bindgen_futures::JsFuture::from(js_sys::Promise::new(&mut move |resolve, _| {
++                let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
++            }))
++        };
++        let _ = pause(2500).await;
++        let Some(list) = fetch(&window, "fonts/manifest.txt").await else { return };
++        let text = String::from_utf8_lossy(&js_sys::Uint8Array::new(&list).to_vec()).into_owned();
++        for name in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
++            let Some(buffer) = fetch(&window, &format!("fonts/{name}")).await else { continue };
++            let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
++            if let Err(e) = wordcraft_fonts::FontDb::global().install_font(name, &bytes) {
++                log::warn!("served font {name} skipped: {e}");
++            }
++            ctx.request_repaint();
++            let _ = pause(150).await;
++        }
++    });
++}
++
+ /// Closing, reloading or leaving the tab with unsaved changes asks first. Browsers show their own
+ /// confirmation (a page can only ask for it), so there is no Save button: Cancel, then File › Save.
+ fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<BrowserFiles>) -> Result<(), String> {
+diff --git a/assets/app-icon/wordcraft.ico b/assets/app-icon/wordcraft.ico
+index 1f55672..8d5073b 100644
+Binary files a/assets/app-icon/wordcraft.ico and b/assets/app-icon/wordcraft.ico differ
+diff --git a/crates/engine/src/cmd/chart.rs b/crates/engine/src/cmd/chart.rs
+index 83a0236..b31e855 100644
+--- a/crates/engine/src/cmd/chart.rs
++++ b/crates/engine/src/cmd/chart.rs
+@@ -148,7 +148,7 @@ fn has_chart(s: &Session) -> Option<&'static str> {
+     match selected(s) {
+         Some((_, InlineObject::Graphic { graphic, .. })) if graphic.chart.is_some() => None,
+         Some((_, InlineObject::Graphic { graphic, .. })) if graphic.kind == GraphicKind::Chart => {
+-            Some("this chart was made in another program: WordCraft shows it but can't edit it")
++            Some("this chart was made in another program: Word Editor shows it but can't edit it")
+         }
+         _ => Some("select a chart first"),
+     }
+diff --git a/crates/engine/src/cmd/citations.rs b/crates/engine/src/cmd/citations.rs
+index d2fda62..e9adf61 100644
+--- a/crates/engine/src/cmd/citations.rs
++++ b/crates/engine/src/cmd/citations.rs
+@@ -95,7 +95,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             r#"{"kind"?: "footnote|endnote", "pos"?: "pageBottom|beneathText" (footnotes) | "sectEnd|docEnd" (endnotes), "numFmt"?: "decimal|lowerRoman|upperRoman|lowerLetter|upperLetter|…", "numStart"?: 1-32767, "numRestart"?: "continuous|eachSect|eachPage" (each page: footnotes only), "scope"?: "document|section", "footnoteFormat"?: …, "endnoteFormat"?: …} — no settings: the options in effect at the caret"#,
+         ),
+         CommandSpec::new("references.researcher", "Researcher", "References › Research", |s, _| {
+-            s.status = "Researcher needs an online service; WordCraft keeps your documents offline.".into();
++            s.status = "Researcher needs an online service; Word Editor keeps your documents offline.".into();
+             Ok(json!({"available": false}))
+         })
+         .pure(),
+diff --git a/crates/engine/src/cmd/defaults.rs b/crates/engine/src/cmd/defaults.rs
+index 5ad8ad4..6ff839b 100644
+--- a/crates/engine/src/cmd/defaults.rs
++++ b/crates/engine/src/cmd/defaults.rs
+@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             .params(r#"{"style": string (id or name), "scope"?: "document" (this document only) | "new" (this document and all new documents based on the Normal template; the default)} — the style, with the styles it is based on, its next and linked styles and the lists it uses, saved for new documents ("document" changes nothing)"#)
+             .pure(),
+         CommandSpec::new("defaults.reset", "Reset Default Formatting", "File › Options › Advanced", reset)
+-            .params(r#"{} — deletes the Normal template: new documents use WordCraft's built-in formatting again. Can't be undone. Open documents don't change."#)
++            .params(r#"{} — deletes the Normal template: new documents use Word Editor's built-in formatting again. Can't be undone. Open documents don't change."#)
+             .pure(),
+     ]
+ }
+@@ -167,7 +167,7 @@ fn load_template(s: &mut Session) -> Option<Document> {
+         Ok(t) => Some(t),
+         Err(e) => {
+             log::warn!("Normal template unreadable: {e}");
+-            s.status = "The Normal template couldn't be read, so this document uses WordCraft's built-in formatting.".into();
++            s.status = "The Normal template couldn't be read, so this document uses Word Editor's built-in formatting.".into();
+             None
+         }
+     }
+@@ -184,7 +184,7 @@ fn apply_guarded(s: &mut Session, d: &mut Document, apply: impl FnOnce(&mut Docu
+     }
+     *d = backup;
+     log::warn!("Normal template couldn't be applied (it panicked); using the document without it");
+-    s.status = "The Normal template couldn't be applied, so this document uses WordCraft's built-in formatting.".into();
++    s.status = "The Normal template couldn't be applied, so this document uses Word Editor's built-in formatting.".into();
+     false
+ }
+ 
+@@ -330,7 +330,7 @@ fn reset(s: &mut Session, _: &Value) -> CmdResult {
+         return Err(CmdError::Failed("this session has no Normal template (headless or without preferences)".into()));
+     }
+     s.pending_template.push(TemplateEdit::Reset);
+-    s.status = "New documents will use WordCraft's built-in formatting.".into();
++    s.status = "New documents will use Word Editor's built-in formatting.".into();
+     Ok(json!({"reset": true}))
+ }
+ 
+diff --git a/crates/engine/src/cmd/smart_art.rs b/crates/engine/src/cmd/smart_art.rs
+index 9259199..ab8e265 100644
+--- a/crates/engine/src/cmd/smart_art.rs
++++ b/crates/engine/src/cmd/smart_art.rs
+@@ -174,7 +174,7 @@ fn has_smart_art(s: &Session) -> Option<&'static str> {
+     match selected(s) {
+         Some((_, InlineObject::Graphic { graphic, .. })) if graphic.smart_art.is_some() => None,
+         Some((_, InlineObject::Graphic { graphic, .. })) if graphic.kind == GraphicKind::Diagram => {
+-            Some("this diagram was made in another program: WordCraft shows it but can't edit it")
++            Some("this diagram was made in another program: Word Editor shows it but can't edit it")
+         }
+         _ => Some("select a diagram first"),
+     }
+diff --git a/crates/engine/src/cmd/view.rs b/crates/engine/src/cmd/view.rs
+index 22c181a..e8fed86 100644
+--- a/crates/engine/src/cmd/view.rs
++++ b/crates/engine/src/cmd/view.rs
+@@ -246,7 +246,7 @@ fn windows_available(s: &Session) -> Option<&'static str> {
+ }
+ 
+ fn has_other_window(s: &Session) -> Option<&'static str> {
+-    windows_available(s).or(if s.windows.others.is_empty() { Some("no other WordCraft window is open") } else { None })
++    windows_available(s).or(if s.windows.others.is_empty() { Some("no other Word Editor window is open") } else { None })
+ }
+ 
+ /// The window a command means: `window`, or the only other one.
+@@ -257,7 +257,7 @@ fn pick_window(s: &Session, v: &Value) -> Result<u64, CmdError> {
+         Some(id) => Err(CmdError::Params(format!("no open window {id}"))),
+         None => match others.as_slice() {
+             [only] => Ok(only.id),
+-            [] => Err(CmdError::Disabled("no other WordCraft window is open".into())),
++            [] => Err(CmdError::Disabled("no other Word Editor window is open".into())),
+             several => {
+                 let list: Vec<String> = several.iter().map(|w| format!("{} ({})", w.id, w.title)).collect();
+                 Err(CmdError::Params(format!("pass `window`: one of {}", list.join(", "))))
+diff --git a/crates/engine/src/io.rs b/crates/engine/src/io.rs
+index 2226ded..9047756 100644
+--- a/crates/engine/src/io.rs
++++ b/crates/engine/src/io.rs
+@@ -343,7 +343,7 @@ fn import_chunk(c: &wordcraft_docx::AltChunk) -> Option<Document> {
+     } else if ct == "text/plain" || ext == "txt" {
+         txt::import(b)
+     } else {
+-        log::warn!("altChunk {}: its type ({ct}) is not one WordCraft reads", c.part);
++        log::warn!("altChunk {}: its type ({ct}) is not one Word Editor reads", c.part);
+         return None;
+     };
+     // shortcut: pictures fit the chunk's default page, not the section it lands in; fit them there if wide pictures in chunks overflow narrow sections.
+@@ -471,10 +471,10 @@ fn open_by_content(
+     let (mut doc, encrypted) = if bytes.starts_with(OLE_SIG) && wordcraft_docx::is_encrypted(bytes) {
+         (read_docx(bytes, password).map_err(|e| e.to_string())?, true)
+     } else if bytes.starts_with(ZIP_SIG) {
+-        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document WordCraft can open ({e})"))?, false)
++        (read_docx(bytes, None).map_err(|e| format!("{name}: not a document Word Editor can open ({e})"))?, false)
+     } else if bytes.starts_with(OLE_SIG) {
+         open_binary_doc(bytes, password)
+-            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document WordCraft can open ({e})") })?
++            .map_err(|e| if needs_password(&e) || wrong_password(&e) { e } else { format!("{name}: not a document Word Editor can open ({e})") })?
+     } else if bytes.starts_with(b"{\\rtf") {
+         (wordcraft_formats::rtf::import(bytes)?, false)
+     } else if is_word_xml(bytes) {
+@@ -488,7 +488,7 @@ fn open_by_content(
+     } else if wordcraft_formats::txt::is_text(bytes) {
+         (wordcraft_formats::txt::import_on(bytes, page), false)
+     } else if ext.is_empty() {
+-        return Err(format!("{name}: not a document or text file WordCraft can open"));
++        return Err(format!("{name}: not a document or text file Word Editor can open"));
+     } else {
+         return Err(format!("{name}: unsupported format `.{ext}` (not a document or text file)"));
+     };
+diff --git a/crates/engine/src/io/safe_save.rs b/crates/engine/src/io/safe_save.rs
+index 735ac21..c520932 100644
+--- a/crates/engine/src/io/safe_save.rs
++++ b/crates/engine/src/io/safe_save.rs
+@@ -134,10 +134,10 @@ fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut Fi
+         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+             return Err(guided(
+                 refused,
+-                "This folder doesn't let WordCraft create the temporary file a safe save needs, so the existing file was left unchanged.",
++                "This folder doesn't let Word Editor create the temporary file a safe save needs, so the existing file was left unchanged.",
+             ));
+         }
+-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "WordCraft can't create files in this folder.")),
++        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "Word Editor can't create files in this folder.")),
+         Err(e) => return Err(e),
+     };
+     // Closed before its metadata is read: Windows settles a file's last-write time only then.
+@@ -170,7 +170,7 @@ impl std::error::Error for Guided {}
+ /// `e`, then `why`, then how to save anyway: Save As to another folder, or access to this one.
+ fn guided(e: io::Error, why: &str) -> io::Error {
+     let access = if cfg!(target_os = "macos") {
+-        "allow WordCraft to use this folder in System Settings › Privacy & Security › Files and Folders"
++        "allow Word Editor to use this folder in System Settings › Privacy & Security › Files and Folders"
+     } else {
+         "get write access to this folder"
+     };
+@@ -185,7 +185,7 @@ fn explain(e: io::Error) -> io::Error {
+         return io::Error::new(
+             e.kind(),
+             format!(
+-                "{e}. macOS may be blocking WordCraft from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else"
++                "{e}. macOS may be blocking Word Editor from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else"
+             ),
+         );
+     }
+diff --git a/crates/engine/src/normal_template.rs b/crates/engine/src/normal_template.rs
+index 7c16b7c..f23c742 100644
+--- a/crates/engine/src/normal_template.rs
++++ b/crates/engine/src/normal_template.rs
+@@ -25,7 +25,7 @@ pub const FILE_NAME: &str = "Normal.dotx";
+ 
+ /// Custom document property naming the parts the template carries, space-separated
+ /// (`styles`, `theme`, `page`).
+-pub const PARTS_PROPERTY: &str = "WordCraftNormalParts";
++pub const PARTS_PROPERTY: &str = "Word EditorNormalParts";
+ 
+ /// A part of the formatting the template can carry.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+diff --git a/crates/engine/src/packs.rs b/crates/engine/src/packs.rs
+index b28eb2c..95d8ef8 100644
+--- a/crates/engine/src/packs.rs
++++ b/crates/engine/src/packs.rs
+@@ -266,7 +266,7 @@ fn no_store() -> String {
+ }
+ 
+ fn network_off() -> String {
+-    "downloading is turned off: turn it on in WordCraft (File › Options › Language, or an Install button there)".into()
++    "downloading is turned off: turn it on in Word Editor (File › Options › Language, or an Install button there)".into()
+ }
+ 
+ /// The pack for `locale` in the index.
+diff --git a/crates/engine/src/ribbon.rs b/crates/engine/src/ribbon.rs
+index b0d94d2..7c5392c 100644
+--- a/crates/engine/src/ribbon.rs
++++ b/crates/engine/src/ribbon.rs
+@@ -15,8 +15,7 @@ use crate::Registry;
+ 
+ /// The ribbon's tabs in their default order. `File` opens Backstage: it is always first and
+ /// isn't part of the customizable list.
+-pub const TABS: [&str; 13] =
+-    ["File", "Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Citations", "Help"];
++pub const TABS: [&str; 10] = ["File", "Home", "Insert", "Draw", "Design", "Layout", "References", "Review", "View", "Citations"];
+ /// Tabs that come up with the selection; custom tabs can't take their names.
+ pub const CONTEXTUAL_TABS: [&str; 7] =
+     ["Table Design", "Table Layout", "Picture Format", "Shape Format", "Equation", "Chart Design", "SmartArt Design"];
+diff --git a/crates/engine/src/sample.rs b/crates/engine/src/sample.rs
+index db27194..a0065f7 100644
+--- a/crates/engine/src/sample.rs
++++ b/crates/engine/src/sample.rs
+@@ -31,7 +31,7 @@ fn italic() -> CharProps {
+ pub fn sample_document() -> Document {
+     let mut d = Document::new();
+     d.core.title = "The Open Studio Handbook".into();
+-    d.core.creator = "WordCraft".into();
++    d.core.creator = "Word Editor".into();
+     let mut b: Vec<Block> = Vec::new();
+     b.push(Block::Para(styled("The Open Studio Handbook", "Title")));
+     b.push(Block::Para(styled("How a small community of makers shares space, tools and time", "Subtitle")));
+diff --git a/crates/engine/src/session/lifecycle.rs b/crates/engine/src/session/lifecycle.rs
+index 18a5e75..ce1b4ea 100644
+--- a/crates/engine/src/session/lifecycle.rs
++++ b/crates/engine/src/session/lifecycle.rs
+@@ -116,7 +116,7 @@ impl Session {
+             goal_x,
+             page_hint,
+             registry,
+-            author: "WordCraft User".into(),
++            author: "Word Editor User".into(),
+             initials: String::new(),
+             painter: None,
+             copied_format: None,
+diff --git a/crates/fonts/src/word.rs b/crates/fonts/src/word.rs
+index 349d080..b31b23f 100644
+--- a/crates/fonts/src/word.rs
++++ b/crates/fonts/src/word.rs
+@@ -1254,7 +1254,7 @@ mod tests {
+         let (exact_alternative, substituted, core) = choose("Arial;Source Sans 3");
+         assert!(!substituted);
+         assert_eq!(core, None);
+-        let (non_metric, substituted, core) = choose("Arial;WordCraft Nonexistent");
++        let (non_metric, substituted, core) = choose("Arial;Word Editor Nonexistent");
+         assert!(substituted && !metric_compatible("Arial", &non_metric));
+         assert_eq!(core, Some("Arial"));
+         assert_eq!(non_metric, exact_alternative, "the same face is an exact alternative or a substitute");
+diff --git a/crates/pdf/src/metadata.rs b/crates/pdf/src/metadata.rs
+index 256897e..4844c30 100644
+--- a/crates/pdf/src/metadata.rs
++++ b/crates/pdf/src/metadata.rs
+@@ -3,7 +3,7 @@ use super::{DateTime, Document, Metadata};
+ 
+ pub(crate) fn metadata(doc: &Document, opts: &PdfOptions) -> Metadata {
+     let c = &doc.core;
+-    let mut m = Metadata { creator: "WordCraft".into(), producer: "WordCraft".into(), ..Default::default() };
++    let mut m = Metadata { creator: "Word Editor".into(), producer: "Word Editor".into(), ..Default::default() };
+     let title = opts.title.clone().unwrap_or_else(|| c.title.clone());
+     if !title.trim().is_empty() {
+         m.title = Some(title);
+diff --git a/crates/ui-egui/src/agents.rs b/crates/ui-egui/src/agents.rs
+index f5d15dc..18ff660 100644
+--- a/crates/ui-egui/src/agents.rs
++++ b/crates/ui-egui/src/agents.rs
+@@ -38,7 +38,7 @@ use crate::{WordApp, i18n};
+ /// The id the ArtCraft Launcher's app list names WordCraft by (its catalog id).
+ pub const LAUNCHER_APP_ID: &str = "wordcraft";
+ /// WordCraft's name in its default agent folder, `Documents/ArtCraft/Agents/WordCraft`.
+-pub const AGENT_APP_NAME: &str = "WordCraft";
++pub const AGENT_APP_NAME: &str = "Word Editor";
+ /// The settings section and Options page the agent settings live in.
+ pub const PAGE: &str = "integrations";
+ 
+@@ -229,7 +229,7 @@ fn only_revoked(current: &Integrations, next: &Integrations) -> Integrations {
+ fn consent_rows(on: &mut bool, ui: &mut egui::Ui, status: &AgentLinkStatus) {
+     let saved = *on;
+     Checkbox::new(Bind::bound(on)).label(Label::from(tl!("Let AI agents use this window"))).show(ui);
+-    Text::new(tl!("AI apps on this computer connect through `wordcraft-cli mcp` given WordCraft's agent folders as its roots (Documents/ArtCraft/Agents/WordCraft, unless WordCraft's settings file names others), and open and save files only there."))
++    Text::new(tl!("AI apps on this computer connect through `wordcraft-cli mcp` given Word Editor's agent folders as its roots (Documents/convertFlow/Agents/Word Editor, unless Word Editor's settings file names others), and open and save files only there."))
+         .shade(Shade::Muted)
+         .show(ui);
+     if !saved {
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 658944d..abf9b32 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -35,13 +35,28 @@ pub(crate) use control::bind_agent_roots;
+ /// start screen's brand title, which WordCraft does not show.
+ static APP_SIZES: std::sync::LazyLock<std::sync::Arc<craft::theme::AppSizes>> = std::sync::LazyLock::new(|| {
+     use craft::theme::SizeValue;
+-    let all = [("typography.display.size", 26.0), ("typography.display.line_height", 32.0)]
++    let all = [
++        ("typography.display.size", 26.0),
++        ("typography.display.line_height", 32.0),
++        ("typography.label.size", 13.5),
++        ("stroke.icon", 0.0667),
++        ("radius.control", 6.0),
++        ("radius.button", 6.0),
++        ("radius.surface", 10.0),
++        ("radius.panel", 10.0),
++        ("radius.window", 14.0),
++    ]
+         .into_iter()
+         .map(|(path, value)| (path.to_owned(), SizeValue::Number(value)))
+         .collect();
+     std::sync::Arc::new(craft::theme::AppSizes { all, ..Default::default() })
+ });
+ 
++/// convertFlow's colours and corners, read from the theme file the editor ships (built into the editor, not fetched).
++static CONVERTFLOW_THEME: std::sync::LazyLock<Option<std::sync::Arc<craft::theme::ThemeDef>>> = std::sync::LazyLock::new(|| {
++    craft::theme::format::parse(include_bytes!("../assets/convertflow-theme.json")).ok().map(|file| std::sync::Arc::new(file.theme))
++});
++
+ impl WordApp {
+     /// Creates the app: adopts the system locale, then initializes the document session, UI state,
+     /// services, printing, canvas, dialogs, previews and font tracking.
+@@ -232,7 +247,10 @@ impl WordApp {
+             .set(ComponentSet::Productivity);
+         env.motion = self.ui.animations.motion_drawn(self.software_drawing);
+         env.sizes = std::sync::Arc::clone(&APP_SIZES);
+-        env
++        match CONVERTFLOW_THEME.as_ref() {
++            Some(def) => env.library_theme(std::sync::Arc::clone(def)),
++            None => env,
++        }
+     }
+ 
+     /// The window is drawn by the processor (`on`), as the desktop app finds once it knows the
+diff --git a/crates/ui-egui/src/app/commands.rs b/crates/ui-egui/src/app/commands.rs
+index a70ad62..f94be10 100644
+--- a/crates/ui-egui/src/app/commands.rs
++++ b/crates/ui-egui/src/app/commands.rs
+@@ -1011,7 +1011,7 @@ impl WordApp {
+             // MCP get an error.
+             "ui.makeDefaultApp" => {
+                 return Some(Err(
+-                    "making WordCraft the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
++                    "making Word Editor the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
+                         .into(),
+                 ));
+             }
+@@ -1134,15 +1134,15 @@ impl WordApp {
+     #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) fn make_default_app(&mut self) -> Result<Value, String> {
+         let Some(hook) = self.services.make_default_app.as_ref() else {
+-            return Err("WordCraft can't change the default apps here; use your system's settings".into());
++            return Err("Word Editor can't change the default apps here; use your system's settings".into());
+         };
+         match hook() {
+             Ok(DefaultApp::SettingsOpened) => {
+-                self.status(tl!("In Default apps, choose WordCraft for the document types you want it to open."));
++                self.status(tl!("In Default apps, choose Word Editor for the document types you want it to open."));
+                 Ok(json!({"settingsOpened": true}))
+             }
+             Ok(DefaultApp::MadeDefault) => {
+-                self.status(tl!("WordCraft is now the default app for Word documents."));
++                self.status(tl!("Word Editor is now the default app for Word documents."));
+                 Ok(json!({"default": true}))
+             }
+             Err(e) => {
+@@ -1152,8 +1152,8 @@ impl WordApp {
+                     _ => "",
+                 };
+                 let msg = match e.text() {
+-                    Some(text) => i18n::fmt(tl!(text.english), &[("app", "WordCraft"), ("error", detail)]),
+-                    None => i18n::fmt(tl!("Couldn't make WordCraft the default: {error}"), &[("error", detail)]),
++                    Some(text) => i18n::fmt(tl!(text.english), &[("app", "Word Editor"), ("error", detail)]),
++                    None => i18n::fmt(tl!("Couldn't make Word Editor the default: {error}"), &[("error", detail)]),
+                 };
+                 self.status(msg.clone());
+                 Err(msg)
+diff --git a/crates/ui-egui/src/app/fonts.rs b/crates/ui-egui/src/app/fonts.rs
+index 4359c6d..9f89188 100644
+--- a/crates/ui-egui/src/app/fonts.rs
++++ b/crates/ui-egui/src/app/fonts.rs
+@@ -3,9 +3,9 @@ use std::sync::Arc;
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ use craft::ui::fonts::SystemCandidates;
+-use craft::ui::fonts::{EmbeddedFace, I18nScripts, UiFonts};
++use craft::ui::fonts::{EmbeddedFace, FontRef, I18nScripts, SEMIBOLD, UiFonts};
+ #[cfg(test)]
+-use craft::ui::fonts::{FontRef, Stack};
++use craft::ui::fonts::Stack;
+ #[cfg(all(test, not(target_arch = "wasm32")))]
+ use craft::ui::fonts::{OnDemandFonts, han_for_locale};
+ 
+@@ -28,6 +28,11 @@ pub(crate) fn ui_fonts_with_optional_faces(lang: Lang, faces: &[EmbeddedFace]) -
+     let codes: Vec<&str> = Lang::all().map(Lang::code).collect();
+     let os_locale = wordcraft_engine::system_locale();
+     let fonts = UiFonts::new(&I18nScripts).craft_faces(&own_inter()).craft_faces(faces).languages(&codes).ui_language(lang.code());
++    // convertFlow's interface font: IBM Plex Mono heads the interface families, with Inter and the rest behind it.
++    let (proportional, medium, semibold) = (FontRef::proportional(), FontRef::named("medium"), FontRef::named(SEMIBOLD));
++    let fonts = fonts
++        .app_face("Plex-Regular", egui::FontData::from_static(include_bytes!("../../assets/fonts/IBMPlexMono-Regular.ttf")), &[proportional.clone(), medium.clone()])
++        .app_face("Plex-SemiBold", egui::FontData::from_static(include_bytes!("../../assets/fonts/IBMPlexMono-SemiBold.ttf")), &[semibold]);
+     let fonts = match os_locale {
+         Some(locale) => fonts.os_locale(locale),
+         None => fonts,
+diff --git a/crates/ui-egui/src/backstage.rs b/crates/ui-egui/src/backstage.rs
+index c7c491f..bac73d6 100644
+--- a/crates/ui-egui/src/backstage.rs
++++ b/crates/ui-egui/src/backstage.rs
+@@ -190,10 +190,9 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
+     let page_band = (band - craft::ui::contract::pad_of(&craft::ui::runtime::env::Env::of(ui).tokens, Pad::Page)).max(0.0);
+     let choice = MenuChoice::default();
+     let current = app.ui.backstage_page.clone();
+-    let show_discord = app.ui.show_discord;
+     // The row starts at the reading start, so the side menu is at the right in a mirrored interface.
+-    let _ = Row::new().fill().show(ui, |ui, _| {
+-        side_menu(ui, band, &current, has_document, show_discord, &choice);
++    let _ = Stack::new().fill().show(ui, |ui, _| {
++        side_menu(ui, band, &current, has_document, &choice);
+         let print = current == "print";
+         // Stacked rows' spacing between a page's controls, as production's (Browse… over Browse in WordCraft…).
+         // The page stands on the window's background (production's `t.ribbon`, #f9f9f9 light), not the white panel,
+@@ -211,12 +210,6 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
+     if let Some(id) = choice.page.take() {
+         go_to_page(app, id);
+     }
+-    if choice.about.get() {
+-        let _ = crate::dialogs::open(app, "about", &json!({}));
+-    }
+-    if choice.discord.get() {
+-        let _ = app.run("ui.discord", json!({}));
+-    }
+ }
+ 
+ /// The active page's body.
+@@ -242,77 +235,20 @@ fn page_body(ui: &mut Ui, app: &mut WordApp, page: &str) {
+ /// The side menu: Back, one button per page (the page buttons are one inspected region, from which
+ /// the keytips take their rects), then About and the community link unless the user turned the
+ /// community button off, as the title bar's pill does.
+-fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, show_discord: bool, choice: &MenuChoice) {
+-    // At least the side menu's width and as tall as the window, About at its foot (production's 200 pt full-height
+-    // rail); its rows are the side menu place's (production's 38 pt rows of 14 pt names).
+-    let _ = Stack::new()
+-        .sizing(Sizing::FillHeight)
+-        .least_width(LeastWidth::SideMenu)
+-        .surface(SurfaceKind::Brand)
+-        .label(label("File"))
+-        // v0.19.1's row pitch (~42 pt against the 38 pt rows): the theme's tight gap between the page rows.
+-        .gap(Gap::Tight)
+-        .scroll(Scroll::vertical())
+-        .header(move |ui, _| {
+-            ui.add_space(band);
+-            // The side menu place, so the arrow reads in the rail's white ink, not a panel button's dark ink (#7707).
+-            with_env(
+-                ui,
+-                |overrides| {
+-                    overrides.values.set(ControlPlace::SideMenu);
+-                },
+-                |ui| {
+-                    let _ = IconButton::command(IconSpec::svg(IconId::new("chevronLeft")), BackstagePageCommand::Back).show(ui);
+-                },
+-            );
+-        })
+-        // The community link above About, both at the reading start, as production's bottom links: rows of the side
+-        // menu place too, so they read in the rail's white ink over the brand colour, not a panel button's dark ink.
+-        .footer(move |ui, _| {
+-            with_env(
+-                ui,
+-                |overrides| {
+-                    overrides.values.set(ControlPlace::SideMenu);
+-                },
+-                |ui| footer_links(ui, show_discord, choice),
+-            );
+-        })
+-        .show(ui, |ui, _| {
++fn side_menu(ui: &mut Ui, band: f32, current: &str, has_document: bool, choice: &MenuChoice) {
++    // The File pages as a toolbar across the top: Back, then one button per page, side by side.
++    let _ = Stack::new().sizing(Sizing::FillWidth).surface(SurfaceKind::Chrome).label(label("File")).show(ui, |ui, _| {
++        ui.add_space(band);
++        let _ = Row::new().gap(Gap::Tight).show(ui, |ui, _| {
++            let _ = IconButton::command(IconSpec::svg(IconId::new("chevronLeft")), BackstagePageCommand::Back).show(ui);
+             let _ = inspect::record(ui, egui::Id::unique("wordcraft-backstage-pages"), |ui| {
+-                // The rows are the side menu place's: production's 38 pt rows of 14 pt names.
+-                with_env(
+-                    ui,
+-                    |overrides| {
+-                        overrides.values.set(ControlPlace::SideMenu);
+-                    },
+-                    |ui| page_rows(ui, current, has_document, choice),
+-                );
++                page_rows(ui, current, has_document, choice);
+             });
+         });
++    });
+ }
+ 
+-/// The side menu's foot: the community link (unless the user turned it off) above About.
+-fn footer_links(ui: &mut Ui, show_discord: bool, choice: &MenuChoice) {
+-    if show_discord
+-        && clicked(
+-            &Button::new(label("Discord community"))
+-                .id_salt("backstage-discord")
+-                .variant(Variant::GHOST)
+-                .sizing(Sizing::FillWidth)
+-                .align(HAlign::Start)
+-                .show(ui),
+-        )
+-    {
+-        choice.discord.set(true);
+-    }
+-    if clicked(
+-        &Button::new(label("About")).id_salt("backstage-about").variant(Variant::GHOST).sizing(Sizing::FillWidth).align(HAlign::Start).show(ui),
+-    ) {
+-        choice.about.set(true);
+-    }
+-}
+-
+-/// The side menu's page rows, one full-width button per page.
++/// The page buttons of the File toolbar.
+ fn page_rows(ui: &mut Ui, current: &str, has_document: bool, choice: &MenuChoice) {
+     for (id, name, icon) in PAGES {
+         // No document open (#1129): Info, Save, Save As, Print and Export are greyed out.
+@@ -321,9 +257,6 @@ fn page_rows(ui: &mut Ui, current: &str, has_document: bool, choice: &MenuChoice
+             .id_salt(("backstage-page", id))
+             .icon(crate::icons::spec(icon))
+             .variant(Variant::GHOST)
+-            .sizing(Sizing::FillWidth)
+-            // Icon and name at the reading start of the full-width row, as production's menu.
+-            .align(HAlign::Start)
+             .selected(current == id)
+             .enabled(on)
+             .show(ui);
+diff --git a/crates/ui-egui/src/backstage/home.rs b/crates/ui-egui/src/backstage/home.rs
+index c97d492..e8d0984 100644
+--- a/crates/ui-egui/src/backstage/home.rs
++++ b/crates/ui-egui/src/backstage/home.rs
+@@ -8,7 +8,7 @@ use craft::ui::style::DataColor;
+ use egui::{Color32, Ui};
+ use serde_json::json;
+ 
+-use super::{HOME_TEMPLATES, TEMPLATES, TemplateThumbs, error_line, heading, label, open_recent, thumbs};
++use super::{HOME_TEMPLATES, TEMPLATES, error_line, heading, label, open_recent};
+ use crate::WordApp;
+ 
+ /// The recent documents as the framework lists them: the app's paths, each named by its file name.
+@@ -61,42 +61,104 @@ fn run_actions(app: &mut WordApp, actions: Vec<StartAction>) {
+     }
+ }
+ 
+-/// Home: a greeting, Blank plus a short row of templates with a link to New, then Recent.
++/// Home: a headline with New and Open, the templates, the recent documents and a drawn page. Drawn here, with the
++/// theme's colours, so it follows convertFlow's look.
+ pub(super) fn home(ui: &mut Ui, app: &mut WordApp) {
+-    let ctx = ui.ctx().clone();
+-    let hour = wordcraft_engine::cmd::local_now().3.0;
+-    let greeting = if hour < 12 {
+-        "Good morning"
+-    } else if hour < 18 {
+-        "Good afternoon"
+-    } else {
+-        "Good evening"
+-    };
+     if let Some(error) = app.backstage_state.open_error.clone() {
+         error_line(ui, &error);
+     }
+     let recent = recent_files(app);
+-    let cards = template_cards(&TEMPLATES[..HOME_TEMPLATES.min(TEMPLATES.len())]);
+-    let store = thumbs::store(&ctx);
+-    let region = app.session.region();
+-    let (wide, high) = thumbs::page_aspect(&region);
+-    let source = TemplateThumbs::of(app, &ctx);
+-    let (mut view, mut sort) = (RecentView::List, RecentSort::Opened);
+-    let out = StartScreen::new(Bind::bound(&mut view), Bind::bound(&mut sort), &recent)
+-        .layout(StartLayout::Greeting)
+-        // The File rail beside the page has New and Open; production's Home had no second pair.
+-        .offers_new(false)
+-        .offers_open(false)
+-        .title(label(greeting))
+-        .templates(&cards)
+-        .more_templates(label("More templates →"))
+-        .max_recent(app.ui.recent_shown())
+-        .picture_aspect(wide, high)
+-        .card_zoom(1.0)
+-        .page_paper(DataColor::new(Color32::WHITE))
+-        .thumbnails(&store, &source)
+-        .show(ui);
+-    run_actions(app, out.actions);
++    let mut action = None;
++    let mut template = None;
++    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
++        ui.add_space(20.0);
++        ui.label(tl!("YOUR WORKSPACE"));
++        heading(ui, "Good ideas start here.");
++        ui.label(tl!("Create a new document or pick up where you left off."));
++        ui.add_space(20.0);
++        ui.horizontal_wrapped(|ui| {
++            if ui.button(tl!("New document")).clicked() { action = Some(StartAction::New); }
++            if ui.button(tl!("Open a file")).clicked() { action = Some(StartAction::Open); }
++        });
++        ui.add_space(28.0);
++        ui.heading(tl!("Start with a template"));
++        ui.add_space(10.0);
++        ui.horizontal_wrapped(|ui| {
++            for (name, id) in TEMPLATES.iter().take(HOME_TEMPLATES) {
++                if ui.button(crate::i18n::tc("template", name).to_string()).clicked() { template = Some(*id); }
++            }
++            if ui.button(tl!("Browse all templates")).clicked() { action = Some(StartAction::MoreTemplates); }
++        });
++        ui.add_space(28.0);
++        ui.heading(tl!("Recent documents"));
++        ui.add_space(10.0);
++        if recent.is_empty() { ui.label(tl!("Documents you open will show up here.")); }
++        for file in recent.iter().take(6) {
++            if ui.button(&file.name).clicked() { action = Some(StartAction::OpenRecent(file.path.clone())); }
++        }
++    });
++    if let Some(id) = template {
++        let _ = app.run("file.new", json!({"template": id}));
++        app.ui.backstage = false;
++        app.canvas.focus_page_after_pass();
++    }
++    if let Some(action) = action { run_actions(app, vec![action]); }
++}
++
++/// A small editing scene: a document page (heading, paragraphs, a picture and a selection) beside a styles panel.
++fn hero_art(p: &egui::Painter, r: egui::Rect, (panel, canvas, ink, dim, border, accent, soft, onacc): (egui::Color32, egui::Color32, egui::Color32, egui::Color32, egui::Color32, egui::Color32, egui::Color32, egui::Color32)) {
++    use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Stroke, StrokeKind, vec2};
++    for (grow, alpha) in [(10.0, 14u8), (6.0, 22), (3.0, 34)] {
++        p.rect_filled(r.expand(grow).translate(vec2(0.0, 6.0)), CornerRadius::same(12 + grow as u8), Color32::from_black_alpha(alpha));
++    }
++    p.rect(r, CornerRadius::same(10), panel, Stroke::new(1.0, border), StrokeKind::Inside);
++    let bar = Rect::from_min_size(r.min, vec2(r.width(), 26.0));
++    p.rect_filled(bar, CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, canvas);
++    for (i, c) in [Color32::from_rgb(224, 117, 117), Color32::from_rgb(212, 162, 74), accent].into_iter().enumerate() {
++        p.circle_filled(Pos2::new(bar.min.x + 14.0 + i as f32 * 13.0, bar.center().y), 3.5, c);
++    }
++    p.line_segment([bar.left_bottom(), bar.right_bottom()], Stroke::new(1.0, border));
++    let side_w = r.width() * 0.28;
++    let page_area = Rect::from_min_max(Pos2::new(r.min.x + 14.0, bar.max.y + 14.0), Pos2::new(r.max.x - side_w - 22.0, r.max.y - 14.0));
++    let page = Rect::from_center_size(page_area.center(), vec2((page_area.height() * 0.74).min(page_area.width()), page_area.height()));
++    p.rect(page, CornerRadius::same(3), Color32::WHITE, Stroke::new(1.0, border), StrokeKind::Inside);
++    let ink_line = |y: f32, f: f32, thick: f32, c: Color32| {
++        p.rect_filled(Rect::from_min_size(Pos2::new(page.min.x + 16.0, y), vec2((page.width() - 32.0) * f, thick)), CornerRadius::same(2), c);
++    };
++    let (dark, light) = (Color32::from_rgb(40, 44, 52), Color32::from_rgb(214, 218, 226));
++    let mut y = page.min.y + 18.0;
++    ink_line(y, 0.55, 9.0, dark);
++    y += 20.0;
++    for f in [1.0, 0.94, 0.98, 0.7] {
++        ink_line(y, f, 4.0, light);
++        y += 10.0;
++    }
++    y += 8.0;
++    let pic = Rect::from_min_size(Pos2::new(page.min.x + 16.0, y), vec2(page.width() - 32.0, page.height() * 0.24));
++    p.rect_filled(pic, CornerRadius::same(3), accent.gamma_multiply(0.55));
++    p.circle_filled(Pos2::new(pic.min.x + pic.width() * 0.72, pic.min.y + pic.height() * 0.34), pic.height() * 0.16, Color32::from_rgb(255, 236, 190));
++    p.add(egui::Shape::convex_polygon(vec![pic.left_bottom(), Pos2::new(pic.min.x + pic.width() * 0.34, pic.min.y + pic.height() * 0.4), Pos2::new(pic.min.x + pic.width() * 0.62, pic.max.y)], accent.gamma_multiply(0.9), Stroke::NONE));
++    y = pic.max.y + 14.0;
++    for f in [1.0, 0.9, 0.96, 0.5] {
++        ink_line(y, f, 4.0, light);
++        y += 10.0;
++    }
++    // a selection over one line
++    let sel = Rect::from_min_size(Pos2::new(page.min.x + 14.0, page.min.y + 37.0), vec2((page.width() - 28.0) * 0.62, 12.0));
++    p.rect_filled(sel, CornerRadius::same(2), soft);
++    p.rect_stroke(sel, CornerRadius::same(2), Stroke::new(1.0, accent), StrokeKind::Inside);
++    // styles panel
++    let sp = Rect::from_min_max(Pos2::new(page_area.max.x + 8.0, page_area.min.y), Pos2::new(r.max.x - 14.0, r.max.y - 14.0));
++    p.rect(sp, CornerRadius::same(6), canvas, Stroke::new(1.0, border), StrokeKind::Inside);
++    p.text(sp.min + vec2(10.0, 8.0), Align2::LEFT_TOP, "STYLES", FontId::proportional(9.5), dim);
++    for (i, (name, on)) in [("Normal", false), ("Heading 1", true), ("Heading 2", false), ("Quote", false)].into_iter().enumerate() {
++        let row = Rect::from_min_size(Pos2::new(sp.min.x + 6.0, sp.min.y + 26.0 + i as f32 * 26.0), vec2(sp.width() - 12.0, 22.0));
++        if on {
++            p.rect_filled(row, CornerRadius::same(4), soft);
++        }
++        p.text(Pos2::new(row.min.x + 8.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(10.5), if on { ink } else { dim });
++    }
++    let _ = onacc;
+ }
+ 
+ /// Open: Browse for a file, then the recent documents.
+@@ -109,9 +171,9 @@ pub(super) fn open(ui: &mut Ui, app: &mut WordApp) {
+     // doesn't show up, WordCraft's own browser is always one click away.
+     #[cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
+     if clicked(
+-        &Button::new(label("Browse in WordCraft…"))
++        &Button::new(label("Browse in Word Editor…"))
+             .id_salt("open-browse-own")
+-            .tooltip(tl!("Open a file with WordCraft's own browser when the system file dialog doesn't appear.").to_owned())
++            .tooltip(tl!("Open a file with Word Editor's own browser when the system file dialog doesn't appear.").to_owned())
+             .show(ui),
+     ) {
+         let _ = app.run("ui.fileBrowser", json!({"purpose": "open"}));
+diff --git a/crates/ui-egui/src/backstage/pages.rs b/crates/ui-egui/src/backstage/pages.rs
+index 03054f8..a8b7fb6 100644
+--- a/crates/ui-egui/src/backstage/pages.rs
++++ b/crates/ui-egui/src/backstage/pages.rs
+@@ -67,7 +67,7 @@ pub(super) fn save_as(ui: &mut Ui, app: &mut WordApp) {
+     }
+     // Linux and the BSDs (#3535): WordCraft's own browser when the system dialog doesn't appear.
+     #[cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
+-    if clicked(&Button::new(label("Browse in WordCraft…")).id_salt("save-as-browse-own").show(ui)) {
++    if clicked(&Button::new(label("Browse in Word Editor…")).id_salt("save-as-browse-own").show(ui)) {
+         let _ = app.run("ui.fileBrowser", json!({"purpose": "save"}));
+     }
+     // A Word template in the user templates folder, which File › New lists under Personal (#2852).
+diff --git a/crates/ui-egui/src/chrome.rs b/crates/ui-egui/src/chrome.rs
+index 262eb37..95cd72a 100644
+--- a/crates/ui-egui/src/chrome.rs
++++ b/crates/ui-egui/src/chrome.rs
+@@ -118,7 +118,7 @@ pub(crate) fn dictionary_problem(lang: &str, unreadable: &Option<(std::path::Pat
+         )),
+         (None, Some(name)) => Some(crate::i18n::fmt(
+             tl!(
+-                "No spelling dictionary for {language} is installed, so it isn't checked. WordCraft looks for the Hunspell dictionary {name} in the WORDCRAFT_DICTIONARIES folder and in the usual system locations."
++                "No spelling dictionary for {language} is installed, so it isn't checked. Word Editor looks for the Hunspell dictionary {name} in the WORDCRAFT_DICTIONARIES folder and in the usual system locations."
+             ),
+             &[("language", lang), ("name", name)],
+         )),
+diff --git a/crates/ui-egui/src/chrome/title_bar.rs b/crates/ui-egui/src/chrome/title_bar.rs
+index 34636ad..b623bce 100644
+--- a/crates/ui-egui/src/chrome/title_bar.rs
++++ b/crates/ui-egui/src/chrome/title_bar.rs
+@@ -43,7 +43,7 @@ pub(crate) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, app: &mut WordApp) {
+             .action(tl!("Rename Document").to_string())
+     } else {
+         // No document open (#1129): the app's name alone.
+-        Title::new("WordCraft")
++        Title::new("Word Editor")
+     };
+     // The controls at the end give way in a narrow window (#5886): the step that fits the room the leading controls
+     // left in the last pass.
+@@ -258,54 +258,7 @@ fn qat_menu(app: &mut WordApp, ui: &mut Ui) -> egui::Rect {
+     out.response.rect
+ }
+ 
+-/// Solid accent pill look for the full title bar Discord button (#656, #7311).
+-fn discord_pill_look(tokens: &Tokens) -> VariantLook {
+-    VariantLook::of(Emphasis::Solid, Tone::Accent, tokens).radius(RadiusStep::Pill)
+-}
+-
+-/// Solid accent look for the compact icon-only Discord button when the title bar narrows (#5886, #7311).
+-fn discord_icon_look(tokens: &Tokens) -> VariantLook {
+-    VariantLook::of(Emphasis::Solid, Tone::Accent, tokens)
+-}
+-
+-const DISCORD_PILL: CustomVariant = CustomVariant::new::<ButtonStyleKey>("wordcraft.discord-pill", discord_pill_look);
+-const DISCORD_ICON: CustomVariant = CustomVariant::new::<IconButtonStyleKey>("wordcraft.discord-icon", discord_icon_look);
+-
+-/// Search, the community button and the account, at the end of the bar; returns the rect they took. In a narrow
+-/// window they give way by `step` (#5886, as the old bar's fit): at 1 the Discord button drops its label, at 2 the
+-/// search shows its magnifier alone as well.
++/// Search, at the end of the bar; returns the rect it took. In a narrow window it shows its magnifier alone.
+ fn trailing(app: &mut WordApp, ui: &mut Ui, step: usize) -> Option<egui::Rect> {
+-    let mut rects = vec![super::search::show(app, ui, step >= 2)];
+-    if app.ui.show_discord {
+-        let tip = TooltipSpec::new(tl!("Join the ArtCraft community on Discord").to_string());
+-        let clicked = if step >= 1 {
+-            let out = IconButton::new(IconId::new("discordPill"))
+-                .label(tl!("Discord").to_string())
+-                .variant(Variant::Custom(DISCORD_ICON))
+-                .glyphs(GlyphRole::Tool)
+-                .tooltip(tip)
+-                .show(ui);
+-            rects.push(out.response.rect);
+-            out.response.clicked()
+-        } else {
+-            let out =
+-                Button::new(tl!("Discord").to_string()).icon(IconId::new("discordPill")).variant(Variant::Custom(DISCORD_PILL)).tooltip(tip).show(ui);
+-            rects.push(out.response.rect);
+-            out.clicked()
+-        };
+-        if clicked {
+-            let _ = app.run("ui.discord", json!({}));
+-        }
+-    }
+-    let initials: String = app.session.user_initials().chars().take(2).collect();
+-    let out = Avatar::new(app.session.author.clone())
+-        .initials(initials)
+-        .pressable(true)
+-        .tooltip(TooltipSpec::new(format!("{} — {}", app.session.author, tl!("set your name in File › Options"))))
+-        .show(ui);
+-    if out.clicked {
+-        let _ = app.run("ui.backstage", json!({"value": true, "page": "options", "pane": "general"}));
+-    }
+-    rects.push(out.response.rect);
+-    super::union(rects)
++    super::union(vec![super::search::show(app, ui, step >= 1)])
+ }
+diff --git a/crates/ui-egui/src/credits.rs b/crates/ui-egui/src/credits.rs
+index a104ca9..6037303 100644
+--- a/crates/ui-egui/src/credits.rs
++++ b/crates/ui-egui/src/credits.rs
+@@ -81,7 +81,7 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>)
+             let commit = commit.filter(|value| !value.is_empty()).unwrap_or("unavailable");
+             (
+                 crate::os_window::name_for(identity).to_string(),
+-                "A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.".to_string(),
++                "A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the convertFlow team.".to_string(),
+                 format!("{version}\nCommit: {commit}"),
+             )
+         }
+@@ -90,8 +90,8 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>)
+             // The dialog's own "Version {version}" words the line, so this is the number and the build only.
+             let version = crate::i18n::fmt(tl!("{version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]);
+             (
+-                tl!("WordCraft").to_string(),
+-                tl!("A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.")
++                tl!("Word Editor").to_string(),
++                tl!("A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the convertFlow team.")
+                     .to_string(),
+                 version.to_string(),
+             )
+@@ -110,7 +110,7 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
+                 // Opens only after a click; nothing is collected or sent automatically.
+                 AboutLink::new("Report a problem".to_string(), "https://github.com/storytold/wordcraft/issues"),
+             ])
+-            .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
++            .built_with("MIT OR Apache-2.0. Copyright (c) 2026 convertFlow Team and the Word Editor contributors.".to_string());
+     }
+     AboutInfo::new(name, blurb, version)
+         .links([
+@@ -118,7 +118,7 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
+             AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
+             AboutLink::new(tl!("Source code: github.com/storytold/wordcraft").to_string(), "https://github.com/storytold/wordcraft"),
+         ])
+-        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
++        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 convertFlow Team and the Word Editor contributors.").to_string())
+ }
+ 
+ /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name
+@@ -139,7 +139,7 @@ mod nightly_about_tests {
+     #[test]
+     fn nightly_about_names_the_channel_and_keeps_the_full_version_and_commit() {
+         let (name, blurb, version) = super::about_text(LaunchIdentity::NightlyV1, Some(COMMIT));
+-        assert_eq!(name, "WordCraft Nightly");
++        assert_eq!(name, "Word Editor Nightly");
+         assert!(blurb.contains("word processor"));
+         let package = option_env!("WORDCRAFT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+         assert_eq!(version, format!("{package}\nCommit: {COMMIT}"));
+@@ -160,7 +160,7 @@ mod nightly_about_tests {
+         let stable = super::about_info_for(LaunchIdentity::Stable, Some(COMMIT));
+         assert!(!stable.links.iter().any(|link| link.url == "https://github.com/storytold/wordcraft/issues"));
+         let (name, _, _) = super::about_text(LaunchIdentity::Stable, Some(COMMIT));
+-        assert_eq!(name, "WordCraft");
++        assert_eq!(name, "Word Editor");
+     }
+ }
+ 
+diff --git a/crates/ui-egui/src/dialogs/customize_keyboard.rs b/crates/ui-egui/src/dialogs/customize_keyboard.rs
+index 4675b92..4781eab 100644
+--- a/crates/ui-egui/src/dialogs/customize_keyboard.rs
++++ b/crates/ui-egui/src/dialogs/customize_keyboard.rs
+@@ -86,9 +86,6 @@ const TAB_FILTERS: [fn(&CommandDef) -> bool; TABS.len()] = [
+     in_tab::<7>,
+     in_tab::<8>,
+     in_tab::<9>,
+-    in_tab::<10>,
+-    in_tab::<11>,
+-    in_tab::<12>,
+ ];
+ 
+ /// Categories as Word lists them: the ribbon tabs (not the framework's menu and panel ids), the contextual tabs, the
+diff --git a/crates/ui-egui/src/dialogs/set_default.rs b/crates/ui-egui/src/dialogs/set_default.rs
+index fc077ab..3038af0 100644
+--- a/crates/ui-egui/src/dialogs/set_default.rs
++++ b/crates/ui-egui/src/dialogs/set_default.rs
+@@ -114,7 +114,7 @@ impl WordForm for ResetDefaultsForm {
+ 
+     fn body(&mut self, ui: &mut Ui, _cx: &mut FormCx<'_, '_>, _asks: &mut Vec<Asks>) -> bool {
+         Text::new(Label::from(
+-            tl!("New documents will use WordCraft's built-in formatting. Your saved defaults can't be recovered. Reset?").to_string(),
++            tl!("New documents will use Word Editor's built-in formatting. Your saved defaults can't be recovered. Reset?").to_string(),
+         ))
+         .show(ui);
+         true
+diff --git a/crates/ui-egui/src/file_dialogs.rs b/crates/ui-egui/src/file_dialogs.rs
+index d49f505..1e3596c 100644
+--- a/crates/ui-egui/src/file_dialogs.rs
++++ b/crates/ui-egui/src/file_dialogs.rs
+@@ -742,7 +742,7 @@ mod picture_dispatch_tests {
+             // Routing depends on the supplied name; the insertion decoder probes these PNG bytes.
+             let bytes = crate::paste_picture::png_from_rgba(4, 4, vec![200; 4 * 4 * 4]).unwrap();
+             let files = Arc::new(ScriptedFiles::held());
+-            let host = Host::builder(AppInfo { id: "wordcraft-test", name: "WordCraft", version: "0" }).files(files.clone()).build();
++            let host = Host::builder(AppInfo { id: "wordcraft-test", name: "Word Editor", version: "0" }).files(files.clone()).build();
+             let session = wordcraft_engine::Session::new(wordcraft_doc::Document::new());
+             let mut app = WordApp::new(session, crate::Services::default()).with_host(Arc::new(host));
+             let document = app.session.document_id();
+diff --git a/crates/ui-egui/src/font_download.rs b/crates/ui-egui/src/font_download.rs
+index 398ac8f..29c98a5 100644
+--- a/crates/ui-egui/src/font_download.rs
++++ b/crates/ui-egui/src/font_download.rs
+@@ -169,11 +169,11 @@ fn system_install_steps() -> &'static str {
+     if cfg!(target_arch = "wasm32") {
+         ""
+     } else if cfg!(target_os = "windows") {
+-        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart WordCraft.")
++        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart Word Editor.")
+     } else if cfg!(target_os = "macos") {
+-        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart WordCraft.")
++        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart Word Editor.")
+     } else {
+-        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart WordCraft.")
++        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart Word Editor.")
+     }
+ }
+ 
+@@ -300,7 +300,7 @@ impl StackDialog for FontBox {
+                 Text::new(tl!("Fonts come with licence terms. Read the publisher's terms on the download page: following them is up to you."))
+                     .shade(Shade::Faint)
+                     .show(ui);
+-                Text::new(tl!("Then add it to WordCraft")).show(ui);
++                Text::new(tl!("Then add it to Word Editor")).show(ui);
+                 Line::new().show(ui, |ui, _| {
+                     Badge::count(1).show(ui);
+                     Text::new(tl!("Download the font. If it comes as a .zip file, unpack it.")).show(ui);
+diff --git a/crates/ui-egui/src/i18n.rs b/crates/ui-egui/src/i18n.rs
+index 1fb267f..5ab8efd 100644
+--- a/crates/ui-egui/src/i18n.rs
++++ b/crates/ui-egui/src/i18n.rs
+@@ -486,7 +486,7 @@ pub(crate) fn embedded_host(ctx: &egui::Context) {
+ 
+ #[cfg(test)]
+ fn install_test_host(ctx: &egui::Context, i18n: std::sync::Arc<I18n>, lang: craft::i18n::Lang) {
+-    craft::host::Host::builder(craft::host::AppInfo { id: "wordcraft", name: "WordCraft", version: "0" }).i18n(i18n).lang(lang).install(ctx);
++    craft::host::Host::builder(craft::host::AppInfo { id: "wordcraft", name: "Word Editor", version: "0" }).i18n(i18n).lang(lang).install(ctx);
+ }
+ 
+ /// For a test that needs the embedded catalogs: `false`, with a note, when none were embedded
+diff --git a/crates/ui-egui/src/i18n/audit.rs b/crates/ui-egui/src/i18n/audit.rs
+index 304f664..e550fe3 100644
+--- a/crates/ui-egui/src/i18n/audit.rs
++++ b/crates/ui-egui/src/i18n/audit.rs
+@@ -327,7 +327,7 @@ impl<'a> Exempt<'a> {
+             || plain.starts_with('@') // contributor handles
+             || plain.starts_with("Style") || plain.starts_with("Table Style ") // a new style's default name
+             || plain.contains('┬') || plain.contains('\u{2061}') // equation input (UnicodeMath), drawn as math
+-            || matches!(plain, "WordCraft" | "WordCraft User" | "Discord" | "https://" | "auto" | "I. II. III." | "i. ii. iii." | "I, II, III, …" | "i, ii, iii, …")
++            || matches!(plain, "Word Editor" | "Word Editor User" | "Discord" | "https://" | "auto" | "I. II. III." | "i. ii. iii." | "I, II, III, …" | "i, ii, iii, …")
+             || plain == "CONFIDENTIAL" // the watermark dialog's text: document content, kept as typed
+             || plain == "Figure 1" // the caption dialog's sample: the label goes into the document as is
+             || clock_text(plain) // the Date and Time preview: formatted from the clock
+diff --git a/crates/ui-egui/src/keytips.rs b/crates/ui-egui/src/keytips.rs
+index 932b3e2..518b81f 100644
+--- a/crates/ui-egui/src/keytips.rs
++++ b/crates/ui-egui/src/keytips.rs
+@@ -91,7 +91,7 @@ fn with_menu_commands(ctx: &egui::Context, recorded: Arc<Recorded>) -> Arc<Recor
+ 
+ /// Word's tab letters, as Word for Windows shows them after Alt (File F, Design G, References S,
+ /// Review R, View W, Help Y). File opens the Backstage.
+-const TAB_LETTERS: [(&str, &str); 11] = [
++const TAB_LETTERS: [(&str, &str); 9] = [
+     ("File", "F"),
+     ("Home", "H"),
+     ("Insert", "N"),
+@@ -99,10 +99,8 @@ const TAB_LETTERS: [(&str, &str); 11] = [
+     ("Design", "G"),
+     ("Layout", "P"),
+     ("References", "S"),
+-    ("Mailings", "M"),
+     ("Review", "R"),
+     ("View", "W"),
+-    ("Help", "Y"),
+ ];
+ 
+ /// Word's contextual table tabs take two letters (Alt, J, T and Alt, J, L), shown in a table.
+@@ -353,27 +351,6 @@ fn controls(tab: &str) -> Vec<Control> {
+             c("Mark Citation", "references.markCitation"),
+             c("Insert Table of Authorities", "references.tableOfAuthorities"),
+         ],
+-        "Mailings" => vec![
+-            c("Envelopes", "mailings.envelopes"),
+-            c("Labels", "mailings.labels"),
+-            c("Start Mail Merge", "mailings.start"),
+-            c("Select Recipients", "mailings.recipients"),
+-            c("Edit Recipient List", "mailings.editRecipients"),
+-            c("Highlight Merge Fields", "mailings.highlightFields"),
+-            c("Address Block", "mailings.addressBlock"),
+-            c("Greeting Line", "mailings.greetingLine"),
+-            c("Insert Merge Field", "mailings.insertField"),
+-            c("Rules", "mailings.rules"),
+-            c("Match Fields", "mailings.matchFields"),
+-            c("Preview Results", "mailings.preview"),
+-            p("First Record", "mailings.first", serde_json::json!({})),
+-            p("Previous Record", "mailings.previous", serde_json::json!({})),
+-            p("Next Record", "mailings.next", serde_json::json!({})),
+-            p("Last Record", "mailings.last", serde_json::json!({})),
+-            c("Find Recipient", "mailings.findRecipient"),
+-            c("Check for Errors", "mailings.checkErrors"),
+-            c("Finish & Merge", "mailings.finish"),
+-        ],
+         "Review" => vec![
+             c("Spelling & Grammar", "review.spelling"),
+             c("Thesaurus", "review.thesaurus"),
+@@ -425,7 +402,6 @@ fn controls(tab: &str) -> Vec<Control> {
+             c("Full Screen", "view.fullScreen"),
+             c("Macros", "tools.macros"),
+         ],
+-        "Help" => vec![d("Help", "about"), c("Community Discord", "ui.discord"), d("Commands", "commands")],
+         "Table Design" => {
+             vec![m("Shading", "table.shading"), m("Borders", "table.borders"), c("Border Painter", "table.borderPainter")]
+         }
+diff --git a/crates/ui-egui/src/language_packs.rs b/crates/ui-egui/src/language_packs.rs
+index c2603ad..800bfa0 100644
+--- a/crates/ui-egui/src/language_packs.rs
++++ b/crates/ui-egui/src/language_packs.rs
+@@ -749,7 +749,7 @@ pub(crate) fn your_languages(app: &mut WordApp, ui: &mut Ui) {
+     }
+     if backend.as_ref().is_some_and(|b| !b.network_on()) {
+         Text::new(tl!(
+-            "Downloading is off. Clicking Add a language… or Install turns it on: WordCraft then downloads language packs and fonts from GitHub."
++            "Downloading is off. Clicking Add a language… or Install turns it on: Word Editor then downloads language packs and fonts from GitHub."
+         ))
+         .shade(Shade::Faint)
+         .show(ui);
+@@ -963,7 +963,7 @@ fn licence_texts() -> Arc<Vec<(String, String)>> {
+ /// body scrolls, so a long text does not change the dialog's size.
+ pub(crate) fn language_data_tab() -> AboutAppTab {
+     AboutAppTab::new("languageData", tl!("Language data"), |ui: &mut Ui| {
+-        Text::new(tl!("The spelling and hyphenation data WordCraft uses, and their licences.")).shade(Shade::Faint).show(ui);
++        Text::new(tl!("The spelling and hyphenation data Word Editor uses, and their licences.")).shade(Shade::Faint).show(ui);
+         for (at, (title, text)) in licence_texts().iter().enumerate() {
+             GroupBox::new(title.clone(), None).id_salt(("language_data", at)).show(ui, |ui, _| {
+                 Text::new(text.clone()).shade(Shade::Faint).show(ui);
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 856fcab..9ad8da8 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -16,7 +16,7 @@ pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
+ 
+ /// WordCraft as the host and the theme pins know it. [`UPDATE_APP`] stays beside it: the updater
+ /// takes that type, which carries the icon and accent this one has no place for.
+-pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "WordCraft", version: env!("CARGO_PKG_VERSION") };
++pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "Word Editor", version: env!("CARGO_PKG_VERSION") };
+ 
+ /// An English UI string in the current interface language ([`i18n::t`]).
+ #[macro_export]
+diff --git a/crates/ui-egui/src/options.rs b/crates/ui-egui/src/options.rs
+index a41ec50..f5547dc 100644
+--- a/crates/ui-egui/src/options.rs
++++ b/crates/ui-egui/src/options.rs
+@@ -185,7 +185,7 @@ impl Strings {
+         let proofing_language = if crate::ribbon::caret_no_proof(app) {
+             tl!("The text at the insertion point is marked Do not check spelling or grammar.").to_string()
+         } else if !crate::ribbon::caret_language_proofed(app) {
+-            crate::i18n::fmt(tl!("{language}: WordCraft doesn't check spelling or grammar in this language yet."), &[("language", &lang)])
++            crate::i18n::fmt(tl!("{language}: Word Editor doesn't check spelling or grammar in this language yet."), &[("language", &lang)])
+         } else {
+             let unreadable = crate::ribbon::caret_unreadable_dictionary(app);
+             crate::chrome::dictionary_problem(&lang, &unreadable, crate::ribbon::caret_missing_dictionary(app))
+@@ -361,14 +361,14 @@ impl PreferencesModel for OptionsModel<'_> {
+                             app.ui.font_download_notice,
+                         ),
+                         RowSpec::new("general.defaultApp", "", RowKind::CustomRows)
+-                            .keywords(tl!("Make WordCraft the default for Word documents…"))
++                            .keywords(tl!("Make Word Editor the default for Word documents…"))
+                             .visible(can_default),
+                     ],
+                 ),
+                 GroupSpec::new(
+                     Some(tl!("Start-up")),
+-                    vec![b("general.startScreen", tl!("Show the Start screen when WordCraft starts"), app.ui.start_screen).help(tl!(
+-                        "On: WordCraft opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document."
++                    vec![b("general.startScreen", tl!("Show the Start screen when Word Editor starts"), app.ui.start_screen).help(tl!(
++                        "On: Word Editor opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document."
+                     ))],
+                 ),
+                 GroupSpec::new(
+@@ -461,7 +461,7 @@ impl PreferencesModel for OptionsModel<'_> {
+                 GroupSpec::new(Some(tl!("Save documents")), {
+                     // The browser can't write to the user's files, so AutoSave can't be turned on there (#176).
+                     let autosaving = !browser && app.autosave && app.autosave_choice != Some(false);
+-                    let row = b("save.autosave", tl!("AutoSave documents you have saved in WordCraft"), autosaving).enabled(!browser);
++                    let row = b("save.autosave", tl!("AutoSave documents you have saved in Word Editor"), autosaving).enabled(!browser);
+                     vec![row.help(if browser {
+                         &s.autosave_reason
+                     } else {
+@@ -601,7 +601,7 @@ impl PreferencesModel for OptionsModel<'_> {
+                         tl!("Display server:"),
+                         RowKind::choice(app.ui.display_server.code(), entries(DisplayServer::ALL.iter().map(|d| (d.code(), name(d))))),
+                     )
+-                    .help(tl!("Applies the next time WordCraft starts.")),
++                    .help(tl!("Applies the next time Word Editor starts.")),
+                 ],
+             ));
+         }
+@@ -1114,18 +1114,18 @@ fn language_name(lang: wordcraft_engine::proof::ProofLang) -> &'static str {
+ fn default_app_row(app: &mut WordApp, ui: &mut Ui) -> bool {
+     if app.services.make_default_app.is_some() {
+         let hint = if cfg!(target_os = "windows") {
+-            tl!("Opens Settings › Default apps, where you choose WordCraft for .docx and the other document types.")
++            tl!("Opens Settings › Default apps, where you choose Word Editor for .docx and the other document types.")
+         } else {
+-            tl!("Opens .docx, .doc, .rtf and .odt files and Word templates with WordCraft from now on.")
++            tl!("Opens .docx, .doc, .rtf and .odt files and Word templates with Word Editor from now on.")
+         };
+-        let clicked = Button::new(tl!("Make WordCraft the default for Word documents…")).tooltip(hint).show(ui).clicked();
++        let clicked = Button::new(tl!("Make Word Editor the default for Word documents…")).tooltip(hint).show(ui).clicked();
+         // Only a person's click changes system defaults: an automation client's pass does not.
+         if clicked && !WindowHost::of(ui.ctx()).injected_pass() {
+             let _ = app.make_default_app();
+             return true;
+         }
+     } else if cfg!(target_os = "macos") {
+-        Text::new(tl!("To open Word documents with WordCraft by default: select one in Finder, choose File › Get Info, pick WordCraft under Open with, then click Change All."))
++        Text::new(tl!("To open Word documents with Word Editor by default: select one in Finder, choose File › Get Info, pick Word Editor under Open with, then click Change All."))
+             .role(TypeRole::Caption)
+             .shade(Shade::Faint)
+             .show(ui);
+diff --git a/crates/ui-egui/src/os_window.rs b/crates/ui-egui/src/os_window.rs
+index 7bcc78a..9507e27 100644
+--- a/crates/ui-egui/src/os_window.rs
++++ b/crates/ui-egui/src/os_window.rs
+@@ -43,8 +43,8 @@ pub fn app_id() -> &'static str {
+ 
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => "WordCraft",
+-        LaunchIdentity::NightlyV1 => "WordCraft Nightly",
++        LaunchIdentity::Stable => "Word Editor",
++        LaunchIdentity::NightlyV1 => "Word Editor Nightly",
+     }
+ }
+ 
+@@ -69,7 +69,7 @@ mod tests {
+ 
+     #[test]
+     fn the_channel_names_are_distinct_and_keep_the_stable_name() {
+-        assert_eq!(name_for(LaunchIdentity::Stable), "WordCraft");
+-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "WordCraft Nightly");
++        assert_eq!(name_for(LaunchIdentity::Stable), "Word Editor");
++        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Word Editor Nightly");
+     }
+ }
+diff --git a/crates/ui-egui/src/print_page.rs b/crates/ui-egui/src/print_page.rs
+index c5834bd..f161c74 100644
+--- a/crates/ui-egui/src/print_page.rs
++++ b/crates/ui-egui/src/print_page.rs
+@@ -456,7 +456,7 @@ pub fn export_formats(app: &mut WordApp, ui: &mut Ui) {
+     // Linux and the BSDs (#3535): WordCraft's own browser when the system dialog doesn't appear.
+     #[cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
+     {
+-        if clicked(&Button::new(tl!("Browse in WordCraft…")).id_salt("browse").sizing(Sizing::FillWidth).align(HAlign::Start).show(ui)) {
++        if clicked(&Button::new(tl!("Browse in Word Editor…")).id_salt("browse").sizing(Sizing::FillWidth).align(HAlign::Start).show(ui)) {
+             let _ = app.run("ui.fileBrowser", json!({"purpose": "export"}));
+         }
+     }
+diff --git a/crates/ui-egui/src/printing.rs b/crates/ui-egui/src/printing.rs
+index 0f97cfd..7e49220 100644
+--- a/crates/ui-egui/src/printing.rs
++++ b/crates/ui-egui/src/printing.rs
+@@ -251,7 +251,7 @@ fn job_of(settings: &Settings, collate: bool, options: Vec<(String, String)>) ->
+         grayscale: settings.grayscale,
+         grey_pages: false,
+         scaling: craft::print::Scaling::ShrinkToFit,
+-        title: "WordCraft document".into(),
++        title: "Word Editor document".into(),
+         options,
+         driver_settings: None,
+     }
+diff --git a/crates/ui-egui/src/ribbon.rs b/crates/ui-egui/src/ribbon.rs
+index 6bbbf26..3282617 100644
+--- a/crates/ui-egui/src/ribbon.rs
++++ b/crates/ui-egui/src/ribbon.rs
+@@ -24,7 +24,6 @@ mod home;
+ pub(crate) mod insert;
+ mod language;
+ mod layout;
+-mod mailings;
+ mod picture;
+ mod references;
+ mod review;
+@@ -55,10 +54,9 @@ pub(crate) use language::{
+ };
+ pub(crate) use language::{display_name, language_list, language_name, same_language, tag_for_pack};
+ use layout::layout;
+-use mailings::mailings;
+ use picture::picture_format;
+ use references::{references, zotero};
+-use review::{developer, help, review};
++use review::review;
+ use shape::shape_format;
+ use table::{table_design, table_layout};
+ use tabs::reading_toolbar;
+@@ -156,16 +154,9 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
+             .checked(track),
+     ];
+     let ends = [
+-        // The strip lays these out start to end, so Share, the old strip's outermost button, comes last. Comments and
+-        // Editing are plain (ghost) buttons, as in v0.18.1; Share is a filled accent button.
++        // The strip lays these out start to end. Comments and Editing are plain (ghost) buttons.
+         StripEnd::command(tl!("Comments").to_string(), IconSpec::svg(IconId::new("comment")), CommandRef::new("view.commentsPane")),
+         StripEnd::menu(editing_label.to_string(), IconSpec::svg(IconId::new("wordcraft.pencil")), &modes),
+-        StripEnd::command(
+-            tl!("Share").to_string(),
+-            IconSpec::svg(IconId::new("share")),
+-            CommandRef::with_params("ui.backstage", json!({"value": true, "page": "export"})),
+-        )
+-        .variant(Variant::PRIMARY),
+     ];
+     // The context menu's body captures these, never `app`, which the row body borrows.
+     let qat: Vec<String> = app.session.ribbon.qat().into_iter().map(str::to_string).collect();
+@@ -232,12 +223,9 @@ fn tab_body(row: &mut RibbonRow<'_>, app: &mut WordApp, tab: &str) {
+         "Design" => design(row, app),
+         "Layout" => layout(row, app),
+         "References" => references(row, app),
+-        "Mailings" => mailings(row, app),
+         "Review" => review(row, app),
+         "View" => view(row, app),
+-        "Developer" => developer(row, app),
+         "Citations" => zotero(row, app),
+-        "Help" => help(row, app),
+         "Table Design" => table_design(row, app),
+         "Table Layout" => table_layout(row, app),
+         "Equation" if app.session.math.is_some() => crate::equation_tab::show(row, app),
+diff --git a/crates/ui-egui/src/ribbon/home.rs b/crates/ui-egui/src/ribbon/home.rs
+index 900f120..bfcd97d 100644
+--- a/crates/ui-egui/src/ribbon/home.rs
++++ b/crates/ui-egui/src/ribbon/home.rs
+@@ -287,6 +287,39 @@ pub(super) fn home(row: &mut RibbonRow<'_>, app: &mut WordApp) {
+     // the ribbon draws between an input method's deletion and the commit that replaces it.
+     let st = wordcraft_engine::cmd::format::cached_state(&app.session);
+     let flag = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
++    // Keep the original ribbon a single click away; no commands are removed.
++    let mut full = false;
++    row.group(ribbon_group("ribbon-view", "Tools", "more", None), |ui| {
++        let id = egui::Id::new("convertflow-full-ribbon");
++        full = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
++        if ui.button(if full { tl!("Simple tools") } else { tl!("All tools") }).clicked() {
++            full = !full;
++            ui.data_mut(|data| data.insert_temp(id, full));
++        }
++    });
++    if !full {
++        row.group(ribbon_group("simple-font", "Font", "font", Some("format.fontDialog")), |ui| {
++            font_family_box(ui, app, st.get("font").and_then(Value::as_str).unwrap_or(""));
++            let size = st.get("size").and_then(Value::as_f64).map(format_font_size).unwrap_or_default();
++            font_size_box(ui, app, &size);
++            for (icon, tip, id, on) in [("bold", "Bold", "format.bold", flag("bold")), ("italic", "Italic", "format.italic", flag("italic")), ("underline", "Underline", "format.underline", flag("underline"))] {
++                ToggleButton::command(CommandRef::new(id)).icon(crate::icons::spec(icon)).icon_only().selected(on).tooltip(tl!(tip).to_string()).show(ui);
++            }
++            crate::colors::font_color_split(ui, app, tl!("Font Color"), Target::cmd("format.color").remember(Remember::FontColor));
++        });
++        row.group(ribbon_group("simple-paragraph", "Paragraph", "paragraph", Some("para.dialog")), |ui| {
++            for (icon, tip, id) in [("alignLeft", "Align Left", "para.alignLeft"), ("alignCenter", "Center", "para.alignCenter"), ("alignRight", "Align Right", "para.alignRight"), ("bullets", "Bullets", "para.bullets"), ("numbering", "Numbering", "para.numbering")] {
++                IconButton::command(crate::icons::spec(icon), CommandRef::new(id)).label(tl!(tip).to_string()).tooltip(tl!(tip).to_string()).show(ui);
++            }
++        });
++        row.group(ribbon_group("simple-edit", "Edit", "undo", None), |ui| {
++            for (icon, tip, id) in [("undo", "Undo", "edit.undo"), ("redo", "Redo", "edit.redo")] {
++                IconButton::command(crate::icons::spec(icon), CommandRef::new(id)).label(tl!(tip).to_string()).tooltip(tl!(tip).to_string()).show(ui);
++            }
++            Button::command(CommandRef::new("tools.customizeRibbon")).label(tl!("Customize tools").to_string()).show(ui);
++        });
++        return;
++    }
+     row.group(ribbon_group("clipboard", "Clipboard", "paste", Some("edit.clipboardPane")), |ui| {
+         SplitButton::<u8>::command(
+             CommandRef::new("edit.paste"),
+diff --git a/crates/ui-egui/src/ribbon/mailings.rs b/crates/ui-egui/src/ribbon/mailings.rs
+deleted file mode 100644
+index 18909e3..0000000
+--- a/crates/ui-egui/src/ribbon/mailings.rs
++++ /dev/null
+@@ -1,169 +0,0 @@
+-use super::common::menu_button;
+-use super::{WordApp, json};
+-use craft::behavior::IconId;
+-use craft::keymap::CommandRef;
+-use craft::menu::{RibbonGroup, RibbonRow};
+-use craft::ui::buttons::{Arrangement, Button, IconButton};
+-use craft::ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _};
+-use craft::ui::layout_components::{Row, Stack};
+-use craft::ui::menu::MenuItem;
+-use craft::ui::text::NumberField;
+-
+-pub(super) fn mailings(row: &mut RibbonRow<'_>, app: &mut WordApp) {
+-    row.group(RibbonGroup::new("Create", crate::tl!("Create"), IconId::new("envelope").into()), |ui| {
+-        for (key, label, id) in [("envelope", "Envelopes", "mailings.envelopes"), ("labels", "Labels", "mailings.labels")] {
+-            Button::command(CommandRef::with_params(id, json!({})))
+-                .label(crate::tl!(label))
+-                .icon(crate::icons::spec(key))
+-                .arrangement(Arrangement::Stacked)
+-                .show(ui);
+-        }
+-    });
+-    row.group(RibbonGroup::new("Start Mail Merge", crate::tl!("Start Mail Merge"), IconId::new("mailMerge").into()), |ui| {
+-        // The kinds of merge document the engine makes, the current one marked.
+-        menu_button(
+-            ui,
+-            Button::new(crate::tl!("Start Mail\nMerge"))
+-                .icon(IconId::new("mailMerge"))
+-                .tooltip(crate::tl!("Start Mail Merge"))
+-                .arrangement(Arrangement::Stacked),
+-            crate::tl!("Start Mail Merge"),
+-            Some("mailings.start"),
+-            |ui, _| {
+-                let kind = app.session.merge.kind.clone();
+-                for (label, k) in [
+-                    ("Letters", "letters"),
+-                    ("E-mail Messages", "emails"),
+-                    ("Envelopes", "envelopes"),
+-                    ("Labels", "labels"),
+-                    ("Directory", "directory"),
+-                    ("Normal Word Document", "normal"),
+-                ] {
+-                    let current = kind == k || (k == "normal" && kind.is_empty());
+-                    MenuItem::command(CommandRef::with_params("mailings.start", json!({"kind": k})))
+-                        .label(crate::tl!(label))
+-                        .radio_mark(current)
+-                        .show(ui);
+-                }
+-            },
+-        );
+-        // The command needs data, so the button offers the two ways to give it (#240).
+-        menu_button(
+-            ui,
+-            Button::new(crate::tl!("Select\nRecipients"))
+-                .icon(IconId::new("recipients"))
+-                .tooltip(crate::tl!("Select Recipients"))
+-                .arrangement(Arrangement::Stacked),
+-            crate::tl!("Select Recipients"),
+-            None,
+-            |ui, _| {
+-                MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "newRecipientList"})))
+-                    .label(crate::tl!("Type a New List…"))
+-                    .show(ui);
+-                MenuItem::command(CommandRef::with_params("ui.openRecipientList", json!({}))).label(crate::tl!("Use an Existing List…")).show(ui);
+-            },
+-        );
+-        Button::command(CommandRef::with_params("mailings.editRecipients", json!({})))
+-            .label(crate::tl!("Edit\nRecipient List"))
+-            .icon(IconId::new("editRecipients"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-    });
+-    row.group(RibbonGroup::new("Write & Insert Fields", crate::tl!("Write & Insert Fields"), crate::icons::spec("mergeField")), |ui| {
+-        for (key, label, id) in [
+-            ("highlightFields", "Highlight\nMerge Fields", "mailings.highlightFields"),
+-            ("addressBlock", "Address\nBlock", "mailings.addressBlock"),
+-            ("greetingLine", "Greeting\nLine", "mailings.greetingLine"),
+-            ("mergeField", "Insert Merge\nField", "mailings.insertField"),
+-        ] {
+-            Button::command(CommandRef::with_params(id, json!({})))
+-                .label(crate::tl!(label))
+-                .icon(crate::icons::spec(key))
+-                .arrangement(Arrangement::Stacked)
+-                .show(ui);
+-        }
+-        Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
+-            // The merge rules the engine knows; If and Skip Record If ask for their condition.
+-            menu_button(
+-                ui,
+-                Button::new(crate::tl!("Rules")).icon(crate::icons::spec("rules")).tooltip(crate::tl!("Rules")),
+-                crate::tl!("Rules"),
+-                Some("mailings.rules"),
+-                |ui, _| {
+-                    for (label, rule) in
+-                        [("If…Then…Else…", "IF"), ("Merge Record #", "MERGEREC"), ("Next Record", "NEXT"), ("Skip Record If…", "SKIPIF")]
+-                    {
+-                        MenuItem::command(CommandRef::with_params("mailings.rules", json!({"rule": rule}))).label(crate::tl!(label)).show(ui);
+-                    }
+-                },
+-            );
+-            Button::command(CommandRef::with_params("mailings.matchFields", json!({})))
+-                .label(crate::tl!("Match Fields"))
+-                .icon(crate::icons::spec("matchFields"))
+-                .show(ui);
+-        });
+-    });
+-    row.group(RibbonGroup::new("Preview Results", crate::tl!("Preview Results"), crate::icons::spec("preview")), |ui| {
+-        Button::command(CommandRef::with_params("mailings.preview", json!({})))
+-            .label(crate::tl!("Preview\nResults"))
+-            .icon(crate::icons::spec("preview"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-        Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
+-            Row::new().show(ui, |ui, _| {
+-                let nav = |ui: &mut egui::Ui, key: &'static str, tip: &'static str, id: &'static str| {
+-                    IconButton::command(crate::icons::spec(key), CommandRef::with_params(id, json!({})))
+-                        .label(crate::tl!(tip))
+-                        .tooltip(crate::tl!(tip))
+-                        .show(ui);
+-                };
+-                nav(ui, "first", "First Record", "mailings.first");
+-                nav(ui, "previous", "Previous Record", "mailings.previous");
+-                record_box(ui, app);
+-                nav(ui, "next", "Next Record", "mailings.next");
+-                nav(ui, "last", "Last Record", "mailings.last");
+-            });
+-            Button::command(CommandRef::with_params("mailings.findRecipient", json!({})))
+-                .label(crate::tl!("Find Recipient"))
+-                .icon(IconId::new("find"))
+-                .show(ui);
+-            Button::command(CommandRef::with_params("mailings.checkErrors", json!({})))
+-                .label(crate::tl!("Check for Errors"))
+-                .icon(IconId::new("checkErrors"))
+-                .show(ui);
+-        });
+-    });
+-    row.group(RibbonGroup::new("Finish", crate::tl!("Finish"), IconId::new("finish").into()), |ui| {
+-        menu_button(
+-            ui,
+-            Button::new(crate::tl!("Finish &\nMerge"))
+-                .icon(IconId::new("finish"))
+-                .tooltip(crate::tl!("Finish & Merge"))
+-                .arrangement(Arrangement::Stacked),
+-            crate::tl!("Finish & Merge"),
+-            Some("mailings.finish"),
+-            |ui, _| {
+-                MenuItem::command(CommandRef::with_params("mailings.finish", json!({}))).label(crate::tl!("Edit Individual Documents…")).show(ui);
+-                MenuItem::command(CommandRef::with_params("mailings.printDocuments", json!({}))).label(crate::tl!("Print Documents…")).show(ui);
+-            },
+-        );
+-    });
+-}
+-
+-/// Preview Results' record number: shows the previewed record; Enter on a different number goes there.
+-/// It navigates and does not edit, so a keystroke runs nothing.
+-fn record_box(ui: &mut egui::Ui, app: &mut WordApp) {
+-    let on = !app.session.merge.rows.is_empty();
+-    let shown = on.then(|| (app.session.merge.record + 1) as f64);
+-    let out = NumberField::new(crate::tl!("Record"), Bind::given(shown))
+-        .enabled(on)
+-        .range(1.0..=app.session.merge.rows.len().max(1) as f64)
+-        .tooltip(crate::tl!("Go to Record"))
+-        .show(ui);
+-    if out.edit.submitted
+-        && let Some(Some(n)) = out.edit.value().copied()
+-        && Some(n) != shown
+-    {
+-        let _ = app.run("mailings.goToRecord", json!({"record": (n.round() as i64).to_string()}));
+-    }
+-}
+diff --git a/crates/ui-egui/src/ribbon/review.rs b/crates/ui-egui/src/ribbon/review.rs
+index 7402e25..0002279 100644
+--- a/crates/ui-egui/src/ribbon/review.rs
++++ b/crates/ui-egui/src/ribbon/review.rs
+@@ -196,60 +196,3 @@ pub(super) fn review(row: &mut RibbonRow<'_>, app: &mut WordApp) {
+     });
+ }
+ 
+-/// Developer › Controls: content controls.
+-pub(super) fn developer(row: &mut RibbonRow<'_>, app: &mut WordApp) {
+-    let design = app.session.view.design_mode;
+-    row.group(RibbonGroup::new("developer.controls", tl!("Controls").to_string(), crate::icons::spec("ccRichText")), |ui| {
+-        let rows: [[(&'static str, &str); 3]; 3] = [
+-            [("ccRichText", "developer.richText"), ("ccPlainText", "developer.plainText"), ("ccPicture", "developer.picture")],
+-            [("ccGallery", "developer.buildingBlock"), ("ccCheckBox", "developer.checkBox"), ("ccComboBox", "developer.comboBox")],
+-            [("ccDropDown", "developer.dropDown"), ("ccDate", "developer.datePicker"), ("ccRepeat", "developer.repeatingSection")],
+-        ];
+-        // Three rows of icon-only buttons fill the group's height; each tooltip is its command's label.
+-        Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
+-            for cells in rows {
+-                Row::new().show(ui, |ui, _| {
+-                    for (icon_name, id) in cells {
+-                        IconButton::command(crate::icons::spec(icon_name), CommandRef::new(id)).show(ui);
+-                    }
+-                });
+-            }
+-        });
+-        Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
+-            ToggleButton::command(CommandRef::new("developer.designMode"))
+-                .label(tl!("Design Mode").to_string())
+-                .icon(IconId::new("designMode"))
+-                .selected(design)
+-                .show(ui);
+-            Button::command(CommandRef::new("developer.properties")).label(tl!("Properties").to_string()).icon(IconId::new("properties")).show(ui);
+-        });
+-    });
+-}
+-
+-/// The Help tab.
+-pub(super) fn help(row: &mut RibbonRow<'_>, _app: &mut WordApp) {
+-    row.group(RibbonGroup::new("help.help", tl!("Help").to_string(), crate::icons::spec("help")), |ui| {
+-        Button::command(CommandRef::with_params("ui.dialog", json!({"name": "about"})))
+-            .label(tl!("Help").to_string())
+-            .icon(crate::icons::spec("help"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-        Button::command(CommandRef::new("ui.checkForUpdates"))
+-            .label(tl!("Check for\nUpdates…").to_string())
+-            .icon(IconId::new("update"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-        Button::command(CommandRef::new("ui.discord"))
+-            .label(tl!("Community\nDiscord").to_string())
+-            .icon(IconId::new("discord"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-    });
+-    row.group(RibbonGroup::new("help.agents", tl!("Agents").to_string(), IconId::new("macros").into()), |ui| {
+-        Button::command(CommandRef::with_params("ui.dialog", json!({"name": "commands"})))
+-            .label(tl!("Commands").to_string())
+-            .icon(IconId::new("macros"))
+-            .arrangement(Arrangement::Stacked)
+-            .show(ui);
+-    });
+-}
+diff --git a/crates/ui-egui/src/ribbon/tabs.rs b/crates/ui-egui/src/ribbon/tabs.rs
+index a86f2c3..a3d42df 100644
+--- a/crates/ui-egui/src/ribbon/tabs.rs
++++ b/crates/ui-egui/src/ribbon/tabs.rs
+@@ -10,7 +10,7 @@ use serde_json::{Value, json};
+ 
+ use super::WordApp;
+ 
+-pub const TABS: [&str; 13] = wordcraft_engine::ribbon::TABS;
++pub const TABS: [&str; 10] = wordcraft_engine::ribbon::TABS;
+ 
+ /// True when the caret/selection touches a picture (#147).
+ pub fn has_picture_selected(s: &wordcraft_engine::Session) -> bool {
+diff --git a/crates/ui-egui/src/ribbon/view.rs b/crates/ui-egui/src/ribbon/view.rs
+index 0b8808e..87e6c3d 100644
+--- a/crates/ui-egui/src/ribbon/view.rs
++++ b/crates/ui-egui/src/ribbon/view.rs
+@@ -264,7 +264,7 @@ pub(super) fn outlining(row: &mut RibbonRow<'_>, app: &mut WordApp) {
+ /// The other WordCraft windows by title; picking one runs `id` with it.
+ fn window_list(ui: &mut Ui, others: &[wordcraft_engine::cmd::view::OtherWindow], id: &str) {
+     if others.is_empty() {
+-        MenuItem::new(tl!("No other WordCraft windows are open.").to_string()).enabled(false).show(ui);
++        MenuItem::new(tl!("No other Word Editor windows are open.").to_string()).enabled(false).show(ui);
+     }
+     for o in others {
+         MenuItem::command(CommandRef::with_params(id, json!({"window": o.id}))).label(o.title.clone()).show(ui);
+diff --git a/crates/ui-egui/src/updates_ui.rs b/crates/ui-egui/src/updates_ui.rs
+index 6c4f844..9bcf10d 100644
+--- a/crates/ui-egui/src/updates_ui.rs
++++ b/crates/ui-egui/src/updates_ui.rs
+@@ -95,7 +95,7 @@ impl WordApp {
+ /// for Updates shows.
+ #[cfg(not(target_arch = "wasm32"))]
+ fn refused_check() -> craft::update::updater::CheckSource {
+-    let why = tl!("Updates are off in this window: WordCraft was started with another program's AppImage settings. Start WordCraft from its own menu entry to update it.")
++    let why = tl!("Updates are off in this window: Word Editor was started with another program's AppImage settings. Start Word Editor from its own menu entry to update it.")
+         .to_string();
+     std::sync::Arc::new(move || Err(why.clone().into()))
+ }
+@@ -103,7 +103,7 @@ fn refused_check() -> craft::update::updater::CheckSource {
+ /// A check whose only answer is that the Launcher owns this build's updates.
+ #[cfg(not(target_arch = "wasm32"))]
+ fn launcher_check() -> craft::update::updater::CheckSource {
+-    let why = "Updates for WordCraft Nightly are managed by ArtCraft Launcher. Open ArtCraft Launcher to update it.".to_string();
++    let why = "Updates for Word Editor Nightly are managed by the launcher. Open the launcher to update it.".to_string();
+     std::sync::Arc::new(move || Err(why.clone().into()))
+ }
+ 
+@@ -295,6 +295,6 @@ mod launcher_updates {
+     #[test]
+     fn a_nightly_check_never_reaches_the_network_and_names_the_launcher() {
+         let error = super::launcher_check()().unwrap_err();
+-        assert!(error.to_string().contains("ArtCraft Launcher"), "{error}");
++        assert!(error.to_string().contains("the launcher"), "{error}");
+     }
+ }
+diff --git a/crates/ui-egui/src/widgets/font_box.rs b/crates/ui-egui/src/widgets/font_box.rs
+index e5d7ed2..b978bf6 100644
+--- a/crates/ui-egui/src/widgets/font_box.rs
++++ b/crates/ui-egui/src/widgets/font_box.rs
+@@ -131,7 +131,13 @@ impl WordApp {
+         if let Some(catalog) = &self.font_catalog {
+             return Arc::clone(catalog);
+         }
+-        Arc::clone(Catalog::global())
++        let catalog = Catalog::global();
++        // The browser has no background thread for the catalog's first scan, and the pickers wait for it: run it here, once.
++        #[cfg(target_arch = "wasm32")]
++        if !catalog.is_ready() {
++            catalog.rescan();
++        }
++        Arc::clone(catalog)
+     }
+ 
+     /// The font pickers' remembered state: stars and the one recent-fonts list.
+diff --git a/crates/ui-egui/src/windows.rs b/crates/ui-egui/src/windows.rs
+index cc2c300..7e015cd 100644
+--- a/crates/ui-egui/src/windows.rs
++++ b/crates/ui-egui/src/windows.rs
+@@ -60,10 +60,10 @@ fn channel_title(name: &str, dirty: bool, app: &str) -> String {
+ mod channel_title_tests {
+     #[test]
+     fn the_channel_name_stays_in_every_document_title() {
+-        assert_eq!(super::channel_title("Document1", false, "WordCraft"), "Document1 - WordCraft");
+-        assert_eq!(super::channel_title("Document1", true, "WordCraft"), "Document1 • - WordCraft");
+-        assert_eq!(super::channel_title("Letter", false, "WordCraft Nightly"), "Letter - WordCraft Nightly");
+-        assert_eq!(super::channel_title("Letter", true, "WordCraft Nightly"), "Letter • - WordCraft Nightly");
++        assert_eq!(super::channel_title("Document1", false, "Word Editor"), "Document1 - Word Editor");
++        assert_eq!(super::channel_title("Document1", true, "Word Editor"), "Document1 • - Word Editor");
++        assert_eq!(super::channel_title("Letter", false, "Word Editor Nightly"), "Letter - Word Editor Nightly");
++        assert_eq!(super::channel_title("Letter", true, "Word Editor Nightly"), "Letter • - Word Editor Nightly");
+     }
+ }
+ 
+diff --git a/crates/ui-egui/src/zotero.rs b/crates/ui-egui/src/zotero.rs
+index cab7744..5010765 100644
+--- a/crates/ui-egui/src/zotero.rs
++++ b/crates/ui-egui/src/zotero.rs
+@@ -93,7 +93,7 @@ fn status(app: &WordApp) -> Value {
+ 
+ #[cfg(target_arch = "wasm32")]
+ fn start(_app: &mut WordApp, _cmd: Command, _ctx: Option<egui::Context>) -> Result<Value, String> {
+-    Err("Zotero works with the WordCraft desktop app".into())
++    Err("Zotero works with the Word Editor desktop app".into())
+ }
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+@@ -113,12 +113,12 @@ fn start(app: &mut WordApp, cmd: Command, ctx: Option<egui::Context>) -> Result<
+             let r = wordcraft_zotero::client::run_command(&opts, cmd, &mut |call| {
+                 let (tx, rx) = channel();
+                 if call_tx.send(Pending { call: call.clone(), reply: tx }).is_err() {
+-                    return Err("WordCraft closed the document".into());
++                    return Err("Word Editor closed the document".into());
+                 }
+                 if let Some(c) = &wake {
+                     c.request_repaint();
+                 }
+-                rx.recv().unwrap_or_else(|_| Err("WordCraft closed the document".into()))
++                rx.recv().unwrap_or_else(|_| Err("Word Editor closed the document".into()))
+             });
+             let _ = done_tx.send(r.map_err(|e| e.to_string()));
+             if let Some(c) = &wake {
+@@ -179,7 +179,7 @@ pub fn poll(app: &mut WordApp, ctx: &egui::Context) {
+         app.zotero.methods.push(p.call.method.clone());
+         if app.session.document_id() != app.zotero.document {
+             // New or Open replaced the document this command started in: its edits must not land in the new one.
+-            let _ = p.reply.send(Err("WordCraft replaced the document this command started in".into()));
++            let _ = p.reply.send(Err("Word Editor replaced the document this command started in".into()));
+             continue;
+         }
+         let rev = app.session.rev();

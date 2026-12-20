@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { workspaceStyles } from './scripts/workspace-css.mjs';
 import svelte from '@astrojs/svelte';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -13,7 +14,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   site: 'https://convertflow.live',
-  integrations: [svelte()],
+  integrations: [svelte(), workspaceStyles()],
   output: 'static',
   // Section apps (scripts/build-flavor.mjs) build into their own folder.
   outDir: process.env.APP_OUT_DIR || './dist',
@@ -46,6 +47,10 @@ export default defineConfig({
       // and we don't actually render embedding UI on the server.
       external: ['@huggingface/transformers', 'onnxruntime-node'],
       noExternal: [],
+    },
+    // Build outputs (flavor bundles, Tauri/Android targets) change constantly during app builds; watching them reloads the dev page.
+    server: {
+      watch: { ignored: ['**/dist-flavor/**', '**/src-tauri/target/**', '**/src-tauri/gen/**'] },
     },
     worker: {
       format: 'es',

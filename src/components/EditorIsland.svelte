@@ -58,7 +58,16 @@
     '.cm-matchingBracket': { backgroundColor: 'var(--cf-primary-container)', outline: '1px solid var(--accent)' },
   }, { dark: true });
 
+  let displayed = '';
+  $effect(() => {
+    if (value !== displayed && view) {
+      displayed = value;
+      setValue(value);
+    }
+  });
+
   onMount(() => {
+    displayed = value;
     const lang = mode === 'jsonl' ? json() : markdown();
     const extensions = [
       basicSetup,

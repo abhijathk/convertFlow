@@ -13,13 +13,6 @@ import { writable, derived, get } from 'svelte/store';
 // as flat key→string JSON per locale under ./locales. Merged into DICTS below so
 // they layer on top of the inline chrome dictionaries. en-GB inherits en.
 import genEn from './locales/en.json';
-import genEs from './locales/es.json';
-import genFr from './locales/fr.json';
-import genZhHans from './locales/zh-Hans.json';
-import genZhHant from './locales/zh-Hant.json';
-import genAr from './locales/ar.json';
-import genHi from './locales/hi.json';
-
 export type Locale = 'en-US' | 'en-GB' | 'es' | 'fr' | 'zh-Hans' | 'zh-Hant' | 'ar' | 'hi';
 
 export interface LocaleMeta {
@@ -426,26 +419,23 @@ for (const code of Object.keys(DICTS) as Locale[]) {
 }
 
 // ── Generated deep-string dictionaries (./locales/*.json) ──
-const GENERATED: Partial<Record<Locale, Dict>> = {
-  'en-US': genEn as Dict,
-  'es': genEs as Dict,
-  'fr': genFr as Dict,
-  'zh-Hans': genZhHans as Dict,
-  'zh-Hant': genZhHant as Dict,
-  'ar': genAr as Dict,
-  'hi': genHi as Dict,
-};
-for (const code of Object.keys(DICTS) as Locale[]) {
-  const gen = GENERATED[code === 'en-GB' ? 'en-US' : code];
-  if (gen) Object.assign(DICTS[code], gen);
-}
-
-// ── Reactive locale + translator ──────────────────────────────────────────────
+Object.assign(DICTS['en-US'], genEn);
+Object.assign(DICTS['en-GB'], genEn);
 
 export const locale = writable<Locale>('en-US');
+const revision = writable(0);
+const available = new Set<Locale>(['en-US','en-GB']);
+locale.subscribe(code => {
+  if (available.has(code) || !Object.hasOwn(DICTS,code)) return;
+  import(`./locales/${code}.json`).then(({default: strings}) => {
+    Object.assign(DICTS[code],strings);
+    available.add(code);
+    if (get(locale) === code) revision.update(n => n + 1);
+  }).catch(() => { /* Offline: use the bundled chrome and English fallback. */ });
+});
 
 /** Reactive translator store: `$t('tab.convert')`. Falls back to en-US, then the key. */
-export const t = derived(locale, ($loc) => {
+export const t = derived([locale, revision], ([$loc]) => {
   const dict = DICTS[$loc] ?? en;
   return (key: string): string => dict[key] ?? en[key] ?? key;
 });

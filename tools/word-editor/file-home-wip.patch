@@ -1,0 +1,150 @@
+--- tools/word-editor/overrides/file-home-original.rs	2026-12-13 19:29:59
++++ crates/ui-egui/src/backstage/home.rs	2026-12-13 19:33:15
+@@ -64,121 +64,45 @@
+ /// Home: a headline with New and Open, the templates, the recent documents and a drawn page. Drawn here, with the
+ /// theme's colours, so it follows convertFlow's look.
+ pub(super) fn home(ui: &mut Ui, app: &mut WordApp) {
+-    use egui::{Align2, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, vec2};
+-    let env = craft::ui::runtime::env::Env::of(ui);
+-    let c = &env.tokens.color;
+-    let col = craft::ui::style::rgba_color;
+-    let (panel, canvas, ink, dim, faint, border, accent, soft, onacc, hover) = (
+-        col(c.surface.panel),
+-        col(c.surface.background),
+-        col(c.text.normal),
+-        col(c.text.muted),
+-        col(c.text.faint),
+-        col(c.line.border),
+-        col(c.accent.solid),
+-        col(c.accent.soft),
+-        col(c.text.on_accent),
+-        col(c.state.hover),
+-    );
+     if let Some(error) = app.backstage_state.open_error.clone() {
+         error_line(ui, &error);
+     }
+     let recent = recent_files(app);
+-    let mut action: Option<StartAction> = None;
+-    let mut template: Option<&'static str> = None;
++    let mut action = None;
++    let mut template = None;
+     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+-        let avail = ui.available_width();
+-        let w = avail.min(1000.0) - 24.0;
+-        let x0 = ui.cursor().min.x + ((avail - w) / 2.0).max(8.0);
+-        let compact = w < 700.0;
+-        let total_h = if compact { 920.0 } else { 700.0 };
+-        let (area, _) = ui.allocate_exact_size(vec2(avail, total_h), Sense::hover());
+-        let painter = ui.painter().clone();
+-        let mut y = area.min.y + 28.0;
+-        let col_w = if compact { w } else { w * 0.46 };
+-        painter.text(Pos2::new(x0, y), Align2::LEFT_TOP, "WORD EDITOR", FontId::proportional(11.5), accent);
+-        y += 24.0;
+-        let title = painter.layout("Write documents right in your browser".to_owned(), FontId::proportional(28.0), ink, col_w);
+-        let th = title.size().y;
+-        painter.galley(Pos2::new(x0, y), title, ink);
+-        y += th + 12.0;
+-        let sub = painter.layout("Styles, headings, tables, images, comments and track changes. Open a DOCX or start a blank page. Everything runs on this device — nothing is uploaded.".to_owned(), FontId::proportional(13.0), dim, col_w);
+-        let sh = sub.size().y;
+-        painter.galley(Pos2::new(x0, y), sub, dim);
+-        y += sh + 20.0;
+-        // New / Open
+-        let button = |ui: &mut Ui, rect: Rect, label: &str, primary: bool, id: &str| -> bool {
+-            let r = ui.interact(rect, ui.id().with(id), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+-            let (fill, ink_c, edge) = if primary { (if r.hovered() { accent.gamma_multiply(0.9) } else { accent }, onacc, accent) } else { (if r.hovered() { hover } else { panel }, ink, border) };
+-            let p = ui.painter();
+-            p.rect(rect, CornerRadius::same(6), fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+-            p.text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), ink_c);
+-            r.clicked()
+-        };
+-        let bw = (col_w.min(380.0) - 12.0) / 2.0;
+-        if button(ui, Rect::from_min_size(Pos2::new(x0, y), vec2(bw, 40.0)), "New document", true, "new") {
+-            action = Some(StartAction::New);
+-        }
+-        if button(ui, Rect::from_min_size(Pos2::new(x0 + bw + 12.0, y), vec2(bw, 40.0)), "Open…", false, "open") {
+-            action = Some(StartAction::Open);
+-        }
+-        y += 40.0 + 22.0;
+-        // templates
+-        painter.text(Pos2::new(x0, y), Align2::LEFT_TOP, "START FROM A TEMPLATE", FontId::proportional(11.0), faint);
+-        y += 22.0;
+-        let mut cx = x0;
+-        for (label, id) in TEMPLATES.iter().take(HOME_TEMPLATES) {
+-            let shown = crate::i18n::tc("template", label).to_string();
+-            let g = painter.layout_no_wrap(shown, FontId::proportional(12.0), ink);
+-            let cw = g.size().x + 28.0;
+-            if cx + cw > x0 + col_w.max(380.0) {
+-                cx = x0;
+-                y += 38.0;
++        ui.add_space(20.0);
++        ui.label(tl!("YOUR WORKSPACE"));
++        heading(ui, "Good ideas start here.");
++        ui.label(tl!("Create a new document or pick up where you left off."));
++        ui.add_space(20.0);
++        ui.horizontal_wrapped(|ui| {
++            if ui.button(tl!("New document")).clicked() { action = Some(StartAction::New); }
++            if ui.button(tl!("Open a file")).clicked() { action = Some(StartAction::Open); }
++        });
++        ui.add_space(28.0);
++        ui.heading(tl!("Start with a template"));
++        ui.add_space(10.0);
++        ui.horizontal_wrapped(|ui| {
++            for (name, id) in TEMPLATES.iter().take(HOME_TEMPLATES) {
++                if ui.button(crate::i18n::tc("template", name).to_string()).clicked() { template = Some(*id); }
+             }
+-            let r = Rect::from_min_size(Pos2::new(cx, y), vec2(cw, 30.0));
+-            let resp = ui.interact(r, ui.id().with(("tpl", *id)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+-            painter.rect(r, CornerRadius::same(6), if resp.hovered() { hover } else { panel }, Stroke::new(1.0, if resp.hovered() { accent } else { border }), StrokeKind::Inside);
+-            painter.galley(Pos2::new(r.min.x + 14.0, r.center().y - g.size().y / 2.0), g, ink);
+-            if resp.clicked() {
+-                template = Some(id);
+-            }
+-            cx += cw + 8.0;
++            if ui.button(tl!("Browse all templates")).clicked() { action = Some(StartAction::MoreTemplates); }
++        });
++        ui.add_space(28.0);
++        ui.heading(tl!("Recent documents"));
++        ui.add_space(10.0);
++        if recent.is_empty() { ui.label(tl!("Documents you open will show up here.")); }
++        for file in recent.iter().take(6) {
++            if ui.button(&file.name).clicked() { action = Some(StartAction::OpenRecent(file.path.clone())); }
+         }
+-        y += 30.0 + 22.0;
+-        // recent
+-        painter.text(Pos2::new(x0, y), Align2::LEFT_TOP, "RECENT", FontId::proportional(11.0), faint);
+-        y += 22.0;
+-        if recent.is_empty() {
+-            painter.text(Pos2::new(x0, y), Align2::LEFT_TOP, "Files you open show here.", FontId::proportional(12.5), dim);
+-        }
+-        for f in recent.iter().take(6) {
+-            let r = Rect::from_min_size(Pos2::new(x0, y), vec2(col_w.min(420.0), 30.0));
+-            let resp = ui.interact(r, ui.id().with(("recent", f.path.to_string_lossy().to_string())), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+-            if resp.hovered() {
+-                painter.rect_filled(r, CornerRadius::same(6), hover);
+-            }
+-            painter.text(Pos2::new(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, &f.name, FontId::proportional(12.5), ink);
+-            if resp.clicked() {
+-                action = Some(StartAction::OpenRecent(f.path.clone()));
+-            }
+-            y += 32.0;
+-        }
+-        // illustration: a page with a heading, text, a picture and a style panel
+-        let art = if compact {
+-            Rect::from_min_size(Pos2::new(x0, area.min.y + 560.0), vec2(w, 300.0))
+-        } else {
+-            Rect::from_min_size(Pos2::new(x0 + w * 0.50, area.min.y + 28.0), vec2(w * 0.50, w * 0.50 * 0.78))
+-        };
+-        hero_art(&painter, art, (panel, canvas, ink, dim, border, accent, soft, onacc));
+     });
+     if let Some(id) = template {
+         let _ = app.run("file.new", json!({"template": id}));
+         app.ui.backstage = false;
+         app.canvas.focus_page_after_pass();
+     }
+-    if let Some(action) = action {
+-        run_actions(app, vec![action]);
+-    }
++    if let Some(action) = action { run_actions(app, vec![action]); }
+ }
+ 
+ /// A small editing scene: a document page (heading, paragraphs, a picture and a selection) beside a styles panel.

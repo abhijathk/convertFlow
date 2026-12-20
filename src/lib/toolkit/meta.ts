@@ -1,3 +1,4 @@
+import { intent } from './discovery';
 import type { ToolAudience, ToolCategory } from './types';
 import { TOOL_META } from './meta.generated';
 
@@ -12,6 +13,7 @@ export const getMeta = (id: string | null | undefined): ToolMeta | undefined => 
 
 export function searchMeta<T extends ToolMeta>(list: T[], q: string): T[] {
   const s = q.trim().toLowerCase(); if (!s) return list;
+  const id = intent(q).id; if(id && list.some(t=>t.id===id)) return list.filter(t=>t.id===id);
   const words = s.split(/\s+/);
   return list.filter(t => { const hay = (t.name + ' ' + t.description + ' ' + (t.keywords ?? []).join(' ')).toLowerCase(); return words.every(w => hay.includes(w)); });
 }

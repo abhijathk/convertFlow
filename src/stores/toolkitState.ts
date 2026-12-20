@@ -1,4 +1,7 @@
-import { writable } from 'svelte/store';
+import { cleanLegacy } from '../lib/toolkit/discovery';
+cleanLegacy();
+import {appSettings} from './appSettings';
+import { get, writable } from 'svelte/store';
 import { setTab } from './shellState';
 
 const KEY = 'dataprep:toolkit-selected';
@@ -19,7 +22,7 @@ selectedToolkitId.subscribe(v => {
     if (typeof localStorage === 'undefined') return;
     v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY);
     // Most recently opened tools first (shown on the home page); ids only.
-    if (v) { const prev: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...prev.filter(x => x !== v)].slice(0, 12))); }
+    if (v&&get(appSettings).showRecent) { const prev: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...prev.filter(x => x !== v)].slice(0, 12))); }
   } catch { /* ignore */ }
 });
 

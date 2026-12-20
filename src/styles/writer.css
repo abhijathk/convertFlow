@@ -921,7 +921,7 @@ article {
 }
 .tiptap {
   font:
-    16px/1.35 Inter,
+    16px/1.35 var(--cf-document-font, Inter),
     Arial,
     sans-serif;
   column-count: var(--columns, 1);
@@ -1865,7 +1865,7 @@ header,
 footer,
 #search,
 dialog:not(:has(.writer-options)) {
-  zoom: var(--interface-size, 1);
+  zoom: calc(var(--interface-size, 1) * var(--cf-host-scale, 1));
 }
 body[data-motion='Reduced'] * {
   animation: none !important;
@@ -2589,3 +2589,6 @@ article[data-outline-plain='true'] .tiptap :is(p, li, h1, h2, h3, h4, h5, h6) * 
 .tiptap [data-cc][data-locked='true'] { background: color-mix(in srgb, currentColor 3%, transparent); }
 article[data-design-mode='true'] .tiptap [data-cc] { position: relative; outline: 1px dashed var(--accent, #1ec8c8); outline-offset: 2px; padding-top: 14px; }
 article[data-design-mode='true'] .tiptap [data-cc]::before { content: attr(data-title) ' · ' attr(data-kind); position: absolute; top: 0; left: 0; font: 600 10px var(--ui, sans-serif); color: #fff; background: var(--accent, #1ec8c8); padding: 1px 6px; border-radius: 3px 3px 3px 0; }
+
+html[data-a11y-motion='reduce'] * { animation: none !important; transition:none !important; scroll-behavior:auto !important }
+html[data-a11y-contrast='high'] :focus-visible { outline: 3px solid currentColor; outline-offset:2px }

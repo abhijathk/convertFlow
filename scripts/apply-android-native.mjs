@@ -40,6 +40,19 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  // Back on the first screen sends the app to the background (as most single-screen apps do) instead of closing it.
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onBackPressed() {
+    moveTaskToBack(true)
+  }
+
+  // Tauri's Android runtime aborts ("pthread_mutex_lock called on a destroyed mutex") when the process is torn down the normal way,
+  // which Google Play would count as a crash. Ending the process directly avoids that shutdown path.
+  override fun onDestroy() {
+    android.os.Process.killProcess(android.os.Process.myPid())
+    super.onDestroy()
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     web = webView
     webView.addJavascriptInterface(SystemBars(), "AndroidBars")

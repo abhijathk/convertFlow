@@ -373,3 +373,15 @@ input[type="range"]::-moz-range-thumb {
     padding: 0 6px;
   }
 }
+
+/* Shared shell preferences. Explicit contrast overrides retain priority. */
+html[data-accent="blue"]:not([data-a11y-contrast]) { --accent:#87baff }
+html[data-accent="green"]:not([data-a11y-contrast]) { --accent:#69d5aa }
+html[data-accent="violet"]:not([data-a11y-contrast]) { --accent:#c1a4ff }
+html[data-theme="light"][data-accent="blue"]:not([data-a11y-contrast]) { --accent:#1855ac }
+html[data-theme="light"][data-accent="green"]:not([data-a11y-contrast]) { --accent:#056348 }
+html[data-theme="light"][data-accent="violet"]:not([data-a11y-contrast]) { --accent:#6632b4 }
+html[data-density="compact"] :is(#settings-window .row,#settings-window .nav-btn,.toolkit .list button) {padding-block:4px}
+html[data-density="roomy"] :is(#settings-window .row,#settings-window .nav-btn,.toolkit .list button) {padding-block:11px}
+html[data-a11y-font] :is(.tabstrip .settings-btn,.tabstrip .tabs-group button,.toolkit .list button,.toolkit .side button){font-size:.93rem}
+html[data-a11y-contrast] :focus-visible{outline:3px solid var(--accent)!important;outline-offset:2px}

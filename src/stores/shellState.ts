@@ -29,7 +29,7 @@ function loadActiveTab(): Tab {
     try{direct=sessionStorage.getItem('cf-explicit-tab');sessionStorage.removeItem('cf-explicit-tab')}catch{}
     const startup=get(appSettings).startup;
     // "Home page": opening the app directly goes to the home page, once per browser session (links from the home page carry their own tab).
-    if (startup === 'home' && !direct) { let seen = ''; try { seen = sessionStorage.getItem('cf-startup-home') ?? ''; sessionStorage.setItem('cf-startup-home', '1'); } catch { /* ignore */ } if (!seen && typeof location !== 'undefined' && location.pathname.startsWith('/app')) { location.replace('/'); return 'convert'; } }
+    if (startup === 'home' && !direct) { let seen = ''; try { seen = sessionStorage.getItem('cf-startup-home') ?? ''; sessionStorage.setItem('cf-startup-home', '1'); } catch { /* ignore */ } if (!seen && typeof location !== 'undefined' && !location.hash && !location.search && location.pathname.startsWith('/app')) { location.replace('/'); return 'convert'; } }
     const v=direct||(startup==='last'||startup==='home'?localStorage.getItem(TAB_KEY):startup);
     if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
     if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'video' || v === 'notepad') return v;

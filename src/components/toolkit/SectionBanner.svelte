@@ -1,5 +1,6 @@
 <script lang="ts">
   import ToolIcon from './ToolIcon.svelte';
+  import PlayBadge from './PlayBadge.svelte';
   import { CATEGORY_LABELS, type ToolCategory } from '../../lib/toolkit/types';
   import { SECTIONS } from '../../lib/toolkit/sections';
 
@@ -33,6 +34,7 @@
     </div>
     <p>{info?.tagline ?? 'Search by name or browse a category. Tools run in your browser.'}</p>
   </div>
+  {#if cat === 'units'}<div class="badge"><PlayBadge /></div>{/if}
   <div class="art" aria-hidden="true">
     <svg viewBox="0 0 300 168" fill="none" stroke-linecap="round" stroke-linejoin="round">
       {#if cat === 'all'}
@@ -143,6 +145,8 @@
     background: color-mix(in srgb, var(--tone) 12%, var(--surface));
   }
   .copy { min-width: 0; }
+  .badge { margin-inline-start: auto; flex: none; display: flex; }
+  .badge + .art { margin-inline-start: 0; }
   .title { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   .banner .name { margin: 0; font: 600 20px/1.3 var(--font-family-mono); letter-spacing: -.035em; }
   .count { color: var(--ink-dim); font-size: 12px; white-space: nowrap; }
@@ -170,5 +174,6 @@
     .banner .name { font-size: 17px; }
     .count::before { display: none; }
     .banner p { font-size: 12px; }
+    .banner:has(.badge) { flex-wrap: wrap; } .badge { order: 3; margin-inline-start: 0; }
   }
 </style>

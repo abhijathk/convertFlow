@@ -17,18 +17,8 @@ export async function onRequestPost(_context: {
       status: 501,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
       },
     }
   );
-}
-
-export async function onRequestOptions(): Promise<Response> {
-  return new Response(null, {
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    },
-  });
 }

@@ -1,17 +1,8 @@
 ---
+import WorkspacePanel from '../components/WorkspacePanel.svelte';
 import TabStrip from '../components/TabStrip.svelte';
 import StatusBar from '../components/StatusBar.svelte';
 import SupportPanel from '../components/SupportPanel.svelte';
-import CommandPalette from '../components/CommandPalette.svelte';
-import ConvertTab from '../components/ConvertTab.svelte';
-import ChunkTab from '../components/ChunkTab.svelte';
-import EditorTab from '../components/EditorTab.svelte';
-import ToolkitTab from '../components/ToolkitTab.svelte';
-import PhotoEditorTab from '../components/PhotoEditorTab.svelte';
-import WordEditorTab from '../components/WordEditorTab.svelte';
-import SheetEditorTab from '../components/SheetEditorTab.svelte';
-import VideoTab from '../components/VideoTab.svelte';
-import NotepadTab from '../components/NotepadTab.svelte';
 import '../styles/globals.css';
 import '../styles/aqua.css';
 import '../styles/data-workspace.css';
@@ -71,6 +62,13 @@ import '../styles/data-workspace.css';
       try {
         var el = document.documentElement;
         var s = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
+        // Resolve the default landing page before mounting a workspace.
+        if ((s.startup || 'home') === 'home' && !location.search && !location.hash &&
+            !sessionStorage.getItem('cf-explicit-tab') && !sessionStorage.getItem('cf-startup-home')) {
+          sessionStorage.setItem('cf-startup-home', '1');
+          location.replace('/');
+          return;
+        }
         var legacy = localStorage.getItem('dataprep-theme');
         var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
           : (legacy === 'light' || legacy === 'dark') ? legacy
@@ -97,45 +95,45 @@ import '../styles/data-workspace.css';
 
     <main id="main-content">
     <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace tools-chrome" data-tab="convert">
-      <ConvertTab client:load />
+      <WorkspacePanel name="convert" client:load />
     </div>
 
     <div id="panel-chunk" role="tabpanel" aria-labelledby="tab-chunk" class="tab-panel data-workspace tools-chrome" data-tab="chunk" hidden>
-      <ChunkTab client:load />
+      <WorkspacePanel name="chunk" client:load />
     </div>
 
     <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" class="tab-panel data-workspace tools-chrome" data-tab="editor" hidden>
-      <EditorTab client:load />
+      <WorkspacePanel name="editor" client:load />
     </div>
 
     <div id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" class="tab-panel" data-tab="tools" hidden>
-      <ToolkitTab client:load />
+      <WorkspacePanel name="tools" client:load />
     </div>
 
     <div id="panel-photo" role="tabpanel" aria-labelledby="tab-photo" class="tab-panel" data-tab="photo" hidden>
-      <PhotoEditorTab client:load />
+      <WorkspacePanel name="photo" client:load />
     </div>
 
     <div id="panel-word" role="tabpanel" aria-labelledby="tab-word" class="tab-panel" data-tab="word" hidden>
-      <WordEditorTab client:load />
+      <WorkspacePanel name="word" client:load />
     </div>
 
     <div id="panel-sheet" role="tabpanel" aria-labelledby="tab-sheet" class="tab-panel" data-tab="sheet" hidden>
-      <SheetEditorTab client:load />
+      <WorkspacePanel name="sheet" client:load />
     </div>
 
     <div id="panel-video" role="tabpanel" aria-labelledby="tab-video" class="tab-panel" data-tab="video" hidden>
-      <VideoTab client:load />
+      <WorkspacePanel name="video" client:load />
     </div>
 
     <div id="panel-notepad" role="tabpanel" aria-labelledby="tab-notepad" class="tab-panel" data-tab="notepad" hidden>
-      <NotepadTab client:load />
+      <WorkspacePanel name="notepad" client:load />
     </div>
     </main>
 
     <SupportPanel client:load />
     <StatusBar client:load />
-    <CommandPalette client:load />
+    <WorkspacePanel name="palette" client:load />
   </div>
 
   <script>

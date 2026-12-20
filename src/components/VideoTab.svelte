@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { shellState } from '../stores/shellState';
   import { openTool } from '../stores/toolkitState';
   import { LinkError, identify, ytdlp, advise, direct, parseUrl, siteOf, siteLabel, scriptFor, INSTALL, RIGHTS, parseInfo, checkCommand, fmtBytes, fmtDuration, mp3Rates, BROWSERS, type Site, type Tool, type DlOptions, type VideoInfo } from '../lib/toolkit/download-cmd';
   import * as H from '../lib/helper-client';
@@ -27,11 +28,14 @@
   let saving = $state(false), saved = $state<{ name: string; size: number } | null>(null), saveErr = $state('');
 
   // ---- helper connection ------------------------------------------------------------------------------------------
-  let advOpen = $state(false), code = $state(''), codeInput = $state(''), hs = $state<H.HelperStatus>({ state: 'off' }), checking = $state(true), helpOpen = $state(false), note = $state('');
+  let advOpen = $state(false), code = $state(''), codeInput = $state(''), hs = $state<H.HelperStatus>({ state: 'off' }), checking = $state(false), helpOpen = $state(false), note = $state('');
   let poll: ReturnType<typeof setInterval> | undefined;
   const ready = $derived(hs.state === 'ready');
   async function refresh() { checking = true; hs = await H.status(code); checking = false; }
-  async function connect() { code = H.normaliseCode(codeInput); H.saveCode(code); await refresh(); if (hs.state === 'bad-code') note = 'That code was not accepted. Copy it again from the helper window.'; else note = ''; }
+  async function connect() { if (checking || H.normaliseCode(codeInput).length !== 14) return;
+    code = H.normaliseCode(codeInput);
+    await refresh();
+    H.saveCode(hs.state === 'ready' ? code : ''); if (hs.state === 'bad-code') note = 'That code was not accepted. Copy it again from the helper window.'; else note = ''; }
   function disconnect() { code = ''; codeInput = ''; H.saveCode(''); hs = { state: 'needs-code' }; }
   async function updateYtdlp() { note = 'Updating yt-dlp…'; try { note = (await H.update(code)).message; await refresh(); } catch (e) { note = (e as Error).message; } }
 
@@ -39,8 +43,8 @@
     try { recents = JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { /* storage unavailable */ }
     os = /Win/i.test(navigator.platform) ? 'win' : /Linux/i.test(navigator.platform) ? 'linux' : 'mac';
     shell = os === 'win' ? 'cmd' : 'posix';
-    code = H.savedCode(); codeInput = code; void refresh();
-    poll = setInterval(() => { if (document.visibilityState === 'visible' && !ready) void refresh(); }, 6000);
+    code = H.savedCode(); codeInput = code; if (code) void refresh();
+    poll = setInterval(() => { if ((code || helpOpen) && !checking && $shellState.activeTab==='video' && document.visibilityState === 'visible' && !ready) void refresh(); }, 6000);
   });
   onDestroy(() => { clearInterval(poll); clearInterval(jobTimer); });
 
@@ -257,11 +261,11 @@
         <span class="grow"></span><button class="btn ghost" onclick={() => H.reveal(code)}>Open folder</button><button class="btn ghost" onclick={updateYtdlp}>Update yt-dlp</button><button class="btn ghost" onclick={disconnect}>Disconnect</button>
       {:else if hs.state === 'needs-code' || hs.state === 'bad-code'}
         <span class="dot warn"></span><span>Helper found. Enter the pairing code it printed.</span>
-        <input class="code-in" bind:value={codeInput} oninput={() => (codeInput = H.normaliseCode(codeInput))} placeholder="XXXX-XXXX-XXXX" aria-label="Pairing code" spellcheck="false" onkeydown={e => { if (e.key === 'Enter') void connect(); }} />
+        <input class="code-in" type="password" autocomplete="off" bind:value={codeInput} oninput={() => (codeInput = H.normaliseCode(codeInput))} placeholder="XXXX-XXXX-XXXX" aria-label="Pairing code" spellcheck="false" onkeydown={e => { if (e.key === 'Enter') void connect(); }} />
         <button class="btn primary" onclick={connect} disabled={codeInput.replace(/-/g, '').length < 12}>Connect</button>
       {:else}
-        <span class="dot"></span><span><b>Optional helper not running.</b> Connect it to see each video’s real qualities and download with a progress bar. Until then, copy the command.</span>
-        <span class="grow"></span><button class="btn ghost" onclick={() => (helpOpen = !helpOpen)} aria-expanded={helpOpen}>{helpOpen ? 'Hide steps' : 'Set up the helper'}</button>
+        <span class="dot"></span><span><b>Optional helper disconnected.</b> Connect it to see each video’s real qualities and download with a progress bar. Until then, copy the command.</span>
+        <span class="grow"></span><button class="btn ghost" onclick={() => { helpOpen = !helpOpen; if (helpOpen) void refresh(); }} aria-expanded={helpOpen}>{helpOpen ? 'Hide steps' : 'Set up the helper'}</button>
       {/if}
     </div>
     {#if note}<p class="note" role="status">{note}</p>{/if}

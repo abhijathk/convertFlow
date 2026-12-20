@@ -32,7 +32,8 @@ import '../styles/globals.css';
     <p>Files you open, paste, or upload are processed <strong>entirely in your browser</strong>. Parsing libraries (pdf-parse, mammoth, xlsx, tesseract.js) run as WebAssembly / JavaScript modules loaded into your browser tab — they never see a server. No file content, filename, or extracted text is transmitted anywhere, logged, or stored on our infrastructure.</p>
 
     <h2>Local storage</h2>
-    <p>convertFlow persists your in-progress work to your browser's localStorage so it survives page reloads. All keys begin with <code>dataprep</code>:</p>
+    <p>Standard tool forms keep new input in memory. Opening supported files from the homepage uses tab storage for transfer. Binary transfers are capped at 2 MB, expire after one minute and are removed on receipt. If navigation fails, residual tab data can remain until the tab closes. Use Clear saved data to remove an older draft for the current form. Editors and notebooks have separate saving controls. HTTP Client sends requests to the address you enter. Some tools download models or reference data.</p>
+    <p>ConvertFlow stores saved work and preferences in localStorage and IndexedDB. Writer drafts and versions use the convertflow-writer database. Sheet Editor, Image Editor and Notepad have separate records. Provider keys stay in memory by default. Remembered provider keys are stored unencrypted on this device and excluded from workspace exports. Existing saved keys remain remembered until cleared.</p>
     <ul>
       <li><code>dataprep-editor-state-v1</code> — open files, active file, split-pane state. Files larger than 3MB are kept in session only.</li>
       <li><code>dataprep-convert-state-v1</code> — dataset files, preset, format settings.</li>
@@ -42,11 +43,12 @@ import '../styles/globals.css';
       <li><code>dataprep:hf-token</code> — only if you check "remember on this device" when pushing to Hugging Face Hub.</li>
       <li><code>dataprep-theme</code>, <code>dataprep:chunk-show-overlap</code> — UI preferences.</li>
     </ul>
-    <p>You can clear everything via <strong>Settings → Privacy → Clear all stored data</strong>. This removes every <code>dataprep*</code> key and reloads the page.</p>
+    <p>Use <strong>Settings → Privacy → Delete saved data</strong> to review and delete selected records. Check the recovery copy separately. The browser’s own site data controls can remove all remaining caches and site data. Downloaded backups are independent files.</p>
 
     <h2>When data leaves your browser</h2>
-    <p>There are only two situations where convertFlow makes a network request with your data:</p>
+    <p>Network features include the following.</p>
     <ol>
+      <li><strong>HTTP Client</strong> sends the request, including any supplied headers and body, to the URL you choose.</li>
       <li><strong>Push to Hugging Face Hub</strong> — when you explicitly click <strong>↑ HF Hub</strong> on the Convert toolbar, the dataset you've chosen plus your HF write token are sent to <code>huggingface.co</code> via the Hugging Face Commits API. You can clear the saved token any time from Settings → Privacy → "Clear HF Hub token". Nothing else is sent unless you trigger that action.</li>
       <li><strong>Anonymous analytics</strong> — page views and aggregate event counts are sent to Plausible (cookieless, no PII, EU-hosted). You can disable all analytics via <strong>Settings → Privacy → Anonymous telemetry</strong>.</li>
     </ol>
