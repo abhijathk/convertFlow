@@ -64,7 +64,7 @@ jobs:
       # 'metadata' found". Install Rust via the official rustup script,
       # which wires up cargo/rustc symlinks correctly.
       - name: Install Rust stable (macOS)
-        if: matrix.platform == 'macos-14'
+        if: matrix.label == 'macos'
         run: |
           rm -rf "$HOME/.cargo" "$HOME/.rustup"
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -76,7 +76,7 @@ jobs:
           "$HOME/.cargo/bin/rustc" --version
 
       - name: Install Rust stable (non-macOS)
-        if: matrix.platform != 'macos-14'
+        if: matrix.label != 'macos'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Rust cache
