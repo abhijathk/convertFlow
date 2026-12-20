@@ -94,7 +94,7 @@
     shell = os === 'win' ? 'cmd' : 'posix';
     code = H.savedCode(); codeInput = code; void refresh();
     if (!desktop) fetch('/latest.json', { cache: 'no-store' }).then(r => r.json()).then((m: { platforms?: Record<string, { url?: string }> }) => { const p = m.platforms ?? {}; installers = { mac: p['darwin-universal']?.url, win: p['windows-x86_64']?.url, linux: p['linux-x86_64']?.url }; }).catch(() => {});
-    poll = setInterval(() => { if (!checking && $shellState.activeTab === 'video' && document.visibilityState === 'visible' && !ready) void refresh(); }, 6000);
+    poll = setInterval(() => { if (!checking && $shellState.activeTab === 'tools' && document.visibilityState === 'visible' && !ready) void refresh(); }, 6000);
   });
   onDestroy(() => { clearInterval(poll); clearInterval(jobTimer); clearTimeout(toastTimer); });
   // remember the last format and quality for next time
@@ -287,17 +287,16 @@
 </script>
 
 <section class="dl" aria-label="Downloader">
-  <nav class="side" aria-label="Downloader">
-    <div class="brand"><span class="logo"><RibbonIcon node={Download} size={17} /></span><b>Downloader</b></div>
-    {#each NAV as [id, label, ic] (id)}
-      <button class="nv" class:on={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => (page = id)}><RibbonIcon node={ic} size={17} />{label}{#if id === 'queue' && running}<span class="badge">{running}</span>{/if}</button>
-    {/each}
-    <div class="lab">Setup</div>
-    <button class="nv" class:on={page === 'helper'} aria-current={page === 'helper' ? 'page' : undefined} onclick={() => (page = 'helper')}><RibbonIcon node={PlugZap} size={17} />{desktop ? 'Downloader engine' : 'Get the app'}<span class="dot" class:on={ready} class:warn={hs.state === 'needs-code' || hs.state === 'bad-code'} title={ready ? 'Connected' : 'Not connected'}></span></button>
-    <button class="nv" class:on={page === 'help'} aria-current={page === 'help' ? 'page' : undefined} onclick={() => (page = 'help')}><RibbonIcon node={CircleHelp} size={17} />How it works</button>
-    <span class="grow"></span>
+  <header class="dlhead">
+    <nav class="tabs" aria-label="Downloader">
+      {#each NAV as [id, label, ic] (id)}
+        <button class="tb" class:on={page === id} aria-current={page === id ? 'page' : undefined} onclick={() => (page = id)}><RibbonIcon node={ic} size={15} />{label}{#if id === 'queue' && running}<span class="badge">{running}</span>{/if}</button>
+      {/each}
+      <button class="tb" class:on={page === 'helper'} aria-current={page === 'helper' ? 'page' : undefined} onclick={() => (page = 'helper')}><RibbonIcon node={PlugZap} size={15} />{desktop ? 'Engine' : 'Get the app'}</button>
+      <button class="tb" class:on={page === 'help'} aria-current={page === 'help' ? 'page' : undefined} onclick={() => (page = 'help')}><RibbonIcon node={CircleHelp} size={15} />How it works</button>
+    </nav>
     <p class="mode">{#if ready}<span class="dot on"></span> {isApp ? 'Downloader ready' : 'Helper connected'}{:else if found && oldHelper}<span class="dot warn"></span> Helper needs an update · <button class="link" onclick={() => (page = 'helper')}>fix</button>{:else if found}<span class="dot warn"></span> {isApp ? 'App found' : 'Helper found'} · <button class="link" onclick={autoConnect} disabled={connecting}>{connecting ? 'waiting…' : 'Connect'}</button>{:else}<span class="dot"></span> No helper · <button class="link" onclick={() => (page = 'helper')}>set up</button>{/if}</p>
-  </nav>
+  </header>
 
   <div class="pgwrap">
   <div class="pg" inert={gated} aria-hidden={gated ? 'true' : undefined}>
@@ -575,22 +574,22 @@
 {/snippet}
 
 <style>
-  .dl { flex: 1; min-height: 0; display: flex; background: var(--bg); }
-  .side { width: 220px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 16px 14px; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; } .logo { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 5px; background: var(--accent); color: var(--accent-ink); }
-  .nv { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; background: none; border: 1px solid transparent; border-radius: 5px; color: var(--ink-dim); font: inherit; font-size: 13.5px; padding: 9px 12px; cursor: pointer; text-align: left; }
-  .nv:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); } .nv.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
-  .nv .dot, .nv .badge { margin-left: auto; }
+  /* Inside Tools: a top tab bar (the Tools menu is already on the left) and content in the page's own scroll */
+  .dl { display: block; min-width: 0; }
+  .dlhead { position: sticky; top: 0; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 22px; padding: 4px 0 10px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+  .tb { display: inline-flex; align-items: center; gap: 7px; background: none; border: 1px solid transparent; border-radius: 999px; color: var(--ink-dim); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+  .tb:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .tb.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); font-weight: 600; }
   .badge { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-  .lab { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 14px 12px 6px; } .grow { flex: 1; }
-  .mode { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--border); }
+  .mode { margin: 0 0 0 auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; display: inline-block; } .dot.on { background: var(--ok, #4ec9a0); } .dot.warn { background: var(--accent); }
 
-  .pgwrap { flex: 1; min-width: 0; position: relative; display: flex; }
-  .pg { flex: 1; min-width: 0; overflow-y: auto; padding: 36px max(28px, 5vw) 60px; }
+  .pgwrap { position: relative; min-width: 0; min-height: 60vh; }
+  .pg { min-width: 0; padding-bottom: 24px; }
   .pg[inert] { filter: blur(3px); opacity: .45; pointer-events: none; user-select: none; }
-  .gate { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 55%, transparent); z-index: 5; overflow-y: auto; }
-  .gcard { width: min(520px, 100%); box-sizing: border-box; padding: 28px 28px 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .35); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .gate { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px; background: color-mix(in srgb, var(--bg) 55%, transparent); z-index: 5; overflow-y: auto; }
+  .gcard { position: sticky; top: 90px; width: min(520px, 100%); box-sizing: border-box; padding: 28px 28px 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .35); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   .gcard h2 { font-size: 19px; } .gcard p { margin: 0; color: var(--ink-dim); font-size: 13.5px; line-height: 1.6; } .gcard .acts { justify-content: center; margin: 4px 0 0; }
   .gi { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); } .gi.ok { background: color-mix(in srgb, var(--ok, #4ec9a0) 16%, transparent); color: var(--ok, #4ec9a0); }
   .gsteps { margin: 0; padding: 0; list-style: none; counter-reset: g; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 12.5px; color: var(--ink-dim); }
@@ -600,7 +599,7 @@
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .pg > * { max-width: 920px; }
   .kick { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 12px; }
-  h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: -.02em; } h2 { margin: 0; font-size: 15px; }
+  h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.02em; } h2 { margin: 0; font-size: 15px; }
   .lead { color: var(--ink-dim); font-size: 14px; line-height: 1.6; margin: 0 0 24px; max-width: 66ch; }
   .step { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px; }
   .sh { display: flex; align-items: center; gap: 10px; } .sh:not(.step .sh) { margin: 28px 0 12px; } .sh.mini { margin: 22px 0 10px; }
@@ -637,7 +636,7 @@
   textarea.mono { font: 12px/1.5 var(--font-family-mono, ui-monospace, monospace); width: 100%; box-sizing: border-box; resize: vertical; }
   :is(input, select, textarea, button, .code, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  .action { position: sticky; bottom: -60px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 8px; margin: 18px 0 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+  .action { position: sticky; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 8px; margin: 18px 0 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
   .what { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; } .what b { font-size: 14px; } .what small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .btn { display: inline-flex; align-items: center; gap: 7px; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; color: var(--ink); font: inherit; font-size: 13px; padding: 9px 15px; cursor: pointer; white-space: nowrap; text-decoration: none; }
   .btn:hover:not(:disabled) { border-color: var(--accent); } .btn:disabled { opacity: .5; cursor: default; }
@@ -678,9 +677,7 @@
   .ft td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--ink-dim); } .ft td small { color: var(--muted); margin-left: 4px; }
   .rights { margin-top: 24px; }
   @media (max-width: 760px) {
-    .dl { flex-direction: column; }
-    .side { width: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); gap: 4px; }
-    .brand, .lab, .mode, .side .grow { display: none; } .nv { width: auto; white-space: nowrap; padding: 7px 10px; }
-    .pg { padding: 22px 14px 48px; } h1 { font-size: 23px; } .action { bottom: 0; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .mode { margin-left: 0; }
+    h1 { font-size: 22px; }
   }
 </style>

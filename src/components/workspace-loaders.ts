@@ -1,7 +1,7 @@
 export const loaders={
     convert:()=>import('./ConvertTab.svelte'),chunk:()=>import('./ChunkTab.svelte'),
     editor:()=>import('./EditorTab.svelte'),tools:()=>import('./ToolkitTab.svelte'),
-    sheet:()=>import('./SheetEditorTab.svelte'),video:()=>import('./VideoTab.svelte'),
+    sheet:()=>import('./SheetEditorTab.svelte'),
     word:()=>import('./WordEditorTab.svelte'),photo:()=>import('./PhotoEditorTab.svelte'),
     notepad:()=>import('./NotepadTab.svelte'),palette:()=>import('./CommandPalette.svelte')
   };

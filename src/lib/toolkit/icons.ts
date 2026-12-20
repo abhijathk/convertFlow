@@ -46,7 +46,7 @@ export const ICONS: Record<string, string> = {
 
 export const CATEGORY_ICON: Record<string, string> = {
   llm: 'spark', dataprep: 'db', text: 'lorem', data: 'table', developer: 'code', utilities: 'calc', units: 'ruler', print: 'file', making: 'atom', security: 'shield', business: 'briefcase',
-  files: 'file', design: 'palette', pdf: 'file', images: 'image', media: 'play', social: 'share', hardware: 'chip', chemistry: 'flask', physics: 'orbit', mathlab: 'sigma',
+  files: 'file', design: 'palette', pdf: 'file', images: 'image', media: 'play', downloader: 'globe', social: 'share', hardware: 'chip', chemistry: 'flask', physics: 'orbit', mathlab: 'sigma',
 };
 
 export const iconFor = (name: string | undefined, category: string): string =>

@@ -21,7 +21,6 @@ export const TABS = [
   { id: 'photo', key: '2', name: 'Image Editor', line: 'A full photo editor with layers, masks, adjustments, filters and 70+ tools, running on your device.' },
   { id: 'word', key: '3', name: 'Word Editor', line: 'A word processor for documents: styles, tables, images and DOCX files, running on your device.' },
   { id: 'sheet', key: '4', name: 'Sheet Editor', line: 'A spreadsheet with 70+ formulas, formats, and Excel, ODS and CSV files, running on your device.' },
-  { id: 'video', key: '5', name: 'Downloader', line: 'Paste a link from YouTube, TikTok, Instagram and more and save it as MP4, MKV, MOV or GIF video, or MP3, FLAC, WAV and other audio, at the quality you pick. Direct files are saved as they are.' },
   { id: 'notepad', key: '6', name: 'Notepad', line: 'A tabbed code and text editor with syntax colouring, find and replace, macros and more, running on your device.' },
   { id: 'tools', key: '7', name: 'Tools', line: `${TOOL_META.length} focused tools, from token pricing to PDF editing, physics and chemistry labs.` },
 ] as const;

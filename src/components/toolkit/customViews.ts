@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 
 /** Interactive tools that don't fit the input → options → output shape. */
 export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any> }>> = {
+  downloader: () => import('../VideoTab.svelte'),
   stopwatch: () => import('./custom/StopwatchView.svelte'),
   timer: () => import('./custom/TimerView.svelte'),
   pomodoro: () => import('./custom/PomodoroView.svelte'),

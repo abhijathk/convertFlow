@@ -1,5 +1,6 @@
 <script lang="ts">
   import { warmWorkspace } from './workspace-loaders';
+  import { openTool } from '../stores/toolkitState';
   import TopBar from './TopBar.svelte';
   import { shellState, navigateHome, setTab, convertStatsOpen, convertViewerOpen, convertHfDialogOpen, chunkStatsOpen } from '../stores/shellState';
   import { convertState } from '../stores/convertState';
@@ -45,14 +46,14 @@
     if (mod && !e.altKey && e.key === '2') { e.preventDefault(); setTab('photo'); }
     if (mod && !e.altKey && e.key === '3') { e.preventDefault(); setTab('word'); }
     if (mod && !e.altKey && e.key === '4') { e.preventDefault(); setTab('sheet'); }
-    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); setTab('video'); }
+    if (mod && !e.altKey && e.key === '5') { e.preventDefault(); openTool('downloader'); } // the Downloader lives in Tools now
     if (mod && !e.altKey && e.key === '6') { e.preventDefault(); setTab('notepad'); }
     if (mod && !e.altKey && e.key === '7') { e.preventDefault(); setTab('tools'); }
     if (mod && e.key === '0' && !isDesktop) { e.preventDefault(); navigateHome(); }
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'video' | 'notepad';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
     { key: 'convert',   label: 'Convert',   kbd: () => a1 },
     { key: 'chunk',     label: 'Chunk',     kbd: () => a2 },
@@ -60,7 +61,6 @@
     { key: 'photo',     label: 'Image Editor', kbd: () => k2 },
     { key: 'word',      label: 'Word Editor', kbd: () => k3 },
     { key: 'sheet',     label: 'Sheet Editor', kbd: () => k4 },
-    { key: 'video',     label: 'Downloader', kbd: () => k5 },
     { key: 'notepad',   label: 'Notepad',   kbd: () => k6 },
     { key: 'tools',     label: 'Tools',     kbd: () => k7 },
   ];

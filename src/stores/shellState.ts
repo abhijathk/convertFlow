@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { appSettings, setSyntaxTheme } from './appSettings';
 
-export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'video' | 'notepad';
+export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
 export type Theme = 'dark' | 'light';
 
 export interface PaletteAction {
@@ -34,7 +34,9 @@ function loadActiveTab(): Tab {
     if (startup === 'home' && !direct) { let seen = ''; try { seen = sessionStorage.getItem('cf-startup-home') ?? ''; sessionStorage.setItem('cf-startup-home', '1'); } catch { /* ignore */ } if (!seen && typeof location !== 'undefined' && !location.hash && !location.search && location.pathname.startsWith('/app')) { location.replace('/'); return 'convert'; } }
     const v=direct||(startup==='last'||startup==='home'?localStorage.getItem(TAB_KEY):startup);
     if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
-    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'video' || v === 'notepad') return v;
+    // the Downloader moved from its own tab into Tools; old links, shortcuts and saved tabs open it there
+    if (v === 'video') { try { localStorage.setItem('dataprep:toolkit-selected', 'downloader'); } catch { /* storage unavailable */ } return 'tools'; }
+    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad') return v;
   } catch { /* ignore */ }
   return 'convert';
 }
