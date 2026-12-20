@@ -56,7 +56,7 @@ const en: Dict = {
   'tab.photo': 'Image Editor',
   'tab.word': 'Word Editor',
   'tab.sheet': 'Sheet Editor',
-  'tab.video': 'Video',
+  'tab.video': 'Downloader',
   'tab.notepad': 'Notepad',
   'tab.home': 'Home',
   'util.catDeveloper': 'Developer',

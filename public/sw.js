@@ -6,7 +6,7 @@
    Bump CACHE_VERSION on every release to invalidate old caches on deploy —
    otherwise a returning visitor keeps serving a stale bundle and the app can
    fail to hydrate (dead header/buttons). Keep this in sync with package.json. */
-const CACHE_VERSION = 'convertflow-v1.0.0';
+const CACHE_VERSION = 'convertflow-v1.0.1';
 // The home page lives at / and the workspace at /app/; both are cached for offline use.
 const APP_SHELL = '/app/';
 const PRECACHE = ['/', APP_SHELL];

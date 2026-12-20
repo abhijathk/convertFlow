@@ -15,6 +15,10 @@
 #[cfg(desktop)]
 use tauri::{Emitter, Manager, WindowEvent};
 
+// The built-in downloader (a local server the Downloader tab talks to); desktop only.
+#[cfg(desktop)]
+mod downloader;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -23,6 +27,7 @@ pub fn run() {
     // Window close/size handling is desktop-only; Android has no window chrome to manage.
     #[cfg(desktop)]
     let builder = builder
+        .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Always defer to the frontend — it owns the user pref and
@@ -33,6 +38,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            downloader::start(app.handle().clone());
             let main = app
                 .get_webview_window("main")
                 .expect("main window missing");

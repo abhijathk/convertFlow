@@ -27,6 +27,8 @@ function loadActiveTab(): Tab {
   try {
     let direct:string|null=null;
     try{direct=sessionStorage.getItem('cf-explicit-tab');sessionStorage.removeItem('cf-explicit-tab')}catch{}
+    // a link such as /app/?tab=video opens that tab (the helper's installer uses it)
+    try{const q=new URLSearchParams(location.search).get('tab');if(q)direct=q}catch{}
     const startup=get(appSettings).startup;
     // "Home page": opening the app directly goes to the home page, once per browser session (links from the home page carry their own tab).
     if (startup === 'home' && !direct) { let seen = ''; try { seen = sessionStorage.getItem('cf-startup-home') ?? ''; sessionStorage.setItem('cf-startup-home', '1'); } catch { /* ignore */ } if (!seen && typeof location !== 'undefined' && !location.hash && !location.search && location.pathname.startsWith('/app')) { location.replace('/'); return 'convert'; } }

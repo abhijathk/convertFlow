@@ -1,0 +1,272 @@
+[
+ {
+  "opts": {
+   "format": "mp4",
+   "quality": "1080"
+  },
+  "args": [
+   "-f",
+   "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba/b[height<=1080]/b",
+   "--merge-output-format",
+   "mp4",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "mp4",
+   "quality": "best",
+   "playlist": true,
+   "items": "1-3, 7"
+  },
+  "args": [
+   "-f",
+   "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b/b",
+   "--merge-output-format",
+   "mp4",
+   "--yes-playlist",
+   "--playlist-items",
+   "1-3,7"
+  ]
+ },
+ {
+  "opts": {
+   "format": "webm",
+   "quality": "720",
+   "subtitles": true,
+   "subLangs": "en.*,es",
+   "subsFile": true
+  },
+  "args": [
+   "-f",
+   "bv*[height<=720][ext=webm]+ba[ext=webm]/b[height<=720][ext=webm]/b[height<=720]/b",
+   "--merge-output-format",
+   "webm",
+   "--no-playlist",
+   "--write-subs",
+   "--write-auto-subs",
+   "--sub-langs",
+   "en.*,es",
+   "--convert-subs",
+   "srt"
+  ]
+ },
+ {
+  "opts": {
+   "format": "mp4",
+   "quality": "480",
+   "subtitles": true,
+   "thumbnail": true,
+   "metadata": true,
+   "chapters": true,
+   "recode": true
+  },
+  "args": [
+   "-f",
+   "bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480][ext=mp4]/bv*[height<=480]+ba/b[height<=480]/b",
+   "--merge-output-format",
+   "mp4",
+   "--no-playlist",
+   "--write-subs",
+   "--write-auto-subs",
+   "--sub-langs",
+   "en.*",
+   "--embed-subs",
+   "--embed-thumbnail",
+   "--embed-metadata",
+   "--embed-chapters",
+   "--recode-video",
+   "mp4"
+  ]
+ },
+ {
+  "opts": {
+   "format": "mp3",
+   "quality": "192",
+   "browser": "firefox",
+   "start": "1:00",
+   "end": "2:30"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "mp3",
+   "--audio-quality",
+   "192K",
+   "--no-playlist",
+   "--cookies-from-browser",
+   "firefox",
+   "--download-sections",
+   "*1:00-2:30"
+  ]
+ },
+ {
+  "opts": {
+   "format": "m4a",
+   "quality": "best",
+   "rate": "500K",
+   "fast": true,
+   "live": true
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "m4a",
+   "--no-playlist",
+   "--limit-rate",
+   "500K",
+   "-N",
+   "4",
+   "--live-from-start"
+  ]
+ },
+ {
+  "opts": {
+   "format": "thumb",
+   "quality": "best"
+  },
+  "args": [
+   "--skip-download",
+   "--write-thumbnail",
+   "--convert-thumbnails",
+   "jpg",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "mkv",
+   "quality": "1440",
+   "subtitles": true,
+   "chapters": true
+  },
+  "args": [
+   "-f",
+   "bv*[height<=1440]+ba/b[height<=1440]/b",
+   "--merge-output-format",
+   "mkv",
+   "--no-playlist",
+   "--write-subs",
+   "--write-auto-subs",
+   "--sub-langs",
+   "en.*",
+   "--embed-subs",
+   "--embed-chapters"
+  ]
+ },
+ {
+  "opts": {
+   "format": "mov",
+   "quality": "720",
+   "recode": true
+  },
+  "args": [
+   "-f",
+   "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/bv*[height<=720]+ba/b[height<=720]/b",
+   "--merge-output-format",
+   "mp4",
+   "--remux-video",
+   "mov",
+   "--no-playlist",
+   "--recode-video",
+   "mp4"
+  ]
+ },
+ {
+  "opts": {
+   "format": "gif",
+   "quality": "480",
+   "start": "0:05",
+   "end": "0:09"
+  },
+  "args": [
+   "-f",
+   "bv*[height<=480][ext=mp4]/bv*[height<=480]/b[height<=480]/b",
+   "--recode-video",
+   "gif",
+   "--no-playlist",
+   "--download-sections",
+   "*0:05-0:09"
+  ]
+ },
+ {
+  "opts": {
+   "format": "aac",
+   "quality": "128"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "aac",
+   "--audio-quality",
+   "128K",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "opus",
+   "quality": "best"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "opus",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "ogg",
+   "quality": "160"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "vorbis",
+   "--audio-quality",
+   "160K",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "flac",
+   "quality": "320"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "flac",
+   "--no-playlist"
+  ]
+ },
+ {
+  "opts": {
+   "format": "wav",
+   "quality": "best",
+   "metadata": true
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "wav",
+   "--no-playlist",
+   "--embed-metadata"
+  ]
+ },
+ {
+  "opts": {
+   "format": "m4a",
+   "quality": "256"
+  },
+  "args": [
+   "-x",
+   "--audio-format",
+   "m4a",
+   "--audio-quality",
+   "256K",
+   "--no-playlist"
+  ]
+ }
+]

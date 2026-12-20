@@ -13,6 +13,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { label: 'releases' },
   ]}
   toc={[
+    { id: 'v1-0-1', label: 'v1.0.1 — The Downloader' },
     { id: 'v1-0-0', label: 'v1.0.0 — The toolkit' },
     { id: 'v0-2-0', label: 'v0.2.0 — Phase 2' },
     { id: 'v0-1-5', label: 'v0.1.5' },
@@ -22,6 +23,18 @@ import DocLayout from '../layouts/DocLayout.astro';
 >
 
 <p>Every release of convertFlow, newest first. The app is 100% in-browser — updates ship the moment they land at <a href="/">convertflow.live</a>; the desktop build follows on the.</p>
+
+<!-- ───────────────────────── v1.0.1 ───────────────────────── -->
+<h2 id="v1-0-1">v1.0.1 — The Downloader <span class="rel-date">· December 20, 2026</span></h2>
+
+<p>The Video tab is now the <strong>Downloader</strong>, a full app for saving video, audio or any file from a link, with nothing technical to set up.</p>
+
+<ul>
+  <li><strong>Built into the desktop app.</strong> Install convertFlow for Mac, Windows or Linux and downloading just works: it fetches its tools on the first download, and the website connects to it with one click and an Allow prompt.</li>
+  <li><strong>Any format.</strong> Video as MP4, WebM, MKV, MOV or GIF; audio as MP3, M4A, AAC, Opus, OGG, FLAC or WAV; or just the thumbnail. Direct audio and video links convert right in your browser.</li>
+  <li><strong>A guided app.</strong> Paste a link, pick a format, press Download. Downloads, history, and plain-English notes on which format to choose.</li>
+  <li><strong>Simpler helper.</strong> For the command-line helper: one line to install, a Connect button instead of a code, and it updates itself.</li>
+</ul>
 
 <!-- ───────────────────────── v1.0.0 ───────────────────────── -->
 <h2 id="v1-0-0">v1.0.0 — The toolkit <span class="rel-date">· December 20, 2026</span></h2>
@@ -38,7 +51,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 <h3>Apps</h3>
 <ul>
   <li><strong>Word Editor</strong> — styles, tables, shapes, WordArt, mail merge, tracked changes with Compare and Combine, headers and footers, views and a context menu.</li>
-  <li><strong>Sheet Editor</strong>, <strong>Image Editor</strong> and <strong>Notepad</strong> as their own tabs, plus a <strong>Video</strong> tab with a local download helper.</li>
+  <li><strong>Sheet Editor</strong>, <strong>Image Editor</strong> and <strong>Notepad</strong> as their own tabs, plus a <strong>Downloader</strong> tab with a local download helper.</li>
   <li><strong>Teacher Hub</strong> — gradebook, attendance, seating, quizzes, rubrics, planner and reports.</li>
 </ul>
 
@@ -47,7 +60,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li>Unit converters for 89 categories, from length and temperature to radiation and fuel economy.</li>
   <li>Chemistry (periodic table, structure editor, 3D viewer, titration and more) and a Physics Lab with live simulations.</li>
   <li>Financial calculators, PDF Studio, archive tools, a scientific calculator, PGP tools, a spelling and grammar checker, and printable worksheets, labels and certificates.</li>
-  <li><strong>UnitsFlow</strong>, the unit converters as their own Android app, is coming soon to Google Play.</li>
+  <li><strong>unitsFlow</strong>, the unit converters as their own Android app, is coming soon to Google Play.</li>
 </ul>
 
 <h3>Faster and safer</h3>

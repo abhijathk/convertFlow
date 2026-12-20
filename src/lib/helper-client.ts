@@ -5,7 +5,8 @@ import type { DlOptions } from './toolkit/download-cmd';
 export const HELPER_URL = 'http://127.0.0.1:47321';
 const TOKEN_KEY = 'cf-helper-code';
 
-export interface HelperStatus { state: 'off' | 'needs-code' | 'bad-code' | 'ready'; ytdlp?: string | null; ffmpeg?: boolean; dir?: string; os?: string; version?: string }
+/** kind 'app' = the downloader built into the convertFlow desktop app; otherwise the script helper. */
+export interface HelperStatus { state: 'off' | 'needs-code' | 'bad-code' | 'ready'; ytdlp?: string | null; ffmpeg?: boolean; dir?: string; os?: string; version?: string; kind?: 'app' | 'script' }
 export interface HelperJob { id: string; status: 'starting' | 'downloading' | 'processing' | 'done' | 'error' | 'cancelled'; percent: number; speed: number | null; eta: number | null; files: string[]; item: string; error: string; log: string[]; url: string }
 
 export class HelperError extends Error {}
@@ -25,9 +26,10 @@ async function call<T>(path: string, code: string, body?: unknown, timeout = 200
 
 export async function status(code: string): Promise<HelperStatus> {
   try {
-    const d = await call<{ paired?: boolean; ytdlp?: string | null; ffmpeg?: boolean; dir?: string; os?: string; version?: string }>('/ping', code, undefined, 3000);
-    if (!code) return { state: 'needs-code', version: d.version };
-    return d.paired ? { state: 'ready', ytdlp: d.ytdlp, ffmpeg: d.ffmpeg, dir: d.dir, os: d.os, version: d.version } : { state: 'bad-code', version: d.version };
+    const d = await call<{ paired?: boolean; ytdlp?: string | null; ffmpeg?: boolean; dir?: string; os?: string; version?: string; kind?: string }>('/ping', code, undefined, 3000);
+    const kind = d.kind === 'app' ? 'app' : 'script';
+    if (!code) return { state: 'needs-code', version: d.version, kind };
+    return d.paired ? { state: 'ready', ytdlp: d.ytdlp, ffmpeg: d.ffmpeg, dir: d.dir, os: d.os, version: d.version, kind } : { state: 'bad-code', version: d.version, kind };
   } catch { return { state: 'off' }; }
 }
 /** The clip's details as yt-dlp's JSON text (feed it to parseInfo). */
@@ -39,3 +41,7 @@ export const job = (code: string, id: string) => call<HelperJob>(`/jobs/${id}`, 
 export const cancel = (code: string, id: string) => call<HelperJob>(`/jobs/${id}/cancel`, code, {});
 export const reveal = (code: string, file?: string) => call<{ ok: boolean }>('/open', code, { file: file ?? '' });
 export const update = (code: string) => call<{ message: string }>('/update', code, {}, 130000);
+/** Asks the helper to connect: it shows an Allow / Deny dialog on this computer and answers with the code once allowed. */
+export const pair = () => call<{ code: string }>('/pair', '', {}, 90000);
+/** The script helper (1.2.0 and later) replaces itself with the newest version from convertflow.live and restarts. */
+export const selfUpdate = (code: string) => call<{ message: string }>('/self-update', code, {}, 60000);

@@ -16,7 +16,8 @@ export function parseUrl(input: string): URL {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = `https://${t}`;
   try {
     const u = new URL(t);
-    if (!/^https?:$/.test(u.protocol)) throw new Error();
+    // a real address has a dot in its host name ("not a link" would otherwise become https://not/)
+    if (!/^https?:$/.test(u.protocol) || !/\.|^localhost$|^\[/.test(u.hostname)) throw new Error();
     return u;
   } catch { throw new LinkError('That does not look like a web link. Paste the full address, for example https://…'); }
 }
@@ -57,8 +58,31 @@ export function identify(input: string, site: Site): { url: URL; id: string; kin
 export const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const dq = (s: string) => `"${s.replace(/"/g, '\\"')}"`;
 
+export type Format = 'mp4' | 'webm' | 'mkv' | 'mov' | 'gif' | 'mp3' | 'm4a' | 'aac' | 'opus' | 'ogg' | 'flac' | 'wav' | 'thumb';
+export type FormatGroup = 'video' | 'audio' | 'image';
+/** Every format the Downloader offers, in the order shown. The helper accepts the same list (see FORMATS there). */
+export const FORMATS: { id: Format; group: FormatGroup; label: string; hint: string; lossless?: boolean }[] = [
+  { id: 'mp4', group: 'video', label: 'MP4', hint: 'Plays everywhere' },
+  { id: 'webm', group: 'video', label: 'WebM', hint: 'Smaller, for the web' },
+  { id: 'mkv', group: 'video', label: 'MKV', hint: 'Keeps every track' },
+  { id: 'mov', group: 'video', label: 'MOV', hint: 'For Apple apps' },
+  { id: 'gif', group: 'video', label: 'GIF', hint: 'Short silent loop' },
+  { id: 'mp3', group: 'audio', label: 'MP3', hint: 'Plays everywhere' },
+  { id: 'm4a', group: 'audio', label: 'M4A', hint: 'Apple, good quality' },
+  { id: 'aac', group: 'audio', label: 'AAC', hint: 'Small and clear' },
+  { id: 'opus', group: 'audio', label: 'Opus', hint: 'Smallest for speech' },
+  { id: 'ogg', group: 'audio', label: 'OGG', hint: 'Open format' },
+  { id: 'flac', group: 'audio', label: 'FLAC', hint: 'Lossless', lossless: true },
+  { id: 'wav', group: 'audio', label: 'WAV', hint: 'Lossless, large', lossless: true },
+  { id: 'thumb', group: 'image', label: 'Thumbnail', hint: 'Cover picture (JPG)' },
+];
+export const formatInfo = (f: Format) => FORMATS.find(x => x.id === f)!;
+/** Formats that carry a picture track (subtitles, chapters and re-encoding apply to these). */
+export const isVideo = (f: Format) => f === 'mp4' || f === 'webm' || f === 'mkv' || f === 'mov';
+export const isAudio = (f: Format) => formatInfo(f)?.group === 'audio';
+
 export interface DlOptions {
-  format: 'mp4' | 'webm' | 'mp3' | 'm4a' | 'thumb';
+  format: Format;
   /** Height cap in pixels ('best' = no cap) for video; kbps for audio. */
   quality: string;
   playlist?: boolean;
@@ -96,17 +120,26 @@ export function formatSelector(o: Pick<DlOptions, 'format' | 'quality'>): string
   const h = /^\d+$/.test(o.quality) ? o.quality : '';
   if (o.format === 'thumb') return ['--skip-download', '--write-thumbnail', '--convert-thumbnails', 'jpg'];
   if (o.format === 'mp3') return ['-x', '--audio-format', 'mp3', '--audio-quality', /^\d+$/.test(o.quality) ? `${o.quality}K` : '0'];
-  if (o.format === 'm4a') return ['-x', '--audio-format', 'm4a'];
-  const cap = h ? `[height<=${h}]` : '';
+  if (isAudio(o.format)) {
+    // ffmpeg names Ogg Vorbis "vorbis"; lossless formats have no bitrate to choose
+    const a = ['-x', '--audio-format', o.format === 'ogg' ? 'vorbis' : o.format];
+    if (!formatInfo(o.format).lossless && /^\d+$/.test(o.quality)) a.push('--audio-quality', `${o.quality}K`);
+    return a;
+  }
+  const cap = h ? `[height<=${h}]` : '', mp4 = dq(`bv*${cap}[ext=mp4]+ba[ext=m4a]/b${cap}[ext=mp4]/bv*${cap}+ba/b${cap}/b`);
   if (o.format === 'webm') return ['-f', dq(`bv*${cap}[ext=webm]+ba[ext=webm]/b${cap}[ext=webm]/b${cap}/b`), '--merge-output-format', 'webm'];
-  return ['-f', dq(`bv*${cap}[ext=mp4]+ba[ext=m4a]/b${cap}[ext=mp4]/bv*${cap}+ba/b${cap}/b`), '--merge-output-format', 'mp4'];
+  if (o.format === 'mkv') return ['-f', dq(`bv*${cap}+ba/b${cap}/b`), '--merge-output-format', 'mkv'];
+  // MOV takes the MP4-friendly streams and only changes the container, so nothing is re-encoded
+  if (o.format === 'mov') return ['-f', mp4, '--merge-output-format', 'mp4', '--remux-video', 'mov'];
+  if (o.format === 'gif') return ['-f', dq(`bv*${cap}[ext=mp4]/bv*${cap}/b${cap}/b`), '--recode-video', 'gif'];
+  return ['-f', mp4, '--merge-output-format', 'mp4'];
 }
 
 export const BROWSERS = ['chrome', 'firefox', 'safari', 'edge', 'brave', 'chromium', 'opera', 'vivaldi'] as const;
 
 /** The arguments between `yt-dlp` and the output template. The helper builds the same list (see its build_args). */
 export function ytdlpArgs(o: DlOptions): string[] {
-  const a = [...formatSelector(o)], video = o.format === 'mp4' || o.format === 'webm';
+  const a = [...formatSelector(o)], video = isVideo(o.format);
   a.push(o.playlist ? '--yes-playlist' : '--no-playlist');
   if (o.playlist && o.items?.trim()) a.push('--playlist-items', o.items.replace(/\s+/g, ''));
   if (o.subtitles && video) a.push('--write-subs', '--write-auto-subs', '--sub-langs', dq(o.subLangs?.trim() || 'en.*'), ...(o.subsFile ? ['--convert-subs', 'srt'] : ['--embed-subs']));
