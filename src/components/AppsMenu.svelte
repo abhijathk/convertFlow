@@ -4,7 +4,7 @@
   // Companion apps built from single sections of convertFlow; listed here until their store pages go live.
   // Used in the app's top bar and in the home page header (variant sets the button shape to match each).
   let { variant = 'app' }: { variant?: 'app' | 'home' } = $props();
-  const APPS = [{ name: 'UnitsFlow', desc: 'Unit converter for Android', logo: unitsLogo }];
+  const APPS = [{ name: 'unitsFlow', desc: 'Unit converter for Android', logo: unitsLogo }];
   let open = $state(false), btn = $state<HTMLButtonElement>(), wrap = $state<HTMLDivElement>();
 </script>
 

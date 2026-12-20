@@ -60,7 +60,7 @@
     { key: 'photo',     label: 'Image Editor', kbd: () => k2 },
     { key: 'word',      label: 'Word Editor', kbd: () => k3 },
     { key: 'sheet',     label: 'Sheet Editor', kbd: () => k4 },
-    { key: 'video',     label: 'Video',     kbd: () => k5 },
+    { key: 'video',     label: 'Downloader', kbd: () => k5 },
     { key: 'notepad',   label: 'Notepad',   kbd: () => k6 },
     { key: 'tools',     label: 'Tools',     kbd: () => k7 },
   ];

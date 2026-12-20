@@ -24,8 +24,14 @@ describe('commands', () => {
     expect(c).toContain('height<=1080'); expect(c).toContain('--merge-output-format mp4'); expect(c).toContain("'https://youtu.be/x'"); expect(c).toContain('--no-playlist');
   });
   it('makes mp3 with a bitrate and no height', () => {
+    expect(() => parseUrl('not a link')).toThrow(LinkError);
+    expect(parseUrl('vimeo.com/76979871').hostname).toBe('vimeo.com');
     expect(formatSelector({ format: 'mp3', quality: '192' })).toEqual(['-x', '--audio-format', 'mp3', '--audio-quality', '192K']);
     expect(formatSelector({ format: 'mp3', quality: 'best' }).slice(-1)).toEqual(['0']);
+    expect(formatSelector({ format: 'ogg', quality: '160' })).toEqual(['-x', '--audio-format', 'vorbis', '--audio-quality', '160K']);
+    expect(formatSelector({ format: 'flac', quality: '320' })).toEqual(['-x', '--audio-format', 'flac']); // lossless: no bitrate
+    expect(formatSelector({ format: 'mov', quality: '720' })).toContain('--remux-video');
+    expect(formatSelector({ format: 'gif', quality: 'best' }).slice(-2)).toEqual(['--recode-video', 'gif']);
   });
   it('adds trim sections, cookies and quotes single quotes safely', () => {
     const c = ytdlp("https://a.b/it's", { ...base, start: '1:00', end: '2:00', cookies: true });
@@ -85,7 +91,16 @@ describe('the page and the helper build the same yt-dlp command', () => {
     { format: 'mp4', quality: '1080' }, { format: 'mp4', quality: 'best', playlist: true, items: '1-3, 7' }, { format: 'webm', quality: '720', subtitles: true, subLangs: 'en.*,es', subsFile: true },
     { format: 'mp4', quality: '480', subtitles: true, thumbnail: true, metadata: true, chapters: true, recode: true }, { format: 'mp3', quality: '192', browser: 'firefox', start: '1:00', end: '2:30' },
     { format: 'm4a', quality: 'best', rate: '500K', fast: true, live: true }, { format: 'thumb', quality: 'best' },
+    { format: 'mkv', quality: '1440', subtitles: true, chapters: true }, { format: 'mov', quality: '720', recode: true }, { format: 'gif', quality: '480', start: '0:05', end: '0:09' },
+    { format: 'aac', quality: '128' }, { format: 'opus', quality: 'best' }, { format: 'ogg', quality: '160' }, { format: 'flac', quality: '320' }, { format: 'wav', quality: 'best', metadata: true }, { format: 'm4a', quality: '256' },
   ];
+  // the desktop app's built-in downloader (src-tauri/src/downloader.rs) checks itself against this file in `cargo test`
+  it('keeps the shared fixture for the desktop app in step', async () => {
+    const fs = await import('node:fs'), file = 'src/__tests__/fixtures/ytdlp-args.json';
+    const now = JSON.stringify(cases.map(c => ({ opts: c, args: ytdlpArgs(c as never).map(t => (t.startsWith('"') && t.endsWith('"') ? t.slice(1, -1) : t)) })), null, 1) + '\n';
+    if (process.env.UPDATE_FIXTURES) fs.writeFileSync(file, now);
+    expect(fs.readFileSync(file, 'utf8')).toBe(now);
+  });
   it('matches for every option', () => {
     const py = JSON.parse(execFileSync('python3', ['src/__tests__/helper-parity.py'], { input: JSON.stringify(cases), cwd: process.cwd(), encoding: 'utf8' })) as string[][];
     cases.forEach((c, i) => {

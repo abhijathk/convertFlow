@@ -44,3 +44,7 @@ tools/notepad/web/pkg/
 previews/
 ConvertFlow-UI-Kit/
 banner ad/
+
+# Python bytecode
+__pycache__/
+*.pyc

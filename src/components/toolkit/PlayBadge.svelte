@@ -2,11 +2,11 @@
   import { FLAVOR } from '../../lib/flavor';
 </script>
 
-<!-- The units section ships as its own Android app (UnitsFlow); not shown inside that app itself. -->
+<!-- The units section ships as its own Android app (unitsFlow); not shown inside that app itself. -->
 {#if !FLAVOR}
-  <span class="play" role="img" aria-label="UnitsFlow for Android on Google Play: coming soon" title="UnitsFlow for Android is coming soon to Google Play">
+  <span class="play" role="img" aria-label="unitsFlow for Android on Google Play: coming soon" title="unitsFlow for Android is coming soon to Google Play">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4.6 2.3 13.3 12l-8.7 9.7c-.4-.2-.6-.6-.6-1.1V3.4c0-.5.2-.9.6-1.1Z" fill="#34a853"/><path d="M16.4 8.9 13.3 12 4.6 2.3c.2-.1.5-.1.8 0l11 6.6Z" fill="#fbbc04"/><path d="M16.4 15.1 5.4 21.7c-.3.1-.6.1-.8 0L13.3 12l3.1 3.1Z" fill="#ea4335"/><path d="m20.2 10.9-3.8-2L13.3 12l3.1 3.1 3.8-2.1c.9-.5.9-1.6 0-2.1Z" fill="#4285f4"/></svg>
-    <span class="pt"><small>UnitsFlow on</small>Google Play</span>
+    <span class="pt"><small>unitsFlow on</small>Google Play</span>
     <em>Coming soon</em>
   </span>
 {/if}
