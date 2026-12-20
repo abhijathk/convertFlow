@@ -4,7 +4,7 @@
   // Companion apps built from single sections of convertFlow; listed here until their store pages go live.
   // Used in the app's top bar and in the home page header (variant sets the button shape to match each).
   let { variant = 'app' }: { variant?: 'app' | 'home' } = $props();
-  const APPS = [{ name: 'unitsFlow', desc: 'Unit converter for Android', logo: unitsLogo }];
+  const APPS = [{ name: 'unitsFlow', desc: 'Unit converter', logo: unitsLogo, store: 'Google Play' }];
   let open = $state(false), btn = $state<HTMLButtonElement>(), wrap = $state<HTMLDivElement>();
 </script>
 
@@ -22,6 +22,8 @@
           <img src={app.logo} alt="" width="36" height="36" />
           <span class="dlt"><span class="dln">{app.name}</span><span class="dld">{app.desc}</span></span>
           <span class="soon">Coming soon</span>
+          <!-- which store the app is on -->
+          <svg class="store" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="On {app.store}"><title>{app.store}</title><path d="M4.6 2.3 13.3 12l-8.7 9.7c-.4-.2-.6-.6-.6-1.1V3.4c0-.5.2-.9.6-1.1Z" fill="#34a853"/><path d="M16.4 8.9 13.3 12 4.6 2.3c.2-.1.5-.1.8 0l11 6.6Z" fill="#fbbc04"/><path d="M16.4 15.1 5.4 21.7c-.3.1-.6.1-.8 0L13.3 12l3.1 3.1Z" fill="#ea4335"/><path d="m20.2 10.9-3.8-2L13.3 12l3.1 3.1 3.8-2.1c.9-.5.9-1.6 0-2.1Z" fill="#4285f4"/></svg>
         </div>
       {/each}
     </div>
@@ -43,5 +45,6 @@
   .dlt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .dln { color: var(--ink); font-size: 13.5px; font-weight: 600; } .dld { color: var(--muted); font-size: 12px; }
   .soon { flex-shrink: 0; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); white-space: nowrap; }
+  .store { flex-shrink: 0; }
   @media (max-width: 440px) { .dlmenu { width: min(320px, calc(100vw - 24px)); } }
 </style>
