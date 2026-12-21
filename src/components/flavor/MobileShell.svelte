@@ -239,6 +239,8 @@
 
   // ── size tools: one live form per mode ──
   let mOpts = $state<ToolOpts>({}), mOut = $state<ToolOutput | null>(null), mErr = $state('');
+  // Calculators that read a list (cash flows, debts, expenses) take it in a text box, prefilled with the tool's example.
+  let mInput = $state(''), mInput2 = $state('');
   const mDef = $derived(view.k === 'mode' ? loaded[view.tool] : undefined);
   const mFields = $derived.by((): ToolOption[] => {
     if (!mDef || view.k !== 'mode') return [];
@@ -248,14 +250,17 @@
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
+    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? '';
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
   }
+  const mKind = $derived(mDef && view.k === 'mode' ? (mDef.inputByMode?.[view.mode] ?? mDef.input ?? 'text') : 'none');
+  const inLabel = (n: 1 | 2) => { if (!mDef || view.k !== 'mode') return ''; return (n === 1 ? (mDef.inputLabelByMode?.[view.mode] ?? mDef.inputLabel) : (mDef.input2LabelByMode?.[view.mode] ?? mDef.input2Label)) ?? (n === 1 ? 'Input' : 'Second input'); };
   const fieldLabel = (o: ToolOption) => (mDef?.countryAware ? localise(o.label, getCountry(country)) : o.label);
   $effect(() => {
-    const d = mDef, o = { ...mOpts }; if (!d) return;
+    const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2; if (!d) return;
     let live = true;
-    runTool(d, '', o).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
+    runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
   });
   const choiceLabel = (o: ToolOption) => o.choices?.find(c => c.value === String(mOpts[o.key]))?.label ?? String(mOpts[o.key]);
@@ -519,7 +524,14 @@
         {@const fk = `${(view as { tool: string }).tool}::${(view as { mode: string }).mode}`}
         <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3>
           {#if converters}<span class="circle ghost"></span>{:else}<button class="circle" class:fav={favs.includes(fk)} aria-pressed={favs.includes(fk)} aria-label="Favourite" onclick={() => toggleFav(fk)}>{@render ic('star')}</button>{/if}</div>
-        <div class="card form">
+        {#if mKind === 'text' || mKind === 'two'}
+          <div class="card form">
+            <small>{inLabel(1)}</small>
+            <textarea class="entry area" rows="5" aria-label={inLabel(1)} placeholder={mDef.placeholderByMode?.[(view as { mode: string }).mode] ?? mDef.placeholder ?? ''} bind:value={mInput}></textarea>
+            {#if mKind === 'two'}<div class="divider"></div><small>{inLabel(2)}</small><textarea class="entry area" rows="5" aria-label={inLabel(2)} bind:value={mInput2}></textarea>{/if}
+          </div>
+        {/if}
+        {#if mFields.length}<div class="card form">
           {#each mFields as o, i (o.key)}
             {#if i}<div class="divider"></div>{/if}
             <small>{fieldLabel(o)}</small>
@@ -535,7 +547,7 @@
               </div>
             {/if}
           {/each}
-        </div>
+        </div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
           {@const rows = mOut.calc?.tables?.[0]?.rows?.map(r => [r.cells[0], r.cells[1]]) ?? mOut.stats ?? []}
@@ -691,6 +703,7 @@
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
+  .form .area { resize: vertical; min-height: 110px; line-height: 1.5; font-family: inherit; }
   .form .entry { border: 0; background: var(--bg); border-radius: 14px; padding: 13px; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
   .form .unit.pill { margin-bottom: 0; }
   .form .divider { margin: 16px 0; }
