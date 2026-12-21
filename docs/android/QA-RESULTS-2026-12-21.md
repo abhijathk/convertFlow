@@ -9,6 +9,13 @@
 | Phone test (`qa-android.py`) | yours, on a phone or emulator | yours; qa-android.py's passes are written for converters |
 | Store screenshots | yours (`store-screenshots.py units`) | yours (`store-screenshots.py business`, flow added) |
 
+**businessFlow scope:** it is convertFlow's whole Business & Finance section (category `business`), 12 tools.
+In: mortgage and home, auto loan and lease, finance and interest, retirement, tax and paycheck, debt, depreciation
+and budget (its currency converter mode hidden: it fetches live rates), margin and break-even, ad metrics, salary
+and freelance. Out for now: the invoice and document generator (needs its own screen and a way to save PDFs on
+Android) and the podcast feed, RSS reader and invoice tool (the reader needs the internet; the feed builder and
+invoice need file saving).
+
 **Found and fixed:** six businessFlow calculators (average return, IRR and NPV, payback period, debt payoff plan,
 debt consolidation, budget) read a list from a text box that the app shell did not show, so they opened with an
 error. Calculator screens now show the tool's text box with its example filled in.
