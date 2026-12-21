@@ -48,3 +48,6 @@ banner ad/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# screen captures from scripts/capture-pages.mjs
+store-assets/*/pages/
