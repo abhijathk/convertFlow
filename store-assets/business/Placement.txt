@@ -1,0 +1,4 @@
+Phone screen: x 180, y 487, width 720, height 1280, radius 65 px.
+Tablet screen: x 380, y 360, width 1800, height 1125, radius 50 px.
+Clip each screenshot to a rounded rectangle at these coordinates, measured from the top left.
+Hero images: use centred cover cropping.

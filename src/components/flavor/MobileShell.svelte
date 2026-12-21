@@ -5,7 +5,8 @@
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
   import { defaultOpts, runTool } from '../../lib/toolkit/run';
-  import { FLAVOR, FLAVOR_NAME, APP_VERSION } from '../../lib/flavor';
+  import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES } from '../../lib/flavor';
+  import { COUNTRY_CHOICES, getCountry, initRegion, setRegion, localise } from '../../lib/toolkit/countries';
   import { CATEGORY_LABELS } from '../../lib/toolkit/types';
   import { SECTIONS } from '../../lib/toolkit/sections';
   // Hero banners live in src/assets/flavor/<section>/hero.png and hero-dark.png (centred cover crop).
@@ -54,6 +55,16 @@
     drop: 'M12 3s6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 6-11 6-11Z',
     sound: 'M4 9h4l5-4v14l-5-4H4ZM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
     chef: 'M7 14a4 4 0 0 1-.5-7.9A5 5 0 0 1 16 4a4 4 0 0 1 1 7.9V20H7v-6ZM7 16h10',
+    house: 'M3 11 12 4l9 7M5 9.5V20h5v-5h4v5h5V9.5',
+    car: 'M4 17h16v-4.5L18 7H6l-2 5.5V17ZM4 12.5h16M7 17v2.5m10-2.5v2.5M7.5 14.8h.01M16.5 14.8h.01',
+    trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+    sprout: 'M12 21v-9M12 12c0-4-3-7-8-7 0 4 3 7 8 7Zm0 0c0-3 3-6 8-6 0 3-3 6-8 6Z',
+    receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9.5 9h.01M14.5 14h.01M15 8.5l-6 6',
+    card: 'M3 6h18v12H3ZM3 10h18M7 15h4',
+    wallet: 'M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4V7Zm0 0 11-3v3M16.5 13.5h.01',
+    bars: 'M4 20h16M7 20v-6M12 20V8M17 20v-9',
+    megaphone: 'M3 10v4h3l7 4V6l-7 4ZM6 14l1 5h3l-1-4M17 9a4 4 0 0 1 0 6',
+    briefcase: 'M3 8h18v11H3ZM9 8V5h6v3M3 13h18',
   };
   const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
   const tint = (i: number) => TINTS[i % TINTS.length];
@@ -69,19 +80,21 @@
     { id: 'saved', label: 'Saved', icon: 'bookmark' }, { id: 'history', label: 'History', icon: 'clock' }, { id: 'settings', label: 'Settings', icon: 'gear' },
   ];
 
-  const metas = TOOL_META.filter(t => !FLAVOR || t.category === FLAVOR);
+  const metas = TOOL_META.filter(t => (!FLAVOR || t.category === FLAVOR) && !HIDDEN_TOOLS.includes(t.id));
   const partsOf = (id: string) => UNIT_PARTS[id];
   const qtyOf = (toolId: string, qid: string): Quantity | undefined => partsOf(toolId)?.flatMap(g => g[1]).find(q => q.id === qid);
   const toolOfQty = (qid: string) => metas.find(m => partsOf(m.id)?.some(g => g[1].some(q => q.id === qid)));
   // Tools that are not unit tables (clothing sizes) load their own definition and list their modes instead.
   let loaded = $state<Record<string, ToolDef>>({});
-  const modeGroups = (id: string) => { const g = new Map<string, { value: string; label: string }[]>(); for (const m of loaded[id]?.modes ?? []) g.set(m.group ?? '', [...(g.get(m.group ?? '') ?? []), m]); return [...g]; };
+  const modeGroups = (id: string) => { const g = new Map<string, { value: string; label: string }[]>(); for (const m of loaded[id]?.modes ?? []) if (!HIDDEN_MODES[id]?.includes(m.value)) g.set(m.group ?? '', [...(g.get(m.group ?? '') ?? []), m]); return [...g]; };
   // Short line under a tool: its group names.
   const brief = (id: string) => partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? '');
   const TOOL_ICON: Record<string, string> = {
     'size-converter': 'shirt', 'convert-length-area-volume': 'ruler', 'convert-mass-density': 'weight', 'convert-temperature-heat': 'thermo',
     'convert-time-speed-angle': 'gauge', 'convert-force-pressure-energy': 'bolt', 'convert-data-prefixes': 'database', 'convert-electricity': 'plug',
     'convert-magnetism-radiation': 'magnet', 'convert-flow-viscosity': 'drop', 'convert-light-sound': 'sound', 'convert-cooking': 'chef',
+    'home-finance': 'house', 'auto-finance': 'car', 'finance-calculators': 'trend', 'retirement-calculators': 'sprout', 'tax-calculators': 'receipt',
+    'debt-calculators': 'card', 'money-tools': 'wallet', 'business-calculators': 'bars', 'ad-metrics': 'megaphone', 'work-pay-calculators': 'briefcase',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
   const MODE_ICON: Record<string, string> = { shoes: 'shoe', womens: 'shirt', mens: 'shirt', rings: 'ring', paper: 'file' };
@@ -232,7 +245,13 @@
     const pre = view.mode + '.';
     return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
   });
-  function openMode(toolId: string, mode: string) { const d = loaded[toolId]; if (!d) return; mOpts = { ...defaultOpts(d), mode }; mOut = null; mErr = ''; go({ k: 'mode', tool: toolId, mode }); }
+  function openMode(toolId: string, mode: string) {
+    const d = loaded[toolId]; if (!d) return;
+    mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
+    const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
+    go({ k: 'mode', tool: toolId, mode });
+  }
+  const fieldLabel = (o: ToolOption) => (mDef?.countryAware ? localise(o.label, getCountry(country)) : o.label);
   $effect(() => {
     const d = mDef, o = { ...mOpts }; if (!d) return;
     let live = true;
@@ -249,13 +268,28 @@
     return metas.flatMap(m => (partsOf(m.id) ?? []).flatMap(([g, list]) => list.filter(x => (x.name + ' ' + g + ' ' + m.name + ' ' + x.units.map(u => u[0] + ' ' + u[1]).join(' ')).toLowerCase().includes(s)).map(x => ({ m, g, x }))))
       .concat(searchMeta(metas.filter(m => !partsOf(m.id)), q).map(m => ({ m, g: '', x: undefined as unknown as Quantity })));
   });
-  const recentRows = $derived(recent.map(id => { const m = toolOfQty(id); const x = m && qtyOf(m.id, id); return m && x ? { m, x } : null; }).filter((r): r is NonNullable<typeof r> => !!r));
-  const favRows = $derived(favs.map(id => { const m = toolOfQty(id); const x = m && qtyOf(m.id, id); return m && x ? { m, x } : null; }).filter((r): r is NonNullable<typeof r> => !!r));
+  type Entry = { id: string; m: (typeof metas)[number]; name: string; sub: string; icon: string; open: () => void };
+  const entryOf = (id: string): Entry | null => {
+    if (id.includes('::')) {
+      const [t, md] = id.split('::'); const m = metas.find(x => x.id === t); const label = loaded[t]?.modes?.find(x => x.value === md)?.label;
+      return m && label && !HIDDEN_MODES[t]?.includes(md) ? { id, m, name: label, sub: m.name, icon: modeIcon(t, md), open: () => openMode(t, md) } : null;
+    }
+    const m = toolOfQty(id); const x = m && qtyOf(m.id, id);
+    return m && x ? { id, m, name: x.name, sub: `${m.name} · ${count(x)}`, icon: iconOf(m.id), open: () => openConv(m.id, id) } : null;
+  };
+  const recentRows = $derived(recent.map(entryOf).filter((r): r is Entry => !!r));
+  const favRows = $derived(favs.map(entryOf).filter((r): r is Entry => !!r));
   const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
 
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
   const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
+  const calcTotal = $derived(metas.reduce((n, m) => n + (loaded[m.id]?.modes ?? []).filter(x => !HIDDEN_MODES[m.id]?.includes(x.value)).length, 0));
+  // Country / region for money and tax tools (currency, tax names); follows the phone until changed in Settings.
+  let country = $state('US');
+  const usesCountry = $derived(metas.some(m => loaded[m.id]?.countryAware));
+  function setCountry(code: string) { country = code; setRegion(code, true); if (mDef?.countryAware) mOpts = { ...mOpts, country: code }; }
+  const openCountry = () => openSheet({ title: 'Country / region', items: COUNTRY_CHOICES.map(c => ({ value: c.value, label: c.label, sub: c.value })), current: country, set: setCountry });
   let confirmBox = $state<{ title: string; text: string; ok: () => void } | null>(null);
   const ask = (title: string, text: string, ok: () => void) => (confirmBox = { title, text, ok });
   const clearSaved = () => { saved = []; store('saved', saved); notify('Saved conversions cleared'); };
@@ -285,6 +319,7 @@
     const ts = load('text', 'medium'); textSize = SIZES.some(x => x[0] === ts) ? ts : 'medium';
     const pr = load('precision', 'auto'); precision = pr === '4' || pr === '6' || pr === '8' ? pr : 'auto';
     const t = load('theme', 'system'); theme = t === 'dark' || t === 'light' ? t : 'system';
+    country = initRegion();
     mq = window.matchMedia('(prefers-color-scheme: light)');
     applyTheme(); mq.addEventListener('change', onSystemTheme);
     for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => (loaded[m.id] = d)).catch(() => { /* listed again on next open */ });
@@ -301,7 +336,7 @@
 
 <svelte:window onpopstate={onPop} />
 
-<div class="shell" class:dark class:switching style:--ts={scale}>
+<div class="shell" class:dark class:switching style:--ts={scale} style:--accent={BRAND.accent[dark ? 1 : 0]} style:--tint={BRAND.tint[dark ? 1 : 0]} style:--focus={BRAND.focus[dark ? 1 : 0]}>
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
@@ -320,7 +355,7 @@
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
             <small>{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</small>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
-            <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); }}>Open converter {@render ic('arrow')}</button>
+            <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
           <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => pickTab('tools')}>See all</button></div>
           <div class="toolgrid">
@@ -334,7 +369,7 @@
           {#if recentRows.length}
             <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => pickTab('history')}>History</button></div>
             <div class="card">
-              {#each recentRows.slice(0, 3) as r, i (r.x.id)}{#if i}<div class="divider"></div>{/if}{@render row(i + 2, iconOf(r.m.id), r.x.name, r.m.name, () => openConv(r.m.id, r.x.id))}{/each}
+              {#each recentRows.slice(0, 3) as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i + 2, r.icon, r.name, r.m.name, r.open)}{/each}
             </div>
           {/if}
         {/if}
@@ -349,7 +384,7 @@
         <div class="between"><h2>{view.k === 'saved' ? 'Saved' : 'History'}</h2>{@render topEnd()}</div>
         {#each [view.k === 'saved' ? favRows : recentRows] as list}
           {#if list.length}
-            <div class="card sp">{#each list as r, i (r.x.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, iconOf(r.m.id), r.x.name, `${r.m.name} · ${count(r.x)}`, () => openConv(r.m.id, r.x.id))}{/each}</div>
+            <div class="card sp">{#each list as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, r.icon, r.name, r.sub, r.open)}{/each}</div>
           {:else}
             <div style="text-align:center;padding:15px"><div class="icon blue" style="margin:0 auto 15px">{@render ic(view.k === 'saved' ? 'bookmark' : 'clock')}</div>
               <strong>{view.k === 'saved' ? 'No saved tools yet' : 'No history yet'}</strong></div>
@@ -375,6 +410,14 @@
               <button class="toggle" class:on={haptics} aria-pressed={haptics} aria-label="Haptic feedback" onclick={() => setHaptics(!haptics)}></button></div>
           {/if}
         </div>
+        {#if usesCountry}
+          <div class="between sub"><h3>Region</h3></div>
+          <div class="card form">
+            <small>Country or region, for currency and tax rules</small>
+            <button class="unit pill" aria-haspopup="dialog" onclick={openCountry}><span>{getCountry(country).name}</span>{@render ic('chev')}</button>
+          </div>
+        {/if}
+        {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
           <strong>Precision</strong><small>Significant digits shown in a result</small>
@@ -382,9 +425,10 @@
             {#each [['auto', 'Auto'], ['4', '4'], ['6', '6'], ['8', '8']] as [v, l] (v)}<button class:active={precision === v} aria-pressed={precision === v} onclick={() => setPrecision(v as 'auto' | '4' | '6' | '8')}>{l}</button>{/each}
           </div>
         </div>
+        {/if}
         <div class="between sub"><h3>Your data</h3></div>
         <div class="card">
-          {#each [['Saved conversions', saved.length, clearSaved], ['Favourites', favs.length, clearFavs], ['History', recent.length, clearHistory]] as [label, n, fn], i (label)}
+          {#each [['Saved conversions', saved.length, clearSaved], ['Favourites', favs.length, clearFavs], ['History', recent.length, clearHistory]].slice(converters ? 0 : 1) as [label, n, fn], i (label)}
             {#if i}<div class="divider"></div>{/if}
             <div class="between res"><div><strong>{label}</strong><small>{n} {n === 1 ? 'item' : 'items'}</small></div>
               <button class="link" disabled={!n} onclick={() => ask(`Clear ${String(label).toLowerCase()}?`, 'This removes them from this phone and cannot be undone.', fn as () => void)}>Clear</button></div>
@@ -392,13 +436,13 @@
         </div>
         <div class="between sub"><h3>About</h3></div>
         <div class="card">
-          {#each [[FLAVOR_NAME, 'App'], [APP_VERSION, 'Version'], [`${converters} · ${unitTotal.toLocaleString('en-US')}`, 'Converters · units'], ['convertFlow', 'Made by']] as [v, l], i (l)}
+          {#each [[FLAVOR_NAME, 'App'], [APP_VERSION, 'Version'], [converters ? `${converters} · ${unitTotal.toLocaleString('en-US')}` : `${metas.length} · ${calcTotal}`, BRAND.countLabel], ['convertFlow', 'Made by']] as [v, l], i (l)}
             {#if i}<div class="divider"></div>{/if}
             <div class="between res"><small>{l}</small><strong>{v}</strong></div>
           {/each}
         </div>
         <div class="card">
-          <small>{FLAVOR_NAME} is part of ConvertFlow. Conversions run on your device and nothing is uploaded.</small>
+          <small>{FLAVOR_NAME} is part of ConvertFlow. {converters ? 'Conversions run' : 'Everything runs'} on your device and nothing is uploaded.</small>
           {#each [['ConvertFlow website', 'https://convertflow.live'], ['Privacy policy', 'https://convertflow.live/privacy'], ['Support', 'https://convertflow.live/support']] as [l, u] (l)}
             <div class="divider"></div>
             <button class="list" onclick={() => openLink(u)}><div><strong>{l}</strong></div>{@render ic('chev')}</button>
@@ -472,15 +516,17 @@
 
       {:else if view.k === 'mode' && mDef}
         {@const md = mDef.modes?.find(x => x.value === (view as { mode: string }).mode)}
-        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3><span class="circle ghost"></span></div>
+        {@const fk = `${(view as { tool: string }).tool}::${(view as { mode: string }).mode}`}
+        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3>
+          {#if converters}<span class="circle ghost"></span>{:else}<button class="circle" class:fav={favs.includes(fk)} aria-pressed={favs.includes(fk)} aria-label="Favourite" onclick={() => toggleFav(fk)}>{@render ic('star')}</button>{/if}</div>
         <div class="card form">
           {#each mFields as o, i (o.key)}
             {#if i}<div class="divider"></div>{/if}
-            <small>{o.label}</small>
+            <small>{fieldLabel(o)}</small>
             {#if o.type === 'select'}
               <button class="unit pill" aria-haspopup="dialog" onclick={() => openChoice(o)}><span>{choiceLabel(o)}</span>{@render ic('chev')}</button>
             {:else if o.type === 'checkbox'}
-              <div class="between"><span>{o.label}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
+              <div class="between"><span>{fieldLabel(o)}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
             {:else}
               <div class="amtrow">
                 <input class="entry" type={o.type === 'number' ? 'number' : 'text'} inputmode={o.type === 'number' ? 'decimal' : undefined} step="any" aria-label={o.label} value={mOpts[o.key] as string | number}
@@ -492,11 +538,13 @@
         </div>
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
+          {@const rows = mOut.calc?.tables?.[0]?.rows?.map(r => [r.cells[0], r.cells[1]]) ?? mOut.stats ?? []}
           <div class="card">
-            {#each mOut.calc?.tables?.[0]?.rows ?? [] as r, i}{#if i}<div class="divider"></div>{/if}
-              <div class="between res"><small>{r.cells[0]}</small><strong>{r.cells[1]}</strong></div>
+            {#each rows as r, i}{#if i}<div class="divider"></div>{/if}
+              <div class="between res"><small>{r[0]}</small><strong>{r[1]}</strong></div>
             {:else}<strong>{mOut.text}</strong>{/each}
           </div>
+          {#if rows.length && mOut.calc?.headline}<div class="formula">{mOut.calc.headline.label}: {mOut.calc.headline.value}</div>{/if}
           {#each mOut.calc?.notes ?? [] as n}<div class="formula">{n}</div>{/each}
         {/if}
       {/if}
@@ -570,7 +618,7 @@
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; border: 0; background: none; padding: 0; transition: .2s; }
   button:active { transform: scale(.96); }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #55b3fa; outline-offset: 3px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus, #55b3fa); outline-offset: 3px; }
   h2, h3, p { margin: 0; }
   strong { display: block; }
   .card > small { display: block; margin: 2px 0 0; }
@@ -636,7 +684,7 @@
   input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; display: none; }
   .unitrow { width: 100%; text-align: left; border-radius: 12px; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); }
-  .unitrow.hl { background: var(--blue); }
+  .unitrow.hl { background: var(--tint, var(--blue)); }
   .unitrow small { color: var(--ink); }
   .all .divider { margin: 8px 0; }
   .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 650; }
@@ -662,7 +710,7 @@
   .toggle::before { content: ""; display: block; background: white; width: 19px; height: 19px; border-radius: 50%; transition: .2s; box-shadow: 0 1px 4px #0002; }
   .toggle.on { background: #388b79; } .toggle.on::before { transform: translateX(18px); }
   .swap { width: 45px; height: 45px; border: 4px solid var(--bg); margin: -23px 20px -23px auto; border-radius: 50%; position: relative; z-index: 2; display: grid; place-items: center; background: var(--primary); color: var(--on); }
-  .result { background: var(--blue); padding: 23px 19px; border-radius: 25px; }
+  .result { background: var(--tint, var(--blue)); padding: 23px 19px; border-radius: 25px; }
   .result .unit { background: #ffffff42; }
   .result .amount { overflow-wrap: anywhere; }
   .formula { font-size: calc(12px * var(--ts, 1)); text-align: center; margin: 17px 0; color: var(--muted); }

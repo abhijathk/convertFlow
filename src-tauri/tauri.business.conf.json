@@ -1,0 +1,12 @@
+{
+  "productName": "BusinessFlow",
+  "identifier": "live.convertflow.business",
+  "build": {
+    "frontendDist": "../dist-flavor/business",
+    "beforeBuildCommand": "node scripts/build-flavor.mjs business"
+  },
+  "bundle": {
+    "shortDescription": "Loan, mortgage, tax, pay, margin and break-even calculators that work offline.",
+    "longDescription": "BusinessFlow works out the money maths for home, work and business: mortgages and loans, tax and take-home pay, retirement, debt, margins, break-even and ad metrics. Everything runs on your device."
+  }
+}
