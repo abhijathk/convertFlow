@@ -1,0 +1,18 @@
+{
+  "name": "convertFlow — LLM Dataset Prep",
+  "short_name": "convertFlow",
+  "description": "Convert datasets to JSONL for fine-tuning, chunk documents for RAG, and run 25 in-browser data utilities. No signup, nothing uploaded.",
+  "start_url": "/app/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
+  "orientation": "any",
+  "categories": ["developer", "productivity", "utilities"],
+  "icons": [
+    { "src": "/convertflow/favicon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/convertflow/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/convertflow/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/convertflow/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

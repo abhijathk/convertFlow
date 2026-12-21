@@ -1,0 +1,20 @@
+{
+  "version": "1.0.1",
+  "releaseDate": "2026-12-20",
+  "downloadUrl": "https://convertflow.live/",
+  "notes": "The Downloader: save video, audio or any file from a link in MP4, MKV, MOV, GIF, MP3, FLAC, WAV and more. The downloader is now built into the app: no setup, and the website connects to it with one click.",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://github.com/abhijathk/convertFlow/releases/download/v1.0.1/convertFlow_1.0.1_x64-setup.exe",
+      "signature": ""
+    },
+    "darwin-universal": {
+      "url": "https://github.com/abhijathk/convertFlow/releases/download/v1.0.1/convertFlow_1.0.1_universal.dmg",
+      "signature": ""
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/abhijathk/convertFlow/releases/download/v1.0.1/convertFlow_1.0.1_amd64.AppImage",
+      "signature": ""
+    }
+  }
+}

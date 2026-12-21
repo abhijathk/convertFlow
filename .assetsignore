@@ -1,0 +1,9 @@
+# Build-only fixtures and development artifacts must stay off the public CDN.
+/__qa/**
+**/__pycache__/**
+**/*.pyc
+**/*.map
+**/.env*
+**/.DS_Store
+**/*.key
+**/*.pem

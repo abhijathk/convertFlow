@@ -1,0 +1,1 @@
+import{o as t,q as e,u as a,n as u,v as l}from"./operations.BCJl_94j.js";function c(n){t===null&&e(),l&&t.l!==null?s(t).m.push(n):a(()=>{const o=u(n);if(typeof o=="function")return o})}function i(n){t===null&&e(),c(()=>()=>u(n))}function s(n){var o=n.l;return o.u??={a:[],b:[],m:[]}}export{i as a,c as o};
