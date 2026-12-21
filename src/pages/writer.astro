@@ -12,7 +12,7 @@ import '../styles/writer.css';
     const root = document.documentElement;
     let theme = new URLSearchParams(location.search).get('theme');
     try {
-      root.dataset.accent = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}').accent || 'amber';
+      root.dataset.accent = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}').accent || 'sky';
       const saved = JSON.parse(localStorage.getItem('cf-writer-preferences-v1') || '{}').theme;
       if (saved === 'Light' || saved === 'Dark') theme = saved.toLowerCase();
     } catch { /* Use the host theme when storage is unavailable. */ }

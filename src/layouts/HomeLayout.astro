@@ -162,7 +162,7 @@ import '../styles/home.css';
           : (legacy === 'light' || legacy === 'dark') ? legacy
           : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         el.setAttribute('data-theme', mode);
-        el.dataset.accent=s.accent||'amber'; el.dataset.density=s.density||'normal';
+        el.dataset.accent=s.accent||'sky'; el.dataset.density=s.density||'normal';
         if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
         if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
         if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');

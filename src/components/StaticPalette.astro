@@ -5,7 +5,7 @@
       try {
         const settings = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}');
         const root = document.documentElement;
-        root.dataset.accent = settings.accent || 'amber';
+        root.dataset.accent = settings.accent || 'sky';
         const mode = settings.themeMode || localStorage.getItem('dataprep-theme');
         root.dataset.theme = mode === 'light' || mode === 'dark' ? mode :
           (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
