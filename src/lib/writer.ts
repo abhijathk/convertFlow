@@ -263,7 +263,7 @@ const theme = (mode: string) => {
 theme(new URLSearchParams(location.search).get('theme') || 'dark');
 window.addEventListener('message', (e) => {
   if (e.origin === location.origin && e.source === parent && e.data?.type === 'cf-theme') {
-    document.documentElement.dataset.accent = e.data.accent || 'amber';
+    document.documentElement.dataset.accent = e.data.accent || 'sky';
     theme(e.data.theme);
   }
 });
@@ -6223,7 +6223,7 @@ function sharedAppearance(){
     document.documentElement.dataset.a11yMotion=s.a11yReduceMotion?'reduce':'';
     if (s.a11yHighContrast) document.documentElement.dataset.a11yContrast = 'high';
     else delete document.documentElement.dataset.a11yContrast;
-    document.documentElement.dataset.accent = s.accent || 'amber';
+    document.documentElement.dataset.accent = s.accent || 'sky';
     document.documentElement.style.setProperty('--cf-host-scale',s.a11yFontScale==='lg'?'1.14':s.a11yFontScale==='sm'?'.93':'1');
   }catch{}
 }

@@ -1,5 +1,5 @@
 export const extras={
-  startup:'home',density:'normal',accent:'amber',rememberProviderKeys:false,
+  startup:'home',density:'normal',accent:'sky',rememberProviderKeys:false,
   showRecent:true,toolUnits:'auto',region:'auto',
   noteTab:4,noteFont:14,noteSpaces:false,noteIndent:true,noteWrap:false,noteEncoding:'UTF-8',noteEol:'Native',noteRestore:true,
   sheetCurrency:'$',sheetPlaces:2,sheetFormat:'gen',sheetAutosave:true,sheetGrid:true,sheetCalculation:'automatic',

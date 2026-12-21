@@ -1,5 +1,5 @@
 /* The shell and Writer share accent pairs, even when Writer overrides the host mode. */
-html:root {
+html[data-accent="amber"] {
   --accent-dark: #e0a84e;
   --accent-light: #8c5408;
 }
@@ -15,7 +15,7 @@ html[data-accent="mint"] { --accent-dark: #a9efd0; --accent-light: #247456; }
 html[data-accent="peach"] { --accent-dark: #ffc6a2; --accent-light: #994e25; }
 html[data-accent="sage"] { --accent-dark: #b2cdb4; --accent-light: #43664c; }
 html[data-accent="sand"] { --accent-dark: #e8d2ae; --accent-light: #795a31; }
-html[data-accent="sky"] { --accent-dark: #aedfff; --accent-light: #266b97; }
+html, html[data-accent="sky"] { --accent-dark: #aedfff; --accent-light: #266b97; }
 html[data-accent="taupe"] { --accent-dark: #ccb9b1; --accent-light: #705549; }
 html[data-accent="violet"] { --accent-dark: #c1a4ff; --accent-light: #6632b4; }
 

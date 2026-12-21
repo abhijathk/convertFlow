@@ -16,9 +16,12 @@ describe('every setting has a place in the window', () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support']);
     for (const s of SECTIONS) expect(defsFor(s.key).length, s.key).toBeGreaterThan(0);
   });
-  it('lists unique accent colours in alphabetical order', () => {
+  it('lists Sky first and the remaining accents in alphabetical order', () => {
     const colours = DEFS.find(d => d.key === 'accent')!.options!.map(o => o.value);
-    expect(colours).toEqual([...new Set(colours)].sort());
+    expect(settingsDefaults.accent).toBe('sky');
+    expect(DEFS.find(d => d.key === 'accent')!.options![0]).toMatchObject({value:'sky',label:'Sky (default)'});
+    expect(new Set(colours).size).toBe(colours.length);
+    expect(colours.slice(1)).toEqual(colours.slice(1).sort());
     expect(colours).toEqual(expect.arrayContaining(['aqua', 'blush', 'butter', 'lavender', 'mint', 'peach', 'sky', 'clay', 'lichen', 'sage', 'sand', 'taupe']));
   });
   it('keeps Notepad and the shared accent palette in sync', () => {
@@ -26,10 +29,10 @@ describe('every setting has a place in the window', () => {
     const rust = readFileSync('tools/notepad/src/ui.rs', 'utf8');
     const pairs = Array.from(rust.matchAll(/\(0x(\w+), 0x(\w+)\), \/\/ (\w+)/g));
     const names = DEFS.find(d => d.key === 'accent')!.options!.map(o => o.value);
-    expect(pairs.map(m => m[3])).toEqual(names);
+    expect(pairs.map(m => m[3])).toEqual(names.sort());
     pairs.forEach(([,dark,light,name], index) => {
       if (index) expect(rust).toContain('"' + name + '" => ' + index + ',');
-      const selector = index ? 'html[data-accent="' + name + '"]' : 'html:root';
+      const selector = 'html[data-accent="' + name + '"]';
       const block = css.split(selector)[1].split('}')[0];
       expect(block).toContain('--accent-dark: #' + dark);
       expect(block).toContain('--accent-light: #' + light);
