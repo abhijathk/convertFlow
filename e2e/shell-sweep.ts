@@ -3,7 +3,7 @@
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-export interface SweepReport { tools: number; screens: number; problems: string[]; consoleErrors: string[] }
+export interface SweepReport { tools: number; screens: number; problems: string[]; consoleErrors: string[]; /** online screens checked without a connection: they must say they need one */ offline: string[] }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const btn = (root: HTMLElement, label: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
@@ -25,7 +25,7 @@ export async function sweep(flavor: string): Promise<SweepReport> {
   try {
     const { default: Shell } = await import('../src/components/flavor/MobileShell.svelte');
     const { container } = render(Shell);
-    const report: SweepReport = { tools: 0, screens: 0, problems: [], consoleErrors };
+    const report: SweepReport = { tools: 0, screens: 0, problems: [], consoleErrors, offline: [] };
     const tools = async () => { await fireEvent.click(btn(container, 'Tools')!); await tick(); };
     await tools();
     // tool definitions load in the background; wait until every tool shows its short line
@@ -39,6 +39,15 @@ export async function sweep(flavor: string): Promise<SweepReport> {
       if (!row) { report.problems.push(`${name}: not listed`); continue; }
       await fireEvent.click(row); await tick();
       let items: string[] = [];
+      // a tool with its own interactive view (the invoice generator) renders it in place of a list
+      const custom = await waitFor(() => { const c = container.querySelector('.custom'); if (c) return c; if (rows(container).length) return null; throw new Error('wait'); }, { timeout: 8000 }).catch(() => null);
+      if (custom) {
+        report.screens++;
+        await waitFor(() => { if (custom.querySelector('[aria-busy]')) throw new Error('loading'); }, { timeout: 10000 }).catch(() => report.problems.push(`${name}: its screen did not finish loading`));
+        if (custom.querySelector('.err')) report.problems.push(`${name}: ${custom.querySelector('.err')!.textContent?.trim()}`);
+        else if (!(custom.textContent ?? '').trim()) report.problems.push(`${name}: its screen is empty`);
+        continue;
+      }
       await waitFor(() => { items = rows(container).map(title); if (!items.length) throw new Error('no items'); }, { timeout: 8000 }).catch(() => report.problems.push(`${name}: opens with nothing to pick`));
       for (const item of items) {
         await tools();
@@ -59,7 +68,8 @@ export async function sweep(flavor: string): Promise<SweepReport> {
           if (res) return '';
           throw new Error('waiting');
         }, { timeout: 10000 }).catch(() => 'no result after 10 s');
-        if (ok) report.problems.push(`${name} › ${item}: ${ok}`);
+        if (ok && /internet connection/i.test(ok)) report.offline.push(`${name} › ${item}`);
+        else if (ok) report.problems.push(`${name} › ${item}: ${ok}`);
       }
     }
     return report;

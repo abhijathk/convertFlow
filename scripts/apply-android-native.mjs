@@ -1,7 +1,8 @@
 // Writes the section app's native Android pieces into the generated project (src-tauri/gen is not committed):
 //   - MainActivity with an `AndroidBars` bridge the web UI calls: system-bar icon colour, real safe-area insets,
 //     the native share sheet and haptic feedback.
-//   - AndroidManifest without the INTERNET permission (the app is fully offline).
+//   - AndroidManifest without the INTERNET permission, unless the app has tools that fetch live data (ONLINE_FLAVORS).
+//   - shareFile: saves or sends files the app makes (invoices, feeds) through the share sheet.
 // usage: node scripts/apply-android-native.mjs units
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,6 +102,25 @@ class MainActivity : TauriActivity() {
       }
     }
 
+    // Saves or sends a file the app made (an invoice PDF, a feed): Android's share sheet offers Files, Drive, email and the rest.
+    @JavascriptInterface
+    fun shareFile(base64: String, name: String, mime: String) {
+      runOnUiThread {
+        try {
+          val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
+          val file = java.io.File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "file" })
+          file.writeBytes(android.util.Base64.decode(base64, android.util.Base64.DEFAULT))
+          val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
+          val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime.ifBlank { "application/octet-stream" }; putExtra(Intent.EXTRA_STREAM, uri); clipData = android.content.ClipData.newRawUri("", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          }
+          startActivity(Intent.createChooser(send, name))
+        } catch (e: Exception) {
+          android.widget.Toast.makeText(this@MainActivity, "Could not share the file", android.widget.Toast.LENGTH_SHORT).show()
+        }
+      }
+    }
+
     // A light tick; needs no permission.
     @JavascriptInterface
     fun haptic() {
@@ -110,6 +130,8 @@ class MainActivity : TauriActivity() {
 }
 `);
 
+// Apps whose tools fetch live data keep the internet permission (see ONLINE_MODES in src/lib/flavor.ts); the rest ship without it.
+const ONLINE_FLAVORS = new Set(['business']);
 const mf = join(main, 'AndroidManifest.xml');
-writeFileSync(mf, readFileSync(mf, 'utf8').replace(/^\s*<uses-permission android:name="android\.permission\.INTERNET"\s*\/>\s*\n/m, ''));
+if (!ONLINE_FLAVORS.has(flavor)) writeFileSync(mf, readFileSync(mf, 'utf8').replace(/^\s*<uses-permission android:name="android\.permission\.INTERNET"\s*\/>\s*\n/m, ''));
 console.log(`Android native pieces written for ${id}`);

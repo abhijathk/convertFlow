@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ToolDef } from '../../../lib/toolkit/types';
+  import { saveFile } from '../../../lib/save-file';
   import { DOC_KINDS, defaultSpec, totals, moneyFmt, validateSpec, renderDocPdf, docCsv, unsupportedChars, type DocSpec } from '../../../lib/toolkit/doc-core';
 
   let { def }: { def: ToolDef } = $props();
@@ -28,7 +29,7 @@
 
   function addItem() { spec.items.push({ desc: '', qty: 1, rate: 0 }); }
   function removeItem(i: number) { spec.items.splice(i, 1); }
-  function save(name: string, blob: Blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); }
+  function save(name: string, blob: Blob) { void saveFile(name, blob); }
   async function pdf() {
     problems = validateSpec($state.snapshot(spec) as DocSpec);
     if (problems.length) return;

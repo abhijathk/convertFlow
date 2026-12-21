@@ -25,7 +25,9 @@ export const BRAND: FlavorBrand = BRANDS[FLAVOR ?? 'units'] ?? BRANDS.units!;
 
 /** Left out of a section app: tools that need the internet (the apps ship without it) or a screen the app shell does not have yet. */
 const HIDDEN: Partial<Record<ToolCategory, { tools?: string[]; modes?: Record<string, string[]> }>> = {
-  business: { tools: ['podcast-feed-and-invoice', 'document-generator'], modes: { 'money-tools': ['currency'] } },
 };
 export const HIDDEN_TOOLS: string[] = (FLAVOR && HIDDEN[FLAVOR]?.tools) || [];
 export const HIDDEN_MODES: Record<string, string[]> = (FLAVOR && HIDDEN[FLAVOR]?.modes) || {};
+
+/** Screens that fetch live data; the app tells people they need a connection. Apps with any of these keep Android's internet permission (scripts/apply-android-native.mjs). */
+export const ONLINE_MODES: Record<string, string[]> = { 'money-tools': ['currency'] };

@@ -5,7 +5,9 @@
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
   import { defaultOpts, runTool } from '../../lib/toolkit/run';
-  import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES } from '../../lib/flavor';
+  import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES, ONLINE_MODES } from '../../lib/flavor';
+  import type { Component } from 'svelte';
+  import { saveFile } from '../../lib/save-file';
   import { COUNTRY_CHOICES, getCountry, initRegion, setRegion, localise } from '../../lib/toolkit/countries';
   import { CATEGORY_LABELS } from '../../lib/toolkit/types';
   import { SECTIONS } from '../../lib/toolkit/sections';
@@ -65,6 +67,8 @@
     bars: 'M4 20h16M7 20v-6M12 20V8M17 20v-9',
     megaphone: 'M3 10v4h3l7 4V6l-7 4ZM6 14l1 5h3l-1-4M17 9a4 4 0 0 1 0 6',
     briefcase: 'M3 8h18v11H3ZM9 8V5h6v3M3 13h18',
+    rss: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
+    download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
   };
   const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
   const tint = (i: number) => TINTS[i % TINTS.length];
@@ -95,8 +99,13 @@
     'convert-magnetism-radiation': 'magnet', 'convert-flow-viscosity': 'drop', 'convert-light-sound': 'sound', 'convert-cooking': 'chef',
     'home-finance': 'house', 'auto-finance': 'car', 'finance-calculators': 'trend', 'retirement-calculators': 'sprout', 'tax-calculators': 'receipt',
     'debt-calculators': 'card', 'money-tools': 'wallet', 'business-calculators': 'bars', 'ad-metrics': 'megaphone', 'work-pay-calculators': 'briefcase',
+    'document-generator': 'file', 'podcast-feed-and-invoice': 'rss',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
+  // Interactive tool screens a section app can show. Listed one by one (not customViews.ts) so each app's bundle keeps only its own.
+  const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any> }>> = {
+    document: () => import('../toolkit/custom/DocumentView.svelte'),
+  };
   const MODE_ICON: Record<string, string> = { shoes: 'shoe', womens: 'shirt', mens: 'shirt', rings: 'ring', paper: 'file' };
   const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);
   const count = (q: Quantity) => `${q.units.length} units`;
@@ -465,6 +474,11 @@
               {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, iconOf(view.id), x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
             </div>
           {/each}
+        {:else if loaded[view.id]?.custom && CUSTOM_VIEWS[loaded[view.id].custom!] && !loaded[view.id].modes?.length}
+          {@const d = loaded[view.id]}
+          <div class="card sp custom" data-custom={d.custom}>
+            {#await CUSTOM_VIEWS[d.custom!]()}<small aria-busy="true">Loading…</small>{:then mod}<mod.default def={d} />{:catch}<div class="formula err" role="alert">This tool could not load.</div>{/await}
+          </div>
         {:else}
           {#each modeGroups(view.id) as [group, list], gi (group)}
             {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
@@ -548,15 +562,18 @@
             {/if}
           {/each}
         </div>{/if}
+        {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
           {@const rows = mOut.calc?.tables?.[0]?.rows?.map(r => [r.cells[0], r.cells[1]]) ?? mOut.stats ?? []}
           <div class="card">
             {#each rows as r, i}{#if i}<div class="divider"></div>{/if}
               <div class="between res"><small>{r[0]}</small><strong>{r[1]}</strong></div>
-            {:else}<strong>{mOut.text}</strong>{/each}
+            {:else}<strong class="pre">{mOut.text}</strong>{/each}
           </div>
           {#if rows.length && mOut.calc?.headline}<div class="formula">{mOut.calc.headline.label}: {mOut.calc.headline.value}</div>{/if}
+          {#if mOut.html}<div class="card htmlout">{@html mOut.html}</div>{/if}
+          {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           {#each mOut.calc?.notes ?? [] as n}<div class="formula">{n}</div>{/each}
         {/if}
       {/if}
@@ -703,6 +720,9 @@
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
+  .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
+  .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
+  .custom { overflow-x: auto; }
   .form .area { resize: vertical; min-height: 110px; line-height: 1.5; font-family: inherit; }
   .form .entry { border: 0; background: var(--bg); border-radius: 14px; padding: 13px; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
   .form .unit.pill { margin-bottom: 0; }

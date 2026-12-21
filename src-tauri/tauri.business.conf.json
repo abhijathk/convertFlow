@@ -8,5 +8,10 @@
   "bundle": {
     "shortDescription": "Loan, mortgage, tax, pay, margin and break-even calculators that work offline.",
     "longDescription": "businessFlow works out the money maths for home, work and business: mortgages and loans, tax and take-home pay, retirement, debt, margins, break-even and ad metrics. Everything runs on your device."
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self' tauri://localhost ipc://localhost http://tauri.localhost http://ipc.localhost; script-src 'self' tauri://localhost ipc://localhost http://tauri.localhost http://ipc.localhost 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:47321 tauri://localhost ipc://localhost http://tauri.localhost http://ipc.localhost blob: data: https://huggingface.co https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://convertflow.live https://api.frankfurter.dev; worker-src 'self' tauri://localhost http://tauri.localhost blob: data:"
+    }
   }
 }

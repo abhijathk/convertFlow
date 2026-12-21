@@ -29,7 +29,7 @@ as `scripts/qa-android.py`, run against the bundle instead of a phone.
 ```bash
 npx tauri android init --config src-tauri/tauri.<flavor>.conf.json       # once per flavor; src-tauri/gen is not committed
 node scripts/apply-android-icons.mjs <flavor>      # launcher icon (needs macOS sips)
-node scripts/apply-android-native.mjs <flavor>     # MainActivity bridge, removes INTERNET permission
+node scripts/apply-android-native.mjs <flavor>     # MainActivity bridge; removes INTERNET unless the flavor is in ONLINE_FLAVORS
 node scripts/apply-android-signing.mjs <flavor>    # release signing from ~/.convertflow-keys/<flavor>/
 npx tauri android build --aab --config src-tauri/tauri.<flavor>.conf.json
 ```
@@ -40,7 +40,9 @@ npx tauri android build --aab --config src-tauri/tauri.<flavor>.conf.json
 ## 4. Test on a phone
 - Install a debug build on a phone or emulator and run `python3 scripts/qa-android.py <flavor>`
   (add the flavor to its `PKG` map first). Needs adb and WebView debugging.
-- Airplane mode: every tool still works (the app has no internet permission).
+- Airplane mode: every offline tool still works; online screens (businessFlow's currency converter) show the
+  no-connection message. Then turn the network on and check they load.
+- Files: an invoice PDF and a feed save through the share sheet (Files, Drive, email).
 - Back button, rotation, text size Extra large, dark mode, a small phone (360 dp wide) and a tablet.
 
 ## 5. Store screenshots

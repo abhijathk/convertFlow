@@ -7,7 +7,8 @@ Copy per release. Tick in order; **(you)** items are yours.
 - [ ] `npm test` passes
 - [ ] `node scripts/build-flavor.mjs <flavor>` succeeds; bundle size noted: ____ MB
 - [ ] Browser end-to-end sweep: every tool and mode opens and gives a result, no console errors, light and dark
-- [ ] Hidden tools are really hidden (nothing that needs the internet)
+- [ ] Online screens say they need a connection; the internet permission is kept only for apps with online screens
+- [ ] Files the app makes save or share on the phone
 - [ ] `version` bumped in `src-tauri/tauri.<flavor>.conf.json`
 
 ## Android
@@ -16,7 +17,7 @@ Copy per release. Tick in order; **(you)** items are yours.
 - [ ] Signed AAB built
 - [ ] Installed on a phone: launches, launcher icon right in light, dark and themed mode
 - [ ] `qa-android.py` passes on the phone
-- [ ] Airplane mode: every tool works
+- [ ] Airplane mode: offline tools work; online screens show the no-connection message
 - [ ] Back button, text sizes, small phone and tablet checked
 
 ## Store listing

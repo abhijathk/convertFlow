@@ -21,15 +21,18 @@ businessFlow works out the money maths for home, work and business, right on you
 - Profit margin, markup, break-even and revenue
 - Ad metrics: ROAS, CTR, CPC, CPM and conversion rate
 - Salary, freelance rate and billable hours
+- Currency converter with daily European Central Bank rates
+- Invoices, quotes and receipts as PDF, ready to save or send
+- Podcast RSS feed builder and RSS/Atom feed reader
 
-Everything runs on your device. businessFlow has no internet permission, so your numbers never leave your phone.
+Every calculation runs on your device, and your numbers never leave your phone. The only time the app goes online is to fetch the day's exchange rates for the currency converter; everything else works offline.
 
 Results are estimates for planning, not financial, tax or legal advice.
 
 Part of the convertFlow family, alongside unitsFlow.
 
 **Release notes (500 max), v1.0**
-First release: mortgage, loan, interest, retirement, tax, debt, budget, margin, break-even, ad metric and pay calculators, with favourites, history and a country setting for currency and tax. Works fully offline.
+First release: mortgage, loan, interest, retirement, tax, debt, budget, margin, break-even, ad metric and pay calculators, a currency converter, invoices as PDF and podcast feed tools, with favourites, history and a country setting for currency and tax.
 
 **Screenshots:** frames are in this folder (phone-1 to phone-6, tablet); the screen area is in Placement.txt.
 
@@ -37,12 +40,12 @@ First release: mortgage, loan, interest, retirement, tax, debt, budget, margin, 
 
 | Section | Draft answer | Why |
 |---|---|---|
-| Privacy policy | Link to an apps section of convertflow.live/privacy (see docs/android/PRIVACY-APPS-DRAFT.md) | The current page describes the website |
+| Privacy policy | Link to an apps section of convertflow.live/privacy (see docs/android/PRIVACY-APPS-DRAFT.md) | The current page describes the website; the apps section names the exchange-rate request |
 | App access | All functionality is available without special access | No sign-in |
 | Ads | No | |
 | Content rating | Utility category; No to every content question; no purchases | Expected rating: Everyone / PEGI 3 |
 | Target audience | 18 and over | Money, tax and loan tools are for adults; keeps it clear of the Families policy |
-| Data safety | Collects no data; shares no data | No internet permission |
+| Data safety | Collects no data; shares no data. Encryption in transit: yes (the rates request uses HTTPS) | The app has the internet permission only for the currency converter, which downloads public exchange rates from frankfurter.dev and sends no personal data. Like any web request, the rates service sees the phone's IP address; Google treats data that is not stored or used beyond the request as not collected, but this answer is yours to confirm |
 | Financial features | Check Google's list. The app only calculates; it offers no loans, banking, payments, trading or credit. If the form has no fitting option, "My app doesn't provide any financial features" | Calculators are not financial services, but this declaration is yours |
 | Government app | No | |
 | Health | No | |
