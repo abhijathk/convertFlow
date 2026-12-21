@@ -1,9 +1,11 @@
-# businessFlow: Google Play listing draft
+# businessFlow: Google Play listing pack
 
-**App name (30 max):** businessFlow: Money Calculator
+Text is ready to paste. The **App content** answers at the end are drafts of your declarations: check each one.
+
+**App name (30 max, 30 used):** businessFlow: Money Calculator
 **Short description (80 max):** Loan, mortgage, tax, pay and margin calculators that work offline.
 **Package:** live.convertflow.business
-**Category:** Finance (or Business)
+**Category:** Finance (Business also fits) · **Price:** Free · **Contains ads:** No
 
 **Full description**
 
@@ -22,8 +24,27 @@ businessFlow works out the money maths for home, work and business, right on you
 
 Everything runs on your device. businessFlow has no internet permission, so your numbers never leave your phone.
 
+Results are estimates for planning, not financial, tax or legal advice.
+
 Part of the convertFlow family, alongside unitsFlow.
+
+**Release notes (500 max), v1.0**
+First release: mortgage, loan, interest, retirement, tax, debt, budget, margin, break-even, ad metric and pay calculators, with favourites, history and a country setting for currency and tax. Works fully offline.
 
 **Screenshots:** frames are in this folder (phone-1 to phone-6, tablet); the screen area is in Placement.txt.
 
-Check before submitting: the Data safety form should say no data is collected or shared.
+## App content (DRAFT declarations, yours to confirm)
+
+| Section | Draft answer | Why |
+|---|---|---|
+| Privacy policy | Link to an apps section of convertflow.live/privacy (see docs/android/PRIVACY-APPS-DRAFT.md) | The current page describes the website |
+| App access | All functionality is available without special access | No sign-in |
+| Ads | No | |
+| Content rating | Utility category; No to every content question; no purchases | Expected rating: Everyone / PEGI 3 |
+| Target audience | 18 and over | Money, tax and loan tools are for adults; keeps it clear of the Families policy |
+| Data safety | Collects no data; shares no data | No internet permission |
+| Financial features | Check Google's list. The app only calculates; it offers no loans, banking, payments, trading or credit. If the form has no fitting option, "My app doesn't provide any financial features" | Calculators are not financial services, but this declaration is yours |
+| Government app | No | |
+| Health | No | |
+
+**Graphics in this folder:** play-icon.png, feature.png, phone-1 to phone-6 frames (empty until screenshots are captured), tablet.png, social.png.
