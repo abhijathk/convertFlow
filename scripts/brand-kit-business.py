@@ -93,6 +93,7 @@ def font(px, wt='Bold'):
     return f
 def text_c(im, txt, y, px, col=C['ink'], wt='ExtraBold', cx=None):
     d = ImageDraw.Draw(im); f = font(px, wt)
+    while px > 40 and max(d.textlength(l, font=f) for l in txt.split('\n')) > im.width * 0.86: px -= 2; f = font(px, wt)  # keep a margin each side
     for i, line in enumerate(txt.split('\n')):
         w = d.textlength(line, font=f); x = (cx if cx is not None else im.width / 2) - w / 2
         d.text((x, y + i * px * 1.18), line, font=f, fill=col)
@@ -109,7 +110,7 @@ d = ImageDraw.Draw(soc); d.text((186, 236), NAME, font=font(68, 'ExtraBold'), fi
 soc.convert('RGB').save(f'{OUT}/social.png')
 
 # ── Phone frames 1080×1920 (screen x180 y487 720×1280 r65, as in unitsFlow's Placement.txt) ──
-HEADS = ['Your money maths\nin a tap', 'Loans and mortgages,\nmade clear', 'Tax and pay,\nworked out', 'Margins and\nbreak-even in seconds', 'Works offline.\nStays on your phone.', 'Share any result\nas a card']
+HEADS = ['Your money maths\nin a tap', 'Loans and mortgages,\nmade clear', 'Tax and pay,\nworked out', 'Margins and\nbreak-even in seconds', 'Works offline.\nStays on your phone.', 'Favourites and\nhistory at hand']
 fr = os.path.join(OUT, 'frames'); os.makedirs(fr, exist_ok=True)
 for i, h in enumerate(HEADS, 1):
     body = (f'<circle cx="540" cy="1260" r="640" fill="{C["soft"]}"/><circle cx="942" cy="585" r="86" fill="{C["gold"]}"/>'
