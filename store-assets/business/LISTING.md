@@ -45,7 +45,7 @@ First release: mortgage, loan, interest, retirement, tax, debt, budget, margin, 
 | Ads | No | |
 | Content rating | Utility category; No to every content question; no purchases | Expected rating: Everyone / PEGI 3 |
 | Target audience | 18 and over | Money, tax and loan tools are for adults; keeps it clear of the Families policy |
-| Data safety | Collects no data; shares no data. Encryption in transit: yes (the rates request uses HTTPS) | The app has the internet permission only for the currency converter, which downloads public exchange rates from frankfurter.dev and sends no personal data. Like any web request, the rates service sees the phone's IP address; Google treats data that is not stored or used beyond the request as not collected, but this answer is yours to confirm |
+| Data safety | Collects no data; shares no data. Encryption in transit: yes (the rates request uses HTTPS) | The app has the internet permission only for the currency converter, which downloads public exchange rates from frankfurter.dev and sends no personal data. Like any web request, the rates service sees the phone's IP address. Check Google's Data safety guidance on this before answering; the answer is yours |
 | Financial features | Check Google's list. The app only calculates; it offers no loans, banking, payments, trading or credit. If the form has no fitting option, "My app doesn't provide any financial features" | Calculators are not financial services, but this declaration is yours |
 | Government app | No | |
 | Health | No | |
