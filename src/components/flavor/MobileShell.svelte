@@ -442,8 +442,8 @@
           {/each}
         </div>
         <div class="card">
-          <small>{FLAVOR_NAME} is part of ConvertFlow. {converters ? 'Conversions run' : 'Everything runs'} on your device and nothing is uploaded.</small>
-          {#each [['ConvertFlow website', 'https://convertflow.live'], ['Privacy policy', 'https://convertflow.live/privacy'], ['Support', 'https://convertflow.live/support']] as [l, u] (l)}
+          <small>{FLAVOR_NAME} is part of convertFlow. {converters ? 'Conversions run' : 'Everything runs'} on your device and nothing is uploaded.</small>
+          {#each [['convertFlow website', 'https://convertflow.live'], ['Privacy policy', 'https://convertflow.live/privacy'], ['Support', 'https://convertflow.live/support']] as [l, u] (l)}
             <div class="divider"></div>
             <button class="list" onclick={() => openLink(u)}><div><strong>{l}</strong></div>{@render ic('chev')}</button>
           {/each}

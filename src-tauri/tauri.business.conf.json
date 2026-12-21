@@ -1,5 +1,5 @@
 {
-  "productName": "BusinessFlow",
+  "productName": "businessFlow",
   "identifier": "live.convertflow.business",
   "build": {
     "frontendDist": "../dist-flavor/business",
@@ -7,6 +7,6 @@
   },
   "bundle": {
     "shortDescription": "Loan, mortgage, tax, pay, margin and break-even calculators that work offline.",
-    "longDescription": "BusinessFlow works out the money maths for home, work and business: mortgages and loans, tax and take-home pay, retirement, debt, margins, break-even and ad metrics. Everything runs on your device."
+    "longDescription": "businessFlow works out the money maths for home, work and business: mortgages and loans, tax and take-home pay, retirement, debt, margins, break-even and ad metrics. Everything runs on your device."
   }
 }

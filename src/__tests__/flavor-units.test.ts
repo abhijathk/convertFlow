@@ -1,4 +1,4 @@
-// Sweeps every converter the UnitsFlow app lists: each unit must convert to every other unit, round-trip, and give known answers.
+// Sweeps every converter the unitsFlow app lists: each unit must convert to every other unit, round-trip, and give known answers.
 import { describe, it, expect } from 'vitest';
 import { UNIT_PARTS } from '../lib/toolkit/defs/units';
 import { sizeTools } from '../lib/toolkit/defs/everyday';
@@ -7,7 +7,7 @@ import { defaultOpts, runTool } from '../lib/toolkit/run';
 
 const QTYS = Object.values(UNIT_PARTS).flatMap(p => p.flatMap(g => g[1]));
 
-describe('UnitsFlow converters', () => {
+describe('unitsFlow converters', () => {
   it('lists every converter once', () => {
     const ids = QTYS.map(q => q.id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -1,5 +1,5 @@
 {
-  "productName": "UnitsFlow",
+  "productName": "unitsFlow",
   "identifier": "live.convertflow.units",
   "build": {
     "frontendDist": "../dist-flavor/units",
@@ -7,6 +7,6 @@
   },
   "bundle": {
     "shortDescription": "Convert length, mass, temperature, energy and hundreds of other units — offline.",
-    "longDescription": "UnitsFlow converts measurements across common and specialised units. Everything runs on your device."
+    "longDescription": "unitsFlow converts measurements across common and specialised units. Everything runs on your device."
   }
 }

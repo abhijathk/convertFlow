@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Regenerates the BusinessFlow brand kit (launcher layers, Play icon, feature graphic, frames, hero banners, logo).
+# Regenerates the businessFlow brand kit (launcher layers, Play icon, feature graphic, frames, hero banners, logo).
 # usage: python3 scripts/brand-kit-business.py <out-dir> <path to Nunito[wght].ttf>   — needs cairosvg and Pillow.
 # Copy the outputs into src-tauri/flavors/business, src/assets/flavor/business and store-assets/business.
-# Generates the BusinessFlow brand kit: launcher icon layers, Play icon, feature graphic, phone/tablet frames, hero banners, logo.
+# Generates the businessFlow brand kit: launcher icon layers, Play icon, feature graphic, phone/tablet frames, hero banners, logo.
 import math, os, sys, io
 import cairosvg
 from PIL import Image, ImageDraw, ImageFont
@@ -11,7 +11,7 @@ OUT = sys.argv[1]; FONT = sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 C = dict(cream='#f8f4ea', ink='#292d37', coral='#fd6356', brand='#3dbb8a', soft='#a9e4c8', pale='#cdeedd',
          gold='#f5b947', white='#ffffff', dbg='#20242c', dcard='#2b303a', creamink='#f8f4ea')
-NAME, TAG = 'BusinessFlow', 'Money maths. Instantly. Offline.'
+NAME, TAG = 'businessFlow', 'Money maths. Instantly. Offline.'
 
 def pt(cx, cy, r, a):  # a: degrees clockwise from 12 o'clock
     t = math.radians(a - 90); return cx + r * math.cos(t), cy + r * math.sin(t)
@@ -53,7 +53,7 @@ png(master, f'{OUT}/play-icon.png', 512, 512)
 logo = svg(1024, 1024, '<rect width="1024" height="1024" rx="230" fill="url(#g)"/>' + mark(512, 512, 1.06, C['cream'], C['pale'], C['gold'], C['ink']))
 png(logo, f'{OUT}/logo.png', 128, 128); png(logo, f'{OUT}/logo-512.png', 512, 512)
 
-# ── Spot illustrations (flat fills, 6 px ink outline, as in UnitsFlow) ──
+# ── Spot illustrations (flat fills, 6 px ink outline, as in unitsFlow) ──
 def coin(x, y, s, ol): return f'<g transform="translate({x} {y}) scale({s})"><ellipse cx="0" cy="14" rx="42" ry="14" fill="{C["gold"]}" stroke="{ol}" stroke-width="6"/><rect x="-42" y="-2" width="84" height="16" fill="{C["gold"]}"/><path d="M-42 -2v16M42 -2v16" stroke="{ol}" stroke-width="6"/><ellipse cx="0" cy="-2" rx="42" ry="14" fill="{C["gold"]}" stroke="{ol}" stroke-width="6"/><ellipse cx="0" cy="-30" rx="42" ry="14" fill="{C["gold"]}" stroke="{ol}" stroke-width="6"/><rect x="-42" y="-30" width="84" height="28" fill="{C["gold"]}"/><path d="M-42 -30v28M42 -30v28" stroke="{ol}" stroke-width="6"/><ellipse cx="0" cy="-30" rx="42" ry="14" fill="#f9cf74" stroke="{ol}" stroke-width="6"/></g>'
 def calcu(x, y, s, r, ol, body):
     keys = ''.join(f'<rect x="{-26 + 20 * (i % 3)}" y="{-6 + 20 * (i // 3)}" width="12" height="12" rx="3" fill="{ol}"/>' for i in range(6))
@@ -108,7 +108,7 @@ soc = to_im(svg(1200, 630, scene(870, 315, 1.15), C['cream'])); soc.alpha_compos
 d = ImageDraw.Draw(soc); d.text((186, 236), NAME, font=font(68, 'ExtraBold'), fill=C['ink']); d.text((72, 350), TAG, font=font(31, 'Medium'), fill=C['ink'])
 soc.convert('RGB').save(f'{OUT}/social.png')
 
-# ── Phone frames 1080×1920 (screen x180 y487 720×1280 r65, as in UnitsFlow's Placement.txt) ──
+# ── Phone frames 1080×1920 (screen x180 y487 720×1280 r65, as in unitsFlow's Placement.txt) ──
 HEADS = ['Your money maths\nin a tap', 'Loans and mortgages,\nmade clear', 'Tax and pay,\nworked out', 'Margins and\nbreak-even in seconds', 'Works offline.\nStays on your phone.', 'Share any result\nas a card']
 fr = os.path.join(OUT, 'frames'); os.makedirs(fr, exist_ok=True)
 for i, h in enumerate(HEADS, 1):

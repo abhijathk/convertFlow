@@ -1,13 +1,13 @@
-# BusinessFlow: Google Play listing draft
+# businessFlow: Google Play listing draft
 
-**App name (30 max):** BusinessFlow: Money Calculator
+**App name (30 max):** businessFlow: Money Calculator
 **Short description (80 max):** Loan, mortgage, tax, pay and margin calculators that work offline.
 **Package:** live.convertflow.business
 **Category:** Finance (or Business)
 
 **Full description**
 
-BusinessFlow works out the money maths for home, work and business, right on your phone.
+businessFlow works out the money maths for home, work and business, right on your phone.
 
 - Mortgages and home costs: repayments, affordability, rent or buy, refinancing
 - Car loans and leases
@@ -20,9 +20,9 @@ BusinessFlow works out the money maths for home, work and business, right on you
 - Ad metrics: ROAS, CTR, CPC, CPM and conversion rate
 - Salary, freelance rate and billable hours
 
-Everything runs on your device. BusinessFlow has no internet permission, so your numbers never leave your phone.
+Everything runs on your device. businessFlow has no internet permission, so your numbers never leave your phone.
 
-Part of the ConvertFlow family, alongside UnitsFlow.
+Part of the convertFlow family, alongside unitsFlow.
 
 **Screenshots:** frames are in this folder (phone-1 to phone-6, tablet); the screen area is in Placement.txt.
 
