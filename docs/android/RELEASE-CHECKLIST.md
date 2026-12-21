@@ -34,9 +34,16 @@ Copy per release. Tick in order; **(you)** items are yours.
 - [ ] Data safety form
 - [ ] Government app, financial features, health declarations
 
-## Release **(you)**
-- [ ] Closed test started; at least 12 testers opted in; 14 days done (if your account needs it)
+## Closed test **(you)**
+- [ ] Testers Google Group added to the closed track
+- [ ] Signed AAB rolled out to the closed track; Google's review of it passed
+- [ ] Opt-in link sent to the group
+- [ ] 12 or more testers opted in (count: ____ on ____)
+- [ ] 14 days passed with 12 or more still opted in (start: ____, day 14: ____)
+- [ ] Applied for production; Google's questions answered
 - [ ] Production access granted
+
+## Release **(you)**
 - [ ] Production release created with release notes
 - [ ] Send for review
 - [ ] Review passed; tag `<flavor>-v<version>`

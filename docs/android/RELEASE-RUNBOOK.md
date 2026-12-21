@@ -50,16 +50,39 @@ npx tauri android build --aab --config src-tauri/tauri.<flavor>.conf.json
 - Or capture the same screens from the browser run in step 2 at 1080 × 1920 and frame them the same way.
 - Play needs 2 to 8 phone screenshots; 7-inch and 10-inch tablet screenshots help the listing show on tablets.
 
-## 6. Play Console **(you)**
+## 6. Closed testing **(you)**
+Your Play account is personal and was made after Nov 2023, so every new app needs a closed test with at
+least 12 testers opted in for 14 days in a row before you can apply for production.
+
+**Once, for all apps**
+1. Create a Google Group for testers (for example convertflow-testers@googlegroups.com), set so anyone with the link can join.
+2. Recruit 15 to 20 people with Android phones (spares cover anyone who drops out). Send them
+   `docs/android/TESTER-INVITE.md`. They join the group once and are invited to every app after that.
+
+**Per app, in the week its closed test starts**
+1. Play Console → the app → Testing → Closed testing → Create track (or use the default Alpha track).
+2. Testers: add the Google Group's email address.
+3. Countries: the same countries you plan for production.
+4. Upload the signed AAB, add release notes, and roll out to the closed track. Google reviews this release first.
+5. Copy the track's opt-in link (Join on Android / Join on the web) and send it to the group with the app's name.
+6. Check the tester count in Play Console after a few days; chase anyone who has not opted in.
+7. Day 14 or later, with 12 or more testers still opted in: Dashboard → Apply for production. Answer Google's
+   questions about the test (how testers were found, what feedback changed, why it is ready).
+
+Pipeline: one app enters closed testing each week, so from the third week two or three tests overlap
+with the same testers. Each app needs the testers opted in for its own 14 days.
+
+## 7. Store listing and app content **(you)**
 1. Create the app: name, default language, App (not game), Free.
 2. Store listing: paste from `store-assets/<flavor>/LISTING.md`; upload icon (512), feature graphic (1024 × 500), screenshots.
 3. App content: privacy policy URL, app access, ads, content rating, target audience, data safety,
    government app, financial features, health. Drafts are in LISTING.md; the answers are your declarations.
-4. Closed testing track: upload the AAB, add the tester list (at least 12 people if your account needs it),
-   start the test. Testers must stay opted in for 14 days in a row.
-5. After 14 days: apply for production access, answer Google's questions, then create the production
-   release with release notes and **Send for review**.
+   These must be complete before the closed test release can roll out.
 
-## 7. After review
+## 8. Production **(you)**
+After Google grants production access: Production → Create release → reuse the tested AAB (or a newer
+version) → release notes → **Send for review**.
+
+## 9. After review
 - Watch Play Console for the review result and pre-launch report (crashes, accessibility).
 - Tag the commit: `git tag <flavor>-v<version>`.
