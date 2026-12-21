@@ -4,6 +4,7 @@
 
   import { loaders } from './workspace-loaders';
   let {name}:{name:keyof typeof loaders}=$props();
+  const labels={convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad',palette:'Search'};
   let Panel=$state<Component>(),failed=$state(false),started=false;
   function load(){
     if(started)return;
@@ -17,8 +18,4 @@
 </script>
 {#if Panel}<Panel/>
 {:else if failed}<p role="alert">Could not load {name}. <button onclick={load}>Retry</button></p>
-{:else if name!=='palette'}<div class="pending" role="status">Loading…</div>{/if}
-<style>
-  .pending{margin:auto;color:var(--muted);font:inherit;animation:show .16s step-end}
-  @keyframes show{from{opacity:0}to{opacity:1}}
-</style>
+{:else if name!=='palette'}<div class="cf-loading" role="status"><span class="cf-spinner" aria-hidden="true"></span>Opening {labels[name]}…</div>{/if}

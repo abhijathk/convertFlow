@@ -49,7 +49,7 @@ const number=(section:SectionKey,key:keyof AppSettings,label:string,min:number,m
 export const DEFS: Def[] = [
   choose('appearance','startup','Open on startup',['last|Resume last app','home|Home page','convert|Data · Convert','chunk|Data · Chunk','editor|Data Editor','word|Word Editor','sheet|Sheet Editor','photo|Image Editor','video|Video','notepad|Notepad','tools|Tools'],'Direct links take priority.'),
   choose('appearance','density','Interface density',['normal|Default','compact|Compact','roomy|Comfortable']),
-  choose('appearance','accent','Accent colour',['amber|Amber','blue|Blue','green|Green','violet|Violet']),
+  choose('appearance','accent','Accent colour',['amber|Amber', 'aqua|Aqua', 'blue|Blue', 'blush|Blush', 'butter|Butter', 'clay|Clay', 'green|Green', 'lavender|Lavender', 'lichen|Lichen', 'mint|Mint', 'peach|Peach', 'sage|Sage', 'sand|Sand', 'sky|Sky', 'taupe|Taupe', 'violet|Violet']),
   flag('tools','showRecent','Remember recent tools','Show recent tools on the homepage.'),
   choose('tools','toolUnits','Default units',['auto|Use tool defaults','metric|Metric','imperial|Imperial'],'For tools with a measurement system selector.'),
   {id:'region',key:'region',section:'tools',control:'select',label:'Country and regional formats',keywords:'region locale currency'},

@@ -1,3 +1,4 @@
+import { interfaceVertices, webGLInterfaceVertices } from './interface-colors.js';
 import { egui_text_agent_activate } from './snippets/eframe-d31a8450ea12dfc1/inline0.js';
 import * as import1 from "./snippets/eframe-d31a8450ea12dfc1/inline0.js"
 import * as import2 from "./snippets/eframe-d31a8450ea12dfc1/inline0.js"
@@ -259,10 +260,10 @@ function __wbg_get_imports() {
             arg0.bufferData(arg1 >>> 0, arg2, arg3 >>> 0);
         },
         __wbg_bufferSubData_8acfdcd4b9f7edeb: function(arg0, arg1, arg2, arg3) {
-            arg0.bufferSubData(arg1 >>> 0, arg2, arg3);
+            arg0.bufferSubData(arg1 >>> 0, arg2, webGLInterfaceVertices(arg1, arg3));
         },
         __wbg_bufferSubData_9bec93d67e98757e: function(arg0, arg1, arg2, arg3) {
-            arg0.bufferSubData(arg1 >>> 0, arg2, arg3);
+            arg0.bufferSubData(arg1 >>> 0, arg2, webGLInterfaceVertices(arg1, arg3));
         },
         __wbg_buffer_aca05a93c046db1a: function(arg0) {
             const ret = arg0.buffer;
@@ -3320,7 +3321,8 @@ function __wbg_get_imports() {
             return ret;
         }, arguments); },
         __wbg_writeBuffer_d7640e64ceb69371: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6) {
-            arg0.writeBuffer(arg1, arg2, getArrayU8FromWasm0(arg3, arg4), arg5, arg6);
+            const bytes = getArrayU8FromWasm0(arg3, arg4);
+            arg0.writeBuffer(arg1, arg2, arg1.label === 'egui_vertex_buffer' ? interfaceVertices(bytes) : bytes, arg5, arg6);
         }, arguments); },
         __wbg_writeText_6b6a85b68a7dd3eb: function(arg0, arg1, arg2) {
             const ret = arg0.writeText(getStringFromWasm0(arg1, arg2));

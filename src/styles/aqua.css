@@ -24,7 +24,11 @@
 }
 
 /* Use the same inherited palette as Tools without changing editor themes. */
-.tools-chrome {
+body, .tools-chrome {
+  --cf-primary: var(--accent);
+  --cf-accent: var(--accent);
+  --cf-surface: var(--surface);
+  --cf-on-primary: var(--accent-ink);
   --cf-background: var(--bg);
   --cf-workspace: var(--bg);
   --cf-surface-high: color-mix(in srgb, var(--ink) 7%, var(--surface));
@@ -37,6 +41,8 @@
   --cf-on-disabled: var(--muted);
   --cf-success: var(--ok);
   --cf-warning: var(--warn);
+}
+.tools-chrome {
   --cf-radius-16: 4px;
   --cf-radius-8: 3px;
   font-family: var(--font-family-mono);

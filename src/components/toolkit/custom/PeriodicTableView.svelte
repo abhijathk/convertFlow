@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
+  import { groups, modes as MODES, massNumber, particles, kelvin, temperature, position as pos, phaseAt, quantity, searchElement, sublimation, type Mode, type Unit } from '../../../lib/toolkit/periodic';
+  import PeriodicPractice from './PeriodicPractice.svelte';
+  import ElementModel from './ElementModel.svelte';
+  import ElementReference from './ElementReference.svelte';
   let { def }: { def: unknown } = $props();
   void def;
 
@@ -18,18 +22,18 @@
 
   const COL: Record<string, string> = { 'alkali metal': '#f4848a', 'alkaline earth metal': '#f5b26f', 'transition metal': '#ecd56c', 'post-transition metal': '#9fd88b', metalloid: '#62cdb0', nonmetal: '#6fb6ee', halogen: '#a99cf4', 'noble gas': '#dc8ee2', lanthanide: '#eea0be', actinide: '#d6a2a2' };
   const STATE_COL: Record<string, string> = { solid: '#8ea4bf', liquid: '#5fb3ea', gas: '#f2b36b', unknown: '#7c8189' };
-  type Mode = 'category' | 'block' | 'state' | 'en' | 'mass' | 'radius' | 'ie1' | 'ea' | 'mp' | 'bp' | 'density' | 'year';
-  const MODES: [Mode, string, string][] = [['category', 'Category', ''], ['block', 'Block (s, p, d, f)', ''], ['state', 'State at a temperature', ''], ['en', 'Electronegativity (Pauling)', ''], ['mass', 'Atomic mass', 'u'], ['radius', 'Atomic radius', 'pm'], ['ie1', 'First ionisation energy', 'eV'], ['ea', 'Electron affinity', 'eV'], ['mp', 'Melting point', 'K'], ['bp', 'Boiling point', 'K'], ['density', 'Density', 'g/cm³'], ['year', 'Year discovered', '']];
   const BLOCK_COL: Record<string, string> = { s: '#f4848a', p: '#ecd56c', d: '#6fb6ee', f: '#9fd88b' };
 
   let mode = $state<Mode>('category'), query = $state(''), cat = $state(''), temp = $state(298), sel = $state<El>(ELEMENTS[25]), hover = $state<El | null>(null);
   let detailsEl = $state<HTMLElement>();
 
-  const num = (s: string | undefined) => { const m = s?.match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : undefined; };
+  const num = quantity;
   // Numbers come from the sourced dataset once it has loaded (so the colours, inset and profile agree), else the built-in table.
   const NO_MP_AT_1ATM = new Set([2]); // helium only solidifies under pressure
   function prop(e: El, k: 'en' | 'ie1' | 'mp' | 'bp' | 'density'): number | undefined {
-    const d = details?.[e.z]; if (!d) return e[k];
+    if ((k==='mp'||k==='bp') && sublimation[e.z]) return undefined;
+    const d = details?.[e.z];
+    if (!d) return k==='density' ? undefined : e[k];
     if (k === 'mp' && NO_MP_AT_1ATM.has(e.z)) return undefined;
     const src = k === 'en' ? d.enPauling : d[k]; return src === undefined ? undefined : num(src);
   }
@@ -37,6 +41,9 @@
     const d = details?.[e.z];
     switch (m) {
       case 'en': case 'ie1': case 'mp': case 'bp': case 'density': return prop(e, m);
+      case 'crust': case 'ocean': case 'rCov': case 'rVdw': case 'enAllen': return num(d?.[m]);
+      case 'shells': return shells(e).length;
+      case 'nuclideCount': return d?.nuclideCount;
       case 'mass': return e.mass; case 'radius': return e.radius;
       case 'ea': { const s = d?.ea?.match(/\(([-\d.]+) eV\)/)?.[1] ?? d?.ea?.match(/^([-\d.]+) eV/)?.[1]; return s !== undefined ? Number(s) : undefined; }
       case 'year': return d?.year ? (/ancient/i.test(d.year) ? undefined : num(d.year)) : undefined;
@@ -44,12 +51,12 @@
     }
   }
   const range = $derived.by(() => { const v = ELEMENTS.map(e => value(e, mode)).filter((x): x is number => x !== undefined); return v.length ? [Math.min(...v), Math.max(...v)] : [0, 1]; });
-  const LOG = new Set<Mode>(['mass', 'mp', 'bp', 'density']);
+  const LOG = new Set<Mode>(['mass', 'mp', 'bp', 'density', 'crust','ocean']);
   function ramp(t: number) { // perceptual blue → teal → yellow → orange
-    const stops = [[66, 103, 210], [45, 170, 170], [235, 200, 80], [232, 110, 60]], x = Math.max(0, Math.min(1, t)) * 3, i = Math.min(2, Math.floor(x)), f = x - i, a = stops[i], b = stops[i + 1];
+    const stops = [[120, 151, 235], [45, 170, 170], [235, 200, 80], [232, 110, 60]], x = Math.max(0, Math.min(1, t)) * 3, i = Math.min(2, Math.floor(x)), f = x - i, a = stops[i], b = stops[i + 1];
     return `rgb(${a.map((c, k) => Math.round(c + (b[k] - c) * f)).join(',')})`;
   }
-  function phase(e: El): 'solid' | 'liquid' | 'gas' | 'unknown' { const mp = prop(e, 'mp'), bp = prop(e, 'bp'); if (mp === undefined && bp !== undefined && temp >= bp) return 'gas'; if (mp === undefined) return NO_MP_AT_1ATM.has(e.z) ? 'liquid' : 'unknown'; if (temp < mp) return 'solid'; if (bp === undefined) return 'unknown'; return temp < bp ? 'liquid' : 'gas'; }
+  function phase(e: El) { return phaseAt(e.z,temp,prop(e,'mp'),prop(e,'bp')); }
   function bg(e: El): string {
     if (mode === 'category') return COL[e.category];
     if (mode === 'block') return BLOCK_COL[e.block];
@@ -58,9 +65,7 @@
     const [lo, hi] = range; const t = LOG.has(mode) ? Math.log1p(v - lo) / Math.log1p(hi - lo || 1) : (v - lo) / (hi - lo || 1);
     return ramp(t);
   }
-  const fmtV = (v: number | undefined) => (v === undefined ? '—' : Math.abs(v) >= 1000 ? Math.round(v).toString() : Number(v.toPrecision(3)).toString());
-  const matches = (e: El) => { const q = query.trim().toLowerCase(); return (!q || e.name.toLowerCase().startsWith(q) || e.name.toLowerCase().includes(q) || e.sym.toLowerCase() === q || String(e.z) === q) && (!cat || e.category === cat); };
-  const pos = (e: El) => (e.group !== null ? { r: e.period, c: e.group } : { r: e.z <= 71 ? 9 : 10, c: (e.z <= 71 ? e.z - 57 : e.z - 89) + 3 });
+  const fmtV = (v: number | undefined) => (v === undefined ? '—' : Number(v.toPrecision(5)).toString());
   const AT = new Map(ELEMENTS.map(e => { const p = pos(e); return [`${p.r},${p.c}`, e]; }));
   const shown = $derived(hover ?? sel);
 
@@ -88,33 +93,232 @@
 
   async function pick(e: El, scroll = true) {
     sel = e; hover = null;
+    if (panel==='Timeline'||panel==='Saved') panel=null;
     if (!scroll) return; await tick();
-    const r = detailsEl?.getBoundingClientRect(); if (r && r.top > innerHeight - 80) detailsEl?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    const r = detailsEl?.getBoundingClientRect(); if (r && r.top > innerHeight - 220) detailsEl?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
   function key(ev: KeyboardEvent) {
-    if ((ev.target as HTMLElement).closest('input,select,textarea')) return;
+    if (!(ev.target instanceof HTMLElement) || !ev.target.matches('.ptv .el')) return;
     const p = pos(sel); let n: El | undefined;
     if (ev.key === 'ArrowRight') n = ELEMENTS[Math.min(117, sel.z)]; else if (ev.key === 'ArrowLeft') n = ELEMENTS[Math.max(0, sel.z - 2)];
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { const dr = ev.key === 'ArrowDown' ? 1 : -1; for (let r = p.r + dr; r >= 1 && r <= 10; r += dr) { n = AT.get(`${r},${p.c}`); if (n) break; } }
     if (n) { ev.preventDefault(); sel = n; document.getElementById(`pt-el-${n.z}`)?.focus({ preventScroll: true }); }
   }
   const modeInfo = $derived(MODES.find(m => m[0] === mode)!);
+  type Panel = 'Filters' | 'Compare' | 'Trends' | 'Timeline' | 'Practice' | 'Export' | 'Saved';
+  const panels: Panel[] = ['Filters','Compare','Trends','Timeline','Practice','Export','Saved'];
+  let panel = $state<Panel | null>(null);
+  let section = $state('');
+  const profile = ['Properties','3D atom & orbitals','Isotopes & ions','Photos & lab links','History & uses'];
+  let saved = $state<number[]>([]), savingError = $state(false);
+  const savedKey='dataprep:periodic-bookmarks';
+  onMount(()=>{
+    try {
+      const ids=JSON.parse(localStorage.getItem(savedKey) || '[]');
+      if(Array.isArray(ids)) saved=ELEMENTS.filter(e=>ids.includes(e.z)).map(e=>e.z);
+    } catch { savingError=true; }
+  });
+  function bookmark(z:number){
+    saved=saved.includes(z)?saved.filter(n=>n!==z):[...saved,z];
+    try {localStorage.setItem(savedKey,JSON.stringify(saved));savingError=false} catch {savingError=true}
+  }
+  let compare=$state<number[]>([]), property=$state<Mode>('mass'), filterState=$state(''), savedOnly=$state(false);
+  let low=$state<number | undefined>(), high=$state<number | undefined>(), period=$state(0), group=$state(0);
+  let unit=$state<Unit>('K');
+  const reading=$derived(Number(temperature(temp,unit).toFixed(2)));
+  const filtered=$derived(Boolean(query||cat||period||group||filterState||savedOnly||low!=null||high!=null));
+  function clearFilters(){ query='';cat='';period=0;group=0;filterState='';savedOnly=false;low=high=undefined; }
+  function matches(e:El) {
+    if(!searchElement(e,query)||cat&&e.category!==cat||period&&e.period!==period||group&&e.group!==group||
+       savedOnly&&!saved.includes(e.z)||filterState&&phase(e)!==filterState)return false;
+    if(low==null&&high==null)return true;
+    const v=value(e,property);
+    return v!=null&&(low==null||v>=low)&&(high==null||v<=high);
+  }
+  const pool=$derived(ELEMENTS.filter(matches));
+  const numbers=MODES.slice(3);
+  const compared=$derived(compare.map(z=>ELEMENTS[z-1]));
+  function addCompare(z:number){if(compare.length<5&&!compare.includes(z))compare=[...compare,z]}
+  function openPanel(name:Panel){
+    panel=panel===name?null:name;
+    if(panel==='Compare'&&!compare.length)addCompare(sel.z);
+    if(panel==='Trends'&&numbers.some(m=>m[0]===mode))trend=mode;
+    hover=null;
+  }
+  function choose(e:El) {
+    if(panel==='Compare'){sel=e;addCompare(e.z);return}
+    void pick(e);
+  }
+  function matchSearch() {
+    const q=query.trim().toLowerCase();
+    const e=pool.find(e=>e.sym.toLowerCase()===q||e.name.toLowerCase()===q||String(e.z)===q)??pool[0];
+    if(e&&q)choose(e);
+  }
+  let trend=$state<Mode>('en'), series=$state<'period'|'group'|'matches'>('period'), seriesNo=$state(3);
+  const trendInfo=$derived(MODES.find(m=>m[0]===trend)!);
+  const points=$derived((series==='matches'?pool:ELEMENTS.filter(e=>e[series]===seriesNo))
+    .map(e=>({e,v:value(e,trend)})));
+  const values=$derived(points.flatMap(p=>p.v==null?[]:[p.v]));
+  const floor=$derived(Math.min(0,...values)), ceiling=$derived(Math.max(0,...values));
+  const scale=$derived(ceiling-floor||1);
+  const timeline=$derived([...new Set(pool.map(e=>details?.[e.z].year).filter((year):year is string=>!!year))]
+    .sort((a,b)=>(a==='Ancient'?0:Number(a))-(b==='Ancient'?0:Number(b))));
+  const isotopes=$derived([...new Set([...(d?.natural??[]),...(d?.longest??[])].map(n=>n.iso))]);
+  let isotope=$state(''),charge=$state(0);
+  $effect(()=>{isotope=isotopes[0]??'';charge=0});
+  const counts=$derived(particles(sel.z,massNumber(isotope),charge));
+  const natural=$derived(d?.natural?.find(n=>n.iso===isotope));
+  const nuclide=$derived(d?.longest?.find(n=>n.iso===isotope));
+  let blank=$state(false),busy=$state(false),exportError=$state('');
+  function estimated(e:El,k:Mode) {
+    const item=details?.[e.z];
+    const field=k==='en'?'enPauling':k;
+    return e.z>=104 || !!(item && /predicted|estimated|theoretical/i.test(String(item[field as keyof Detail])));
+  }
+  const caption=(e:El,m:Mode)=>{
+    if(m==='category'||m==='block')return String(e.mass);
+    if(m==='state')return phase(e);
+    const v=value(e,m);
+    return (v!=null&&estimated(e,m)?'~':'')+fmtV(v);
+  };
+  const labelFor=(m:typeof MODES[number])=>m[1]+(m[2]?' ('+m[2]+')':'');
+  async function output(format:'CSV'|'PNG'|'PDF'|'Print', selection=false){
+    busy=true;exportError='';
+    try {
+      const {csv,sheet}=await import('../../../lib/toolkit/periodic-export');
+      if(format==='CSV'){
+        const list=selection?compared:pool;
+        csv([['Atomic number','Symbol','Name','Category','Period','Group','Block','State at '+temp+' K (1 atm)',...numbers.map(labelFor),'Predicted or estimated fields'],
+          ...list.map(e=>[e.z,e.sym,e.name,e.category,e.period,e.group??'',e.block,phase(e),...numbers.map(([k])=>value(e,k)??''),
+            numbers.filter(([k])=>value(e,k)!=null&&estimated(e,k)).map(m=>m[1]).join(', ')])],selection?'element-comparison':'elements');
+      }else{
+        await sheet(format,blank,mode==='state'?'State at '+reading+' '+unit+' · 1 atm':labelFor(modeInfo),matches,bg,e=>caption(e,mode));
+      }
+    } catch {exportError='Export failed. Try a different format.'}finally{busy=false}
+  }
 </script>
 
 <svelte:window onkeydown={key} />
 
 <div class="ptv">
   <header class="head">
-    <div><h2>Periodic Table of the Elements</h2><p>All 118 elements with sourced atomic, physical and isotope data. Click an element for its full profile below; use the arrow keys to move around.</p></div>
+    <div><h2>Periodic Table of the Elements</h2><p>Select one of 118 elements to see its profile. Use the arrow keys to move between cells.</p></div>
   </header>
 
+  {#snippet propertyOptions()}
+    {#each groups.slice(1) as [title,items]}
+      <optgroup label={title}>{#each items as m}<option value={m[0]}>{labelFor(m)}</option>{/each}</optgroup>
+    {/each}
+  {/snippet}
   <div class="bar">
-    <input type="search" placeholder="Search name, symbol or number…" bind:value={query} aria-label="Search elements" />
-    <label>Colour by <select bind:value={mode}>{#each MODES as [k, n]}<option value={k}>{n}</option>{/each}</select></label>
-    {#if mode === 'state'}<label class="temp">Temperature <input type="range" min="0" max="6000" step="1" bind:value={temp} aria-label="Temperature in kelvin" /> <b>{temp} K</b> <span>({(temp - 273.15).toFixed(0)} °C)</span><button type="button" onclick={() => (temp = 298)}>Room</button></label>{/if}
-    {#if cat || query}<button type="button" class="clear" onclick={() => { cat = ''; query = ''; }}>Clear filter</button>{/if}
+    <input type="search" placeholder="Name, symbol or atomic number" bind:value={query} aria-label="Search elements" onkeydown={e=>{if(e.key==='Enter')matchSearch()}} />
+    <label>Colour by <select bind:value={mode}>{#each groups as [title,items]}<optgroup label={title}>{#each items as m}<option value={m[0]}>{m[1]}</option>{/each}</optgroup>{/each}</select></label>
+    {#if filtered}
+      <span aria-live="polite">{pool.length} of 118</span>
+      <button class="clear" onclick={clearFilters}>Clear filters</button>
+    {/if}
   </div>
-
+  {#if mode==='state'||filterState}
+    <div class="pt-controls state">
+      <label>Temperature <input type="range" min="0" max="6000" step="1" bind:value={temp} aria-label="Temperature in kelvin"/></label>
+      <input aria-label="Temperature value" type="number" value={reading} min={temperature(0,unit)} max={temperature(6000,unit)} step="any"
+        onchange={e=>{if(e.currentTarget.value!=='')temp=Number(Math.min(6000,Math.max(0,kelvin(+e.currentTarget.value,unit))).toFixed(4));e.currentTarget.value=String(temperature(temp,unit).toFixed(2))}}/>
+      <select aria-label="Temperature unit" bind:value={unit}><option>K</option><option>°C</option><option>°F</option></select>
+      <button onclick={()=>temp=298.15}>Room temperature</button>
+      <small>Approximate state at 1 atm. Carbon and arsenic sublime. Helium stays liquid below its boiling point.</small>
+    </div>
+  {/if}
+  <div class="pt-controls actions">
+    {#each panels as name}<button aria-expanded={panel===name} class:active={panel===name} onclick={()=>openPanel(name)}>{name}{name==='Saved'&&saved.length?' ('+saved.length+')':''}</button>{/each}
+  </div>
+  {#if panel}
+    <div class="drawer">
+      <div class="pt-controls heading"><strong>{panel}</strong><button aria-label="Close {panel}" onclick={()=>panel=null}>Close ×</button></div>
+      {#if panel==='Filters'}
+        <div class="pt-controls filters">
+          <label>Category<select bind:value={cat}><option value="">Any category</option>{#each CATEGORIES as c}<option>{c}</option>{/each}</select></label>
+          <label>Period<select bind:value={period}><option value={0}>All</option>{#each [1,2,3,4,5,6,7] as n}<option value={n}>{n}</option>{/each}</select></label>
+          <label>Group<select bind:value={group}><option value={0}>All</option>{#each Array.from({length:18},(_,i)=>i+1) as n}<option value={n}>{n}</option>{/each}</select></label>
+          <label>State<select bind:value={filterState}><option value="">Any state</option>{#each Object.keys(STATE_COL) as s}<option>{s}</option>{/each}</select></label>
+          <label>Property<select bind:value={property} onchange={()=>{low=high=undefined}}>{@render propertyOptions()}</select></label>
+          <label>Minimum<input type="number" step="any" placeholder="Any" bind:value={low}/></label>
+          <label>Maximum<input type="number" step="any" placeholder="Any" bind:value={high}/></label>
+          <label><input type="checkbox" bind:checked={savedOnly}/> Saved only</label>
+        </div>
+        {#if low!=null&&high!=null&&low>high}<p class="err">Minimum exceeds maximum.</p>{/if}
+      {:else if panel==='Saved'}
+        <div class="pt-controls">
+          <button onclick={()=>bookmark(sel.z)}>{saved.includes(sel.z)?'Remove':'Save'} {sel.name}</button>
+          {#each saved as z}<button onclick={()=>pick(ELEMENTS[z-1])}>{ELEMENTS[z-1].name}</button>{/each}
+        </div>
+        <p>Bookmarks are stored on this device.</p>
+      {:else if panel==='Compare'}
+        <div class="pt-controls">
+          <select aria-label="Add comparison element" disabled={compare.length>=5} onchange={e=>{addCompare(+e.currentTarget.value);e.currentTarget.selectedIndex=0}}>
+            <option value="" disabled selected>Add element…</option>{#each ELEMENTS as e}<option disabled={compare.includes(e.z)} value={e.z}>{e.z} · {e.name}</option>{/each}
+          </select>
+          <span>{compare.length} / 5 · Choose elements from the table or list.</span>
+          <button disabled={!compare.length||busy} onclick={()=>output('CSV',true)}>Save CSV</button>
+          <button onclick={()=>compare=[]}>Clear</button>
+        </div>
+        {#if compared.length}
+          <div class="scroll matrix">
+            <table><thead><tr><th>Property</th>{#each compared as e}<th><button aria-label="Remove {e.name}" onclick={()=>compare=compare.filter(z=>z!==e.z)}>{e.name} ×</button></th>{/each}</tr></thead>
+              <tbody>
+                <tr><th>Atomic number</th>{#each compared as e}<td>{e.z}</td>{/each}</tr>
+                <tr><th>Category</th>{#each compared as e}<td>{e.category}</td>{/each}</tr>
+                <tr><th>State · {reading} {unit}</th>{#each compared as e}<td>{phase(e)}</td>{/each}</tr>
+                <tr><th>Configuration</th>{#each compared as e}<td>{details?.[e.z]?.configShort??e.shortConfig}</td>{/each}</tr>
+                {#each numbers as m}<tr><th>{labelFor(m)}</th>{#each compared as e}<td>{caption(e,m[0])}</td>{/each}</tr>{/each}
+              </tbody>
+            </table>
+          </div>
+          <small>~ Estimated or predicted · — No comparable value</small>
+        {/if}
+      {:else if panel==='Trends'}
+        <div class="pt-controls">
+          <select aria-label="Trend property" bind:value={trend}>{@render propertyOptions()}</select>
+          <select aria-label="Trend series" bind:value={series} onchange={()=>seriesNo=1}><option value="period">Period</option><option value="group">Group</option><option value="matches">Filtered elements</option></select>
+          {#if series!=='matches'}<select aria-label="Series number" bind:value={seriesNo}>{#each Array.from({length:series==='period'?7:18},(_,i)=>i+1) as n}<option value={n}>{n}</option>{/each}</select>{/if}
+        </div>
+        {#if values.length}
+          <div class="chart" aria-label={labelFor(trendInfo)}>
+            {#each points as point}
+              {@const {e,v}=point}
+              <button title={e.name+' · '+labelFor(trendInfo)} onclick={()=>pick(e,false)} class:active={sel.z===e.z}>
+                <span>{caption(e,trend)}</span>
+                <i style:--zero={(100*-floor/scale)+'%'}>
+                  {#if v!=null}<b style:bottom={100*(Math.min(0,v)-floor)/scale+'%'} style:height={100*Math.abs(v)/scale+'%'}></b>{/if}
+                </i>
+                <strong>{e.sym}</strong>
+              </button>
+            {/each}
+          </div>
+          <small>{labelFor(trendInfo)} · Select a bar to inspect the element. ~ Estimated · — Unavailable</small>
+        {:else}<p>No values available for this selection.</p>{/if}
+      {:else if panel==='Timeline'}
+        <p>Discovery records for the current selection. Choose an element to open its profile.</p>
+        <div class="timeline">
+          {#each timeline as year}
+            <div class="pt-controls"><strong>{year}</strong>
+              {#each pool.filter(e=>details?.[e.z].year===year) as e}<button onclick={()=>{section='History & uses';pick(e)}}>{e.name}</button>{/each}
+            </div>
+          {:else}<p>No dated elements in this selection.</p>{/each}
+        </div>
+      {:else if panel==='Practice'}
+        {#key pool.map(e=>e.z).join(',')}<PeriodicPractice {pool}/>{/key}
+      {:else if panel==='Export'}
+        <div class="pt-controls">
+          <label><input type="checkbox" bind:checked={blank}/> Blank worksheet</label>
+          {#each ['PDF','PNG','Print'] as format}<button disabled={busy||(!pool.length&&!blank)} onclick={()=>output(format as 'PDF'|'PNG'|'Print')}>{format}</button>{/each}
+          <button disabled={busy||!pool.length||blank} onclick={()=>output('CSV')}>CSV · {pool.length} rows</button>
+        </div>
+        <p>{blank?'Print or download an empty table for practice.':'PDF and PNG use the current colour view. Filtered-out elements are left blank. CSV includes the numeric properties.'}</p>
+      {/if}
+      {#if exportError}<p class="err">{exportError}</p>{/if}
+    </div>
+  {/if}
+  {#if panel!=='Practice'}
   <div class="scroll">
     <div class="table" role="grid" aria-label="Periodic table">
       {#each Array.from({ length: 18 }, (_, i) => i + 1) as g}<span class="gh" style="grid-row:1;grid-column:{g + 1}">{g}</span>{/each}
@@ -129,18 +333,22 @@
           <div class="iname">{shown.name} <em>{shown.category}</em></div>
           <div class="irow"><span>Configuration</span><b>{details?.[shown.z]?.configShort ?? shown.shortConfig}</b></div>
           <div class="irow"><span>Electronegativity</span><b>{prop(shown, 'en') ?? '—'}</b><span>Ionisation</span><b>{prop(shown, 'ie1') !== undefined ? `${fmtV(prop(shown, 'ie1'))} eV` : '—'}</b></div>
-          <div class="irow"><span>Melting</span><b>{prop(shown, 'mp') !== undefined ? `${prop(shown, 'mp')} K` : '—'}</b><span>Boiling</span><b>{prop(shown, 'bp') !== undefined ? `${prop(shown, 'bp')} K` : '—'}</b></div>
+          {#if sublimation[shown.z]}
+            <div class="irow"><span>Sublimation at 1 atm</span><b>{sublimation[shown.z]} K</b></div>
+          {:else}
+            <div class="irow"><span>Melting</span><b>{prop(shown, 'mp') !== undefined ? `${prop(shown, 'mp')} K` : '—'}</b><span>Boiling</span><b>{prop(shown, 'bp') !== undefined ? `${prop(shown, 'bp')} K` : '—'}</b></div>
+          {/if}
           {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="irow"><span>{modeInfo[1]}</span><b>{fmtV(value(shown, mode))} {modeInfo[2]}</b></div>{/if}
-          {#if mode === 'state'}<div class="irow"><span>State at {temp} K</span><b>{phase(shown)}</b></div>{/if}
+          {#if mode === 'state'}<div class="irow"><span>State at {reading} {unit}</span><b>{phase(shown)}</b></div>{/if}
         </div>
       </div>
 
       {#each ELEMENTS as e (e.z)}{@const p = pos(e)}
-        <button id="pt-el-{e.z}" class="el" class:sel={sel.z === e.z} class:dim={!matches(e)} class:pred={predicted(e)} role="gridcell" aria-selected={sel.z === e.z}
+        <button id="pt-el-{e.z}" class="el" class:sel={panel==='Compare'?compare.includes(e.z):sel.z === e.z} class:dim={!matches(e)} class:pred={estimated(e,mode)} role="gridcell" aria-selected={panel==='Compare'?compare.includes(e.z):sel.z === e.z}
           style="grid-row:{p.r + 1};grid-column:{p.c + 1};--c:{bg(e)}"
-          onclick={() => pick(e)} onmouseenter={() => (hover = e)} onmouseleave={() => (hover = null)} onfocus={() => (hover = null)}
+          onclick={() => choose(e)} onmouseenter={() => (hover = e)} onmouseleave={() => (hover = null)} onfocus={() => (hover = null)}
           aria-label="{e.name}, {e.sym}, atomic number {e.z}">
-          <small>{e.z}</small><b>{e.sym}</b><span class="nm">{e.name}</span><i>{mode === 'category' || mode === 'block' || mode === 'state' ? e.mass : fmtV(value(e, mode))}</i>
+          <small>{e.z}</small><b>{e.sym}</b><span class="nm">{e.name}</span><i>{mode === 'category' || mode === 'block' || mode === 'state' ? e.mass : caption(e,mode)}</i>
         </button>
       {/each}
       <span class="fref" style="grid-row:7;grid-column:4" title="Lanthanides 57–71">57–71</span>
@@ -154,11 +362,11 @@
   <div class="legend">
     {#if mode === 'category'}
       {#each CATEGORIES as c}<button type="button" class:on={cat === c} class:off={cat && cat !== c} onclick={() => (cat = cat === c ? '' : c)}><i style="background:{COL[c]}"></i>{c}</button>{/each}
-      <span class="pl"><i class="hatch"></i>properties predicted (Z ≥ 104)</span>
+      <span class="pl"><i class="hatch"></i>largely predicted (Z ≥ 104)</span>
     {:else if mode === 'block'}
       {#each ['s', 'p', 'd', 'f'] as b}<span><i style="background:{BLOCK_COL[b]}"></i>{b}-block</span>{/each}
     {:else if mode === 'state'}
-      {#each Object.entries(STATE_COL) as [k, c]}<span><i style="background:{c}"></i>{k} at {temp} K</span>{/each}
+      {#each Object.entries(STATE_COL) as [k, c]}<span><i style="background:{c}"></i>{k} at {reading} {unit}</span>{/each}
     {:else}
       <span>{modeInfo[1]}</span><span class="rampv">{fmtV(range[0])}</span><i class="ramp"></i><span class="rampv">{fmtV(range[1])} {modeInfo[2]}</span>{#if LOG.has(mode)}<span class="note">log scale</span>{/if}<span class="pl"><i style="background:var(--pt-empty)"></i>no data</span>
     {/if}
@@ -172,15 +380,20 @@
         <h3>{sel.name} <span>{sel.sym}</span></h3>
         <p class="facts">
           <span>Atomic number <b>{sel.z}</b></span><span>Group <b>{sel.group ?? (sel.z <= 71 ? 'La series' : 'Ac series')}</b></span><span>Period <b>{sel.period}</b></span><span>Block <b>{sel.block}</b></span>
-          {#if d?.year}<span>Discovered <b>{d.year}</b></span>{/if}
         </p>
-        <p class="chips"><span class="chip" style="--c:{COL[sel.category]}">{sel.category}</span>{#if d?.classification}<span class="chip ghost">{d.classification}</span>{/if}{#if d?.state}<span class="chip ghost">{d.state} at 298 K</span>{/if}{#if predicted(sel)}<span class="chip warn">synthetic · properties largely predicted</span>{/if}</p>
-        {#if d?.appearance}<p class="appear">{d.appearance}</p>{/if}
+        <p class="chips"><span class="chip" style="--c:{COL[sel.category]}">{sel.category}</span>{#if d?.state}<span class="chip ghost">{d.state} at 298 K</span>{/if}{#if predicted(sel)}<span class="chip warn">synthetic · properties largely predicted</span>{/if}</p>
       </div>
-      <div class="dnav"><button type="button" onclick={() => pick(ELEMENTS[Math.max(0, sel.z - 2)], false)} disabled={sel.z === 1}>← {sel.z > 1 ? ELEMENTS[sel.z - 2].sym : ''}</button><button type="button" onclick={() => pick(ELEMENTS[Math.min(117, sel.z)], false)} disabled={sel.z === 118}>{sel.z < 118 ? ELEMENTS[sel.z].sym : ''} →</button></div>
+      <div class="dnav"><button aria-pressed={saved.includes(sel.z)} onclick={()=>bookmark(sel.z)}>{saved.includes(sel.z)?'★ Saved':'☆ Save'}</button><button type="button" onclick={() => pick(ELEMENTS[Math.max(0, sel.z - 2)], false)} disabled={sel.z === 1}>← {sel.z > 1 ? ELEMENTS[sel.z - 2].sym : ''}</button><button type="button" onclick={() => pick(ELEMENTS[Math.min(117, sel.z)], false)} disabled={sel.z === 118}>{sel.z < 118 ? ELEMENTS[sel.z].sym : ''} →</button></div>
     </div>
 
+    {#if savingError}<p class="err">Bookmarks are only available for this session.</p>{/if}
+    {#if predicted(sel)}<p class="warning">Many values for {sel.name} are predicted. The calculated phase may differ from the reported state.</p>{/if}
+    {#if sublimation[sel.z]}<p class="warning">{sel.name} sublimes at approximately {sublimation[sel.z]} K at 1 atm.</p>{/if}
+    <div class="pt-controls profiles">
+      {#each profile as tab}<button aria-expanded={section===tab} class:active={section===tab} onclick={()=>section=section===tab?'':tab}>{tab}</button>{/each}
+    </div>
     {#if loadErr}<p class="err">{loadErr}</p>{:else if !details}<p class="loading">Loading element data…</p>{:else}
+    {#if section==='Properties'}
     <div class="cards">
       <article class="card">
         <h4>Electron structure</h4>
@@ -221,8 +434,9 @@
         <dl>
           <dt>State (298 K)</dt><dd>{d?.state ?? '—'}</dd>
           <dt>Density</dt><dd>{d?.density ?? '—'}</dd>
+          {#if sublimation[sel.z]}<dt>Sublimation at 1 atm</dt><dd>{sublimation[sel.z]} K</dd>{:else}
           <dt>Melting point</dt><dd>{d?.mp ?? '—'}</dd>
-          <dt>Boiling point</dt><dd>{d?.bp ?? '—'}</dd>
+          <dt>Boiling point</dt><dd>{d?.bp ?? '—'}</dd>{/if}
           <dt>Earth’s crust</dt><dd>{d?.crust ?? '—'}</dd>
           <dt>Seawater</dt><dd>{d?.ocean ?? '—'}</dd>
           {#if d?.cpk}<dt>CPK colour</dt><dd><i class="sw" style="background:#{d.cpk}"></i>#{d.cpk}</dd>{/if}
@@ -230,6 +444,24 @@
         </dl>
       </article>
 
+    </div>
+    {:else if section==='3D atom & orbitals'}
+      <ElementModel shells={selShells} symbol={sel.sym}/>
+    {:else if section==='Photos & lab links'}
+      <ElementReference element={sel}/>
+    {:else if section==='Isotopes & ions'}
+      <div class="card ion">
+        <h4>Ion calculator</h4>
+        <div class="pt-controls">
+          <label>Isotope <select bind:value={isotope}>{#each isotopes as name}<option>{name}</option>{/each}</select></label>
+          <label>Charge <input type="number" step="1" max={sel.z} bind:value={charge}/></label>
+          {#if counts}
+            <strong>{counts.protons} protons · {counts.neutrons} neutrons · {counts.electrons} electrons</strong>
+          {:else}<span class="err">Use an integer charge no greater than {sel.z}.</span>{/if}
+        </div>
+        <p>Mass number {massNumber(isotope)} · Relative abundance {natural?.abundance??'unlisted'} · Half-life {nuclide?.halfLife??'unlisted'} {decay(nuclide?.decay)}</p>
+        <small>Enter a signed charge, e.g. −1 or 2. Counts are arithmetic and do not imply a stable ion.</small>
+      </div>
       <article class="card iso">
         <h4>Isotopes</h4>
         {#if d?.natural?.length}
@@ -242,8 +474,13 @@
         {/if}
       </article>
 
+    {:else if section==='History & uses'}
+    <div class="cards prose">
       <article class="card text" class:open={more.about}>
         <h4>About {sel.name}</h4>
+        {#if d?.classification}<p>{d.classification}</p>{/if}
+          {#if d?.year}<span>Discovered <b>{d.year}</b></span>{/if}
+        {#if d?.appearance}<p class="appear">{d.appearance}</p>{/if}
         {#if d?.description}<p>{d.description}</p>{/if}
         {#if d?.nameOrigin}<h5>Name</h5><p>{d.nameOrigin}</p>{/if}
         {#if d?.history}<h5>Discovery</h5><p>{d.history}</p>{/if}
@@ -257,18 +494,85 @@
         <button type="button" class="more" onclick={() => (more = { ...more, uses: !more.uses })}>{more.uses ? 'Show less' : 'Read more'}</button>
       </article>
     </div>
-    <p class="src">Data: PubChem (U.S. National Library of Medicine), compiled from U.S. DOE Jefferson Lab and Los Alamos National Laboratory, NIST Physical Measurement Laboratory, IUPAC CIAAW and the IAEA Atomic Mass Data Center. Values for elements beyond Z = 103 are largely theoretical.</p>
+    {/if}
+    {#if section}<p class="src">Data: PubChem (U.S. National Library of Medicine), compiled from U.S. DOE Jefferson Lab and Los Alamos National Laboratory, NIST Physical Measurement Laboratory, IUPAC CIAAW and the IAEA Atomic Mass Data Center. Values for elements beyond Z = 103 are largely theoretical. <a href="https://periodic-table.rsc.org/element/33/arsenic" target="_blank" rel="noreferrer">Arsenic sublimation · RSC</a></p>{/if}
     {/if}
   </section>
+  {/if}
 </div>
 
 <style>
-  .ptv { --pt-empty: color-mix(in srgb, var(--ink) 8%, var(--surface)); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .ptv { scroll-margin-top:68px; }
+  .detail .profiles {margin-bottom:14px}
+  .ptv .actions {gap:6px}
+  .ptv .detail .dtitle {min-width:0;overflow-wrap:anywhere}
+  .table .el i { max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+  @container (max-width: 490px) {
+    .ptv .actions button:last-child {grid-column:1/-1}
+    .ptv .actions {display:grid;grid-template-columns:repeat(3, minmax(0,1fr))}
+    .ptv .bar input[type=search], .ptv .bar label, .ptv .bar label select {width:100%}
+    .ptv .detail .dhead {grid-template-columns:minmax(0,1fr)}
+    .ptv .detail .big {display:none}
+    .ptv .profiles button {flex:1 1 130px}
+    .ptv .detail .dtitle h3 {font-size:23px}
+    .ptv .bar {gap:9px}
+  }
+  .ptv { container-type:inline-size; font-size:13px; color:var(--ink); }
+  .pt-controls {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .pt-controls label {display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;color:var(--ink-dim);min-width:0;max-width:100%}
+  .ptv :is(button,select,input) {box-sizing:border-box}
+  .pt-controls :is(select,button,input[type=number]),.matrix button,.chart button {
+    font:inherit;font-size:13px;line-height:1.4;min-height:34px;max-width:100%;padding:6px 11px;
+    border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer
+  }
+  .pt-controls input[type=number] {width:106px;cursor:text}
+  .pt-controls button:hover,.matrix button:hover,.chart button:hover,.pt-controls button.active,.chart button.active,.dnav button[aria-pressed=true] {
+    border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))
+  }
+  .pt-controls button:disabled {opacity:.55;cursor:default}
+  .pt-controls small,.drawer small,.ion small,.ion p,.warning,.drawer p{color:var(--ink-dim);line-height:1.6}
+  .drawer {background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;min-width:0}
+  .heading {justify-content:space-between;margin-bottom:12px}
+  .heading strong {font-size:16px}
+  .filters {align-items:flex-end;gap:12px}
+  .filters label:not(:last-child){flex-direction:column;align-items:flex-start}
+  .profiles {padding-top:14px;margin-bottom:12px}
+  .matrix{max-height:360px;margin:12px 0}
+  .matrix table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+  .matrix :is(th,td){padding:9px 12px;white-space:nowrap;text-align:right;border-bottom:1px solid var(--border)}
+  .matrix th{background:var(--surface);font-weight:500}
+  .matrix th:first-child{text-align:left;position:sticky;left:0;z-index:1}
+  .matrix thead th{position:sticky;top:0;z-index:2}
+  .matrix thead th:first-child{z-index:3}
+  .timeline{max-height:270px;overflow:auto}
+  .timeline .pt-controls {padding:7px 0;border-bottom:1px solid var(--border)}
+  .timeline strong{width:65px}
+  .chart{display:flex;overflow-x:auto;gap:5px;margin:14px 0}
+  .chart button{display:grid;flex:1 0 77px;gap:8px;grid-template-rows:auto 140px auto;font-size:12px;padding:9px 3px}
+  .chart i {position:relative;display:block}
+  .chart i::after{content:'';position:absolute;left:0;right:0;bottom:var(--zero);border-bottom:1px solid var(--muted)}
+  .chart b{position:absolute;left:25%;width:50%;background:var(--accent);border-radius:4px}
+  .ion {margin-bottom:12px}
+  .iso{overflow-x:auto}
+  .src a{color:var(--accent)}
+  .cards.prose{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+  .detail .dnav{flex-wrap:wrap}
+  .ptv > .bar :is(input,select,label) {max-width:100%;min-width:0;flex-wrap:wrap}
+  @container (max-width: 830px) {
+    .detail .dhead{grid-template-columns:auto minmax(0,1fr);gap:12px}
+    .detail .dnav{grid-column:1/-1}
+    .detail .cards{grid-template-columns:1fr}
+    .detail .big{width:85px}
+    .detail .dtitle h3{font-size:20px;overflow-wrap:anywhere}
+    .ptv .detail,.ptv .drawer {padding:12px}
+    .actions button{flex:1 1 80px}
+    .matrix th:first-child{position:static}
+  }
+  .ptv { --pt-empty: #dce0e5; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .head h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--ink); } .head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-dim); }
   .bar { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--muted); }
   .bar input[type='search'], .bar select { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 7px 10px; }
   .bar input[type='search'] { width: min(280px, 100%); } .bar label { display: inline-flex; align-items: center; gap: 8px; }
-  .temp b { color: var(--ink); font-variant-numeric: tabular-nums; } .temp input { width: 200px; accent-color: var(--accent); }
   .bar button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; } .bar button:hover { color: var(--ink); border-color: var(--accent); }
 
   .scroll { overflow-x: auto; padding-bottom: 4px; }
@@ -295,9 +599,9 @@
   .legend button, .legend span { display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; color: inherit; font: inherit; padding: 3px 6px; border-radius: 4px; }
   .legend button { cursor: pointer; text-transform: capitalize; } .legend button:hover, .legend button.on { background: var(--surface); color: var(--ink); } .legend button.off { opacity: .45; }
   .legend i { width: 13px; height: 13px; border-radius: 3px; display: inline-block; } .hatch { background: repeating-linear-gradient(135deg, var(--ink-dim) 0 2px, transparent 2px 4px) !important; }
-  .ramp { width: 160px !important; background: linear-gradient(90deg, rgb(66,103,210), rgb(45,170,170), rgb(235,200,80), rgb(232,110,60)); } .rampv { font-variant-numeric: tabular-nums; } .note, .pl { color: var(--muted); }
+  .ramp { width: 160px !important; background: linear-gradient(90deg, rgb(120,151,235), rgb(45,170,170), rgb(235,200,80), rgb(232,110,60)); } .rampv { font-variant-numeric: tabular-nums; } .note, .pl { color: var(--muted); }
 
-  .detail { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 20px; scroll-margin-top: 12px; }
+  .detail { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 20px; scroll-margin-top: 68px; }
   .dhead { display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: start; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
   .big { width: 132px; aspect-ratio: 1 / 1.08; border-radius: 10px; background: var(--c); color: #12161c; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
   .big small { position: absolute; top: 7px; left: 10px; font-size: 14px; font-weight: 600; } .big b { font-size: 50px; line-height: 1; } .big span { font-size: 13px; font-weight: 600; margin-top: 2px; } .big i { font-style: normal; font-size: 10.5px; opacity: .75; text-align: center; padding: 0 4px; }

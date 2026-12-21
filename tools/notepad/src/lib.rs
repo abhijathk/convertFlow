@@ -41,6 +41,8 @@ impl eframe::App for NotepadApp {
         #[cfg(target_arch="wasm32")]
         if PREFS_CHANGED.swap(false,Ordering::SeqCst) {
             if let Some(v)=app::web_settings(){
+                ui::set_accent(v["accent"].as_str().unwrap_or("amber"));
+                self.applied_theme = None;
                 if let Some(n)=v["noteTab"].as_u64(){self.settings.tab_size=n.clamp(1,16) as usize;}
                 if let Some(n)=v["noteFont"].as_u64(){self.settings.font_size=n.clamp(10,32) as f32;}
                 if let Some(b)=v["noteSpaces"].as_bool(){self.settings.use_spaces=b;}

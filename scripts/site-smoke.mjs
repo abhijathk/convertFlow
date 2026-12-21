@@ -66,7 +66,13 @@ if(!process.env.SETTINGS_ONLY){
  await check('home',async()=>{
    await visit('/');await ready('#showSearch');await metrics('home')
    if(await evaluate('document.querySelectorAll("#grid .tc").length!==12'))throw Error('Expected 12 initial tool cards')
-   await click('#example');await wait('!document.querySelector("#suggestions").hidden')
+   await wait('!document.querySelector("#cf-startup")')
+   await evaluate(`(() => {
+     const clipboardData = new DataTransfer();
+     clipboardData.setData('text/plain', 'name,score\\nA,42');
+     window.dispatchEvent(new ClipboardEvent('paste', {clipboardData}));
+   })()`)
+   await wait('!document.querySelector("#suggestions").hidden')
    await click('#dismiss');await click('#showSearch');await type('#q','pivot');await ready('#hits li');await click('#hideSearch')
    await click('[data-cat="data"]');await ready('#grid .tc[data-c=data]:not([hidden])');await click('#grid .tc:not([hidden]) .star');await ready('#strip [data-tool]')
    await click('[data-cat="all"]');await click('#showall')

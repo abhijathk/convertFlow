@@ -54,7 +54,6 @@ const attrs = (i: { tab: string; tool?: string }) => ({ 'data-tab': i.tab, ...(i
       <form class="search" role="search" id="sform">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="m15 15 6 6" /></svg>
         <input id="q" autocomplete="off" placeholder="Search for any tool…" aria-label="Search for tools" />
-        <kbd class="kk">⌘K</kbd>
         <button type="submit">Search <DArrow /></button>
       </form>
       <ul class="results" id="results" hidden aria-live="polite"></ul>

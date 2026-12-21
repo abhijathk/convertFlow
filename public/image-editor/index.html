@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Image Editor</title>
+  <script src="/editor-palette.js"></script>
   
 <script type="module">
 import init, * as bindings from './photocraft-web-boot-e202c1f0e3fd8e1e.js';
@@ -24,10 +25,21 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       var dark = new URLSearchParams(location.search).get('theme') !== 'light';
       function paint() { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }
       paint();
+      const applyAppearance = () => import('./app/photocraft-web.js').then(m => m.set_appearance(dark));
+      // Replay the latest choice if it changed while the editor was loading.
+      const loading = new MutationObserver(() => {
+        if (document.readyState === 'loading' || document.getElementById('photocraft_loading')) return;
+        loading.disconnect();
+        applyAppearance();
+      });
+      loading.observe(document.documentElement, { childList: true, subtree: true });
       addEventListener('message', function (e) {
         if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
         dark = e.data.theme !== 'light'; paint();
-        import('./app/photocraft-web.js').then(function (m) { if (m.set_appearance) m.set_appearance(dark); }).catch(function () {});
+        // During startup the WebAssembly exports may not yet be initialised.
+        if (!document.getElementById('photocraft_loading')) {
+          applyAppearance();
+        }
       });
     })();
   </script>

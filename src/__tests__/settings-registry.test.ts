@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { settingsDefaults, type AppSettings } from '../stores/appSettings';
 import { translate } from '../lib/i18n';
@@ -14,6 +15,25 @@ describe('every setting has a place in the window', () => {
   it('groups application, storage and desktop settings in the expected order', () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support']);
     for (const s of SECTIONS) expect(defsFor(s.key).length, s.key).toBeGreaterThan(0);
+  });
+  it('lists unique accent colours in alphabetical order', () => {
+    const colours = DEFS.find(d => d.key === 'accent')!.options!.map(o => o.value);
+    expect(colours).toEqual([...new Set(colours)].sort());
+    expect(colours).toEqual(expect.arrayContaining(['aqua', 'blush', 'butter', 'lavender', 'mint', 'peach', 'sky', 'clay', 'lichen', 'sage', 'sand', 'taupe']));
+  });
+  it('keeps Notepad and the shared accent palette in sync', () => {
+    const css = readFileSync('src/styles/palette.css', 'utf8');
+    const rust = readFileSync('tools/notepad/src/ui.rs', 'utf8');
+    const pairs = Array.from(rust.matchAll(/\(0x(\w+), 0x(\w+)\), \/\/ (\w+)/g));
+    const names = DEFS.find(d => d.key === 'accent')!.options!.map(o => o.value);
+    expect(pairs.map(m => m[3])).toEqual(names);
+    pairs.forEach(([,dark,light,name], index) => {
+      if (index) expect(rust).toContain('"' + name + '" => ' + index + ',');
+      const selector = index ? 'html[data-accent="' + name + '"]' : 'html:root';
+      const block = css.split(selector)[1].split('}')[0];
+      expect(block).toContain('--accent-dark: #' + dark);
+      expect(block).toContain('--accent-light: #' + light);
+    });
   });
   it('uses unique ids', () => {
     expect(new Set(DEFS.map((d) => d.id)).size).toBe(DEFS.length);

@@ -25,10 +25,13 @@
   // Follow the app's light/dark switch without reloading the editor (that would lose the open image).
   onMount(() => {
     const send = () => frame?.contentWindow?.postMessage({ type: 'cf-theme', theme: mode() }, location.origin);
-    const mo = new MutationObserver(send); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const mo = new MutationObserver(send); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-a11y-contrast'] });
     return () => mo.disconnect();
   });
-  const focusEditor = () => frame?.contentWindow?.focus();
+  const focusEditor = () => {
+    frame?.contentWindow?.focus();
+    frame?.contentWindow?.postMessage({ type: 'cf-theme', theme: mode() }, location.origin);
+  };
 </script>
 
 <section class="photo" aria-label="Image Editor">
@@ -42,7 +45,7 @@
         <p>It needs a browser with WebGPU or WebGL2 and about 100 MB of free memory. Try reloading, or use a recent Chrome, Edge, Safari or Firefox.</p>
         <button onclick={() => location.reload()}>Reload</button>
       {:else}
-        <div class="spin" aria-hidden="true"></div>
+        <span class="cf-spinner" aria-hidden="true"></span>
         <p class="t">Loading the Image Editor…</p>
         <p>{slow ? 'The first start downloads about 32 MB of editor code; after that it opens from your browser cache.' : 'Everything runs on your device. Nothing is uploaded.'}</p>
       {/if}
@@ -55,8 +58,5 @@
   iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #1b1d22; min-height: 0; }
   .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .cover p { margin: 0; max-width: 46ch; } .cover .t { color: var(--ink); font-size: 15px; font-weight: 600; }
-  .spin { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin .9s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
   button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 3px; font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>

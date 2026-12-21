@@ -17,6 +17,7 @@ export const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any
   scicalc: () => import('./custom/ScientificCalcView.svelte'),
   latex: () => import('./custom/LatexView.svelte'),
   legacy: () => import('./custom/LegacyUtilityView.svelte'),
+  formuladirectory: () => import('./custom/FormulaDirectory.svelte'),
   periodictable: () => import('./custom/PeriodicTableView.svelte'),
   labtimer: () => import('./custom/LabTimerView.svelte'),
   plotstudio: () => import('./custom/PlotStudioView.svelte'),

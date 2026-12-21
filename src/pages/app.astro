@@ -1,4 +1,6 @@
 ---
+import { toolCount } from '../lib/home/data';
+import PageLoader from '../components/PageLoader.astro';
 import WorkspacePanel from '../components/WorkspacePanel.svelte';
 import TabStrip from '../components/TabStrip.svelte';
 import StatusBar from '../components/StatusBar.svelte';
@@ -16,7 +18,7 @@ import '../styles/data-workspace.css';
   <meta name="theme-color" content="#0e1116" />
 
   <title>convertFlow app — Convert, Chunk, Editor & Tools</title>
-  <meta name="description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral, Llama fine-tuning. Chunk docs for RAG. 180+ in-browser tools. 100% in-browser, no signup, no upload. Free." />
+  <meta name="description" content={`Convert datasets to JSONL for OpenAI, Anthropic, Mistral, Llama fine-tuning. Chunk docs for RAG. ${toolCount} in-browser tools. 100% in-browser, no signup, no upload. Free.`} />
   <meta name="keywords" content="JSONL converter, fine-tuning dataset, ChatML to Alpaca, ShareGPT converter, Harmony format, RAG chunking, OpenAI fine-tuning, Anthropic fine-tuning, Mistral fine-tuning, LLM data prep, token counter, JSONL validator, schema migrator, PII detector" />
   <meta name="author" content="convertFlow" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -26,7 +28,7 @@ import '../styles/data-workspace.css';
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="convertFlow" />
   <meta property="og:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking, In-Browser" />
-  <meta property="og:description" content="Convert datasets to JSONL for OpenAI, Anthropic, Mistral fine-tuning. Chunk docs for RAG. 180+ in-browser tools. Free, no signup, runs in your browser." />
+  <meta property="og:description" content={`Convert datasets to JSONL for OpenAI, Anthropic, Mistral fine-tuning. Chunk docs for RAG. ${toolCount} in-browser tools. Free, no signup, runs in your browser.`} />
   <meta property="og:url" content="https://convertflow.live/app" />
   <meta property="og:image" content="https://convertflow.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -36,7 +38,7 @@ import '../styles/data-workspace.css';
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="convertFlow — Free LLM Dataset Prep & RAG Chunking" />
-  <meta name="twitter:description" content="Convert datasets to JSONL for fine-tuning across 14 providers. Chunk docs for RAG. 180+ in-browser tools. Free, in-browser, no signup." />
+  <meta name="twitter:description" content={`Convert datasets to JSONL for fine-tuning across 14 providers. Chunk docs for RAG. ${toolCount} in-browser tools. Free, in-browser, no signup.`} />
   <meta name="twitter:image" content="https://convertflow.live/og-image.png" />
   <meta name="twitter:image:alt" content="convertFlow — LLM dataset prep tool" />
 
@@ -89,12 +91,13 @@ import '../styles/data-workspace.css';
   </script>
 </head>
 <body>
+  <PageLoader />
   <div id="app">
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <TabStrip client:load />
 
     <main id="main-content">
-    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace tools-chrome" data-tab="convert">
+    <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert" class="tab-panel data-workspace tools-chrome" data-tab="convert" hidden>
       <WorkspacePanel name="convert" client:load />
     </div>
 
@@ -215,7 +218,7 @@ import '../styles/data-workspace.css';
       <li><strong>JSONL fine-tuning conversion</strong> — Turn CSV, JSON, plain text, or conversation transcripts into JSONL formats accepted by OpenAI, Anthropic, Mistral, Llama, and 11 other providers.</li>
       <li><strong>Schema migration</strong> — Convert datasets between ChatML, Alpaca, ShareGPT, and Harmony (gpt-oss) formats with auto-detection and diff preview.</li>
       <li><strong>RAG document chunking</strong> — Split documents into embedding-ready chunks using fixed-token, paragraph, or semantic strategies. Includes overlap visualization and live embedding cost estimates.</li>
-      <li><strong>180+ bundled tools</strong> — Token counter, cost calculator, JSON/JSONL validator, JSONL repair, dataset splitter, PII detector (31 categories), regex tester, duplicate detector, schema migrator, template expander, conversation formatter, hash generator, encoding tools, timestamp converter, and more.</li>
+      <li><strong>{toolCount} bundled tools</strong> — Token counter, cost calculator, JSON/JSONL validator, JSONL repair, dataset splitter, PII detector (31 categories), regex tester, duplicate detector, schema migrator, template expander, conversation formatter, hash generator, encoding tools, timestamp converter, and more.</li>
       <li><strong>Hugging Face Hub push</strong> — Upload datasets directly to HF from your browser using your own token. No server middleman.</li>
     </ul>
 
@@ -238,10 +241,10 @@ import '../styles/data-workspace.css';
     </ul>
 
     <h2>Why convertFlow</h2>
-    <p>Most fine-tuning data prep tools require signup, upload your data to their servers, or only support OpenAI. convertFlow is the only tool that bundles JSONL conversion, RAG chunking, multi-provider validation, schema migration, and 180+ in-browser tools — all running 100% in your browser with zero data ever leaving your machine.</p>
+    <p>Most fine-tuning data prep tools require signup, upload your data to their servers, or only support OpenAI. convertFlow is the only tool that bundles JSONL conversion, RAG chunking, multi-provider validation, schema migration, and {toolCount} in-browser tools — all running 100% in your browser with zero data ever leaving your machine.</p>
 
     <h2>Open the Tool</h2>
-    <p>Use the four tabs above: Convert for fine-tuning data, Chunk for RAG documents, Editor for hand-editing JSONL, Tools for token counting, validation, PDF, images and 180+ other tools. Press ⌘K / Ctrl+K to open the command palette. <a href="/help" tabindex="-1">Read the full guide</a> or <a href="/about" tabindex="-1">learn more</a>.</p>
+    <p>Use the four tabs above: Convert for fine-tuning data, Chunk for RAG documents, Editor for hand-editing JSONL, Tools for {toolCount} tools including token counting, validation, PDF and image editing. Press ⌘K / Ctrl+K to open the command palette. <a href="/help" tabindex="-1">Read the full guide</a> or <a href="/about" tabindex="-1">learn more</a>.</p>
   </div>
 </body>
 </html>

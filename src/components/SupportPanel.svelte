@@ -190,6 +190,9 @@
 
   /* ── RETRO-BOX sponsored banner — 600 × 60, dark/light per app theme ───── */
   .retro-banner {
+    --retro-bg: color-mix(in srgb, var(--accent) 5%, var(--bg));
+    --retro-edge: color-mix(in srgb, var(--accent) 32%, var(--border));
+    --retro-rule: color-mix(in srgb, var(--accent) 14%, var(--border));
     width: 600px;
     height: 60px;
     flex-shrink: 0;
@@ -203,21 +206,21 @@
     transition: border-color 0.15s, box-shadow 0.15s;
   }
   .retro-banner-dark {
-    background: #111;
-    border: 1px solid #2a2a2a;
+    background: var(--retro-bg);
+    border: 1px solid var(--retro-edge);
     box-shadow: 2px 2px 0 #000;
   }
   .retro-banner-dark:hover {
-    border-color: #555;
+    border-color: var(--accent);
   }
   .retro-banner-light {
-    background: #e8dfc8;
-    border: 1px solid #b8a878;
-    box-shadow: 2px 2px 0 #b8a878;
+    background: var(--retro-bg);
+    border: 1px solid var(--retro-edge);
+    box-shadow: 2px 2px 0 var(--retro-edge);
   }
   .retro-banner-light:hover {
-    border-color: #8a7848;
-    box-shadow: 2px 2px 0 #8a7848;
+    border-color: var(--accent);
+    box-shadow: 2px 2px 0 var(--accent);
   }
 
   .retro-corner {
@@ -225,8 +228,8 @@
     width: 4px;
     height: 4px;
   }
-  .retro-banner-dark .retro-corner { background: #333; }
-  .retro-banner-light .retro-corner { background: #8a7848; }
+  .retro-banner-dark .retro-corner { background: var(--accent); }
+  .retro-banner-light .retro-corner { background: var(--accent); }
   .retro-tl { top: 0; left: 0; }
   .retro-tr { top: 0; right: 0; }
   .retro-bl { bottom: 0; left: 0; }
@@ -241,26 +244,26 @@
     flex-shrink: 0;
     width: 142px;
   }
-  .retro-banner-dark .retro-id { border-right: 1px solid #222; }
-  .retro-banner-light .retro-id { border-right: 1px solid #c8b888; }
+  .retro-banner-dark .retro-id { border-right: 1px solid var(--retro-rule); }
+  .retro-banner-light .retro-id { border-right: 1px solid var(--retro-rule); }
   .retro-brand {
     font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1;
   }
-  .retro-banner-dark .retro-brand { color: #e8e8e0; }
-  .retro-banner-light .retro-brand { color: #2a2010; }
+  .retro-banner-dark .retro-brand { color: var(--ink); }
+  .retro-banner-light .retro-brand { color: var(--ink); }
   .retro-brand :global(span) { /* the "BOX" half */ }
-  .retro-banner-dark .retro-brand :global(span) { color: #c8962a; }
-  .retro-banner-light .retro-brand :global(span) { color: #8a5410; }
+  .retro-banner-dark .retro-brand :global(span) { color: var(--accent); }
+  .retro-banner-light .retro-brand :global(span) { color: var(--accent); }
   .retro-sub {
     font-size: 7px;
     letter-spacing: 0.08em;
     margin-top: 4px;
   }
-  .retro-banner-dark .retro-sub { color: #9a9a9a; }
-  .retro-banner-light .retro-sub { color: #5e4e20; }
+  .retro-banner-dark .retro-sub { color: var(--ink-dim); }
+  .retro-banner-light .retro-sub { color: var(--ink-dim); }
 
   /* Game icons */
   .retro-icons {
@@ -268,8 +271,8 @@
     align-items: stretch;
     flex-shrink: 0;
   }
-  .retro-banner-dark .retro-icons { border-right: 1px solid #222; }
-  .retro-banner-light .retro-icons { border-right: 1px solid #c8b888; }
+  .retro-banner-dark .retro-icons { border-right: 1px solid var(--retro-rule); }
+  .retro-banner-light .retro-icons { border-right: 1px solid var(--retro-rule); }
   .retro-icon-cell {
     width: 38px;
     height: 100%;
@@ -279,8 +282,8 @@
     justify-content: center;
     gap: 3px;
   }
-  .retro-banner-dark .retro-icon-cell { border-right: 1px solid #1c1c1c; }
-  .retro-banner-light .retro-icon-cell { border-right: 1px solid #d8c898; }
+  .retro-banner-dark .retro-icon-cell { border-right: 1px solid var(--border); }
+  .retro-banner-light .retro-icon-cell { border-right: 1px solid var(--border); }
   .retro-banner-dark .retro-icon-cell:last-child,
   .retro-banner-light .retro-icon-cell:last-child { border-right: none; }
   .retro-ic-lbl {
@@ -288,12 +291,12 @@
     letter-spacing: 0.06em;
     font-weight: 700;
   }
-  .retro-banner-dark .retro-ic-lbl { color: #9a9a9a; }
-  .retro-banner-light .retro-ic-lbl { color: #5e4e20; }
+  .retro-banner-dark .retro-ic-lbl { color: var(--ink-dim); }
+  .retro-banner-light .retro-ic-lbl { color: var(--ink-dim); }
 
   /* Pixel-art SVG fills swap per theme */
-  .retro-banner-dark :global(.retro-fill-1) { fill: #c8962a; }
-  .retro-banner-light :global(.retro-fill-1) { fill: #c87820; }
+  .retro-banner-dark :global(.retro-fill-1) { fill: var(--accent); }
+  .retro-banner-light :global(.retro-fill-1) { fill: var(--accent); }
   .retro-banner-dark :global(.retro-fill-2) { fill: #3a9870; }
   .retro-banner-light :global(.retro-fill-2) { fill: #3a7860; }
   .retro-banner-dark :global(.retro-fill-3) { fill: #9860d8; }
@@ -319,21 +322,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .retro-banner-dark .retro-tag1 { color: #e8e8e0; }
-  .retro-banner-light .retro-tag1 { color: #2a2010; }
+  .retro-banner-dark .retro-tag1 { color: var(--ink); }
+  .retro-banner-light .retro-tag1 { color: var(--ink); }
   .retro-tag1 :global(em) {
     font-style: normal;
   }
-  .retro-banner-dark .retro-tag1 :global(em) { color: #c8962a; }
-  .retro-banner-light .retro-tag1 :global(em) { color: #8a5410; }
+  .retro-banner-dark .retro-tag1 :global(em) { color: var(--accent); }
+  .retro-banner-light .retro-tag1 :global(em) { color: var(--accent); }
   .retro-tag2 {
     font-size: 7px;
     letter-spacing: 0.04em;
     margin-top: 3px;
     white-space: nowrap;
   }
-  .retro-banner-dark .retro-tag2 { color: #9a9a9a; }
-  .retro-banner-light .retro-tag2 { color: #5e4e20; }
+  .retro-banner-dark .retro-tag2 { color: var(--ink-dim); }
+  .retro-banner-light .retro-tag2 { color: var(--ink-dim); }
 
   /* PLAY NOW CTA */
   .retro-cta {
@@ -343,14 +346,14 @@
     padding: 0 14px;
     gap: 8px;
   }
-  .retro-banner-dark .retro-cta { border-left: 1px solid #222; }
-  .retro-banner-light .retro-cta { border-left: 1px solid #c8b888; }
+  .retro-banner-dark .retro-cta { border-left: 1px solid var(--retro-rule); }
+  .retro-banner-light .retro-cta { border-left: 1px solid var(--retro-rule); }
   .retro-play-arrow {
     font-size: 13px;
     flex-shrink: 0;
   }
-  .retro-banner-dark .retro-play-arrow { color: #c8962a; }
-  .retro-banner-light .retro-play-arrow { color: #c87820; }
+  .retro-banner-dark .retro-play-arrow { color: var(--accent); }
+  .retro-banner-light .retro-play-arrow { color: var(--accent); }
   .retro-cta-btn {
     font-family: 'Courier New', 'Courier', monospace;
     font-size: 9px;
@@ -361,23 +364,23 @@
     transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
   .retro-banner-dark .retro-cta-btn {
-    background: #e8e8e0;
-    color: #111;
-    border: 1px solid #e8e8e0;
+    background: var(--ink);
+    color: var(--retro-bg);
+    border: 1px solid var(--ink);
   }
   .retro-banner-dark:hover .retro-cta-btn {
-    background: #111;
-    color: #e8e8e0;
-    border-color: #e8e8e0;
+    background: var(--retro-bg);
+    color: var(--ink);
+    border-color: var(--ink);
   }
   .retro-banner-light .retro-cta-btn {
-    background: #2a2010;
-    color: #e8dfc8;
+    background: var(--ink);
+    color: var(--retro-bg);
     border: none;
   }
   .retro-banner-light:hover .retro-cta-btn {
-    background: #3a3020;
-    color: #e8dfc8;
+    background: color-mix(in srgb, var(--ink) 78%, var(--accent));
+    color: var(--retro-bg);
   }
 
   .support-panel.compact {

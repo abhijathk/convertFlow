@@ -51,7 +51,7 @@ export async function analyseMol(mol: Mol): Promise<Analysis> {
     ro5Violations: [mass > 500, p.logP > 5, p.donorCount > 5, p.acceptorCount > 10].filter(Boolean).length, veberOk: p.polarSurfaceArea <= 140 && p.rotatableBondCount <= 10, tox, stereo };
 }
 export interface Atom3 { x: number; y: number; z: number; sym: string; z_no: number }
-export interface Struct3 { atoms: Atom3[]; bonds: [number, number, number][] }
+export interface Struct3 { fallback?: boolean; atoms: Atom3[]; bonds: [number, number, number][] }
 /** Embed in 3D (conformer search + MMFF94 minimisation when available). */
 export async function embed3D(text: string, seed = 1): Promise<Struct3> {
   const OCL = await loadOCL(), mol = await parseMolecule(text); mol.addImplicitHydrogens(); mol.ensureHelperArrays(OCL.Molecule.cHelperNeighbours);
@@ -71,7 +71,7 @@ export async function embed3D(text: string, seed = 1): Promise<Struct3> {
       const k = target / d; H.x = X.x + dx * k; H.y = X.y + dy * k; H.z = X.z + dz * k;
     }
   }
-  return { atoms, bonds };
+  return { atoms, bonds, fallback };
 }
 export const smilesRows = (text: string) => text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(l => { const [smi, ...name] = l.split(/[\s,\t]+/); return { smiles: smi, name: name.join(' ') }; });
 export const SAMPLES: [string, string][] = [['Water', 'O'], ['Ethanol', 'CCO'], ['Acetic acid', 'CC(=O)O'], ['Benzene', 'c1ccccc1'], ['Toluene', 'Cc1ccccc1'], ['Phenol', 'Oc1ccccc1'], ['Aspirin', 'CC(=O)Oc1ccccc1C(=O)O'], ['Paracetamol', 'CC(=O)Nc1ccc(O)cc1'], ['Caffeine', 'Cn1cnc2c1c(=O)n(C)c(=O)n2C'], ['Ibuprofen', 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'], ['L-Alanine', 'C[C@H](N)C(=O)O'], ['D-Glucose', 'OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O'], ['Cholesterol', 'C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C'], ['Nicotine', 'CN1CCCC1c1cccnc1'], ['Cis-2-butene', 'C/C=C\\C'], ['Trans-2-butene', 'C/C=C/C'], ['Adrenaline', 'CNC[C@H](O)c1ccc(O)c(O)c1'], ['Penicillin G', 'CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O']];

@@ -1,3 +1,15 @@
+html[data-a11y-contrast="high"] {
+  --accent: var(--accent-dark);
+  --bg: #0e1116;
+  --surface: #161a21;
+  --border: #3a4150;
+}
+html[data-theme="light"][data-a11y-contrast="high"] {
+  --accent: var(--accent-light);
+  --bg: #fff;
+  --surface: #fff;
+  --border: #777;
+}
 @font-face {
   font-family: Plex;
   src: url('/fonts/IBMPlexMono-Regular.woff2');
@@ -8,21 +20,13 @@
 /* The editor runs in its own iframe. Match the Tools palette without
    applying shell styles to document content or printed pages. */
 :root[data-theme="dark"] {
-  --bg: #0e1116;
-  --panel: #161a21;
-  --line: #242933;
   --text: #e6e1d7;
   --dim: #a8a296;
-  --accent: #e0a84e;
   --cf-on-primary: #0e1116;
 }
 :root[data-theme="light"] {
-  --bg: #fbfaf8;
-  --panel: #fff;
-  --line: #e2dfd5;
-  --text: #1a1d21;
-  --dim: #57606a;
-  --accent: #8c5408;
+  --text: #101317;
+  --dim: #454e58;
   --cf-on-primary: #fff;
 }
 @font-face {
@@ -32,6 +36,8 @@
   font-display: swap;
 }
 body {
+  --panel: var(--surface, var(--bg));
+  --line: var(--border, var(--dim));
   --ui: Plex, ui-monospace, monospace;
   --cf-canvas: #fff;
   --cf-elevation-1: 0 1px 3px #00000016;

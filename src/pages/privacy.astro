@@ -1,4 +1,6 @@
 ---
+import PageLoader from '../components/PageLoader.astro';
+import StaticPalette from '../components/StaticPalette.astro';
 import '../styles/globals.css';
 ---
 
@@ -10,14 +12,10 @@ import '../styles/globals.css';
   <meta name="description" content="convertFlow privacy policy — how we handle your files and data." />
   <title>Privacy — convertFlow</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <script is:inline>
-    (function() {
-      const t = localStorage.getItem('dataprep-theme');
-      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
-    })();
-  </script>
+  <StaticPalette />
 </head>
 <body>
+  <PageLoader />
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/">dataprep</a>
     <span aria-hidden="true">›</span>

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent', configFile: false });
+const server = await createServer({ root, cacheDir: 'node_modules/.vite-toolkit-meta', server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent', configFile: false });
 try {
   // simulation catalogue (titles and keywords of every simulator, so the tool index can find them)
   {

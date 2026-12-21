@@ -17,8 +17,11 @@
   const isFav = $derived(!!meta && $favorites.includes(meta.id));
   let confirmRm = $state(false);
   $effect(() => { void meta?.id; confirmRm = false; });
+  const alphabet = new Intl.Collator('en', {sensitivity:'base', numeric:true});
+  const menuTools = [...ALL_META].sort((a,b) =>
+    Number(b.id === 'periodic-table') - Number(a.id === 'periodic-table') || alphabet.compare(a.name,b.name));
   // Sidebar: every section with how many tools match the search; the active one is expanded.
-  const sections = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).map(cat => ({ cat, items: hits.filter(t => t.category === cat), total: ALL_META.filter(t => t.category === cat).length })).filter(x => x.total > 0));
+  const sections = $derived((Object.keys(CATEGORY_LABELS) as ToolCategory[]).sort((a,b)=>alphabet.compare(CATEGORY_LABELS[a],CATEGORY_LABELS[b])).map(cat => ({ cat, items: hits.filter(t => t.category === cat), total: ALL_META.filter(t => t.category === cat).length })).filter(x => x.total > 0));
   const active = $derived(q.trim() ? 'all' : (SECTION_OK($selectedSection) ? $selectedSection : 'all'));
   // Sidebar groups open and close when clicked; the one you are working in starts open.
   let openSecs = $state<Record<string, boolean>>({});
@@ -78,13 +81,13 @@
 
 <svelte:window onpopstate={onPop} onkeydown={onKey} />
 
-<div class="shell" class:bus-open={meta?.id==='bus-protocol-simulators'}>
+<div class="shell" class:periodic={meta?.id==='periodic-table'||meta?.id==='formula-directory'} class:bus-open={meta?.id==='bus-protocol-simulators'}>
   <nav class="side" aria-label="Tool sections">
     <button class="all" class:on={!meta && active === 'all'} aria-current={!meta && active === 'all' ? 'true' : undefined} onclick={() => pickSection('all')}>All tools <b>{q.trim() ? hits.length : ALL_META.length}</b></button>
     {#each sections as s (s.cat)}
       <div class="sec">
         <button class:on={meta ? meta.category === s.cat : active === s.cat} aria-current={(meta ? meta.category === s.cat : active === s.cat) ? 'true' : undefined} aria-expanded={isOpen(s.cat)} aria-controls="sub-{s.cat}" onclick={() => toggleSection(s.cat)}><ToolIcon category={s.cat} size={15} /><span>{CATEGORY_LABELS[s.cat]}</span><b>{q.trim() ? s.items.length : s.total}</b><i class="chev" class:open={isOpen(s.cat)} aria-hidden="true">›</i></button>
-        {#if isOpen(s.cat)}<ul id="sub-{s.cat}">{#each ALL_META.filter(t => t.category === s.cat) as t (t.id)}<li><button class="leaf" class:cur={meta?.id === t.id} aria-current={meta?.id === t.id ? 'page' : undefined} onclick={() => open(t.id)} onpointerenter={() => prefetchTool(t.id)} onfocus={() => prefetchTool(t.id)}>{t.name}</button></li>{/each}</ul>{/if}
+        {#if isOpen(s.cat)}<ul id="sub-{s.cat}">{#each menuTools.filter(t => t.category === s.cat) as t (t.id)}<li><button class="leaf" class:cur={meta?.id === t.id} aria-current={meta?.id === t.id ? 'page' : undefined} onclick={() => open(t.id)} onpointerenter={() => prefetchTool(t.id)} onfocus={() => prefetchTool(t.id)}>{t.name}</button></li>{/each}</ul>{/if}
       </div>
     {/each}
   </nav>
@@ -107,7 +110,7 @@
       {:else if loadErr}
         <div class="err" role="alert">{loadErr} <button class="link" onclick={() => { const id = meta.id; selectedToolkitId.set(null); void tick().then(() => selectedToolkitId.set(id)); }}>Retry</button></div>
       {:else}
-        <div class="skel" aria-busy="true" aria-live="polite"><div class="hd"><ToolIcon name={meta.icon} category={meta.category} size={26} /><div><h2>{meta.name}</h2><p>{meta.description}</p></div></div><div class="bar"></div><div class="bar short"></div></div>
+        <div class="cf-loading" role="status"><span class="cf-spinner" aria-hidden="true"></span>Loading {meta.name}…</div>
       {/if}
       {#if related.length}
         <div class="rel"><h3>More {CATEGORY_LABELS[meta.category].toLowerCase()} tools</h3>
@@ -182,13 +185,12 @@
   .crumb { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 10px; }
   .rel { margin-top: 34px; } .rel h3 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-  .skel .hd { display: flex; gap: 12px; align-items: center; } .skel :global(svg) { color: var(--accent); } .skel h2 { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0; font-weight: 600; } .skel p { margin: 2px 0 0; color: var(--ink-dim); font-size: 13px; }
-  .bar { height: 160px; margin-top: 16px; border-radius: 6px; background: linear-gradient(90deg, var(--surface), color-mix(in srgb, var(--border) 60%, var(--surface)), var(--surface)); background-size: 200% 100%; animation: sh 1.2s linear infinite; } .bar.short { height: 36px; width: 40%; }
-  @keyframes sh { to { background-position: -200% 0; } } @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
   .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
   .link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; }
   @media (max-width: 860px) {
-    .bus-open .side { display: none; }
+    .bus-open .side, .periodic .side { display: none; }
+    .periodic .crumb { display: none; }
+    .periodic .topbar { flex-wrap:wrap; gap:6px; }
     .bus-open .crumb { overflow-wrap: anywhere; min-width: 0; }
     .bus-open .back { flex-shrink: 0; }
   }

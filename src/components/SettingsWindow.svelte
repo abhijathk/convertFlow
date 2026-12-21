@@ -10,7 +10,7 @@
   import { clampRect, defaultRect, isSmallScreen, maximisedRect, moveBy, parseRect, resizeBy, type Rect } from '../lib/floating-window';
   import presetsJson from '../data/presets.json';
 
-  let { open = $bindable(false), desktop = false }: { open: boolean; desktop?: boolean } = $props();
+  let { open = $bindable(false), desktop = false, sheetOnly = false }: { open: boolean; desktop?: boolean; sheetOnly?: boolean } = $props();
 
   import {version as APP_VERSION} from '../../package.json';
   import {newer} from '../lib/settings-extra';
@@ -77,7 +77,7 @@
   const optionLabel = (o: { label: string; i18n?: string }) => word(o.i18n, o.label);
   const sectionLabel = (k: SectionKey) => word('settings.' + k, k);
 
-  const sections = $derived(SECTIONS.filter((s) => !s.desktopOnly || desktop));
+  const sections = $derived(SECTIONS.filter((s) => sheetOnly ? s.key === 'sheet' : !s.desktopOnly || desktop));
   /** Rows to show, by section: filtered by the search box and by what applies right now. */
   const shown = $derived(
     sections
@@ -157,7 +157,7 @@
     open = false;
     storage=undefined;pending=[];changedOnly=false;undo={};
     query = '';
-    (document.querySelector('.settings-btn') as HTMLElement | null)?.focus();
+    (document.querySelector(sheetOnly ? '#sheet-settings' : '.settings-btn') as HTMLElement | null)?.focus();
   }
   $effect(() => {
     if (!open) return;
@@ -165,7 +165,7 @@
       place();refreshOwned();
       try{pins=JSON.parse(localStorage.getItem('dataprep:toolkit-pins')||'[]')}catch{pins=[]}
     });
-    tick().then(() => search?.focus());
+    tick().then(() => sheetOnly ? content?.querySelector<HTMLElement>('input, select')?.focus() : search?.focus());
   });
   function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || storage||pending.length) return;
@@ -299,7 +299,8 @@
       <button class="icon" onclick={close} title="Close (Esc)" aria-label="Close settings">×</button>
     </header>
 
-    <div class="sw-body">
+    <div class="sw-body" class:sheetOnly>
+      {#if !sheetOnly}
       <aside class="sw-nav" aria-label={$tr('set.settingsSections')}>
         <div class="sw-search">
           <input bind:this={search} type="search" bind:value={query} oninput={e=>{
@@ -324,7 +325,7 @@
         </nav>
         {/if}
       </aside>
-
+      {/if}
       <div class="sw-content" bind:this={content}>
         {#if !shown.length}
           <p class="empty" role="status">{$tr('sw.empty')} {query}</p>
@@ -339,7 +340,7 @@
             </div>
 
             {#if scope[s.key]}<p class="note">{scope[s.key]}</p>{/if}
-            {#if apps[s.key]}<button class="link-btn launch" onclick={()=>{close();setTab(apps[s.key]!)}}>{$tr('sw.open')} {sectionLabel(s.key)}</button>{/if}
+            {#if !sheetOnly && apps[s.key]}<button class="link-btn launch" onclick={()=>{close();setTab(apps[s.key]!)}}>{$tr('sw.open')} {sectionLabel(s.key)}</button>{/if}
             {#if s.key==='workspace'}<div class="row"><button class="action" onclick={()=>storage='usage'}>{$tr('sw.usage')}</button><button class="action" onclick={()=>storage='recovery'}>{$tr('sw.recover')}</button></div>{/if}
             {#if s.key==='connections'}<p class="note">OpenAI · {$appSettings.openaiApiKey?'Configured':'Empty'} · Anthropic · {$appSettings.anthropicApiKey?'Configured':'Empty'}</p>{/if}
             {#each s.rows as d (d.id)}
@@ -378,6 +379,7 @@
               {:else if d.control === 'select' && d.key}
                 <div class="row">
                   <label class="grow"><span>{label(d)}</span>
+                    {#if d.key === 'accent'}<i class="accent-dot" aria-hidden="true"></i>{/if}
                     <select value={String(value(d.key))} onchange={(e) => set(d.key!, e.currentTarget.value as never)}>
                       {#if d.key==='region'}
                         <option value="auto">Automatic</option>{#each COUNTRY_CHOICES as c}<option value={c.value}>{c.label}</option>{/each}
@@ -484,10 +486,10 @@
     {#if $saveWarning}<p class="note" role="alert">{$saveWarning}</p>{/if}
     <footer class="sw-foot">
       {#if Object.keys(undo).length}<button class="link-btn" onclick={()=>{appSettings.update(s=>({...s,...undo}));undo={}}}>{$tr('sw.undo')}</button>{/if}
-      <button class="coffee"  onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title={$tr('set.coffeeTitle')}>
+      {#if !sheetOnly}<button class="coffee"  onclick={() => openExternal('https://buymeacoffee.com/abhijathkat')} title={$tr('set.coffeeTitle')}>
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Z" /><path d="M11 7h1.5a1.5 1.5 0 0 1 0 3H11" /><path d="M5 2v2M7 2v2M9 2v2" /></svg>
         <span>{$tr('set.coffee')}</span>
-      </button>
+      </button>{/if}
     </footer>
 
     {#if !small && !maximised}
@@ -584,6 +586,7 @@
   select, .num, .field {
     background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 0.857rem; padding: 3px 6px; min-width: 0;
   }
+  .accent-dot { width: 14px; height: 14px; flex: none; background: var(--accent-dark); border: 1px solid var(--accent); border-radius: 50%; margin-inline-start: auto; }
   select { max-width: 190px; }
   .num { width: 84px; text-align: right; }
   .field { width: 100%; box-sizing: border-box; padding: 5px 8px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.786rem; }
@@ -684,4 +687,5 @@
   .sw :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .row:has(.action){flex-wrap:wrap}
   .sw button.action{white-space:normal;text-align:start}
+  .sw .sw-body.sheetOnly, .sw.small .sw-body.sheetOnly { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 </style>

@@ -1,4 +1,6 @@
 ---
+import PageLoader from '../components/PageLoader.astro';
+import StaticPalette from '../components/StaticPalette.astro';
 import '../styles/globals.css';
 
 interface Props {
@@ -86,14 +88,10 @@ const { title, description, publishDate, readMinutes, breadcrumb, toc } = Astro.
     }))
   })} />
 
-  <script is:inline>
-    (function() {
-      const t = localStorage.getItem('dataprep-theme');
-      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
-    })();
-  </script>
+  <StaticPalette />
 </head>
 <body class="doc-body">
+  <PageLoader />
 
   <header class="doc-topbar">
     <a href="/" class="brand">convertFlow</a>

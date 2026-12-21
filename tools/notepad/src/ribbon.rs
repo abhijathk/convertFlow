@@ -291,7 +291,8 @@ impl NotepadApp {
                             FontId::proportional(12.),
                             p.accent,
                         );
-                        egui::Popup::menu(&resp).width(220.).show(|ui| {
+                        let menu_width = (ui.ctx().content_rect().width() - 24.).clamp(1., 340.);
+                        egui::Popup::menu(&resp).width(menu_width).show(|ui| {
                             egui::ScrollArea::vertical()
                                 .max_height(320.)
                                 .show(ui, |ui| {

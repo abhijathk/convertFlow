@@ -1,4 +1,5 @@
 ---
+import PageLoader from '../components/PageLoader.astro';
 import MobileShell from '../components/flavor/MobileShell.svelte';
 import '../styles/globals.css';
 import '../styles/aqua.css';
@@ -28,6 +29,7 @@ import '../styles/aqua.css';
   </script>
 </head>
 <body>
+  <PageLoader />
   <div id="app">
     <main id="main-content">
       <div id="panel-tools" class="tab-panel" data-tab="tools"><MobileShell client:only="svelte" /></div>
