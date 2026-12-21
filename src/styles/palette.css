@@ -1,0 +1,33 @@
+/* The shell and Writer share accent pairs, even when Writer overrides the host mode. */
+html:root {
+  --accent-dark: #e0a84e;
+  --accent-light: #8c5408;
+}
+html[data-accent="aqua"] { --accent-dark: #82edf0; --accent-light: #007b80; }
+html[data-accent="blue"] { --accent-dark: #87baff; --accent-light: #1855ac; }
+html[data-accent="blush"] { --accent-dark: #ffb7ca; --accent-light: #a23c60; }
+html[data-accent="butter"] { --accent-dark: #ffe59c; --accent-light: #806000; }
+html[data-accent="clay"] { --accent-dark: #e9ac97; --accent-light: #984c35; }
+html[data-accent="green"] { --accent-dark: #69d5aa; --accent-light: #056348; }
+html[data-accent="lavender"] { --accent-dark: #d9c6ff; --accent-light: #7751a0; }
+html[data-accent="lichen"] { --accent-dark: #cbd49f; --accent-light: #596528; }
+html[data-accent="mint"] { --accent-dark: #a9efd0; --accent-light: #247456; }
+html[data-accent="peach"] { --accent-dark: #ffc6a2; --accent-light: #994e25; }
+html[data-accent="sage"] { --accent-dark: #b2cdb4; --accent-light: #43664c; }
+html[data-accent="sand"] { --accent-dark: #e8d2ae; --accent-light: #795a31; }
+html[data-accent="sky"] { --accent-dark: #aedfff; --accent-light: #266b97; }
+html[data-accent="taupe"] { --accent-dark: #ccb9b1; --accent-light: #705549; }
+html[data-accent="violet"] { --accent-dark: #c1a4ff; --accent-light: #6632b4; }
+
+html:root:not([data-a11y-contrast]) {
+  --accent: var(--accent-dark);
+  --bg: color-mix(in srgb, var(--accent) 4%, #0c0c0c);
+  --surface: color-mix(in srgb, var(--accent) 4%, #161616);
+  --border: color-mix(in srgb, var(--accent) 7%, #222);
+}
+html:root[data-theme="light"]:not([data-a11y-contrast]) {
+  --accent: var(--accent-light);
+  --bg: color-mix(in srgb, var(--accent) 2%, white);
+  --surface: white;
+  --border: color-mix(in srgb, var(--accent) 6%, #ebebeb);
+}

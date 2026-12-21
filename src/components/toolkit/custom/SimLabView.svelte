@@ -16,6 +16,13 @@
 
   function resetSim(keepValues = true) { if (!cur) return; if (!keepValues) values = defaults(cur.params); try { S = cur.init($state.snapshot(values)); err = ''; } catch (e) { err = (e as Error).message; S = undefined; } t = 0; simTime = 0; lastSample = 0; recs = (cur.plots ?? []).map(p => ({ x: [], ys: (p.series ?? []).map(() => []), xy: [] })); dirty = true; refreshReadouts(); }
   async function select(s: SimDef) { cur = s; try { sessionStorage.setItem(SKEY, s.id); } catch { /* ignore */ } values = defaults(s.params); running = true; speed = s.speed ?? 1; await tick(); sizeCanvas(); resetSim(true); }
+  onMount(() => {
+    const observer = new MutationObserver(() => {
+      if (cv) { theme = readTheme(cv); dirty = true; }
+    });
+    observer.observe(document.documentElement, { attributeFilter: ['data-accent', 'data-theme', 'data-a11y-contrast'] });
+    return () => observer.disconnect();
+  });
   onMount(async () => {
     try { sims = await loadFamily(def.id); } catch (e) { err = (e as Error).message; loading = false; return; }
     loading = false; let id = ''; try { id = sessionStorage.getItem(SKEY) ?? ''; } catch { /* ignore */ } const hash = location.hash.match(/sim=([\w-]+)/)?.[1]; await select(sims.find(s => s.id === (hash || id)) ?? sims[0]);

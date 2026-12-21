@@ -1,0 +1,563 @@
+{
+  "index": "https://github.com/Bowserinator/Periodic-Table-JSON",
+  "photos": {
+    "1": {
+      "title": "Vial of glowing ultrapure hydrogen, H2. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d9/Hydrogenglow.jpg",
+      "attribution": "User:Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/hydrogen.php",
+      "path": "1.jpg"
+    },
+    "2": {
+      "title": "Vial of glowing ultrapure helium. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/00/Helium-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/helium.php",
+      "path": "2.jpg"
+    },
+    "3": {
+      "title": "0.5 Grams Lithium under Argon. Original size of the largest piece in cm: 0.3 x 4",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/0.5_grams_lithium_under_argon.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/lithium.php",
+      "path": "3.jpg"
+    },
+    "4": {
+      "title": "Pure Beryllium bead, 2.5 grams. Original size in cm: 1 x 1.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Beryllium_%28Be%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/beryllium.php",
+      "path": "4.jpg"
+    },
+    "5": {
+      "title": "Pure Crystalline Boron, front and back side. Original size in cm: 2 x 3",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Boron.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/boron.php",
+      "path": "5.jpg"
+    },
+    "6": {
+      "title": "Element 6 - Carbon",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Pure_Carbon.png",
+      "attribution": "Texas Lane, CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0>, via Wikimedia Commons",
+      "path": "6.png"
+    },
+    "7": {
+      "title": "Vial of Glowing Ultrapure Nitrogen, N2. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Nitrogen-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/nitrogen.php",
+      "path": "7.jpg"
+    },
+    "8": {
+      "title": "Liquid Oxygen in a Beaker",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a0/Liquid_oxygen_in_a_beaker_%28cropped_and_retouched%29.jpg",
+      "attribution": "Staff Sgt. Nika Glover, U.S. Air Force, Public domain, via Wikimedia Commons",
+      "path": "8.jpg"
+    },
+    "9": {
+      "title": "Liquid Fluorine at -196°C",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Fluoro_liquido_a_-196%C2%B0C_1.jpg",
+      "attribution": "Fulvio314, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "9.jpg"
+    },
+    "10": {
+      "title": "Vial of Glowing Ultrapure neon. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Neon-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/neon.php",
+      "path": "10.jpg"
+    },
+    "11": {
+      "title": "Na (Sodium) Metal",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/27/Na_%28Sodium%29.jpg",
+      "attribution": "The original uploader was Dnn87 at English Wikipedia., CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "11.jpg"
+    },
+    "12": {
+      "title": "Magnesium crystals",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3f/Magnesium_crystals.jpg",
+      "attribution": "Warut Roonguthai, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "12.jpg"
+    },
+    "13": {
+      "title": "Pure aluminium foil. Original size in cm: 5 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Aluminium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/aluminium.php ",
+      "path": "13.jpg"
+    },
+    "14": {
+      "title": "Chunk of Ultrapure Silicon, 2 x 2 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Silicon.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/silicon.php",
+      "path": "14.jpg"
+    },
+    "15": {
+      "title": "Purple Phosphorus",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Phosphorus-purple.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/phosphorus.php",
+      "path": "15.jpg"
+    },
+    "16": {
+      "title": "Native Sulfur From Russia",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/23/Native_sulfur_%28Vodinskoe_Deposit%3B_quarry_near_Samara%2C_Russia%29_9.jpg",
+      "attribution": "James St. John, CC BY 2.0 <https://creativecommons.org/licenses/by/2.0>, via Wikimedia Commons",
+      "path": "16.jpg"
+    },
+    "17": {
+      "title": "A Sample of Chlorine",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Chlorine-sample-flip.jpg",
+      "attribution": "Benjah-bmm27, Public domain, via Wikimedia Commons",
+      "path": "17.jpg"
+    },
+    "18": {
+      "title": "Vial of glowing ultrapure argon. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Argon-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/argon.php",
+      "path": "18.jpg"
+    },
+    "19": {
+      "title": "Potassium Pieces",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Potassium.JPG",
+      "attribution": "Dnn87, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons",
+      "path": "19.jpg"
+    },
+    "20": {
+      "title": "Calcium Grains, grain size about 1 mm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/72/Calcium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/calcium.php",
+      "path": "20.jpg"
+    },
+    "21": {
+      "title": "Crystal of Scandium. About 1g",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Scandium%2C_Sc.jpg",
+      "attribution": "JanDerChemiker, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "21.jpg"
+    },
+    "22": {
+      "title": "Titanium Crystal made with the van Arkel-de Booer Process. 87 grams, Original size in cm: 2.5 x 4",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Titanium.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/titanium.php",
+      "path": "22.jpg"
+    },
+    "23": {
+      "title": "Pieces of Pure Vanadium with Oxide Layer",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Vanadium-pieces.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/vanadium.php",
+      "path": "23.jpg"
+    },
+    "24": {
+      "title": "Piece of Chromium Metal",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Chromium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/chromium.php",
+      "path": "24.jpg"
+    },
+    "25": {
+      "title": "Two Oieces of Manganese Metal",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/64/Manganese_element.jpg",
+      "attribution": "W. Oelen, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "25.jpg"
+    },
+    "26": {
+      "title": "Fragments of an iron meteorite, about 92% iron. Original size of the single pieces in cm: 0.4 - 0.8",
+      "url": "https://images-of-elements.com/iron-2.jpg",
+      "attribution": "Chemical ELements A Virtual Museum, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0> source: https://images-of-elements.com/iron.php",
+      "path": "26.jpg"
+    },
+    "27": {
+      "title": "Fractions from a cobalt, 7 and 4 grams. Original size in cm: 2 x 2",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/Cobalt_ore_2.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/cobalt.php",
+      "path": "27.jpg"
+    },
+    "28": {
+      "title": "Nickel Chunk",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Nickel_chunk.jpg",
+      "attribution": "Materialscientist at English Wikipedia, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "28.jpg"
+    },
+    "29": {
+      "title": "Macro of Native Copper about 1 ½ inches (4 cm) in size",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/NatCopper.jpg",
+      "attribution": "Native_Copper_Macro_Digon3.jpg: 'Jonathan Zander (Digon3)' derivative work: Materialscientist, CC BY-SA 2.5 <https://creativecommons.org/licenses/by-sa/2.5>, via Wikimedia Commons",
+      "path": "29.jpg"
+    },
+    "30": {
+      "title": "30 grams Zinc, front and back side. Original size in cm: 3",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Zinc_%2830_Zn%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/zinc.php",
+      "path": "30.jpg"
+    },
+    "31": {
+      "title": "Solid gallium, fresh and after some time (2 months) at room temperature",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Solid_gallium_%28Ga%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/gallium.php",
+      "path": "31.jpg"
+    },
+    "32": {
+      "title": "12 Grams Polycrystalline Germanium, 2*3 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Polycrystalline-germanium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/germanium.php",
+      "path": "32.jpg"
+    },
+    "33": {
+      "title": "Ultrapure Metallic Arsenic under Argon, 1 - 2 grams. Original size of each piece in cm: 0.5 x 1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Arsenic_%2833_As%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/arsenic.php",
+      "path": "33.jpg"
+    },
+    "34": {
+      "title": "Ultrapure Black, Amorphous Selenium, 3 - 4 grams. Original size in cm: 2",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Selenium.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/selenium.php",
+      "path": "34.jpg"
+    },
+    "35": {
+      "title": "99.5 % pure liquid Bromine in a 4 x 1 cm big glass ampoule, cast in acrylic",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/87/Bromine-ampoule.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/bromine.php",
+      "path": "35.jpg"
+    },
+    "36": {
+      "title": "Vial of Glowing Ultrapure Krypton. Original size in cm: 1 x 5.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Krypton-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/krypton.php",
+      "path": "36.jpg"
+    },
+    "37": {
+      "title": "Rubidium Metal Sample",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Rb5.JPG",
+      "attribution": "Dnn87, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons",
+      "path": "37.jpg"
+    },
+    "38": {
+      "title": "Strontium Pieces under Paraffin Oil.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Strontium-1.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/strontium.php",
+      "path": "38.jpg"
+    },
+    "39": {
+      "title": "6,21g Yttrium, Reinheit mindestens 99%.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Piece_of_Yttrium.jpg",
+      "attribution": "Jan Anskeit, CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0>, via Wikimedia Commons",
+      "path": "39.jpg"
+    },
+    "40": {
+      "title": "Two pieces of Zirconium, 1 cm each.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Zirconium-pieces.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/zirconium.php",
+      "path": "40.jpg"
+    },
+    "41": {
+      "title": "Niobium strips",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Niobium_strips.JPG",
+      "attribution": "Mauro Cateb, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "41.jpg"
+    },
+    "42": {
+      "title": "99.9 Pure Molybdenum Crystal, about 2 x 3 cm, with anodisation color",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/Molybdenum.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/molybdenum.php",
+      "path": "42.jpg"
+    },
+    "43": {
+      "title": "Technetium Sample inside a sealed glass ampoule, filled with argon gas. 6x1 mm goldfoil covered with 99Tc powder (electroplated).",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Technetium-sample-cropped.jpg",
+      "attribution": "GFDL, CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0>, via Wikimedia Commons",
+      "path": "43.jpg"
+    },
+    "44": {
+      "title": "Ruthenium Crystal, 0.6 grams, 0.6 x 1.3 cm size",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Ruthenium_crystal.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/ruthenium.php",
+      "path": "44.jpg"
+    },
+    "45": {
+      "title": "Pure Rhodium Bead, 1 gram. Original size in cm: 0.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/54/Rhodium_%28Rh%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/rhodium.php",
+      "path": "45.jpg"
+    },
+    "46": {
+      "title": "Palladium Crystal, about 1 gram. Original size in cm: 0.5 x 1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Palladium_%2846_Pd%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/palladium.php",
+      "path": "46.jpg"
+    },
+    "47": {
+      "title": "Natural silver nugget, 1 cm long.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Silver-nugget.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: http://images-of-elements.com/silver.php",
+      "path": "47.jpg"
+    },
+    "48": {
+      "title": "48 Cd Cadmium",
+      "url": "https://images-of-elements.com/cadmium-4.jpg",
+      "attribution": "Chemical Elements A Virtual Museum under a Creative Commons Attribution 3.0 Unported License, source: https://images-of-elements.com/cadmium.php",
+      "path": "48.jpg"
+    },
+    "49": {
+      "title": "1.5 x 1.5 cm liquid indium",
+      "url": "https://images-of-elements.com/indium-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: http://images-of-elements.com/indium.php",
+      "path": "49.jpg"
+    },
+    "50": {
+      "title": "Tin blob",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Tin-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: http://images-of-elements.com/tin.php",
+      "path": "50.jpg"
+    },
+    "51": {
+      "title": "Antimony crystal, 2 grams, 1 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Antimony-4.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/antimony.php",
+      "path": "51.jpg"
+    },
+    "52": {
+      "title": "Metallic tellurium, diameter 3.5 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Tellurium2.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/tellurium.php",
+      "path": "52.jpg"
+    },
+    "53": {
+      "title": "Iodine Sample",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Iodine-sample.jpg",
+      "attribution": "Benjah-bmm27, Public domain, via Wikimedia Commons",
+      "path": "53.jpg"
+    },
+    "54": {
+      "title": "Vial of glowing ultrapure xenon. Original size in cm: 1 x 5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Xenon-glow.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/xenon.php",
+      "path": "54.jpg"
+    },
+    "55": {
+      "title": "Cesium/Caesium metal",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Cesium.jpg",
+      "attribution": "Dnn87 Contact email: Dnn87yahoo.dk, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "55.jpg"
+    },
+    "56": {
+      "title": "1.5 Grams Barium with a Grey Oxide Layer under Argon. Original size in cm: 0.7 x 1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Barium_%2856_Ba%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/barium.php",
+      "path": "56.jpg"
+    },
+    "57": {
+      "title": "1 cm Big Piece of Pure Lanthanum",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Lanthanum.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/lanthanum.php",
+      "path": "57.jpg"
+    },
+    "58": {
+      "title": "Ultrapure Cerium under Argon, 1.5 grams. Original size in cm: 1 x 1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Cerium2.jpg",
+      "attribution": "Jurii, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/cerium.php",
+      "path": "58.jpg"
+    },
+    "59": {
+      "title": "1.5 Grams Praseodymium under Argon, 0.5 cm big pieces",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Praseodymium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/praseodymium.php",
+      "path": "59.jpg"
+    },
+    "60": {
+      "title": "Ultrapure Neodymium under Argon, 5 grams. Original length of the large piece in cm: 1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Neodymium_%2860_Nd%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/neodymium.php",
+      "path": "60.jpg"
+    },
+    "62": {
+      "title": "Ultrapure Sublimated Samarium, 2 grams. Original size in cm: 0.8 x 1.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Samarium-2.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/samarium.php",
+      "path": "62.jpg"
+    },
+    "63": {
+      "title": "Weakly Oxidized Europium, hence slightly yellowish. 1.5 grams, large piece 0.6 x 1.6 cm.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Europium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/europium.php",
+      "path": "63.jpg"
+    },
+    "64": {
+      "title": "Pure (99.95%) Amorphous Gadolinium, about 12 grams, 2 × 1.5 × 0.5 cm, cast in acrylic glass",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Gadolinium-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/gadolinium.php",
+      "path": "64.jpg"
+    },
+    "65": {
+      "title": "Pure Terbium, 3 grams. Original size: 1 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Terbium-2.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/terbium.php",
+      "path": "65.jpg"
+    },
+    "66": {
+      "title": "Pure Dysprosium Dendrites",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Dysprosium-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/dysprosium.php",
+      "path": "66.jpg"
+    },
+    "67": {
+      "title": "Ultrapure Holmium, 17 grams. Original size in cm: 1.5 x 2.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Holmium2.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/holmium.php",
+      "path": "67.jpg"
+    },
+    "68": {
+      "title": "9.5 Gramms Pure Erbium, 2 x 2 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Erbium-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/erbium.php",
+      "path": "68.jpg"
+    },
+    "69": {
+      "title": "Ultrapure (99.997%) Crystalline Thulium, 22.3 grams, 3 × 3 × 2 cm in size",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Thulium-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/thulium.php",
+      "path": "69.jpg"
+    },
+    "70": {
+      "title": "Ytterbium, 0.5 x 1 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Ytterbium-3.jpg",
+      "attribution": "Jurii, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/ytterbium.php",
+      "path": "70.jpg"
+    },
+    "71": {
+      "title": "1 cm Big Piece of Pure Lutetium",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Lutetium.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/lutetium.php",
+      "path": "71.jpg"
+    },
+    "72": {
+      "title": "Electrolytic Hafnium, 22 grams. Original size in cm: 1 x 2 x 3",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/17/Hafnium_%2872_Hf%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/hafnium.php",
+      "path": "72.jpg"
+    },
+    "73": {
+      "title": "Piece of tantalum, 1 cm in size",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/61/Tantalum.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/tantalum.php",
+      "path": "73.jpg"
+    },
+    "74": {
+      "title": "Tungsten rod with oxidised surface, 80 grams. Original size in cm: 1.3 x 3",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Tungsten_rod_with_oxidised_surface.jpg",
+      "attribution": "Jurii, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/tungsten.php",
+      "path": "74.jpg"
+    },
+    "75": {
+      "title": "Pure Rhenium Bead, arc melted, 21 grams. Original size in cm: 1.5 x 1.7. Measured radiation dose <0.05 μS/h.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d9/Pure_rhenium_bead%2C_arc_melted%2C_21_grams._Original_size_in_cm_-_1.5_x_1.7.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/rhenium.php",
+      "path": "75.jpg"
+    },
+    "76": {
+      "title": "Pure Osmium Bead",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3c/Osmium-bead.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/osmium.php",
+      "path": "76.jpg"
+    },
+    "77": {
+      "title": "Pieces of Pure Iridium, 1 gram. Original size: 0.1 - 0.3 cm each",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Iridium-2.jpg",
+      "attribution": "Unknown authorUnknown author, CC BY 1.0 <https://creativecommons.org/licenses/by/1.0>, via Wikimedia Commons, source: https://images-of-elements.com/iridium.php",
+      "path": "77.jpg"
+    },
+    "78": {
+      "title": "Crystals of Pure Platinum grown by gas phase transport",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Platinum_crystals.jpg",
+      "attribution": "Periodictableru, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons",
+      "path": "78.jpg"
+    },
+    "79": {
+      "title": "Ultrapure Gold Leaf",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Gold_%2879_Au%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/gold.php",
+      "path": "79.jpg"
+    },
+    "80": {
+      "title": "6 grams pure mercury. Diameter of the inner disc: 2 cm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Hydrargyrum_%2880_Hg%29.jpg",
+      "attribution": "Hi-Res Images of Chemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/mercury.php",
+      "path": "80.jpg"
+    },
+    "81": {
+      "title": "8 grams pure thallium under argon. Original size in cm: 0.7 x 1.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Thallium_%2881_Tl%29.jpg",
+      "attribution": "Hi-Res Images ofChemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/thallium.php",
+      "path": "81.jpg"
+    },
+    "82": {
+      "title": "Ultrapure Lead Bead from two sides. Original size in cm: 1.5 x 2",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/63/Lead-2.jpg",
+      "attribution": "Chemical Elements, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/lead.php",
+      "path": "82.jpg"
+    },
+    "83": {
+      "title": "Bismuth Crystal",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Bismuth-2.jpg",
+      "attribution": "Jurii, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons, source: https://images-of-elements.com/bismuth.php",
+      "path": "83.jpg"
+    },
+    "88": {
+      "title": "Radium electroplated on a very small sample of copper foil and covered with polyurethane to prevent reaction with the air",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Radium226.jpg",
+      "attribution": "grenadier, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons",
+      "path": "88.jpg"
+    },
+    "89": {
+      "title": "Actinium-225 medical radioisotope held in a v-vial at ORNL. The blue glow comes from the ionization of surrounding air by alpha particles",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/27/Actinium_sample_%2831481701837%29.png",
+      "attribution": "Oak Ridge National Laboratory, CC BY 2.0 <https://creativecommons.org/licenses/by/2.0>, via Wikimedia Commons, source: https://www.flickr.com/photos/oakridgelab/31481701837/",
+      "path": "89.png"
+    },
+    "90": {
+      "title": "Thorium Metal in Ampoule, corroded",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Thorium-1.jpg",
+      "attribution": "W. Oelen, CC BY-SA 3.0 <https://creativecommons.org/licenses/by-sa/3.0>, via Wikimedia Commons",
+      "path": "90.jpg"
+    },
+    "91": {
+      "title": "This sample of Protactinium-233 (dark circular area in the photo) was photographed in the light from its own radioactive emission (the lighter area) at the National Reactor Testing Station in Idaho.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/af/Protactinium-233.jpg",
+      "attribution": "ENERGY.GOV, Public domain, via Wikimedia Commons",
+      "path": "91.jpg"
+    },
+    "92": {
+      "title": "A biscuit of uranium metal after reduction via the Ames Process. c.1943.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Ames_Process_uranium_biscuit.jpg",
+      "attribution": "Unknown authorUnknown author, Public domain, via Wikimedia Commons",
+      "path": "92.jpg"
+    },
+    "93": {
+      "title": "Neptunium 237 sphere (6 kg)",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Neptunium2.jpg",
+      "attribution": "Los Alamos National Laboratory,, Public domain, via Wikimedia Commons",
+      "path": "93.jpg"
+    },
+    "94": {
+      "title": "Plutonium Ring",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Plutonium_ring.jpg",
+      "attribution": "Los Alamos National Laboratory, Attribution, via Wikimedia Commons",
+      "path": "94.jpg"
+    },
+    "95": {
+      "title": "A small disc of Am-241 under the microscope.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Americium_microscope.jpg",
+      "attribution": "Bionerd, CC BY 3.0 <https://creativecommons.org/licenses/by/3.0>, via Wikimedia Commons",
+      "path": "95.jpg"
+    },
+    "97": {
+      "title": "It took 250 days to make enough berkelium, shown here (in dissolved state), to synthesize element 117",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Berkelium.jpg",
+      "attribution": "ORNL, Department of Energy, Public domain, via Wikimedia Commons",
+      "path": "97.jpg"
+    },
+    "98": {
+      "title": "A disc of californium metal (249Cf, 10 mg). The source implies that the disc has a diameter about twice the thickness of a typical pin, or on the order of 1 mm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/93/Californium.jpg",
+      "attribution": "United States Department of Energy (see File:Einsteinium.jpg), Public domain, via Wikimedia Commons",
+      "path": "98.jpg"
+    },
+    "99": {
+      "title": "300 micrograms of Einsteinium 253, which has a half-life of 20 days.",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Einsteinium.jpg",
+      "attribution": "Haire, R. G., US Department of Energy.Touched up by Materialscientist at en.wikipedia., Public domain, via Wikimedia Commons",
+      "path": "99.jpg"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import type { ToolDef } from '../types';
 import { mergeTools } from '../combine';
 import { molarTools, balancerTools, solutionTools, phTools, titrationTools, gravimetricTool, thermoTools, gasTools, unitTools, electroTools, oxTool, configTools } from './chemistry';
 import { solubilityTools, coordTools, spectroTools, saltTools, nomenclatureTools, finderTools, reagentTools, safetyTools, prepTools } from './chemistry2';
-import { periodicTable, labTimer, plotStudio, mechanismTool, synthesisTools, moleculeStudio, labNotebook } from './chemistry3';
+import { periodicTable, formulaDirectory, labTimer, plotStudio, mechanismTool, synthesisTools, moleculeStudio, labNotebook } from './chemistry3';
 
 const C = 'chemistry' as const, base = (id: string, name: string, description: string, icon: string, keywords: string[]) => ({ id, name, description, icon, keywords, category: C, audience: 'consumer' as const });
 
@@ -15,4 +15,4 @@ const atoms = mergeTools(base('atoms-ions-complexes', 'Atoms, Ions & Complexes',
 const analysis = mergeTools(base('analysis-spectroscopy', 'Chemical Analysis & Spectroscopy', 'Solubility rules and Ksp, qualitative salt analysis, and IR, NMR and mass-spec interpretation.', 'chart', ['salt analysis', 'solubility', 'ksp', 'ir', 'nmr', 'mass spectrometry']), [{ group: 'Solubility', tool: solubilityTools }, { group: 'Salt analysis', tool: saltTools }, { group: 'Spectroscopy', tool: spectroTools }]);
 const organic = mergeTools(base('organic-lab', 'Organic Chemistry: Synthesis, Reagents & Safety', 'Synthesis route planner and named reactions, a reagent guide, and GHS hazard, first-aid and lab-safety references.', 'flask', ['organic synthesis', 'reagents', 'named reactions', 'lab safety', 'ghs']), [{ group: 'Synthesis', tool: synthesisTools }, { group: 'Reagents', tool: reagentTools }, { group: 'Safety', tool: safetyTools }]);
 
-export const chemistryFinal: ToolDef[] = [stoich, solutions, acids, physical, atoms, analysis, organic, moleculeStudio, periodicTable, mechanismTool, plotStudio, labTimer, labNotebook];
+export const chemistryFinal: ToolDef[] = [periodicTable, formulaDirectory, stoich, solutions, acids, physical, atoms, analysis, organic, moleculeStudio, mechanismTool, plotStudio, labTimer, labNotebook];

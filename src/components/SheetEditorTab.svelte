@@ -16,14 +16,7 @@
   // Its ribbon follows GridCraft's: File, Home, Insert, Formulas and Data tabs.
   type GridProps = { full?: boolean; api?: SheetApi };
   let View = $state<Component<GridProps> | null>(null), api = $state<SheetApi>(), started = $state(false);
-  // The loader's progress: it eases toward 65% while the grid's code downloads, toward 95% while it starts, and ends at 100%.
-  let pct = $state(0);
-  $effect(() => {
-    if (api) { pct = 100; return; }
-    if (!started) return;
-    const id = setInterval(() => { const cap = View ? 95 : 65; pct = Math.min(cap, pct + Math.max(0.6, (cap - pct) * 0.07)); }, 90);
-    return () => clearInterval(id);
-  });
+  let failed = $state(false);
   let tab = $state('home'), fileOpen = $state(true), page = $state('home'), picker: HTMLInputElement | undefined = $state();
   $effect(()=>{
     const grid=api,data=$incoming;
@@ -40,7 +33,7 @@
     forward(id,text);queueAction(id,query);openTool(id);
   }
   onMount(() => shellState.subscribe(s => {
-    if (s.activeTab === 'sheet' && !started) { started = true; pct = 4; void import('./toolkit/custom/SpreadsheetView.svelte').then(m => { pct = 70; View = m.default as Component<GridProps>; }); }
+    if (s.activeTab === 'sheet' && !started) { started = true; void import('./toolkit/custom/SpreadsheetView.svelte').then(m => { View = m.default as Component<GridProps>; }).catch(()=>failed=true); }
   }));
 
   let fg = $state('#e5484d'), bg = $state('#ffe08a');
@@ -143,7 +136,7 @@
         <button class="nv" class:on={page === 'export'} onclick={() => (page = 'export')}><RibbonIcon node={Download} size={17} />Export</button>
         <button class="nv" onclick={() => { close(); api?.print(); }}><RibbonIcon node={Printer} size={17} />Print</button>
         <span class="grow"></span>
-        <label class="nv set"><RibbonIcon node={Settings} size={17} />Autosave <input type="checkbox" checked={api.autosave} onchange={e => api && (api.autosave = e.currentTarget.checked)} /></label>
+        <button id="sheet-settings" class="nv" onclick={() => document.dispatchEvent(new Event('cf-sheet-settings'))}><RibbonIcon node={Settings} size={17} />Settings</button>
       </nav>
       <div class="pg">
         {#if page === 'home'}
@@ -172,7 +165,10 @@
     {#if View}<View full bind:api />{/if}
   </div>
   {#if !api}
-    <div class="loading" role="status" aria-live="polite"><div class="spin"></div><div>Loading Sheet Editor… {Math.floor(pct)}%</div><div class="bar"><i style:width="{Math.floor(pct)}%"></i></div></div>
+    <div class="loading" role="status">
+      {#if failed}Sheet Editor could not load. <button onclick={()=>location.reload()}>Retry</button>
+      {:else}<span class="cf-spinner" aria-hidden="true"></span>Loading Sheet Editor…{/if}
+    </div>
   {/if}
 </section>
 
@@ -182,8 +178,6 @@
   .sheet { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
   .grid { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid[hidden] { display: none; } .grid :global(.ss) { flex: 1; }
   .loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg); color: var(--ink-dim); font-size: 13px; }
-  .spin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: sp .9s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
-  .bar { width: 180px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
   .title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 16px 0; min-height: 40px; background: var(--bg); flex: none; }
   .ql { display: flex; align-items: center; gap: 4px; } .autolab { font-size: 13px; margin: 0 8px 0 8px; font-weight: 600; }
   .q { display: grid; place-items: center; width: 30px; height: 30px; background: none; border: 0; border-radius: 4px; color: var(--ink); cursor: pointer; } .q:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); } .q.save { color: var(--accent); }
@@ -199,7 +193,6 @@
   .side .back { border-color: var(--border); color: var(--ink); margin-bottom: 14px; } .side button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .side .nv.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
   .lab { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px 12px 6px; } .grow { flex: 1; }
-  .set { cursor: default; } .set input { margin-left: auto; accent-color: var(--accent); }
   .pg { flex: 1; min-width: 0; overflow-y: auto; padding: 44px max(32px, 6vw); }
   .kick { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 14px; }
   h1 { margin: 0 0 8px; font-size: 32px; } h2 { margin: 0; font-size: 17px; } p { color: var(--ink-dim); font-size: 14px; line-height: 1.6; margin: 0 0 22px; max-width: 60ch; }

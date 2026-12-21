@@ -5,7 +5,7 @@ export function makeCam(w: number, h: number, width: number, cx = 0, cy = 0): Ca
 }
 export const readTheme = (el: Element): Theme => {
   const cs = getComputedStyle(el), v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-  return { bg: '#0f1319', fg: '#e8edf5', dim: '#8e9ab0', grid: 'rgba(160,175,200,0.14)', accent: v('--accent', '#e5a336'), a2: '#4f9dff', a3: '#46c28e', a4: '#d96fd0', good: '#46c28e', bad: '#ff6b6b' };
+  return { bg: '#0f1319', fg: '#e8edf5', dim: '#8e9ab0', grid: 'rgba(160,175,200,0.14)', accent: v('--accent-dark', v('--accent', '#e5a336')), a2: '#4f9dff', a3: '#46c28e', a4: '#d96fd0', good: '#46c28e', bad: '#ff6b6b' };
 };
 type C = CanvasRenderingContext2D;
 export function line(c: C, cam: Cam, x1: number, y1: number, x2: number, y2: number, color: string, w = 1.5, dash?: number[]) { c.strokeStyle = color; c.lineWidth = w; c.setLineDash(dash ?? []); c.beginPath(); c.moveTo(cam.sx(x1), cam.sy(y1)); c.lineTo(cam.sx(x2), cam.sy(y2)); c.stroke(); c.setLineDash([]); }

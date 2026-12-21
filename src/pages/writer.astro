@@ -1,4 +1,6 @@
 ---
+import PageLoader from '../components/PageLoader.astro';
+import '../styles/palette.css';
 import '../styles/writer.css';
 ---
 <!doctype html>
@@ -10,6 +12,7 @@ import '../styles/writer.css';
     const root = document.documentElement;
     let theme = new URLSearchParams(location.search).get('theme');
     try {
+      root.dataset.accent = JSON.parse(localStorage.getItem('dataprep:appSettings') || '{}').accent || 'amber';
       const saved = JSON.parse(localStorage.getItem('cf-writer-preferences-v1') || '{}').theme;
       if (saved === 'Light' || saved === 'Dark') theme = saved.toLowerCase();
     } catch { /* Use the host theme when storage is unavailable. */ }
@@ -21,15 +24,16 @@ import '../styles/writer.css';
   })();
 </script>
 <style is:inline>
-  html[data-theme="dark"] { background: #0e1116; color-scheme: dark; }
-  html[data-theme="light"] { background: #fbfaf8; color-scheme: light; }
+  html[data-theme="dark"] { background: var(--bg); color-scheme: dark; }
+  html[data-theme="light"] { background: var(--bg); color-scheme: light; }
   /* Keep layout and focus available while the ribbon and File page mount. */
-  html[data-starting] body { opacity: 0; }
+  html[data-starting] body > :not(#cf-startup) { opacity: 0; }
 </style>
 <link rel="preload" href="/fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="/fonts/IBMPlexMono-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Writer · convertFlow</title></head>
 <body>
+  <PageLoader />
 <section id="backstage">
   <div id="rail">
     <div class="word-brand"><span>W</span>Word Editor</div>

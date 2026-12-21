@@ -25,6 +25,9 @@ describe('chemistry tools 3', () => {
 });
 describe('merged chemistry tools', () => {
   const T = (id: string) => chemistryFinal.find(t => t.id === id)!;
+  it('opens the Chemistry Lab list with Periodic Table', () => {
+    expect(chemistryFinal[0].id).toBe('periodic-table');
+  });
   it('has a small, grouped set with unique ids and about text per mode', () => { expect(chemistryFinal.length).toBeLessThanOrEqual(14); expect(new Set(chemistryFinal.map(t => t.id)).size).toBe(chemistryFinal.length); for (const t of chemistryFinal.filter(x => !x.custom)) { expect(t.modes!.length).toBeGreaterThanOrEqual(5); expect(t.modes!.every(m => m.group)).toBe(true); for (const m of t.modes!) expect(t.aboutByMode![m.value], m.value).toBeTruthy(); const keys = new Set(t.options!.map(o => o.key)); expect(keys.size).toBe(t.options!.length); } });
   it('every mode of every merged tool runs with its defaults without crashing', async () => {
     const { defaultOpts } = await import('../lib/toolkit/registry'); let ran = 0;

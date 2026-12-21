@@ -279,7 +279,9 @@
   {:else}
   {#if def.custom}
     {#if def.id!=='pdf-studio'}
-    {#await CUSTOM_VIEWS[def.custom]() then mod}
+    {#await CUSTOM_VIEWS[def.custom]()}
+      <div class="cf-loading" role="status"><span class="cf-spinner" aria-hidden="true"></span>Preparing {def.name}…</div>
+    {:then mod}
       {@const View = mod.default}
       <View {def} />
     {:catch}

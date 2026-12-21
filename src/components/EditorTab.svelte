@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  let stopPaletteObserver: (() => void) | undefined;
   import DataIcon from './DataIcon.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { editorState, hydrateEditorState, openFile, closeFile, selectFile, updateFileContent, toggleSplitPane, setSplitPaneFormat, toggleBottomPanel, setBottomPanelTab, splitPaneInitialPreview, pendingJump, setFileReadOnly, editorSelection } from '../stores/editorState';
@@ -116,6 +117,7 @@
   });
 
   onDestroy(() => {
+    stopPaletteObserver?.();
     if (toastTimer) clearTimeout(toastTimer);
     mainEditor?.dispose();
     previewEditor?.dispose();
@@ -139,6 +141,12 @@
     }
     const m = await import('monaco-editor');
     registerThemes(m);
+    const paletteObserver = new MutationObserver(() => {
+      registerThemes(m);
+      m.editor.setTheme(get(appSettings).syntaxTheme);
+    });
+    paletteObserver.observe(document.documentElement, { attributeFilter: ['data-accent', 'data-a11y-contrast'] });
+    stopPaletteObserver = () => paletteObserver.disconnect();
     monaco = m;
   }
 

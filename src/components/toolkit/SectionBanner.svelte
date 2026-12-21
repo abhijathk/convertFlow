@@ -13,7 +13,7 @@
   const info = $derived(cat === 'all' ? null : SECTIONS[cat]);
 </script>
 
-<header class="banner" style:--tone={info?.accent ?? 'var(--accent)'}>
+<header class="banner" style="--tone: var(--accent)">
   <span class="symbol" aria-hidden="true">
     {#if cat === 'all'}
       <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.6">

@@ -1,4 +1,4 @@
-// Simulation tools (Physics Lab, Math & Statistics Lab, chemistry simulations). Each opens the interactive Sim Lab.
+// Simulation tools (Physics Lab, Math Lab, chemistry simulations). Each opens the interactive Sim Lab.
 import { consumer as c } from '../define';
 import type { ToolDef } from '../types';
 import { FAMILIES } from '../../physics/info';

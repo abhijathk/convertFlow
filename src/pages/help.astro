@@ -1,4 +1,5 @@
 ---
+import { toolCount } from '../lib/home/data';
 import DocLayout from '../layouts/DocLayout.astro';
 ---
 
@@ -64,7 +65,7 @@ import DocLayout from '../layouts/DocLayout.astro';
   <li><strong>Sheet Editor</strong> (<kbd>⌘4</kbd>) — a spreadsheet with a ribbon: formulas (75 functions), formats, fill down, and Excel, ODS and CSV files. Runs on your device.</li>
   <li><strong>Downloader</strong>, in Tools (<kbd>⌘5</kbd>) — paste a link from YouTube, TikTok, Instagram or over a thousand other sites (or a direct media file), choose a video format (MP4, WebM, MKV, MOV, GIF), an audio format (MP3, M4A, AAC, Opus, OGG, FLAC, WAV) or the thumbnail, and a quality, and get the command that saves it; also fetches any direct file link.</li>
   <li><strong>Notepad</strong> (<kbd>⌘6</kbd>) — a tabbed text and code editor with syntax colouring, find and replace, macros and session restore.</li>
-  <li><strong>Tools</strong> (<kbd>⌘7</kbd>) — 180+ in-browser tools: LLM and dataset tools (token estimator, JSONL repair, validator, dataset splitter, PII detector, schema migrator, …) plus text, data, PDF, image, audio/video, developer, security, design and everyday utilities. Everything runs on your device.</li>
+  <li><strong>Tools</strong> (<kbd>⌘7</kbd>) — {toolCount} in-browser tools: LLM and dataset tools (token estimator, JSONL repair, validator, dataset splitter, PII detector, schema migrator, …) plus text, data, PDF, image, audio/video, developer, security, design and everyday utilities. Everything runs on your device.</li>
 </ul>
 
 <div class="callout">

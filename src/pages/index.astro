@@ -86,13 +86,13 @@ const FIRST = 12;
       <h1>One workspace for <span>your files.</span></h1>
       <p>Convert data, edit images and write documents right in your browser.</p>
       <div class="launcher">
-        <button id="findTool" aria-haspopup="dialog"><svg><use href={icons+'#cf-search'} /></svg>Search {toolCount} tools<kbd>⌘ K</kbd></button>
+        <button id="findTool" aria-haspopup="dialog"><svg><use href={icons+'#cf-search'} /></svg>Search {toolCount} tools</button>
         <label id="drop" tabindex="0" role="button">
           <input id="file" type="file" hidden />
           <svg><use href={icons+'#cf-folder'} /></svg>Choose file
         </label>
       </div>
-      <div class="hint">Drop a file or paste text to find matching tools. <button id="example">Try a sample</button></div>
+      <div class="hint">Drop a file or paste text to find matching tools.</div>
       <div id="suggestions" hidden>
         <div class="file-info"><b id="ftype"></b><strong id="fname"></strong><span id="fsize"></span><button id="dismiss" aria-label="Dismiss suggestions"><svg><use href={icons+'#cf-close'} /></svg></button></div>
         <div id="outs">{Array.from({length:4},()=> <button class="o"><span></span> ↗</button>)}</div>
@@ -129,7 +129,7 @@ const FIRST = 12;
               </div> : space.id==='notepad' ? <div class="notes">
                 <div class="mini"><b>main.js</b> notes.md <i>+</i></div>
                 <pre><span>1</span>  <b>const</b> project = {'{'}<br/><span>2</span>    name: <em>'Aqua'</em>,<br/><span>3</span>    version: <strong>1.0</strong>,<br/><span>4</span>    active: <b>true</b><br/><span>5</span>  {'}'}</pre>
-              </div> : ['light','dark'].map(theme=><img class={theme} width="1040" height="500" src={`/home/${space.id==='photo'?'image':'word'}-editor-${theme}.webp?v=tools-1`} alt="" loading="lazy" decoding="async" />)}
+              </div> : ['light','dark'].map(theme=><img data-editor-preview={space.id} class={theme} width="1040" height="500" src={`/home/${space.id==='photo'?'image':'word'}-editor-${theme}.webp?v=tools-1`} alt="" loading="lazy" decoding="async" />)}
             </div>
           </a>
         ))}
@@ -170,12 +170,21 @@ const FIRST = 12;
     <!-- LABS -->
     <section class="block labs">
       <a class="lab phys" href="/app/" data-tab="tools" data-tool="pendulum-lab">
-        <div><span class="tag">{simCount} simulations</span><h3>Physics lab</h3><p>Pendulums, springs, orbits, waves and fields — with live graphs, readouts and the theory behind each one.</p><span class="lnk">Open the lab →</span></div>
+        <div><span class="tag">{simCount} simulations</span><h3>Physics Lab</h3><p>Pendulums, springs, orbits, waves and fields — with live graphs, readouts and the theory behind each one.</p><span class="lnk">Open the lab →</span></div>
         <canvas id="pend" aria-hidden="true"></canvas>
       </a>
       <a class="lab chem" href="/app/" data-tab="tools" data-tool="periodic-table">
-        <div><span class="tag">{sections.find(s => s.id === 'chemistry')?.count} tools</span><h3>Chemistry lab</h3><p>Periodic table, molecules in 3D, titrations, equation balancing — every answer shows its working.</p><span class="lnk">Open the lab →</span></div>
+        <div><span class="tag">{sections.find(s => s.id === 'chemistry')?.count} tools</span><h3>Chemistry Lab</h3><p>Periodic table, molecules in 3D, titrations, equation balancing — every answer shows its working.</p><span class="lnk">Open the lab →</span></div>
         <div class="pt" aria-hidden="true">{ELEMENTS.map(([e, k], i) => <span class={`e ${k}`} style={`--d:${i * 0.05}s`}><small>{i + 1}</small>{e}</span>)}</div>
+      </a>
+      <a class="lab maths" href="/app/" data-tab="tools" data-tool="math-lab">
+        <div><span class="tag">{sections.find(s => s.id === 'mathlab')?.count} tools</span><h3>Math Lab</h3><p>Graph functions, solve equations and explore geometry, probability and statistics.</p><span class="lnk">Open the lab →</span></div>
+        <svg class="math-plot" viewBox="0 0 160 140" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M6 70H154M80 5V135" opacity=".5"/>
+          <path d="M8 116Q80 -96 152 116" stroke-width="2.5"/>
+          <path d="M8 42C44 42 44 98 80 98S116 42 152 42" stroke-dasharray="4 3" stroke-width="2"/>
+          <circle cx="80" cy="10" r="4" fill="currentColor"/>
+        </svg>
       </a>
     </section>
 
@@ -186,6 +195,8 @@ const FIRST = 12;
 </HomeLayout>
 
 <script>
+  import { themeEditorPreviews } from '../lib/home/editor-previews';
+  themeEditorPreviews();
   import {iconFor} from '../lib/toolkit/icons';
   import {stageFile,limit} from '../lib/home/transfer';
   import { cleanLegacy, queueAction, sensitive } from '../lib/toolkit/discovery';
@@ -365,24 +376,17 @@ const FIRST = 12;
     if (['zip', 'tar', 'gz', 'tgz', '7z', 'rar'].includes(ext)) return { kind: 'archive', list: [T('archive-tool'), T('zip-tool'), T('file-inspector'), T('file-hash')] };
     return { kind: 'file', list: [T('file-inspector'), T('file-hash'), T('hex-viewer'), T('file-compare')] };
   }
-  const DEMO: [string, string, string][] = [['support-tickets.csv', 'text/csv', '48 KB'], ['handbook.pdf', 'application/pdf', '2.1 MB'], ['holiday.jpg', 'image/jpeg', '3.4 MB'], ['train.jsonl', 'application/x-ndjson', '12 MB'], ['notes.md', 'text/markdown', '6 KB'], ['launch.mp4', 'video/mp4', '38 MB']];
   let pickedFile:File|undefined;
-  let demo = 0, live = false, current: Sug[] = [], text: string | null = null;
+  let current: Sug[] = [], text: string | null = null;
   const outs = [...document.querySelectorAll<HTMLButtonElement>('#outs .o')];
-  function showFile(name: string, type: string, size: string, isLive: boolean) {
+  function showFile(name: string, type: string, size: string) {
     const { kind, list } = suggest(name, type); current = list;
     $('ftype').textContent = (name.split('.').pop() || 'file').toUpperCase(); $('fname').textContent = name; $('fsize').textContent = `${size} · ${kind}`;
     $('suggestions').hidden = false;
-    outs.forEach((b, i) => { const s = list[i]; b.hidden = !s; if (s) b.querySelector('span')!.textContent = s.label; b.classList.toggle('carry', isLive && !!s && (carriesFile(s)||!!s.text && text !== null)); });
-    $('rnote').textContent = isLive ? (list.some(s=>carriesFile(s)||text!==null&&s.text) ? 'Highlighted destinations use temporary tab storage to open your file.' : 'Choose the file again when the tool opens.') : 'Sample suggestions only. Choose your own file to work with its contents.';
+    outs.forEach((b, i) => { const s = list[i]; b.hidden = !s; if (s) b.querySelector('span')!.textContent = s.label; b.classList.toggle('carry', !!s && (carriesFile(s)||!!s.text && text !== null)); });
+    $('rnote').textContent = list.some(s=>carriesFile(s)||text!==null&&s.text) ? 'Highlighted destinations use temporary tab storage to open your file.' : 'Choose the file again when the tool opens.';
     $('suggestions').scrollIntoView({block:'nearest'});
   }
-  $('example').onclick = () => {
-    const [n,t,s] = DEMO[demo++ % DEMO.length];
-    live = false;
-    text = null;
-    showFile(n,t,s,false);
-  };
   $('dismiss').onclick = () => {
     $('suggestions').hidden = true;
     text = null;
@@ -390,14 +394,14 @@ const FIRST = 12;
     $('drop').focus();
   };
   const fmtSize = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`);
-  async function take(f: File) { pickedFile=f;live = true; const textual = /^(text\/|application\/(json|x-ndjson))/.test(f.type) || /\.(jsonl|ndjson|json|csv|tsv|md|markdown|txt|html?)$/i.test(f.name); text = textual && f.size <= 4 * 1024 * 1024 ? await f.text() : null; showFile(f.name, f.type, fmtSize(f.size), true); }
+  async function take(f: File) { pickedFile=f; const textual = /^(text\/|application\/(json|x-ndjson))/.test(f.type) || /\.(jsonl|ndjson|json|csv|tsv|md|markdown|txt|html?)$/i.test(f.name); text = textual && f.size <= 4 * 1024 * 1024 ? await f.text() : null; showFile(f.name, f.type, fmtSize(f.size)); }
   const carriesFile=(s:Sug)=>!!pickedFile&&pickedFile.size<=limit&&['sheet','word','pdf-studio','image-converter','image-metadata','file-inspector'].includes(s.tool??s.tab);
   async function go(s: Sug) {
-    if(live&&pickedFile&&carriesFile(s)){
+    if(pickedFile&&carriesFile(s)){
       try{await stageFile(pickedFile,s.tool??s.tab)}
       catch{if(!confirm('Tab storage unavailable. Continue and select the file again?'))return}
     }
-    if (live && text !== null && s.text) { try { if (s.tab === 'convert' || s.tab === 'chunk') sessionStorage.setItem('dataprep:handoff-tab', JSON.stringify({ tab: s.tab, text })); else if (s.tool && !sensitive(s.tool)) sessionStorage.setItem('cf-import',JSON.stringify({id:s.tool,text,until:Date.now()+60000})); } catch { /* too large for storage */ } }
+    if (text !== null && s.text) { try { if (s.tab === 'convert' || s.tab === 'chunk') sessionStorage.setItem('dataprep:handoff-tab', JSON.stringify({ tab: s.tab, text })); else if (s.tool && !sensitive(s.tool)) sessionStorage.setItem('cf-import',JSON.stringify({id:s.tool,text,until:Date.now()+60000})); } catch { /* too large for storage */ } }
     openApp(s.tab, s.tool ?? null);
   }
   outs.forEach((b, i) => b.addEventListener('click', () => current[i] && go(current[i])));

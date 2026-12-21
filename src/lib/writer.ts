@@ -262,7 +262,10 @@ const theme = (mode: string) => {
 };
 theme(new URLSearchParams(location.search).get('theme') || 'dark');
 window.addEventListener('message', (e) => {
-  if (e.origin === location.origin && e.source === parent && e.data?.type === 'cf-theme') theme(e.data.theme);
+  if (e.origin === location.origin && e.source === parent && e.data?.type === 'cf-theme') {
+    document.documentElement.dataset.accent = e.data.accent || 'amber';
+    theme(e.data.theme);
+  }
 });
 const defaultPage = {
   paper: prefs.defaultPaper,
@@ -6218,7 +6221,9 @@ function sharedAppearance(){
     const font=['Arial','Verdana','Georgia','Times New Roman','Courier New'].includes(s.writerFont)?s.writerFont:'';
     document.documentElement.style.setProperty('--cf-document-font',font);
     document.documentElement.dataset.a11yMotion=s.a11yReduceMotion?'reduce':'';
-    document.documentElement.dataset.a11yContrast=s.a11yHighContrast?'high':'';
+    if (s.a11yHighContrast) document.documentElement.dataset.a11yContrast = 'high';
+    else delete document.documentElement.dataset.a11yContrast;
+    document.documentElement.dataset.accent = s.accent || 'amber';
     document.documentElement.style.setProperty('--cf-host-scale',s.a11yFontScale==='lg'?'1.14':s.a11yFontScale==='sm'?'.93':'1');
   }catch{}
 }

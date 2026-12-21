@@ -18,11 +18,13 @@ export const SUBJECTS: Subject[] = [
     items: [tool('pdf-merge'), tool('pdf-text'), tool('archive-tool'), tool('file-hash')] },
   { n: '05', name: 'Developer', art: 'biology', blurb: 'Format, query, diff and generate: JSON, regex, tokens, hashes, cron and more.',
     items: [tool('json-formatter'), tool('regex-tester'), tool('jwt-tool'), tool('cron-helper')] },
-  { n: '06', name: 'Chemistry', art: 'chemistry', blurb: 'Draw molecules, explore the periodic table, balance equations and step through reaction mechanisms.',
+  { n: '06', name: 'Chemistry Lab', art: 'chemistry', blurb: 'Draw molecules, explore the periodic table, balance equations and step through reaction mechanisms.',
     items: [tool('periodic-table'), tool('molecule-studio'), tool('mechanism-animator'), tool('stoichiometry-tools')] },
-  { n: '07', name: 'Maths & Physics', art: 'mathematics', blurb: 'A scientific calculator, plotting and statistics, and interactive labs for motion, waves and fields.',
-    items: [tool('scientific-calculator'), tool('plot-studio'), tool('pendulum-lab'), tool('em-lab')] },
-  { n: '08', name: 'Everyday', art: 'units', blurb: 'Units, money, dates, passwords and QR codes — the practical tools for everyday life.',
+  { n: '07', name: 'Math Lab', art: 'mathematics', blurb: 'Graph functions, solve equations, work with vectors and explore statistics.',
+    items: [tool('scientific-calculator'), tool('math-lab'), tool('geometry-calculators'), tool('statistics-calculator')] },
+  { n: '08', name: 'Physics Lab', art: 'physics', blurb: 'Explore motion, waves, springs and fields through interactive simulations.',
+    items: [tool('pendulum-lab'), tool('spring-lab'), tool('wave-lab'), tool('em-lab')] },
+  { n: '09', name: 'Everyday', art: 'units', blurb: 'Units, money, dates, passwords and QR codes — the practical tools for everyday life.',
     items: [tool('convert-length-area-volume'), tool('loan-calculator'), tool('qr-generator'), tool('password-generator')] },
 ];
 
@@ -32,7 +34,7 @@ export const QUICK: { label: string; sub: string; tab: string; tool?: string }[]
   { label: 'Notepad', sub: 'Text', tab: 'notepad' },
   { label: 'Token Estimator', sub: 'Data & AI', tab: 'tools', tool: 'token-estimator' },
   { label: 'Scientific Calculator', sub: 'Maths & Physics', tab: 'tools', tool: 'scientific-calculator' },
-  { label: 'Periodic Table', sub: 'Chemistry', tab: 'tools', tool: 'periodic-table' },
+  { label: 'Periodic Table', sub: 'Chemistry Lab', tab: 'tools', tool: 'periodic-table' },
 ];
 
 export const WORKSPACES = [

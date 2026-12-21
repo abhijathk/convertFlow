@@ -1,0 +1,148 @@
+<style is:inline>
+  #cf-startup:not([hidden]), .tab-panel .cf-loading, .tab-panel :is(.cover,.loading):has(.cf-spinner) {
+    position:fixed; inset:0; box-sizing:border-box;
+    background:var(--bg,#161616); color:var(--ink,var(--text,#eee));
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    font:400 var(--font-size-sm,14px)/1.5 var(--font-family-mono,Plex,monospace); text-align:center; padding:24px;
+  }
+  .tab-panel .cover:has(.cf-spinner) .t { font:inherit; color:inherit }
+  #cf-startup button { font:inherit; background:var(--surface); color:var(--ink); padding:7px 14px; border:1px solid var(--border); border-radius:6px; cursor:pointer }
+  #cf-startup output { font:inherit; font-variant-numeric:tabular-nums; margin-inline-start:6px; color:var(--accent) }
+  .tab-panel .cf-loading, .tab-panel :is(.cover,.loading):has(.cf-spinner) { z-index:10000 }
+  .cf-spinner {
+    display:block; flex:none; width:26px; height:26px; box-sizing:border-box;
+    border:3px solid color-mix(in srgb,var(--accent,#aaa) 22%,transparent);
+    border-top-color:var(--accent,#aaa); border-radius:50%;
+  }
+  @keyframes cf-turn { to { transform:rotate(360deg) } }
+  @media(prefers-reduced-motion:no-preference) {
+    html:not([data-a11y-motion="reduce"]) .cf-spinner { animation:cf-turn .8s linear infinite }
+  }
+  .toolkit .wrap:has(.cf-loading) > :is(.rel,.abouttool) { display:none }
+</style>
+<div id="cf-startup" hidden>
+  <span class="cf-spinner" aria-hidden="true"></span>
+  <div role="status"><span>Loading page…</span> <output aria-live="off">0%</output></div>
+  <button type="button" hidden>Retry</button>
+</div>
+<script is:inline>
+  (() => {
+    const cover = document.getElementById('cf-startup');
+    const status = cover.querySelector('[role=status] span');
+    const retry = cover.querySelector('button');
+    const labels = {convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad'};
+    const tab = new URLSearchParams(location.search).get('tab');
+    const title = Object.hasOwn(labels,tab) ? labels[tab] : document.title.split(' — ')[0];
+    const percent = cover.querySelector('output');
+    const home = document.body.classList.contains('home');
+    let openedAt = 0;
+    let progress = 0;
+    function update(text, value) {
+      if (text && status.textContent !== text) status.textContent = text;
+      progress = Math.max(progress, Math.round(value));
+      percent.textContent = progress + '%';
+    }
+    let timeout;
+    function open(text) {
+      openedAt = performance.now();
+      progress = 0;
+      update(text, 0);
+      retry.hidden = true;
+      cover.hidden = false;
+      if (!cover.isConnected) document.body.append(cover);
+      timeout = setTimeout(() => {
+        status.textContent = 'Loading is taking longer than expected.';
+        retry.hidden = false;
+      }, 30000);
+    }
+    retry.onclick = () => location.reload();
+    open(home ? 'Loading home…' : 'Opening ' + title + '…');
+    if (home) window.addEventListener('pageshow', async event => {
+      if (!event.persisted || cover.isConnected) return;
+      open('Loading home…');
+      await assets();
+      await finish();
+    });
+    const active = () => document.querySelector('.tab-panel:not([hidden])');
+    const pending = panel => panel?.querySelector('.cf-loading,.cover:has(.cf-spinner),.loading:has(.cf-spinner)');
+    function describe(el) {
+      const text = (el.querySelector('.t') || el).textContent.trim();
+      const download = el.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow');
+      const phase = el.classList.contains('cover') || el.classList.contains('loading') ||
+        el.closest('#panel-word') && text.startsWith('Preparing') || el.closest('.toolkit') && text.startsWith('Preparing');
+      update(text.replace(/\s*\d+%$/, ''), download != null ? 45 + Number(download)*.4 : phase ? 50 : 25);
+    }
+    // The page, active workspace and its assets finish independently.
+    // Percentages reflect completed stages, never an elapsed-time estimate.
+    const loaded = new Promise(resolve => window.addEventListener('load',resolve,{once:true}));
+    document.addEventListener('DOMContentLoaded', async () => {
+      update(null, 20);
+      const main = document.querySelector('#main-content');
+      const app = main?.querySelector('.tab-panel');
+      const workspace = app ? new Promise(resolve => {
+        const observer = new MutationObserver(check);
+        function check() {
+          const panel = active();
+          if (!panel) return;
+          const wait = pending(panel);
+          if (wait) { describe(wait); return; }
+          if (panel.querySelector('astro-island[ssr]')) return;
+          observer.disconnect();
+          resolve();
+        }
+        observer.observe(main,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['ssr','hidden']});
+        check();
+      }) : Promise.resolve();
+      await Promise.all([workspace,loaded]);
+      update(home ? 'Loading home…' : 'Preparing the page…', 85);
+      await assets();
+      await finish();
+      window.dispatchEvent(new Event('cf-page-ready'));
+      if (app) followWorkspaces(main);
+    }, {once:true});
+
+    async function assets() {
+      const tasks = [document.fonts.ready, ...Array.from(document.images)
+        .filter(img => img.loading !== 'lazy' && !img.closest('.tab-panel[hidden]')).map(img => img.decode())];
+      let done = 0;
+      await Promise.allSettled(tasks.map(task => task.finally(() => update(null,85+13*++done/tasks.length))));
+    }
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    async function finish() {
+      await frame();
+      // Keep the home status readable even on a warm cache.
+      const remaining = 450 - (performance.now() - openedAt);
+      if (home && remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+      clearTimeout(timeout);
+      update('Ready',100);
+      await frame();
+      cover.remove();
+    }
+    function followWorkspaces(main) {
+      let loading = false;
+      let queued = false;
+      async function check() {
+        queued = false;
+        const wait = pending(active());
+        if (wait) {
+          if (!loading) open('Opening workspace…');
+          loading = true;
+          describe(wait);
+        } else if (loading) {
+          loading = false;
+          update('Preparing the workspace…',85);
+          await assets();
+          if (!loading) await finish();
+        }
+      }
+      new MutationObserver(records => {
+        if (queued) return;
+        if (!loading && !records.some(record => record.type==='attributes' ||
+          Array.from(record.addedNodes).some(node => node.nodeType===1 &&
+            (node.matches('.cf-spinner') || node.querySelector('.cf-spinner'))))) return;
+        queued = true;
+        requestAnimationFrame(check);
+      }).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-valuenow']});
+    }
+  })();
+</script>

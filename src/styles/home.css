@@ -95,8 +95,8 @@ body.home {
 }
 .home :is(#drop,.more button):hover { background:color-mix(in srgb,var(--accent),var(--ink) 12%); }
 .home .hint { margin-top: 16px; gap: 6px; justify-content: center; color: var(--ink-dim); font-size: 13px; flex-wrap: wrap; }
-.home :is(.hint button, .bh > a,.lnk) { color: var(--accent); font-weight: 500; }
-.home :is(.hint button, .bh > a,.status a):hover { text-decoration: underline; }
+.home :is(.bh > a,.lnk) { color: var(--accent); font-weight: 500; }
+.home :is(.bh > a,.status a):hover { text-decoration: underline; }
 .home #suggestions { margin: 14px auto 0; max-width: 675px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; text-align: start; }
 .home .file-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home #ftype { max-width: 70px; overflow: hidden; font-size: 12px; color: var(--accent); }
@@ -163,7 +163,12 @@ body.home {
 .home .star { width: 38px; font-size: 20px; color: var(--ink-dim); }
 .home .star.on,.home .pinm { color:var(--accent); }
 .home .more { margin-top:20px; text-align:center; }
-.home .labs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.home .labs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.home .math-plot { width:100%; color:var(--accent); }
+@media (min-width:1051px) and (max-width:1250px) {
+  .home .labs .lab { grid-template-columns:1fr; align-content:space-between; padding:18px; }
+  .home .labs .lab > :last-child { max-width:190px; justify-self:center; }
+}
 .home .lab { display:grid; grid-template-columns: 1.5fr 1fr; align-items:center; padding:26px; gap:12px; }
 .home .lab h3 { font-size:23px; margin: 6px 0; }
 .home .lab p { font-size:13px; margin-bottom: 14px; }
@@ -233,7 +238,6 @@ body.home {
   .home .tabstrip { justify-content:space-evenly; gap:0; }
   .home .tabstrip a { padding:9px 3px; }
   .home .actions #showSearch { display:none; }
-  .home .hint button { min-height:32px; }
 }
 @media (max-width:350px) {
   .home .tabstrip a { font-size:11px; padding-inline:2px; }
@@ -242,9 +246,9 @@ body.home {
 }
 
 /* Keep the live editor's toolbar and top of the canvas in the card crop. */
-.home .sample > img { max-width: none; width: 300%; height: 100%; object-position: left top; }
+.home .sample > :is(img, canvas) { max-width: none; width: 300%; height: 100%; object-position: left top; }
 @media (max-width: 680px) {
-  .home .sample > img { width: 300%; }
+  .home .sample > :is(img, canvas) { width: 300%; }
 }
 
 /* Favourite tools in the header */

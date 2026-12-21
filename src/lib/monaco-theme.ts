@@ -82,7 +82,7 @@ const DATAPREP_LIGHT: editor.IStandaloneThemeData = {
   base: 'vs',
   inherit: true,
   rules: [
-    { token: '',                  foreground: '1a1d21', background: 'f6f5ef' },
+    { token: '',                  foreground: '101317', background: 'f6f5ef' },
     { token: 'comment',           foreground: '8a8a8a', fontStyle: 'italic' },
     { token: 'keyword',           foreground: '1c5a8a' },
     { token: 'string',            foreground: '8a5a10' },
@@ -93,11 +93,11 @@ const DATAPREP_LIGHT: editor.IStandaloneThemeData = {
   ],
   colors: {
     'editor.background':                  '#f6f5ef',
-    'editor.foreground':                  '#1a1d21',
+    'editor.foreground':                  '#101317',
     'editor.lineHighlightBackground':     '#ffffff',
     'editorCursor.foreground':            '#b5710f',
     'editorLineNumber.foreground':        '#8a8a8a',
-    'editorLineNumber.activeForeground':  '#57606a',
+    'editorLineNumber.activeForeground':  '#454e58',
     'editor.selectionBackground':         '#b5710f33',
     'editor.inactiveSelectionBackground': '#b5710f22',
     'editorWidget.background':            '#ffffff',
@@ -260,12 +260,36 @@ export const THEME_DATA: Record<ThemeId, editor.IStandaloneThemeData> = {
 // Non-dataprep themes keep ONLY their syntax token rules; editor background and chrome
 // always stay pinned to the dataprep base so only text colours change, not the window.
 export function registerThemes(monaco: typeof import('monaco-editor')): void {
-  monaco.editor.defineTheme('dataprep-dark', DATAPREP_DARK);
-  monaco.editor.defineTheme('dataprep-light', DATAPREP_LIGHT);
+  const style = getComputedStyle(document.documentElement);
+  function tinted(base: editor.IStandaloneThemeData, light: boolean) {
+    const accent = style.getPropertyValue(light ? '--accent-light' : '--accent-dark').trim();
+    if (!/^#[0-9a-f]{6}$/i.test(accent) || document.documentElement.hasAttribute('data-a11y-contrast')) return base;
+    // Monaco accepts hex colours, not CSS color-mix expressions.
+    const tint = (gray: number, weight: number) => '#' + [1, 3, 5].map(i =>
+      Math.round(gray + (parseInt(accent.slice(i, i + 2), 16) - gray) * weight).toString(16).padStart(2, '0')
+    ).join('');
+    const background = light ? tint(255, .02) : tint(12, .04);
+    const surface = light ? '#ffffff' : tint(22, .04);
+    return { ...base, colors: {
+      ...base.colors,
+      'editor.background': background,
+      'editor.lineHighlightBackground': surface,
+      'editorWidget.background': surface,
+      'editorWidget.border': light ? tint(235, .06) : tint(34, .07),
+      'editorCursor.foreground': accent,
+      'editor.selectionBackground': accent + '33',
+      'editor.inactiveSelectionBackground': accent + '22',
+      'editorBracketMatch.background': accent + '26',
+      'editorBracketMatch.border': accent,
+    }};
+  }
+  const dark = tinted(DATAPREP_DARK, false), light = tinted(DATAPREP_LIGHT, true);
+  monaco.editor.defineTheme('dataprep-dark', dark);
+  monaco.editor.defineTheme('dataprep-light', light);
 
   for (const [id, data] of Object.entries(THEME_DATA)) {
     if (id === 'dataprep-dark' || id === 'dataprep-light') continue;
-    const baseColors = data.base === 'vs' ? DATAPREP_LIGHT.colors : DATAPREP_DARK.colors;
+    const baseColors = data.base === 'vs' ? light.colors : dark.colors;
     // Pin background/chrome to dataprep base but apply each theme's own
     // foreground text color. This way background stays stable but syntax and
     // default text colors actually change when the user picks a theme.

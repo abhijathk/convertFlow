@@ -72,7 +72,77 @@ pub struct Pal {
     pub warn: Color32,
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static ACCENT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn set_accent(name: &str) {
+    ACCENT.set(match name {
+        "aqua" => 1,
+        "blue" => 2,
+        "blush" => 3,
+        "butter" => 4,
+        "clay" => 5,
+        "green" => 6,
+        "lavender" => 7,
+        "lichen" => 8,
+        "mint" => 9,
+        "peach" => 10,
+        "sage" => 11,
+        "sand" => 12,
+        "sky" => 13,
+        "taupe" => 14,
+        "violet" => 15,
+        _ => 0,
+    });
+}
+
 pub fn pal(dark: bool) -> Pal {
+    let base = base_palette(dark);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mut p = base;
+        // Dark and light pairs follow src/styles/palette.css.
+        let colors: [(u32, u32); 16] = [
+            (0xe0a84e, 0x8c5408), // amber
+            (0x82edf0, 0x007b80), // aqua
+            (0x87baff, 0x1855ac), // blue
+            (0xffb7ca, 0xa23c60), // blush
+            (0xffe59c, 0x806000), // butter
+            (0xe9ac97, 0x984c35), // clay
+            (0x69d5aa, 0x056348), // green
+            (0xd9c6ff, 0x7751a0), // lavender
+            (0xcbd49f, 0x596528), // lichen
+            (0xa9efd0, 0x247456), // mint
+            (0xffc6a2, 0x994e25), // peach
+            (0xb2cdb4, 0x43664c), // sage
+            (0xe8d2ae, 0x795a31), // sand
+            (0xaedfff, 0x266b97), // sky
+            (0xccb9b1, 0x705549), // taupe
+            (0xc1a4ff, 0x6632b4), // violet
+        ];
+        let pair = colors[ACCENT.get()];
+        let rgb = if dark { pair.0 } else { pair.1 };
+        p.accent = Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+        let tint = |gray: u8, percent: u32| {
+            let mix = |channel: u8| ((gray as u32 * (100 - percent) + channel as u32 * percent + 50) / 100) as u8;
+            Color32::from_rgb(mix(p.accent.r()), mix(p.accent.g()), mix(p.accent.b()))
+        };
+        p.bg = if dark { tint(12, 4) } else { tint(255, 2) };
+        p.surface = if dark { tint(22, 4) } else { Color32::WHITE };
+        p.panel = p.bg;
+        p.border = if dark { tint(34, 7) } else { tint(235, 6) };
+        p.hover = if dark { p.border } else { tint(250, 6) };
+        p.sel = if dark { tint(22, 20) } else { tint(255, 16) };
+        p
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    base
+}
+
+fn base_palette(dark: bool) -> Pal {
     let c = |r, g, b| Color32::from_rgb(r, g, b);
     if dark {
         Pal {
@@ -620,6 +690,7 @@ impl NotepadApp {
                                 }
                             });
                             ui.menu_button("Tools", |ui| {
+                                ui.set_min_width((ui.ctx().content_rect().width() - 24.).clamp(1., 340.));
                                 for (i, n) in crate::tools::HASHES.iter().enumerate() {
                                     if ui.button(format!("{n}...")).clicked() {
                                         self.ex.hash.kind = i;

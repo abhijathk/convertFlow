@@ -10,7 +10,7 @@
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = shellState.subscribe(s => {
-      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=preferences-4&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
+      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=earth-9&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
     });
     return () => { unsub(); clearTimeout(timer); };
   });
@@ -54,6 +54,7 @@
         <p>It needs a browser with WebGL2 or WebGPU. Try reloading, or use a recent Chrome, Edge, Safari or Firefox.</p>
         <button onclick={() => location.reload()}>Reload</button>
       {:else}
+        <span class="cf-spinner" aria-hidden="true"></span>
         <p class="t">{progress === null ? 'Preparing Notepad…' : `Loading Notepad… ${progress}%`}</p>
         {#if progress !== null}<div class="progress" role="progressbar" aria-label="Downloading Notepad" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}><span style={`width: ${progress}%`}></span></div>{/if}
         {#if slow}<p>Preparing the editor on your device.</p>{/if}

@@ -24,15 +24,24 @@
   $effect(() => { k1 = shortcut('1'); k2 = shortcut('2'); k3 = shortcut('3'); k4 = shortcut('4'); k5 = shortcut('5'); k6 = shortcut('6'); k7 = shortcut('7'); k0 = shortcut('0'); const alt = isMac() ? '⌥' : 'Alt+'; a1 = alt + '1'; a2 = alt + '2'; a3 = alt + '3'; });
 
   import {onMount} from 'svelte';
+  let sheetOnly = $state(false);
+  function openSheetSettings() {
+    sheetOnly = true;
+    settingsOpen = true;
+  }
   let settingsOpen = $state(false);
   onMount(()=>{
     const url=new URL(location.href);
     if(url.searchParams.has('settings')){
       settingsOpen=true;url.searchParams.delete('settings');history.replaceState(history.state,'',url);
     }
-    const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();settingsOpen=true}};
+    const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();sheetOnly=false;settingsOpen=true}};
+    document.addEventListener('cf-sheet-settings', openSheetSettings);
     document.addEventListener('keydown',key);
-    return ()=>document.removeEventListener('keydown',key);
+    return () => {
+      document.removeEventListener('cf-sheet-settings', openSheetSettings);
+      document.removeEventListener('keydown',key);
+    };
   });
   // ── Desktop detection ─────────────────────────────────────────────────────
   let isDesktop = $derived(typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window);
@@ -144,7 +153,7 @@
     <button
       class="settings-btn"
       class:open={settingsOpen}
-      onclick={(e) => { e.stopPropagation(); settingsOpen = !settingsOpen; }}
+      onclick={(e) => { e.stopPropagation(); sheetOnly = false; settingsOpen = !settingsOpen; }}
       title={$tr('set.settingsTitle')}
       aria-label={$tr('set.settingsTitle')}
       aria-expanded={settingsOpen}
@@ -157,7 +166,7 @@
 
     {#if settingsOpen}
       {#await import('./SettingsWindow.svelte') then mod}
-        <mod.default bind:open={settingsOpen} desktop={isDesktop} />
+        <mod.default bind:open={settingsOpen} {sheetOnly} desktop={isDesktop} />
       {:catch}<button onclick={()=>settingsOpen=false}>Could not load settings · Close</button>{/await}
     {/if}
   </div>

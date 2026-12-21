@@ -1,3 +1,4 @@
+@import './palette.css';
 /* IBM Plex Mono — self-hosted (woff2 files go in public/fonts/)
    Download from: https://github.com/IBM/plex/releases or fonts.google.com
    Until font files are added, falls back to JetBrains Mono / system monospace. */
@@ -105,9 +106,9 @@
 [data-theme="light"] {
   --bg:           #fbfaf8;
   --surface:      #ffffff;
-  --ink:          #1a1d21;
-  --ink-dim:      #57606a;
-  --muted:        #6e6a60;
+  --ink:          #101317;
+  --ink-dim:      #454e58;
+  --muted:        #5b574f;
   --accent:       #8c5408;
   --accent-ink:   #ffffff;
   --ok:           #2e7d32;
@@ -116,7 +117,7 @@
   --syntax-key:   #1c5a8a;
   --syntax-str:   #8a5a10;
   --syntax-num:   #5e37a1;
-  --syntax-punct: #57606a;
+  --syntax-punct: #454e58;
   --border:       #e2dfd5;
 }
 
@@ -375,12 +376,6 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Shared shell preferences. Explicit contrast overrides retain priority. */
-html[data-accent="blue"]:not([data-a11y-contrast]) { --accent:#87baff }
-html[data-accent="green"]:not([data-a11y-contrast]) { --accent:#69d5aa }
-html[data-accent="violet"]:not([data-a11y-contrast]) { --accent:#c1a4ff }
-html[data-theme="light"][data-accent="blue"]:not([data-a11y-contrast]) { --accent:#1855ac }
-html[data-theme="light"][data-accent="green"]:not([data-a11y-contrast]) { --accent:#056348 }
-html[data-theme="light"][data-accent="violet"]:not([data-a11y-contrast]) { --accent:#6632b4 }
 html[data-density="compact"] :is(#settings-window .row,#settings-window .nav-btn,.toolkit .list button) {padding-block:4px}
 html[data-density="roomy"] :is(#settings-window .row,#settings-window .nav-btn,.toolkit .list button) {padding-block:11px}
 html[data-a11y-font] :is(.tabstrip .settings-btn,.tabstrip .tabs-group button,.toolkit .list button,.toolkit .side button){font-size:.93rem}
