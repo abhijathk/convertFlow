@@ -14,14 +14,94 @@
   type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings' | 'stock' | 'banking' | 'reminders' | 'recurring';
   // the menu, grouped like Zoho: sales, purchases, then the accountant's tools
   let docKind = $state<DocType>('invoice'), contactKind = $state<'customer' | 'vendor'>('customer'), payDir = $state<'in' | 'out'>('in');
-  type NavItem = { label: string; view: View; doc?: DocType; contact?: 'customer' | 'vendor'; pay?: 'in' | 'out' };
+  type NavItem = { label: string; view: View; doc?: DocType; contact?: 'customer' | 'vendor'; pay?: 'in' | 'out'; icon: string };
   const NAV: { group: string; items: NavItem[] }[] = [
-    { group: '', items: [{ label: 'Dashboard', view: 'dashboard' }] },
-    { group: 'Sales', items: [{ label: 'Customers', view: 'customers', contact: 'customer' }, { label: 'Quotes', view: 'invoices', doc: 'quote' }, { label: 'Proforma invoices', view: 'invoices', doc: 'proforma' }, { label: 'Invoices', view: 'invoices', doc: 'invoice' }, { label: 'Sales receipts', view: 'invoices', doc: 'sales-receipt' }, { label: 'Credit notes', view: 'invoices', doc: 'credit-note' }, { label: 'Payments received', view: 'payments', pay: 'in' }, { label: 'Reminders', view: 'reminders' }, { label: 'Recurring', view: 'recurring' }] },
-    { group: 'Purchases', items: [{ label: 'Vendors', view: 'customers', contact: 'vendor' }, { label: 'Purchase orders', view: 'invoices', doc: 'purchase-order' }, { label: 'Bills', view: 'invoices', doc: 'bill' }, { label: 'Expenses', view: 'invoices', doc: 'expense' }, { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit' }, { label: 'Payments made', view: 'payments', pay: 'out' }] },
-    { group: 'Stock and banking', items: [{ label: 'Items', view: 'items' }, { label: 'Stock', view: 'stock' }, { label: 'Banking', view: 'banking' }] },
-    { group: 'Accountant', items: [{ label: 'Vouchers', view: 'vouchers' }, { label: 'Ledgers', view: 'ledgers' }, { label: 'Reports', view: 'reports' }, { label: 'Company', view: 'settings' }] },
+    { group: '', items: [{ label: 'Dashboard', view: 'dashboard', icon: 'home' }] },
+    { group: 'Sales', items: [
+      { label: 'Customers', view: 'customers', contact: 'customer', icon: 'people' }, { label: 'Quotes', view: 'invoices', doc: 'quote', icon: 'quote' },
+      { label: 'Proforma invoices', view: 'invoices', doc: 'proforma', icon: 'proforma' }, { label: 'Invoices', view: 'invoices', doc: 'invoice', icon: 'invoice' },
+      { label: 'Sales receipts', view: 'invoices', doc: 'sales-receipt', icon: 'receipt' }, { label: 'Credit notes', view: 'invoices', doc: 'credit-note', icon: 'credit' },
+      { label: 'Payments received', view: 'payments', pay: 'in', icon: 'in' }, { label: 'Reminders', view: 'reminders', icon: 'bell' }, { label: 'Recurring', view: 'recurring', icon: 'repeat' }] },
+    { group: 'Purchases', items: [
+      { label: 'Vendors', view: 'customers', contact: 'vendor', icon: 'store' }, { label: 'Purchase orders', view: 'invoices', doc: 'purchase-order', icon: 'po' },
+      { label: 'Bills', view: 'invoices', doc: 'bill', icon: 'bill' }, { label: 'Expenses', view: 'invoices', doc: 'expense', icon: 'wallet' },
+      { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit', icon: 'credit' }, { label: 'Payments made', view: 'payments', pay: 'out', icon: 'out' }] },
+    { group: 'Stock and banking', items: [{ label: 'Items', view: 'items', icon: 'tag' }, { label: 'Stock', view: 'stock', icon: 'box' }, { label: 'Banking', view: 'banking', icon: 'bank' }] },
+    { group: 'Accountant', items: [{ label: 'Vouchers', view: 'vouchers', icon: 'journal' }, { label: 'Ledgers', view: 'ledgers', icon: 'book' }, { label: 'Reports', view: 'reports', icon: 'chart' }] },
   ];
+  // 24×24 outline glyphs in the convertFlow style
+  const IC: Record<string, string> = {
+    home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.4c1.6.6 2.7 2.1 3 4.6"/>',
+    quote: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h4"/>',
+    proforma: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h7" stroke-dasharray="2 2"/>',
+    invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="m9 11 2 2 4-4"/>',
+    credit: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 12h8"/>',
+    in: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+    out: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    repeat: '<path d="M4 12a7 7 0 0 1 12-5l2 2M20 12a7 7 0 0 1-12 5l-2-2"/><path d="M18 4v5h-5M6 20v-5h5"/>',
+    store: '<path d="M4 9 5.5 4h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/>',
+    po: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
+    bill: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6"/><path d="M12 13.5v5M10.3 15c0-.9.8-1.5 1.7-1.5s1.7.4 1.7 1.2"/>',
+    wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7l11-3 1 3"/><circle cx="16" cy="13.5" r="1.2"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
+    bank: '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+    journal: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13"/><path d="M8 7h7"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+    chev: '<path d="m8 10 4 4 4-4"/>', rail: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    print: '<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    convert: '<path d="M6 3h7l4 4v4"/><path d="M6 3v18h6"/><path d="M15 17h6M18 14l3 3-3 3"/>',
+    pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+    scale: '<path d="M12 4v16M6 20h12M4 8h16"/><path d="m6 8-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0z"/>', send: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/>',
+    statement: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h4"/>', slip: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5"/><path d="m8 10 .01 0"/>', swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  };
+
+  // counts beside menu items: what needs attention
+  const badges = $derived.by(() => {
+    const out: Record<string, { n: number; tone: 'red' | 'amber' | 'plain' }> = {}; if (!books) return out; const b = books, today = isoToday();
+    let overdue = 0, unpaid = 0, billsDue = 0, drafts = 0;
+    for (const inv of b.invoices) { const k = inv.kind ?? 'invoice'; if (inv.status === 'draft') { drafts++; continue; } if (k !== 'invoice' && k !== 'bill') continue; const st = invoiceStatus(inv, b, today, dp); if (k === 'invoice') { if (st.status === 'overdue') overdue++; else if (st.balance > 0) unpaid++; } else if (st.balance > 0) billsDue++; }
+    if (overdue) out['invoices:invoice'] = { n: overdue, tone: 'red' }; else if (unpaid) out['invoices:invoice'] = { n: unpaid, tone: 'plain' };
+    if (overdue) out['reminders'] = { n: overdue, tone: 'red' };
+    if (billsDue) out['invoices:bill'] = { n: billsDue, tone: 'amber' };
+    const low = b.items.filter(i => i.trackStock && i.reorderLevel != null && stockAt(b, i).qty <= i.reorderLevel).length; if (low) out['stock'] = { n: low, tone: 'amber' };
+    const rec = (b.recurring ?? []).filter(r => r.active).length; if (rec) out['recurring'] = { n: rec, tone: 'plain' };
+    const q = b.invoices.filter(i => i.kind === 'quote' && i.status === 'sent' && !i.convertedTo && !i.response).length; if (q) out['invoices:quote'] = { n: q, tone: 'plain' };
+    if (drafts) out['drafts'] = { n: drafts, tone: 'plain' };
+    return out;
+  });
+  const badgeOf = (n: NavItem) => badges[n.doc ? `invoices:${n.doc}` : n.view];
+  // which groups are folded, and the icon-only rail, are remembered on this device
+  const loadPref = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+  const savePref = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+  let folded = $state<Record<string, boolean>>(loadPref('cf-accounts:nav-folded', {})), rail = $state<boolean>(loadPref('cf-accounts:nav-rail', false)), createOpen = $state(false);
+  function fold(g: string) { folded = { ...folded, [g]: !folded[g] }; savePref('cf-accounts:nav-folded', folded); }
+  function toggleRail() { rail = !rail; savePref('cf-accounts:nav-rail', rail); switcher = false; createOpen = false; }
+  const initials = (name: string) => name.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w[0] ?? '')).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
+  const CREATE: { label: string; icon: string; group: 'Sales' | 'Purchases' | 'Other'; run: () => void }[] = [
+    { group: 'Sales', label: 'Invoice', icon: 'invoice', run: () => newInvoice('invoice') }, { group: 'Sales', label: 'Quote', icon: 'quote', run: () => newInvoice('quote') },
+    { group: 'Sales', label: 'Sales receipt', icon: 'receipt', run: () => newInvoice('sales-receipt') }, { group: 'Sales', label: 'Payment received', icon: 'in', run: () => { view = 'payments'; recordPayment(undefined, 'in'); } },
+    { group: 'Sales', label: 'Customer', icon: 'people', run: () => { view = 'customers'; contactKind = 'customer'; editing = { kind: 'contact', rec: blankContact(books!, 'customer') }; } },
+    { group: 'Purchases', label: 'Bill', icon: 'bill', run: () => newInvoice('bill') }, { group: 'Purchases', label: 'Expense', icon: 'wallet', run: () => newInvoice('expense') },
+    { group: 'Purchases', label: 'Purchase order', icon: 'po', run: () => newInvoice('purchase-order') }, { group: 'Purchases', label: 'Payment made', icon: 'out', run: () => { view = 'payments'; recordPayment(undefined, 'out'); } },
+    { group: 'Purchases', label: 'Vendor', icon: 'store', run: () => { view = 'customers'; contactKind = 'vendor'; editing = { kind: 'contact', rec: blankContact(books!, 'vendor') }; } },
+    { group: 'Other', label: 'Item', icon: 'tag', run: () => { view = 'items'; editing = { kind: 'item', rec: blankItem(books!) }; } },
+    { group: 'Other', label: 'Journal voucher', icon: 'journal', run: () => { view = 'vouchers'; newVoucher('journal'); } },
+    { group: 'Other', label: 'Bank transfer', icon: 'bank', run: () => { view = 'vouchers'; newVoucher('contra'); } },
+  ];
+  function create(c: typeof CREATE[number]) { createOpen = false; navOpen = false; c.run(); }
   const navOn = (n: NavItem) => view === n.view && (!n.doc || n.doc === docKind) && (!n.contact || n.contact === contactKind) && (!n.pay || n.pay === payDir);
   function go(n: NavItem) { view = n.view; if (n.doc) docKind = n.doc; if (n.contact) contactKind = n.contact; if (n.pay) payDir = n.pay; editing = null; invQuery = ''; invFilter = 'all'; navOpen = false; }
   let navOpen = $state(false);
@@ -34,7 +114,7 @@
   let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
   let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' });
 
-  onMount(() => { companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
+  onMount(() => { try { if (matchMedia('(max-width: 860px)').matches) rail = false; } catch { /* old browser */ } companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
   /** Recurring documents due since the app was last opened are made when it opens (or the company is switched). */
   function makeDue() {
     // run on a plain copy: documents are cloned, and the live (reactive) books cannot be
@@ -421,22 +501,58 @@
       {#if books}<button type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
     </form>
   {:else}
-    <nav class="side" class:open={navOpen} aria-label="Accounts">
+    {#snippet act(ic: string, label: string, run: () => void, tone = '', show = true)}{#if show}<button class="ib {tone}" data-tip={label} aria-label={label} onclick={run}>{@render icon(ic, 17)}</button>{:else}<span class="ib ghost" aria-hidden="true"></span>{/if}{/snippet}
+    {#snippet icon(name: string, size = 18)}<svg class="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html IC[name] ?? ''}</svg>{/snippet}
+    <div class="mtop"><button class="mbtn" aria-label="Open menu" onclick={() => (navOpen = true)}>{@render icon('menu', 20)}</button><b>{books.company.name}</b><button class="mbtn" aria-label="Create" onclick={() => { navOpen = true; createOpen = true; }}>{@render icon('plus', 20)}</button></div>
+    {#if navOpen}<div class="scrim" role="presentation" onclick={() => { navOpen = false; createOpen = false; switcher = false; }}></div>{/if}
+    <nav class="anav" class:open={navOpen} class:rail aria-label="Accounts">
       <div class="cosw">
-        <button class="co" aria-expanded={switcher} onclick={() => (switcher = !switcher)}>{#if books.company.logo}<img src={books.company.logo} alt="" />{/if}<b>{books.company.name}</b><span class="chev" aria-hidden="true">▾</span></button>
-        {#if switcher}<div class="comenu" role="menu">
-          {#each companies as c}<button role="menuitem" class:on={c.id === books.company.id} onclick={() => switchCompany(c.id)}>{c.name}<span class="muted small">{getCountry(c.country).name}</span></button>{/each}
-          <button role="menuitem" class="addco" onclick={addCompany}>+ Add company</button>
+        <button class="cocard" aria-expanded={switcher} aria-haspopup="menu" title={books.company.name} onclick={() => { switcher = !switcher; createOpen = false; }}>
+          <span class="avatar">{#if books.company.logo}<img src={books.company.logo} alt="" />{:else}{initials(books.company.name)}{/if}</span>
+          {#if !rail}<span class="coname"><b>{books.company.name}</b><small>{books.company.currency} · FY {financialYear(isoToday(), books.company.fyStartMonth).label}</small></span><span class="chev">{@render icon('chev', 16)}</span>{/if}
+        </button>
+        {#if switcher}<div class="pop" role="menu">
+          <div class="pophead">Companies</div>
+          {#each companies as c}<button role="menuitemradio" aria-checked={c.id === books.company.id} class:on={c.id === books.company.id} onclick={() => switchCompany(c.id)}>
+            <span class="avatar sm">{#if c.logo}<img src={c.logo} alt="" />{:else}{initials(c.name)}{/if}</span><span class="coname"><b>{c.name}</b><small>{getCountry(c.country).name}</small></span>{#if c.id === books.company.id}<span class="tickmark">✓</span>{/if}</button>{/each}
+          <div class="popsep"></div>
+          <button role="menuitem" onclick={() => { switcher = false; navOpen = false; view = 'settings'; editing = null; }}>{@render icon('gear', 16)}<span>Company settings</span></button>
+          <button role="menuitem" onclick={addCompany}>{@render icon('plus', 16)}<span>Add company</span></button>
         </div>{/if}
       </div>
-      <div class="gsearch"><input type="search" placeholder="Search everything" aria-label="Search everything" bind:value={globalQ} onfocus={() => (globalOpen = true)} onkeydown={e => { if (e.key === 'Enter' && globalHits[0]) openHit(globalHits[0]); if (e.key === 'Escape') globalOpen = false; }} />
-        {#if globalOpen && globalQ.trim().length > 1}<div class="ghits" role="listbox">{#each globalHits as h}<button role="option" aria-selected="false" onclick={() => openHit(h)}><span class="gk">{h.kind}</span><b>{h.title}</b><span class="muted small">{h.sub}{h.date ? ` · ${day(h.date)}` : ''}</span></button>{:else}<p class="muted small" style="padding:8px">Nothing found.</p>{/each}</div>{/if}
+
+      <div class="createw">
+        <button class="create" aria-expanded={createOpen} aria-haspopup="menu" title="Create" onclick={() => { createOpen = !createOpen; switcher = false; }}>{@render icon('plus', 18)}{#if !rail}<span>New</span><span class="chev">{@render icon('chev', 16)}</span>{/if}</button>
+        {#if createOpen}<div class="pop newmenu" role="menu">
+          {#each ['Sales', 'Purchases', 'Other'] as g}<div class="ncol" class:wide={g === 'Other'}><div class="pophead">{g}</div>
+            <div class="nitems">{#each CREATE.filter(c => c.group === g) as c}<button role="menuitem" onclick={() => create(c)}><span class="nic">{@render icon(c.icon, 16)}</span><span>{c.label}</span></button>{/each}</div></div>{/each}
+        </div>{/if}
       </div>
-      <button class="menu-toggle" aria-expanded={navOpen} onclick={() => (navOpen = !navOpen)}>Menu ▾</button>
+
+      {#if !rail}
+        <div class="gsearch">{@render icon('search', 16)}<input type="search" placeholder="Search everything" aria-label="Search everything" bind:value={globalQ} onfocus={() => (globalOpen = true)} onkeydown={e => { if (e.key === 'Enter' && globalHits[0]) openHit(globalHits[0]); if (e.key === 'Escape') globalOpen = false; }} />
+          {#if globalOpen && globalQ.trim().length > 1}<div class="ghits" role="listbox">{#each globalHits as h}<button role="option" aria-selected="false" onclick={() => { openHit(h); navOpen = false; }}><span class="gk">{h.kind}</span><b>{h.title}</b><span class="muted small">{h.sub}{h.date ? ` · ${day(h.date)}` : ''}</span></button>{:else}<p class="muted small" style="padding:8px">Nothing found.</p>{/each}</div>{/if}
+        </div>
+      {/if}
+
       <div class="navlist">
-        {#each NAV as g}{#if g.group}<div class="ng">{g.group}</div>{/if}{#each g.items as n}<button class:on={navOn(n)} onclick={() => go(n)}>{n.label}</button>{/each}{/each}
+        {#each NAV as g}
+          {#if g.group && !rail}<button class="ng" aria-expanded={!folded[g.group]} onclick={() => fold(g.group)}><span>{g.group}</span><span class="chev" class:shut={folded[g.group]}>{@render icon('chev', 14)}</span></button>{:else if g.group}<div class="ngsep"></div>{/if}
+          {#if !folded[g.group] || rail}
+            {#each g.items as n}{@const bd = badgeOf(n)}
+              <button class="item" class:on={navOn(n)} aria-current={navOn(n) ? 'page' : undefined} title={rail ? n.label : undefined} onclick={() => go(n)}>
+                {@render icon(n.icon)}{#if !rail}<span class="lbl">{n.label}</span>{/if}{#if bd}<span class="badge {bd.tone}" class:dot={rail}>{rail ? '' : bd.n}</span>{/if}
+              </button>
+            {/each}
+          {/if}
+        {/each}
       </div>
-      <button class="primary new" onclick={() => newInvoice('invoice')}>+ New invoice</button>
+
+      <div class="navfoot">
+        <button class="item" class:on={view === 'settings'} title="Company settings" onclick={() => go({ label: 'Company', view: 'settings', icon: 'gear' })}>{@render icon('gear')}{#if !rail}<span class="lbl">Company settings</span>{/if}</button>
+        {#if !rail}<div class="saved"><span class="dotok"></span><span>Saved on this device</span><button class="link" onclick={backup}>Backup</button></div>{/if}
+        <button class="railbtn" title={rail ? 'Expand menu' : 'Collapse menu'} aria-label={rail ? 'Expand menu' : 'Collapse menu'} onclick={toggleRail}>{@render icon('rail', 16)}{#if !rail}<span>Collapse</span>{/if}</button>
+      </div>
     </nav>
 
     <section class="main">
@@ -503,11 +619,12 @@
         <div class="actions">
           <button class="primary" onclick={() => saveInvoice('sent')}>{dt.posts ? 'Save and post' : 'Save'}</button>
           <button onclick={() => saveInvoice('draft')}>Save as draft</button>
-          <button onclick={() => openPreview(inv)}>Preview</button>
-          {#if inv.customerId && (!purchase || inv.kind === 'purchase-order')}<button onclick={() => emailInvoice(inv)}>Email</button>{/if}
-          <button onclick={() => downloadPdf(inv)}>Download PDF</button>
-          {#if books.invoices.some(i => i.id === inv.id) && ['invoice', 'bill', 'expense', 'sales-receipt'].includes(inv.kind ?? 'invoice')}<button onclick={() => (recur = recur ? null : { every: 'month', next: addPeriod(inv.date, 'month'), end: '', post: false })}>{books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'Recurring ✓' : 'Make recurring'}</button>{/if}
-          {#if books.invoices.some(i => i.id === inv.id)}<button class="danger" onclick={() => saveInvoice('void')}>Void</button><button class="danger" onclick={() => del('invoices', inv.id)}>Delete</button>{/if}
+          <span class="actsep"></span>
+          {@render act('eye', 'Preview', () => openPreview(inv))}
+          {#if inv.customerId && (!purchase || inv.kind === 'purchase-order')}{@render act('mail', 'Email', () => emailInvoice(inv))}{/if}
+          {@render act('download', 'Download PDF', () => downloadPdf(inv))}
+          {#if books.invoices.some(i => i.id === inv.id) && ['invoice', 'bill', 'expense', 'sales-receipt'].includes(inv.kind ?? 'invoice')}{@render act('repeat', books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'Recurring (change schedule)' : 'Make recurring', () => (recur = recur ? null : { every: 'month', next: addPeriod(inv.date, 'month'), end: '', post: false }), books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'accent' : '')}{/if}
+          {#if books.invoices.some(i => i.id === inv.id)}{@render act('ban', 'Void', () => saveInvoice('void'), 'danger')}{@render act('trash', 'Delete', () => del('invoices', inv.id), 'danger')}{/if}
         </div>
 
       {:else if editing?.kind === 'contact'}
@@ -523,7 +640,7 @@
           <label>Opening balance ({c.kind === 'vendor' ? 'you owe them' : 'owed to you'})<input type="number" inputmode="decimal" step="any" bind:value={c.opening} placeholder="0" /></label>
           {#if regime === 'us-sales' && c.kind === 'customer'}<label class="check"><input type="checkbox" bind:checked={c.taxExempt} /> Tax exempt (resale or exemption certificate)</label>{/if}
         </div>
-        <div class="actions"><button class="primary" onclick={saveContact}>Save {c.kind === 'vendor' ? 'vendor' : 'customer'}</button>{#if books.contacts.some(x => x.id === c.id)}<button onclick={() => statementPdf(c.id)}>Statement PDF</button><button onclick={() => { editing = null; view = 'invoices'; docKind = c.kind === 'vendor' ? 'bill' : 'invoice'; invQuery = c.name; }}>{c.kind === 'vendor' ? 'Bills' : 'Invoices'}</button><button class="danger" onclick={() => del('contacts', c.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveContact}>Save {c.kind === 'vendor' ? 'vendor' : 'customer'}</button>{#if books.contacts.some(x => x.id === c.id)}<span class="actsep"></span>{@render act('statement', 'Statement PDF', () => statementPdf(c.id))}{@render act(c.kind === 'vendor' ? 'bill' : 'invoice', c.kind === 'vendor' ? 'Their bills' : 'Their invoices', () => { editing = null; view = 'invoices'; docKind = c.kind === 'vendor' ? 'bill' : 'invoice'; invQuery = c.name; })}{@render act('trash', 'Delete', () => del('contacts', c.id), 'danger')}{/if}</div>
 
       {:else if editing?.kind === 'item'}
         {@const it = editing.rec}
@@ -549,7 +666,7 @@
             <label>Reorder level<input type="number" inputmode="decimal" step="any" bind:value={it.reorderLevel} placeholder="Optional" /></label>
           </div>{#if books.items.some(x => x.id === it.id)}<p class="muted small">{stockNote(it.id)}.</p>{/if}{/if}
         {/if}
-        <div class="actions"><button class="primary" onclick={saveItem}>Save item</button>{#if books.items.some(x => x.id === it.id)}<button class="danger" onclick={() => del('items', it.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveItem}>Save item</button>{#if books.items.some(x => x.id === it.id)}<span class="actsep"></span>{@render act('trash', 'Delete item', () => del('items', it.id), 'danger')}{/if}</div>
 
       {:else if editing?.kind === 'payment'}
         {@const p = editing.rec}
@@ -573,7 +690,7 @@
               <input aria-label="Amount for {inv.number}" type="number" inputmode="decimal" step="any" min="0" value={a?.amount ?? 0} onchange={e => { const v = +(e.target as HTMLInputElement).value || 0; if (a) a.amount = v; else p.allocations.push({ invoiceId: inv.id, amount: v }); }} /></div>
           {:else}<p class="muted">Nothing unpaid. The payment is kept as an advance for this {out ? 'vendor' : 'customer'}.</p>{/each}
         {/if}
-        <div class="actions"><button class="primary" onclick={savePayment}>Save payment</button>{#if books.payments.some(x => x.id === p.id)}<button class="danger" onclick={() => del('payments', p.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={savePayment}>Save payment</button>{#if books.payments.some(x => x.id === p.id)}<span class="actsep"></span>{@render act('trash', 'Delete payment', () => del('payments', p.id), 'danger')}{/if}</div>
 
       {:else if editing?.kind === 'voucher'}
         {@const v = editing.rec}{@const vt = VOUCHER_TYPES.find(t => t.type === v.type)}
@@ -594,7 +711,7 @@
           <button onclick={() => v.lines.push({ ledger: '', debit: 0, credit: 0 })}>+ Add line</button>
         </div>
         <label>Narration<textarea rows="2" bind:value={v.narration} placeholder="What this entry is for"></textarea></label>
-        <div class="actions"><button class="primary" onclick={saveVoucher}>Post voucher</button>{#if books.vouchers.some(x => x.id === v.id)}<button class="danger" onclick={() => deleteVoucher(v.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveVoucher}>Post voucher</button>{#if books.vouchers.some(x => x.id === v.id)}<span class="actsep"></span>{@render act('trash', 'Delete voucher', () => deleteVoucher(v.id), 'danger')}{/if}</div>
 
       {:else if editing?.kind === 'ledger'}
         {@const l = editing.rec}{@const n = natureOf(l.group)}
@@ -605,7 +722,7 @@
           <label>Opening balance ({n === 'asset' || n === 'expense' ? 'debit' : 'credit'})<input type="number" inputmode="decimal" step="any" bind:value={l.opening} disabled={!!l.contactId} /></label>
         </div>
         {#if l.contactId}<p class="muted small">This is a customer's ledger; change it from Customers.</p>{/if}
-        <div class="actions"><button class="primary" onclick={saveLedger} disabled={!!l.contactId}>Save ledger</button>{#if books.ledgers.some(x => x.id === l.id) && !l.system && !l.contactId}<button class="danger" onclick={() => deleteLedger(l.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveLedger} disabled={!!l.contactId}>Save ledger</button>{#if books.ledgers.some(x => x.id === l.id) && !l.system && !l.contactId}<span class="actsep"></span>{@render act('trash', 'Delete ledger', () => deleteLedger(l.id), 'danger')}{/if}</div>
 
       {:else if view === 'vouchers'}
         <header class="bar"><h2>Vouchers</h2><div class="acts">{#each VOUCHER_TYPES as t}<button class={t.type === 'payment' ? 'primary' : ''} onclick={() => newVoucher(t.type)}>+ {t.name}</button>{/each}</div></header>
@@ -636,7 +753,7 @@
               {@const ls = books.ledgers.filter(l => l.group === g.id && matches(ledgerQuery, l.name))}
               {#if ls.length || (!ledgerQuery && !g.parent)}
                 <tr class="grp"><td>{g.parent ? '— ' : ''}{g.name}</td><td class="r">{gt.get(g.id) ? signed(gt.get(g.id)!) : ''}</td><td></td></tr>
-                {#each ls as l}<tr><td class="indent"><button class="link" onclick={() => (ledgerView = l.id)}>{l.name}</button></td><td class="r">{signed(bal.get(l.id)?.closing ?? 0)}</td><td class="acts"><button onclick={() => (editing = { kind: 'ledger', rec: structuredClone($state.snapshot(l)) as Ledger })}>Edit</button></td></tr>{/each}
+                {#each ls as l}<tr><td class="indent"><button class="link" onclick={() => (ledgerView = l.id)}>{l.name}</button></td><td class="r">{signed(bal.get(l.id)?.closing ?? 0)}</td><td class="acts"><div class="ibs">{@render act('eye', 'Open ledger', () => (ledgerView = l.id))}{@render act('edit', 'Edit ledger', () => (editing = { kind: 'ledger', rec: structuredClone($state.snapshot(l)) as Ledger }))}</div></td></tr>{/each}
               {/if}
             {/each}
           </tbody></table>
@@ -650,7 +767,7 @@
             {#each od as x}{@const t = reminderText(books, x.inv, x.s.daysOverdue, dm(x.inv)(x.s.balance), day(x.inv.due))}<tr>
               <td><button class="link" onclick={() => { docKind = 'invoice'; view = 'invoices'; editInvoice(x.inv); }}>{x.inv.number}</button></td><td>{x.contact?.name ?? '—'}{#if !x.contact?.email}<span class="muted small"> · no email</span>{/if}</td><td>{day(x.inv.due)}</td>
               <td class="r"><span class="pill overdue">{x.s.daysOverdue}</span></td><td class="r">{dm(x.inv)(x.s.balance)}</td><td>{x.last ? day(x.last) : 'Never'}{#if x.inv.reminders?.length}<span class="muted small"> ({x.inv.reminders.length})</span>{/if}</td>
-              <td class="acts"><button onclick={() => (reminderPreview = reminderPreview === x.inv.id ? null : x.inv.id)}>Preview</button><button class="primary" onclick={() => sendReminder(x.inv)}>{t.subject.split(':')[0]}</button></td></tr>
+              <td class="acts"><div class="ibs">{@render act('eye', 'Preview message', () => (reminderPreview = reminderPreview === x.inv.id ? null : x.inv.id))}{@render act('send', `Send ${t.subject.split(':')[0].toLowerCase()} reminder`, () => sendReminder(x.inv), 'accent')}</div></td></tr>
               {#if reminderPreview === x.inv.id}<tr><td colspan="7"><pre class="mail"><b>{t.subject}</b>{'\n\n'}{t.body}</pre></td></tr>{/if}
             {/each}
           </tbody></table>
@@ -663,7 +780,7 @@
           <table class="list"><thead><tr><th>Document</th><th>Party</th><th>Every</th><th>Next</th><th>Ends</th><th class="r">Made</th><th>Mode</th><th></th></tr></thead><tbody>
             {#each books.recurring as r}{@const src = books.invoices.find(i => i.id === r.sourceId)}<tr class:done={!r.active}>
               <td>{src ? `${docType(src).name} ${src.number}` : 'Deleted document'}</td><td>{src?.customerId ? custName(src.customerId) : '—'}</td><td>{r.every}</td><td>{r.active ? day(r.next) : 'Stopped'}</td><td>{r.end ? day(r.end) : 'Never'}</td><td class="r">{r.made}</td><td>{r.post ? 'Posts' : 'Drafts'}</td>
-              <td class="acts"><button onclick={() => toggleRecurring(r.id)}>{r.active ? 'Pause' : 'Resume'}</button><button class="danger" onclick={() => deleteRecurring(r.id)}>Delete</button></td></tr>{/each}
+              <td class="acts"><div class="ibs">{#if src}{@render act('eye', 'Open document', () => { docKind = src.kind ?? 'invoice'; view = 'invoices'; editInvoice(src); })}{/if}{@render act(r.active ? 'pause' : 'play', r.active ? 'Pause' : 'Resume', () => toggleRecurring(r.id))}{@render act('trash', 'Delete schedule', () => deleteRecurring(r.id), 'danger')}</div></td></tr>{/each}
           </tbody></table>
         {:else}<div class="empty"><p>Nothing repeats yet. Open a saved invoice, bill or expense and choose “Make recurring”.</p></div>{/if}
 
@@ -711,7 +828,7 @@
           <div class="actions"><label class="btn">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" onchange={importStatement} hidden /></label><span class="muted small">Matches entries with the same amount within 4 days.</span></div>
           {#if unmatched.length}
             <h3>On the statement but not in your books</h3>
-            <table class="list"><tbody>{#each unmatched as s}<tr><td>{day(s.date)}</td><td>{s.desc}</td><td class="r">{money(s.amount)}</td><td class="acts"><button onclick={() => recordStatementLine(s)}>Record</button></td></tr>{/each}</tbody></table>
+            <table class="list"><tbody>{#each unmatched as s}<tr><td>{day(s.date)}</td><td>{s.desc}</td><td class="r">{money(s.amount)}</td><td class="acts"><div class="ibs">{@render act('plus', 'Record in the books', () => recordStatementLine(s), 'accent')}</div></td></tr>{/each}</tbody></table>
           {/if}
           <h3>Entries</h3>
           <table class="list"><thead><tr><th>Date</th><th>No.</th><th>Particulars</th><th class="r">Deposit</th><th class="r">Payment</th><th>Bank date</th></tr></thead><tbody>
@@ -723,7 +840,7 @@
           <header class="bar"><h2>Banking</h2><button class="primary" onclick={addBank}>+ Add bank account</button></header>
           <table class="list"><thead><tr><th>Account</th><th>Type</th><th class="r">Balance</th><th></th></tr></thead><tbody>
             {#each cashBankLedgers(books) as l}{@const v = bal.get(l.id)?.closing ?? 0}<tr><td><button class="link" onclick={() => { view = 'ledgers'; ledgerView = l.id; }}>{l.name}</button></td><td>{l.group === 'cash-in-hand' ? 'Cash' : 'Bank'}</td><td class="r" class:warn={v < 0}>{money(v)}</td>
-              <td class="acts"><button onclick={() => { view = 'ledgers'; ledgerView = l.id; }}>{l.group === 'cash-in-hand' ? 'Cash book' : 'Bank book'}</button>{#if l.group === 'bank-accounts'}<button onclick={() => { reconLedger = l.id; stmt = []; stmtBalance = null; }}>Reconcile</button>{/if}</td></tr>{/each}
+              <td class="acts"><div class="ibs">{@render act('book', l.group === 'cash-in-hand' ? 'Cash book' : 'Bank book', () => { view = 'ledgers'; ledgerView = l.id; })}{#if l.group === 'bank-accounts'}{@render act('scale', 'Reconcile', () => { reconLedger = l.id; stmt = []; stmtBalance = null; }, 'accent')}{/if}</div></td></tr>{/each}
           </tbody></table>
           <div class="quick"><button onclick={() => { view = 'vouchers'; newVoucher('contra'); }}>Transfer / deposit cash (contra)</button><button onclick={() => { view = 'vouchers'; newVoucher('payment'); }}>Bank charges or other payment</button></div>
         {/if}
@@ -757,19 +874,19 @@
           <div class="filters"><input type="search" placeholder="Search number, {purchase ? 'vendor' : 'customer'} or reference" aria-label="Search" bind:value={invQuery} />
             {#each (DT.posts && !DT.paidNow && !DT.reverses ? [['all', 'All'], ['unpaid', 'Unpaid'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Drafts']] : !DT.posts ? [['all', 'All'], ['open', 'Open'], ['accepted', 'Accepted'], ['converted', 'Converted'], ['draft', 'Drafts']] : [['all', 'All'], ['draft', 'Drafts']]) as [k, l]}<button class:on={invFilter === k} onclick={() => (invFilter = k as typeof invFilter)}>{l}</button>{/each}</div>
           <table class="list"><thead><tr><th>No.</th><th>{purchase ? 'Vendor' : 'Customer'}</th><th>Date</th>{#if !DT.paidNow && !DT.reverses}<th>{DT.dueLabel}</th>{/if}<th>Status</th><th class="r">Total</th>{#if DT.posts && !DT.paidNow && !DT.reverses}<th class="r">Balance</th>{/if}<th></th></tr></thead><tbody>
-            {#each invoiceRows as { inv, s }}
+            {#each invoiceRows as { inv, s }}{@const live = inv.status === 'sent'}{@const open = live && !inv.convertedTo}
               <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{inv.customerId ? custName(inv.customerId) : '—'}</td><td>{day(inv.date)}</td>{#if !DT.paidNow && !DT.reverses}<td>{day(inv.due)}</td>{/if}
                 <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{dm(inv)(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r">{dm(inv)(s.balance)}</td>{/if}
-                <td class="acts">
-                  <button onclick={() => openPreview(inv)}>View</button><button onclick={() => downloadPdf(inv)}>PDF</button>
-                  {#if !purchase || docKind === 'purchase-order'}<button onclick={() => emailInvoice(inv)}>Email</button><button onclick={() => printInvoice(inv)}>Print</button>{/if}
-                  {#if docKind === 'quote' && !inv.convertedTo && inv.status === 'sent'}{#if !inv.response}<button onclick={() => setResponse(inv, 'accepted')}>Accepted</button><button onclick={() => setResponse(inv, 'declined')}>Declined</button>{/if}<button onclick={() => convert(inv, 'invoice')}>To invoice</button><button onclick={() => convert(inv, 'proforma')}>To proforma</button>{/if}
-                  {#if docKind === 'proforma' && !inv.convertedTo && inv.status === 'sent'}<button onclick={() => convert(inv, 'invoice')}>To invoice</button>{/if}
-                  {#if docKind === 'purchase-order' && !inv.convertedTo && inv.status === 'sent'}<button onclick={() => convert(inv, 'bill')}>To bill</button>{/if}
-                  {#if docKind === 'invoice' && inv.status === 'sent'}<button onclick={() => packingSlip(inv)}>Packing slip</button><button onclick={() => convert(inv, 'credit-note')}>Credit note</button>{/if}
-                  {#if docKind === 'bill' && inv.status === 'sent'}<button onclick={() => convert(inv, 'vendor-credit')}>Vendor credit</button>{/if}
-                  {#if s.balance > 0 && inv.status === 'sent'}<button onclick={() => recordPayment(inv)}>{purchase ? 'Pay' : 'Record payment'}</button>{/if}
-                </td></tr>
+                <td class="acts"><div class="ibs">
+                  {@render act('eye', 'View', () => openPreview(inv))}{@render act('download', 'Download PDF', () => downloadPdf(inv))}
+                  {#if !purchase || docKind === 'purchase-order'}{@render act('mail', 'Email', () => emailInvoice(inv))}{@render act('print', 'Print', () => printInvoice(inv))}{/if}
+                  {#if docKind === 'quote'}{@render act('check', 'Mark accepted', () => setResponse(inv, 'accepted'), '', open && !inv.response)}{@render act('x', 'Mark declined', () => setResponse(inv, 'declined'), '', open && !inv.response)}{@render act('proforma', 'Convert to proforma', () => convert(inv, 'proforma'), '', open)}{@render act('convert', 'Convert to invoice', () => convert(inv, 'invoice'), 'accent', open)}{/if}
+                  {#if docKind === 'proforma'}{@render act('convert', 'Convert to invoice', () => convert(inv, 'invoice'), 'accent', open)}{/if}
+                  {#if docKind === 'purchase-order'}{@render act('convert', 'Convert to bill', () => convert(inv, 'bill'), 'accent', open)}{/if}
+                  {#if docKind === 'invoice'}{@render act('slip', 'Packing slip', () => packingSlip(inv), '', live)}{@render act('credit', 'Credit note', () => convert(inv, 'credit-note'), '', live)}{/if}
+                  {#if docKind === 'bill'}{@render act('credit', 'Vendor credit', () => convert(inv, 'vendor-credit'), '', live)}{/if}
+                  {#if docKind === 'invoice' || docKind === 'bill'}{@render act(purchase ? 'out' : 'pay', purchase ? 'Pay bill' : 'Record payment', () => recordPayment(inv), 'accent', live && s.balance > 0)}{/if}
+                </div>                </td></tr>
             {:else}<tr><td colspan="8" class="muted">Nothing matches.</td></tr>{/each}
           </tbody></table>
         {:else}<div class="empty"><p>No {DT.plural.toLowerCase()} yet.</p><button class="primary" onclick={() => newInvoice(docKind)}>Create a {DT.name.toLowerCase()}</button></div>{/if}
@@ -982,41 +1099,95 @@
   .danger { color: #d24b4b; }
   .link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font-weight: 600; }
   .x { width: 36px; padding: 0; font-size: 18px; }
-  .side { width: 220px; overflow-y: auto; max-height: calc(100vh - 120px); position: sticky; top: 0; flex: none; border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 3px; background: var(--surface); }
-  .cosw { position: relative; margin-bottom: 8px; }
-  .side .co { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; font-size: 14.5px; text-align: left; justify-content: flex-start; border: 1px solid var(--line); background: var(--bg); }
-  .side .co img { width: 26px; height: 26px; object-fit: contain; } .side .co b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chev { color: var(--muted); }
-  .comenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; display: grid; gap: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-  .comenu button { flex-direction: column; align-items: flex-start; border: 0; gap: 0; } .comenu button.on { color: var(--accent); font-weight: 600; } .comenu .addco { color: var(--accent); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
-  .navlist { display: flex; flex-direction: column; gap: 1px; } .ng { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 12px 10px 4px; font-weight: 600; }
-  .menu-toggle { display: none; }
   .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .rate { display: flex; gap: 6px; } .rate input { flex: 1; min-width: 0; } .rate button { flex: none; }
-  .gsearch { position: relative; margin-bottom: 6px; } .gsearch input { min-height: 36px; padding: 6px 10px; font-size: 13.5px; }
-  .ghits { position: absolute; left: 0; width: 340px; max-width: 80vw; top: calc(100% + 4px); z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; max-height: 60vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
-  .ghits button { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 0 8px; text-align: left; border: 0; justify-content: stretch; align-items: center; }
-  .ghits .gk { grid-row: span 2; font-size: 11px; color: var(--accent); font-weight: 600; min-width: 74px; } .ghits b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   pre.mail { white-space: pre-wrap; font: inherit; margin: 0; padding: 12px; background: var(--bg); border-radius: 8px; }
   .kbtn { text-align: left; align-items: flex-start; flex-direction: column; justify-content: flex-start; min-height: 0; cursor: pointer; }
   .kpi input { min-height: 34px; padding: 4px 8px; } .kpi small { font-size: 12px; color: var(--muted); }
   .adj { padding: 14px; margin-bottom: 14px; } .list tr.done td { color: var(--muted); } .list td input[type=date] { width: 150px; }
   td.warn, span.warn { color: #d24b4b; font-weight: 600; }
-  .side button { justify-content: flex-start; border: 0; background: none; padding: 9px 10px; }
-  .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
-  .side .new { margin-top: 12px; justify-content: center; background: var(--accent); }
+  /* ── icon actions with tooltips ── */
+  .ibs { display: inline-flex; gap: 2px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
+  .ib { position: relative; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 9px; color: var(--ink-dim, var(--muted)); flex: none; }
+  .ib:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .ib.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .ib.danger { color: #d24b4b; } .ib.danger:hover { background: color-mix(in srgb, #d24b4b 12%, var(--surface)); border-color: color-mix(in srgb, #d24b4b 45%, var(--line)); }
+  [data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translate(-50%, 3px); white-space: nowrap; pointer-events: none; opacity: 0;
+    background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500; line-height: 1; padding: 6px 8px; border-radius: 6px; transition: opacity .12s, transform .12s; z-index: 60; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+  .ibs [data-tip]:last-child::after { left: auto; right: 0; transform: translate(0, 3px); } .ibs [data-tip]:last-child:hover::after { transform: none; }
+  .actsep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 4px; }
+  .list td.acts { width: 1%; white-space: nowrap; text-align: right; padding-top: 6px; padding-bottom: 6px; }
+  .ib.ghost { display: inline-block; border: 0; background: none; visibility: hidden; }
+  /* one line per row: numbers, dates, money and badges never wrap; names take the remaining width */
+  .list td, .list th { white-space: nowrap; } .list td.wrap, .list td.muted { white-space: normal; }
+  .pill { white-space: nowrap; }
+  .list td, .list th { vertical-align: middle; }
+  /* ── left panel ── */
+  .anav { --navw: 248px; width: var(--navw); flex: none; position: sticky; top: 0; align-self: flex-start; height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 10px; box-sizing: border-box;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface) 40%); border-right: 1px solid var(--line); transition: width .18s ease; z-index: 5; }
+  .anav.rail { --navw: 64px; padding: 14px 10px 10px; align-items: center; }
+  .anav .ic { flex: none; }
+  .anav button { font: inherit; color: var(--ink); background: none; border: 0; border-radius: 9px; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 0; padding: 0; }
+  .anav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cosw, .createw, .gsearch { position: relative; width: 100%; }
+  .cocard { width: 100%; padding: 8px !important; border: 1px solid var(--line) !important; background: var(--bg) !important; text-align: left; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+  .cocard:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; }
+  .rail .cocard { padding: 4px !important; justify-content: center; border: 0 !important; background: none !important; box-shadow: none; }
+  .avatar { width: 34px; height: 34px; flex: none; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; letter-spacing: .02em; color: var(--accent-ink, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000)); overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: contain; background: #fff; } .avatar.sm { width: 28px; height: 28px; font-size: 11.5px; border-radius: 8px; }
+  .coname { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .coname b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .coname small { font-size: 11.5px; color: var(--muted); }
+  .chev { color: var(--muted); display: inline-flex; transition: transform .15s; } .chev.shut { transform: rotate(-90deg); }
+  .create { width: 100%; justify-content: center; padding: 9px 12px !important; background: var(--accent) !important; color: var(--accent-ink, #fff) !important; font-weight: 600; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .create:hover { filter: brightness(1.06); } .create .chev { color: inherit; margin-left: auto; } .create > span:not(.chev) { flex: 1; text-align: left; }
+  .rail .create { width: 40px; height: 40px; padding: 0 !important; }
+  .pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: max(100%, 236px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; gap: 1px; box-shadow: 0 16px 40px rgba(0,0,0,.28); }
+  .rail .pop { left: calc(100% + 8px); top: 0; }
+  .newmenu { width: 420px; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 8px; }
+  .newmenu .ncol.wide { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 4px; }
+  .newmenu .ncol.wide .nitems { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .newmenu .nitems { display: grid; gap: 1px; }
+  .nic { width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+  .pop button { justify-content: flex-start !important; padding: 6px 8px !important; font-size: 13px; text-align: left; white-space: nowrap; width: 100%; } .pop button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .pop button.on { background: color-mix(in srgb, var(--accent) 12%, transparent); } .pophead { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 6px 9px 4px; font-weight: 600; }
+  .popsep { height: 1px; background: var(--line); margin: 4px 2px; } .tickmark { color: var(--accent); font-weight: 700; margin-left: auto; }
+  .gsearch .ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .gsearch input { min-height: 36px; padding: 6px 10px 6px 32px; font-size: 13px; border-radius: 9px; background: var(--bg); }
+  .ghits { position: absolute; left: 0; width: 340px; max-width: 80vw; top: calc(100% + 6px); z-index: 40; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; max-height: 60vh; overflow-y: auto; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .ghits button { width: 100%; display: grid !important; grid-template-columns: auto 1fr; gap: 0 8px !important; text-align: left; padding: 7px 8px !important; }
+  .ghits button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .ghits .gk { grid-row: span 2; font-size: 11px; color: var(--accent); font-weight: 600; min-width: 74px; } .ghits b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navlist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; width: 100%; }
+  .ng { justify-content: space-between; padding: 12px 8px 5px !important; font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted) !important; font-weight: 700; }
+  .ng:hover { color: var(--ink) !important; } .ngsep { height: 1px; background: var(--line); margin: 8px 6px; }
+  .item { position: relative; width: 100%; padding: 7px 9px !important; font-size: 13.5px; color: color-mix(in srgb, var(--ink) 82%, transparent) !important; }
+  .item .ic { color: var(--muted); transition: color .12s; } .item .lbl { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; color: var(--ink) !important; } .item:hover .ic { color: var(--ink); }
+  .item.on { background: color-mix(in srgb, var(--accent) 15%, transparent) !important; color: var(--ink) !important; font-weight: 600; }
+  .item.on .ic { color: var(--accent); } .item.on::before { content: ''; position: absolute; left: -4px; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--accent); }
+  .rail .item { justify-content: center; width: 42px; height: 40px; padding: 0 !important; }
+  .badge { font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; box-sizing: border-box; background: color-mix(in srgb, var(--muted) 20%, transparent); color: var(--ink); }
+  .badge.red { background: #d24b4b; color: #fff; } .badge.amber { background: color-mix(in srgb, #e0a84e 30%, transparent); color: #b7791f; }
+  .badge.dot { position: absolute; top: 6px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; }
+  .navfoot { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; width: 100%; }
+  .saved { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); padding: 2px 9px; } .saved .link { margin-left: auto; font-size: 11.5px; }
+  .dotok { width: 7px; height: 7px; border-radius: 50%; background: #2fa36b; box-shadow: 0 0 0 3px color-mix(in srgb, #2fa36b 20%, transparent); }
+  .railbtn { justify-content: flex-start !important; padding: 6px 9px !important; font-size: 12px; color: var(--muted) !important; } .railbtn:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; }
+  .rail .railbtn { justify-content: center; width: 42px; height: 34px; padding: 0 !important; }
+  .mtop, .scrim { display: none; }
   .main { flex: 1; min-width: 0; padding: 20px 26px 60px; overflow-x: auto; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   .bar h2 { margin: 0; font-size: 20px; } h3 { margin: 24px 0 10px; font-size: 15px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
   .kpi span { color: var(--muted); font-size: 12.5px; } .kpi b { font-size: 20px; font-variant-numeric: tabular-nums; } .kpi.alert b { color: #d24b4b; }
-  table.list { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
-  .list th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
-  .list th.r { text-align: right; } .list td { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  table.list { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+  .list th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .list th.r { text-align: right; } .list td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
   .list tbody tr:last-child td { border-bottom: 0; } .list tbody tr[onclick], .list tbody tr:hover { cursor: default; }
   .list tbody tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
   .list tfoot td { font-weight: 700; border-top: 1px solid var(--line); border-bottom: 0; }
-  .list td input { min-height: 34px; padding: 6px 8px; } .list .acts { text-align: right; white-space: nowrap; } .list .acts button { min-height: 32px; padding: 4px 10px; margin-left: 4px; }
+  .list td input { min-height: 34px; padding: 6px 8px; } .list .acts { text-align: right; white-space: nowrap; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--muted) 18%, transparent); }
   .pill.paid { background: color-mix(in srgb, #2fa36b 20%, transparent); color: #2fa36b; } .pill.overdue { background: color-mix(in srgb, #d24b4b 18%, transparent); color: #d24b4b; }
   .pill.partial { background: color-mix(in srgb, #e0a84e 22%, transparent); color: #c98a1f; } .pill.unpaid { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
@@ -1067,8 +1238,13 @@
   @media (max-width: 860px) { .pv { inset: 0; border-radius: 0; } .pv-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .pv-list { grid-auto-flow: column; grid-auto-columns: 92px; overflow-x: auto; border-left: 0; border-top: 1px solid var(--line); } .pv-page { padding: 10px; } }
   .toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 13.5px; z-index: 50; max-width: calc(100% - 32px); }
   @media (max-width: 860px) {
-    .acc { flex-direction: column; } .side { width: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
-    .menu-toggle { display: inline-flex; } .navlist { display: none; } .side.open .navlist { display: flex; } .side .new { margin-top: 8px; }
+    .acc { flex-direction: column; }
+    .mtop { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 6; }
+    .mtop b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mbtn { width: 44px; height: 44px; padding: 0; border-radius: 10px; }
+    .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 49; }
+    .anav, .anav.rail { --navw: min(300px, 86vw); position: fixed; left: 0; top: 0; bottom: 0; height: auto; z-index: 50; transform: translateX(-105%); transition: transform .2s ease; align-items: stretch; padding: 14px 12px; box-shadow: 0 0 40px rgba(0,0,0,.35); }
+    .anav.open { transform: none; } .railbtn { display: none !important; }
+    .anav .item { min-height: 44px; font-size: 15px; } .rail .item { width: 100%; justify-content: flex-start; padding: 7px 9px !important; }
     .main { padding: 16px; } .grid3, .grid2, .foot2, .twocol { grid-template-columns: 1fr; }
     .lh { display: none; } .line { grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; } .line .desc { grid-column: 1 / -1; }
     input, select, textarea { font-size: 16px; min-height: 44px; } button, .btn { min-height: 44px; }
