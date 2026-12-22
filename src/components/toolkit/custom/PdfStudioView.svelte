@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appPrompt } from '../../../lib/app-dialog';
   import { onDestroy, tick, onMount } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
   import { applyOps, organize, replaceWithImages, type Op, type PagePlan } from '../../../lib/toolkit/pdf-edit';
@@ -54,9 +55,9 @@
 
   // ── drawing on overlay ──
   const pt = (e: PointerEvent, i: number): [number, number] => { const r = (e.currentTarget as SVGElement).getBoundingClientRect(); return [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom]; };
-  function down(e: PointerEvent, i: number) {
+  async function down(e: PointerEvent, i: number) {
     if (mode.kind !== 'edit') return; const [x, y] = pt(e, i);
-    if (tool === 'text') { const t = prompt('Text to add', noteText); if (t) { noteText = t; ops.push({ id: uid++, page: i, type: 'text', x, y, text: t, size, color }); } return; }
+    if (tool === 'text') { const t = await appPrompt('dialog.text', noteText); if (t) { noteText = t; ops.push({ id: uid++, page: i, type: 'text', x, y, text: t, size, color }); } return; }
     if (tool === 'sign') { if (sigPng) { const w = 150, h = (w * sigH) / sigW; ops.push({ id: uid++, page: i, type: 'image', x: x - w / 2, y: y - h / 2, w, h, png: sigPng }); } else if (sigTyped) ops.push({ id: uid++, page: i, type: 'text', x, y, text: sigTyped, size: 26, color: '#12306b', font: 'Script' }); else padOpen = true; return; }
     (e.currentTarget as SVGElement).setPointerCapture(e.pointerId); drag = { page: i, x0: x, y0: y, x1: x, y1: y, pts: [[x, y]] };
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appConfirm } from '../lib/app-dialog';
   import {takeFile} from '../lib/home/transfer';
   import {incoming} from '../lib/toolkit/sheet-transfer';
   import {forward,queueAction} from '../lib/toolkit/discovery';
@@ -23,7 +24,7 @@
     if(grid&&data){incoming.set(null);untrack(()=>{grid.load(data,'Table result');close()})}
     else if(grid){
       const file=takeFile('sheet');
-      if(file&&confirm('Open '+file.name+' and replace the current grid?'))void grid.open(file).then(close);
+      if(file) void appConfirm('dialog.openSheet', {file:file.name}).then(ok=>{if(ok && grid===api) void grid.open(file).then(close)});
     }
   });
   async function analyse(id:string,query:string){

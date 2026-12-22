@@ -1,3 +1,4 @@
+import { appConfirm, appPrompt } from './app-dialog';
 import { ribbonOverflow } from './writer-ribbon';
 import {
   ColumnBreak, CharScale, Enclose, Phonetic, MoreEditing, installMoreStyles, moveBlock, toggleUnicodeAt, spikeCut, spikeInsert, spike,
@@ -559,8 +560,8 @@ function renderTabs() {
             refreshTab();
           };
         if (names.length > 1)
-          actions['Delete tab'] = () => {
-            if (confirm('Delete this tab and all its contents?')) {
+          actions['Delete tab'] = async () => {
+            if (await appConfirm('dialog.deleteTab')) {
               disconnect();
               sections.remove(editor);
               refreshTab();
@@ -1091,7 +1092,7 @@ async function myTemplates() {
         wrap,
         'Delete template',
         async () => {
-          if (!confirm('Remove this template?')) return;
+          if (!await appConfirm('dialog.deleteTemplate')) return;
           const tx = (await db).transaction('versions', 'readwrite');
           tx.objectStore('versions').delete(key);
           tx.oncomplete = () => wrap.remove();
@@ -1110,8 +1111,8 @@ const downloads = {
   'Protected Writer copy (.cfwriter)': protect,
   'Word document (.docx)': async () => {
     if (
-      !confirm(
-        'Download a Word copy? Tabs become sections. Comments and inline text revisions are included. Paragraph breaks export as shown without revision markers. Fields and equations become text. Diagrams become pictures. Page drawings are appended as images at the end of each tab. Formatting may change.',
+      !await appConfirm(
+        'dialog.wordCopy',
       )
     )
       return;
@@ -1186,8 +1187,8 @@ for (const kind of ['open', 'image']) {
           return;
         }
         if (
-          !confirm(
-            'Open a simplified copy? Some formatting, comments and tracked edits may change. Keep the original file.',
+          !await appConfirm(
+            'dialog.simplified',
           )
         )
           return;
@@ -1213,8 +1214,8 @@ for (const kind of ['open', 'image']) {
 }
 const chain = () => editor.chain().focus();
 const states: Array<() => void> = [];
-function link() {
-  const url = prompt('Link address (leave blank to remove)', editor.getAttributes('link').href || 'https://');
+async function link() {
+  const url = await appPrompt('dialog.link', editor.getAttributes('link').href || 'https://');
   if (url === null) return;
   const c = chain().extendMarkRange('link');
   if (!url) c.unsetLink().run();
@@ -1660,13 +1661,7 @@ function choice(name: string, values: string[], run: (v: string) => unknown) {
     selectTab(tabKey);
     const target = overflow.reveal(s);
     target.focus();
-    if (target instanceof HTMLSelectElement && target.showPicker) {
-      try {
-        target.showPicker();
-      } catch {
-        /* Keyboard focus remains on the native control. */
-      }
-    }
+    if (target instanceof HTMLSelectElement) target.click();
   });
   row.append(s);
   return s;
@@ -5256,10 +5251,10 @@ function visitComment(direction: number) {
   chain().setTextSelection(notes[next]).scrollIntoView().run();
   el('notes').children[next]?.scrollIntoView({ block: 'nearest' });
 }
-function clearComments(resolvedOnly: boolean) {
+async function clearComments(resolvedOnly: boolean) {
   const entries = [...comments(editor).values()].filter((note) => !resolvedOnly || note.resolved);
   if (!entries.length) return message('No matching comments in this tab.');
-  if (!confirm('Delete ' + entries.length + ' comments from this tab?')) return;
+  if (!await appConfirm('dialog.deleteComments', {count:entries.length})) return;
   const tr = editor.state.tr;
   for (const note of entries) tr.removeMark(note.from, note.to, editor.schema.marks.comment);
   editor.view.dispatch(tr);
@@ -5454,8 +5449,8 @@ big('Properties', Settings, () => {
   const attrs = editor.getAttributes('formField');
   fieldDialog(editor, modal('Field properties'), () => dialog.close(), attrs.kind, attrs);
 });
-big('Clear values', RemoveFormatting, () => {
-  if (!confirm('Clear the values of all fields?')) return;
+big('Clear values', RemoveFormatting, async () => {
+  if (!await appConfirm('dialog.clearFields')) return;
   const tr = editor.state.tr;
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === 'formField') tr.setNodeMarkup(pos, undefined, { ...node.attrs, value: '' });
@@ -6100,7 +6095,7 @@ const transformAnchor = small('Text effects: transform', TypeIcon, () => {
 small('Create link', Link, () => {
   if (!needPicture('shape')) return;
   textInput(
-    'Link address (leave blank to remove)',
+    'dialog.link',
     (url) => {
       const v = url.trim();
       if (!v) return void chain().updateAttributes('image', { link: null }).run();
@@ -6224,7 +6219,7 @@ function sharedAppearance(){
     if (s.a11yHighContrast) document.documentElement.dataset.a11yContrast = 'high';
     else delete document.documentElement.dataset.a11yContrast;
     document.documentElement.dataset.accent = s.accent || 'sky';
-    document.documentElement.style.setProperty('--cf-host-scale',s.a11yFontScale==='lg'?'1.14':s.a11yFontScale==='sm'?'.93':'1');
+    document.documentElement.style.setProperty('--cf-host-scale',({sm:'.93',md:'1',lg:'1.14',xl:'1.29'}[s.a11yFontScale] ?? '1'));
   }catch{}
 }
 sharedAppearance();

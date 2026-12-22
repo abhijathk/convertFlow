@@ -139,6 +139,7 @@ html[data-a11y-contrast="high"][data-theme="light"] {
 /* ── Accessibility: UI text scale (Perceivable, 1.4.4) ── */
 html[data-a11y-font="sm"] { font-size: 13px; }
 html[data-a11y-font="lg"] { font-size: 16px; }
+html[data-a11y-font="xl"] { font-size: 18px; }
 
 *, *::before, *::after {
   box-sizing: border-box;

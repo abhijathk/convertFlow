@@ -46,6 +46,8 @@ function loadSettings(): AppSettings {
     for(const k of Object.keys(settingsDefaults) as (keyof AppSettings)[]){
       if(result[k]==null||typeof result[k]!==typeof settingsDefaults[k]||Array.isArray(result[k]))result[k]=settingsDefaults[k];
     }
+    if (result.startup === 'chunk' || result.startup === 'editor') result.startup = 'convert';
+    if (result.startup === 'video') result.startup = 'tools';
     return result;
   } catch {saveWarning.set('Preferences unavailable. Changes may only last this session.');return {...settingsDefaults}}
 }
