@@ -10,7 +10,7 @@
   const stats = $derived.by(() => { try { return parsed.pts.length > 2 ? linearStats(parsed.pts) : undefined; } catch { return undefined; } });
   // On a phone the drawing is laid out at nearly its shown size, so its labels stay readable.
   const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
-  const W = phone ? 340 : 640, H = phone ? 300 : 400, M = phone ? { l: 54, r: 12, t: 32, b: 48 } : { l: 62, r: 18, t: 34, b: 52 };
+  const W = phone ? 300 : 640, H = phone ? 280 : 400, M = phone ? { l: 52, r: 10, t: 32, b: 48 } : { l: 62, r: 18, t: 34, b: 52 };
   const FS = phone ? { tick: 13, axis: 14, title: 16, eq: 13 } : { tick: 11, axis: 12, title: 15, eq: 11 };
   const tx = (v: number, on: boolean) => (on ? Math.log10(Math.max(v, 1e-300)) : v);
   const box = $derived.by(() => { const p = parsed.pts.filter(q => (!logx || q.x > 0) && (!logy || q.y > 0)); if (!p.length) return { x0: 0, x1: 1, y0: 0, y1: 1 }; const xs = p.map(q => tx(q.x, logx)), ys = p.map(q => tx(q.y, logy)); let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); if (x0 === x1) { x0 -= 1; x1 += 1; } if (y0 === y1) { y0 -= 1; y1 += 1; } const px = (x1 - x0) * 0.05, py = (y1 - y0) * 0.08; return { x0: x0 - px, x1: x1 + px, y0: y0 - py, y1: y1 + py }; });

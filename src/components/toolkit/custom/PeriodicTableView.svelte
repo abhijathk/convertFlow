@@ -354,6 +354,9 @@
       <div class="pinfo">
         <div class="pname">{sel.name} <em>{sel.category}</em></div>
         <div class="prow">Mass <b>{d?.weight ?? sel.mass}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
+        <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
+        {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{sublimation[sel.z]} K</b></div>
+        {:else}<div class="prow">Melting <b>{prop(sel, 'mp') !== undefined ? `${prop(sel, 'mp')} K` : '—'}</b> · Boiling <b>{prop(sel, 'bp') !== undefined ? `${prop(sel, 'bp')} K` : '—'}</b></div>{/if}
         {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
         {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
       </div>

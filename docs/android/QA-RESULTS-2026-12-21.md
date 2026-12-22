@@ -79,3 +79,30 @@ structure editor with a finger, and the earlier items (file import, Print, timer
 | Unit tests | 2,531 of 2,531 pass |
 | Sweeps with phone check | units 94 screens, business 69, chemistry 71: 0 problems each |
 | Bundles | unitsFlow 10.0 MiB, businessFlow 12.6 MiB, chemistryFlow 15.2 MiB |
+
+## Full web detail on the phone, 22 Dec 2026 (branch feat/chemistryflow-kit)
+
+Calculator screens in the section apps showed only the first table's first two columns, with the headline as a
+small line under it. The web app's results panel shows much more. Every calculator screen now uses
+`src/components/flavor/PhoneCalc.svelte`, which shows all of it, laid out for a phone:
+
+- the headline in its own card;
+- every table with its title and column names; three-column tables as tables, wider ones as one block per row
+  with each value under its column name;
+- the breakdown donut with each part's share, the line chart (drawn at phone size, tap to read the values at a
+  point) and the schedule with its tabs (scrolls sideways and down, first column fixed);
+- notes, the tool's About text (intro at the top, the rest at the bottom), and Copy results and Save or share as
+  text, as on the web.
+
+Converter screens in unitsFlow now show the converter's About text too. Options were already complete: every
+option the web shows for a mode is on the phone form (checked for all 226 modes).
+
+| App | Screens that gained detail |
+|---|---|
+| businessFlow | 29 donut charts, 27 line charts, 12 schedules, 51 About sections, the mortgage summary's second table and third column |
+| unitsFlow | 89 converter About sections; the 5 size charts gained their About text |
+| chemistryFlow | 11 screens with more than one table, 22 screens with tables of three to fifteen columns, 4 donuts, 5 charts, 1 schedule, 61 About sections; the periodic table's selected-element card also shows electronegativity, ionisation energy and melting and boiling points, as the web inset does |
+
+The sweep now counts these on every screen, and the counts match what the calculators produce. Unit tests: 2,531 of
+2,531 pass. Phone check: 0 problems in all three apps (its width rule now takes off the screen's side padding).
+Bundles: unitsFlow 10.1 MiB, businessFlow 12.6 MiB, chemistryFlow 15.2 MiB.

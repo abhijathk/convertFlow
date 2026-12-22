@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { phoneCheck, evalMedia, PHONE } from './phone-check';
 
 export interface PhoneReport { text: Map<string, string[]>; wide: Map<string, string[]>; tap: Map<string, string[]>; notes: Map<string, string[]> }
-export interface SweepReport { tools: number; screens: number; problems: string[]; consoleErrors: string[]; /** online screens checked without a connection: they must say they need one */ offline: string[]; phone: PhoneReport }
+export interface SweepReport { tools: number; screens: number; problems: string[]; consoleErrors: string[]; /** online screens checked without a connection: they must say they need one */ offline: string[]; phone: PhoneReport; shown: Record<string, number> }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const btn = (root: HTMLElement, label: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
@@ -40,7 +40,8 @@ export async function sweep(flavor: string): Promise<SweepReport> {
     for (const f of ['src/styles/globals.css', 'src/styles/aqua.css']) { const st = document.createElement('style'); st.textContent = readFileSync(f, 'utf8'); document.head.prepend(st); }
     const { container } = render(Shell);
     const phone: PhoneReport = { text: new Map(), wide: new Map(), tap: new Map(), notes: new Map() };
-    const report: SweepReport = { tools: 0, screens: 0, problems: [], consoleErrors, offline: [], phone };
+    const shown: Record<string, number> = { headline: 0, table: 0, donut: 0, chart: 0, schedule: 0, about: 0, notes: 0 };
+    const report: SweepReport = { tools: 0, screens: 0, problems: [], consoleErrors, offline: [], phone, shown };
     const check = (where: string) => { const f = phoneCheck(container); for (const k of ['text', 'wide', 'tap', 'notes'] as const) for (const line of f[k]) { const l = phone[k].get(line) ?? []; if (!l.includes(where)) l.push(where); phone[k].set(line, l); } };
     await tick(); check('Home');
     const tools = async () => { await fireEvent.click(btn(container, 'Tools')!); await tick(); };
@@ -88,6 +89,7 @@ export async function sweep(flavor: string): Promise<SweepReport> {
           throw new Error('waiting');
         }, { timeout: 10000 }).catch(() => 'no result after 10 s');
         check(`${name} › ${item}`);
+        for (const [k, sel] of [['headline', '.headline'], ['table', '.content > .card .row, .content > .card table, .content > .card .blockrow'], ['donut', '.donut svg'], ['chart', '.chart svg'], ['schedule', '.sched table'], ['about', '.about'], ['notes', '.note']] as const) if (container.querySelector(sel)) shown[k]++;
         if (ok && /internet connection/i.test(ok)) report.offline.push(`${name} › ${item}`);
         else if (ok) report.problems.push(`${name} › ${item}: ${ok}`);
       }

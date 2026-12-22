@@ -22,6 +22,7 @@ describe(`${flavor}Flow app shell`, () => {
         process.stdout.write(`    - ${line}${ex ? ` ("${ex}")` : ''} | ${where.slice(0, 3).join('; ')}${where.length > 3 ? ` +${where.length - 3} more` : ''}\n`);
       }
     };
+    process.stdout.write(`${flavor}Flow screens showing: ${Object.entries(r.shown).map(([k, v]) => `${k} ${v}`).join(', ')}\n`);
     process.stdout.write(`${flavor}Flow phone check: ${n} problem(s)\n`);
     dump('text', 'Text too small'); dump('wide', 'Wider than the screen'); dump('tap', 'Tap target too small'); dump('notes', 'Notes');
     if (process.env.REPORT_JSON) writeFileSync(process.env.REPORT_JSON, JSON.stringify({ text: [...ph.text], wide: [...ph.wide], tap: [...ph.tap], notes: [...ph.notes] }, null, 1));

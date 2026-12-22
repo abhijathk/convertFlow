@@ -248,6 +248,15 @@ function hidden(st: PhoneStyles, el: Element): boolean {
   }
   return false;
 }
+/** width left for an element on a 360 px screen once its ancestors' side padding is taken off */
+function avail(st: PhoneStyles, el: Element): number {
+  let w = PHONE.width;
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    const em = st.fontSize(e);
+    for (const side of ['left', 'right']) { const v = st.computed(e, 'padding-' + side); const px = v ? st.len(v, e, em, PHONE.width) : 0; if (px) w -= px; }
+  }
+  return Math.max(200, w);
+}
 function zoomable(el: Element): boolean { return !!el.closest('[data-zoom]'); }
 function inTableScroller(st: PhoneStyles, el: Element): boolean {
   for (let e: Element | null = el; e; e = e.parentElement) {
@@ -304,14 +313,14 @@ export function phoneCheck(root: HTMLElement): PhoneFindings {
       const svg = el.closest('svg')!; const vb = svg.getAttribute('viewBox')?.split(/[\s,]+/).map(Number);
       const fsAttr = el.getAttribute('font-size') ?? el.closest('[font-size]')?.getAttribute('font-size');
       const fs = fsAttr ? parseFloat(fsAttr) : 16;
-      let shown = PHONE.content; const cw = st.computed(svg, 'max-width'); const cwp = cw ? st.len(cw, svg, 16, PHONE.content) : null; if (cwp) shown = Math.min(shown, cwp);
+      let shown = avail(st, svg); const cw = st.computed(svg, 'max-width'); const cwp = cw ? st.len(cw, svg, 16, shown) : null; if (cwp) shown = Math.min(shown, cwp);
       const wa = svg.getAttribute('width'); if (wa && !st.computed(svg, 'width')) shown = Math.min(shown, parseFloat(wa));
       const scale = vb && vb[2] ? shown / vb[2] : 1; const px = fs * scale;
       if (px < MIN_TEXT && (el.textContent ?? '').trim()) out.text.push(`${describe(el)} drawn at ${px.toFixed(1)} px`);
       continue;
     }
     if (tag === 'svg') {
-      const wa = svg_width(el, st); if (wa && wa > PHONE.content + 1 && !zoomable(el)) out.wide.push(`${describe(el)} is ${Math.round(wa)} px wide`);
+      const wa = svg_width(el, st); if (wa && wa > avail(st, el) + 1 && !zoomable(el)) out.wide.push(`${describe(el)} is ${Math.round(wa)} px wide`);
       continue;
     }
     const ownText = [...el.childNodes].some(n => n.nodeType === 3 && (n.textContent ?? '').trim());
@@ -324,7 +333,7 @@ export function phoneCheck(root: HTMLElement): PhoneFindings {
     for (const p of ['min-width', 'width', 'flex-basis']) {
       const v = st.computed(el, p); if (!v || /%|auto|fit|max-content|min-content|fr/.test(v)) continue; // a share of the parent never outgrows it on its own
       const px = st.len(v, el, em, PHONE.content);
-      if (px !== null && px > PHONE.content + 1) {
+      if (px !== null && px > avail(st, el) + 1) {
         if (zoomable(el)) continue;
         if (inTableScroller(st, el)) { const t = el.closest('table') ?? el; if (!seenTable.has(t)) { seenTable.add(t); out.notes.push(`${describe(t)} scrolls sideways (${p} ${Math.round(px)} px)`); } continue; }
         out.wide.push(`${describe(el)} needs ${Math.round(px)} px (${p})`);
@@ -333,7 +342,7 @@ export function phoneCheck(root: HTMLElement): PhoneFindings {
     const gtc = st.computed(el, 'grid-template-columns');
     if (gtc && (st.computed(el, 'display') ?? '').includes('grid')) {
       const px = gridMin(st, el, gtc);
-      if (px !== null && px > PHONE.content + 1 && !zoomable(el)) {
+      if (px !== null && px > avail(st, el) + 1 && !zoomable(el)) {
         if (inTableScroller(st, el)) out.notes.push(`${describe(el)} grid scrolls sideways (${Math.round(px)} px)`);
         else out.wide.push(`${describe(el)} grid needs ${Math.round(px)} px`);
       }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import './phone-views.css';
+  import PhoneCalc from './PhoneCalc.svelte';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
@@ -243,6 +244,8 @@
 
   function openConv(toolId: string, qid: string) {
     const qty = qtyOf(toolId, qid); if (!qty) return;
+    // the tool's About text lives in its definition, which converters otherwise never load
+    if (!loaded[toolId]) loadToolDef(toolId).then(d => { loaded[toolId] = d; }).catch(() => { /* About is optional */ });
     from = qty.def[0]; to = qty.def[1]; amount = '1';
     recent = [qid, ...recent.filter(x => x !== qid)].slice(0, 12); store('recent', recent);
     if (view.k === 'conv') trail = [...trail.slice(0, -1), { k: 'conv', tool: toolId, qty: qid }]; else go({ k: 'conv', tool: toolId, qty: qid });
@@ -512,6 +515,7 @@
         {/if}
 
       {:else if view.k === 'conv' && conv}
+        {@const cab = loaded[(view as { tool: string }).tool]?.aboutByMode?.[conv.id]}
         {@const tid = view.tool}
         <div class="between bar">
           <button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{getMeta(tid)?.name}</h3>
@@ -555,6 +559,10 @@
             <button class="between res unitrow" class:hl={r.key === to} aria-label={`Convert to ${r.label}`} onclick={() => (to = r.key)}><small>{r.label}</small><strong>{r.text}</strong></button>
           {/each}
         </div>
+        {#if cab}
+          <div class="between sub"><h3>About</h3></div>
+          <div class="card about"><strong>{cab.title}</strong>{#each cab.text as p}<p>{p}</p>{/each}</div>
+        {/if}
 
       {:else if view.k === 'mode' && mDef}
         {@const md = mDef.modes?.find(x => x.value === (view as { mode: string }).mode)}
@@ -588,16 +596,9 @@
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
-          {@const rows = mOut.calc?.tables?.[0]?.rows?.map(r => [r.cells[0], r.cells[1]]) ?? mOut.stats ?? []}
-          <div class="card">
-            {#each rows as r, i}{#if i}<div class="divider"></div>{/if}
-              <div class="between res"><small>{r[0]}</small><strong>{r[1]}</strong></div>
-            {:else}<strong class="pre">{mOut.text}</strong>{/each}
-          </div>
-          {#if rows.length && mOut.calc?.headline}<div class="formula">{mOut.calc.headline.label}: {mOut.calc.headline.value}</div>{/if}
           {#if mOut.html}<div class="card htmlout">{@html mOut.html}</div>{/if}
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
-          {#each mOut.calc?.notes ?? [] as n}<div class="formula">{n}</div>{/each}
+          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
         {/if}
       {/if}
     </div>
@@ -743,6 +744,7 @@
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
+  .about strong { margin-bottom: 8px; } .about p { color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; margin: 0 0 10px; } .about p:last-child { margin: 0; }
   .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
   .custom { overflow-x: auto; }
