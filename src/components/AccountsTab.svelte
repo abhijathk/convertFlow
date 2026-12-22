@@ -5,19 +5,20 @@
   import { TEMPLATES } from '../lib/toolkit/doc-templates';
   import { addressFormat } from '../lib/toolkit/address-format';
   import { saveFile } from '../lib/save-file';
-  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus } from '../lib/accounts/model';
+  import AddressFields from './accounts/AddressFields.svelte';
+  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
   import { regimeOf, IN_STATES, AU_STATES, US_STATES, usRateFor, taxIdName, validGstin, validAbn, validEin } from '../lib/accounts/tax';
   import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues } from '../lib/accounts/tax-reports';
   import { loadBooks, saveBooks, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, clearBooks } from '../lib/accounts/store';
 
-  type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'reports' | 'settings';
+  type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings';
   const NAV: { key: View; label: string }[] = [
     { key: 'dashboard', label: 'Dashboard' }, { key: 'invoices', label: 'Invoices' }, { key: 'customers', label: 'Customers' },
-    { key: 'items', label: 'Items' }, { key: 'payments', label: 'Payments' }, { key: 'reports', label: 'Reports' }, { key: 'settings', label: 'Company' },
+    { key: 'items', label: 'Items' }, { key: 'payments', label: 'Payments' }, { key: 'vouchers', label: 'Vouchers' }, { key: 'ledgers', label: 'Ledgers' }, { key: 'reports', label: 'Reports' }, { key: 'settings', label: 'Company' },
   ];
   let books = $state<Books | null>(null), view = $state<View>('dashboard'), toast = $state(''), loaded = $state(false);
-  let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | null>(null);
-  let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '' });
+  let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
+  let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' });
 
   onMount(() => { books = loadBooks(); setup.country = initRegion(); loaded = true; });
   function commit() { if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) flash('Could not save on this device (storage full or blocked). Download a backup.'); }
@@ -34,7 +35,7 @@
 
   function startCompany(e: Event) {
     e.preventDefault(); if (!setup.name.trim()) return flash('Enter your business name.');
-    books = createCompany(setup); commit(); flash('Company created.');
+    books = createCompany(setup); Object.assign(books.company, { line1: setup.line1 || undefined, line2: setup.line2 || undefined, city: setup.city || undefined, postcode: setup.postcode || undefined, phone: setup.phone || undefined }); commit(); flash('Company created.');
   }
 
   // ── dashboard ──
@@ -144,6 +145,20 @@
   async function restore(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; try { books = importBackup(await f.text()); commit(); flash('Backup restored.'); } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be read.'); } }
   let confirmReset = $state(false);
 
+  /** The company's country decides currency, tax rates and financial year until the first invoice is made. */
+  let lastCountry = '';
+  function countryOrAddressChanged() {
+    if (!books) return; const co = books.company;
+    if (lastCountry && co.country !== lastCountry && !books.invoices.length) {
+      const fresh = createCompany({ name: co.name, country: co.country, region: co.region, taxId: co.taxId, email: co.email });
+      co.currency = fresh.company.currency; co.locale = fresh.company.locale; co.taxName = fresh.company.taxName; co.fyStartMonth = fresh.company.fyStartMonth; books.taxRates = fresh.taxRates;
+      flash(`Switched to ${getCountry(co.country).name}: ${co.currency}, ${books.taxRates.filter(t => t.rate).map(t => t.name).join(', ') || 'no tax'}.`);
+    } else if (lastCountry && co.country !== lastCountry) { co.country = lastCountry; flash('The country cannot change once there are invoices. Start a new company instead.'); }
+    if (regime === 'us-sales' && co.region && !books.invoices.length) { const r = usRateFor(co.region); if (r && !books.taxRates.some(t => t.id === r.id)) books.taxRates = [r, ...books.taxRates.filter(t => !t.jurisdiction)]; }
+    lastCountry = co.country; commit();
+  }
+  $effect(() => { if (books && !lastCountry) lastCountry = books.company.country; });
+
   // ── design previews: real PDF pages, rendered with this company's details ──
   let thumbs = $state<Record<string, string>>({}), thumbsKey = '', thumbsBusy = $state(false);
   let preview = $state<{ inv: Invoice | null; template: string; img: string; busy: boolean } | null>(null);
@@ -172,6 +187,64 @@
     flash(`${TEMPLATES.find(t => t.id === id)?.name} design selected.`); preview = null;
   }
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && preview) preview = null; }
+
+  // ── search and filters ──
+  let invQuery = $state(''), invFilter = $state<'all' | 'unpaid' | 'overdue' | 'paid' | 'draft'>('all'), custQuery = $state('');
+  const matches = (q: string, ...xs: (string | undefined)[]) => { const v = q.trim().toLowerCase(); return !v || xs.some(x => x?.toLowerCase().includes(v)); };
+  const invoiceRows = $derived.by(() => {
+    if (!books) return []; const b = books;
+    return [...b.invoices].sort((x, y) => y.date.localeCompare(x.date) || y.number.localeCompare(x.number)).map(inv => ({ inv, s: invoiceStatus(inv, b, undefined, dp) }))
+      .filter(({ inv, s }) => matches(invQuery, inv.number, custName(inv.customerId), inv.reference) && (invFilter === 'all' || (invFilter === 'unpaid' ? ['unpaid', 'partial', 'overdue'].includes(s.status) : s.status === invFilter)));
+  });
+
+  // ── email: share the PDF where the device can, otherwise download it and open the mail app ──
+  async function emailInvoice(inv: Invoice) {
+    if (!books) return; const c = books.contacts.find(x => x.id === inv.customerId), s = invoiceStatus(inv, books, undefined, dp);
+    const subject = `Invoice ${inv.number} from ${books.company.name}`, body = `Hello ${c?.name ?? ''},\n\nPlease find invoice ${inv.number} for ${money(s.balance || s.total)}, due ${day(inv.due)}, attached.\n\nThank you,\n${books.company.name}`;
+    try {
+      const { renderInvoicePdf } = await import('../lib/accounts/pdf'), bytes = await renderInvoicePdf($state.snapshot(books) as Books, $state.snapshot(inv) as Invoice);
+      const file = new File([bytes as BlobPart], `${inv.number}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: subject, text: body }); }
+      else { await saveFile(file.name, file); location.href = `mailto:${encodeURIComponent(c?.email ?? '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + '\n\n(The PDF was downloaded; attach it to this email.)')}`; flash('PDF downloaded. Attach it to the email that opened.'); }
+      if (inv.status === 'draft') { inv.status = 'sent'; upsert(books, 'invoices', $state.snapshot(inv) as Invoice); commit(); }
+    } catch (e) { if ((e as Error)?.name !== 'AbortError') flash(e instanceof Error ? e.message : 'The email could not be prepared.'); }
+  }
+  async function statementPdf(contactId: string) {
+    if (!books) return; const fy = financialYear(isoToday(), books.company.fyStartMonth), c = books.contacts.find(x => x.id === contactId);
+    try { const { renderStatementPdf } = await import('../lib/accounts/pdf'); const bytes = await renderStatementPdf($state.snapshot(books) as Books, contactId, fy.from, isoToday()); await saveFile(`statement-${(c?.name ?? 'customer').replace(/\W+/g, '-').toLowerCase()}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' })); }
+    catch (e) { flash(e instanceof Error ? e.message : 'The statement could not be made.'); }
+  }
+
+  // ── phase 2: vouchers and ledgers ──
+  const manualVouchers = $derived(books ? [...books.vouchers].filter(v => !v.source).sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number)) : []);
+  function newVoucher(type: Voucher['type']) {
+    if (!books) return; const cash = type === 'payment' || type === 'receipt' || type === 'contra';
+    editing = { kind: 'voucher', rec: { id: newId(), type, number: nextVoucherNumber(books, type), date: isoToday(), narration: '',
+      lines: type === 'payment' ? [{ ledger: '', debit: 0, credit: 0 }, { ledger: 'bank', debit: 0, credit: 0 }] : type === 'receipt' ? [{ ledger: 'bank', debit: 0, credit: 0 }, { ledger: '', debit: 0, credit: 0 }] : type === 'contra' ? [{ ledger: 'bank', debit: 0, credit: 0 }, { ledger: 'cash', debit: 0, credit: 0 }] : [{ ledger: '', debit: 0, credit: 0 }, { ledger: '', debit: 0, credit: 0 }] } };
+    void cash;
+  }
+  const vTotals = $derived(editing?.kind === 'voucher' ? { dr: editing.rec.lines.reduce((a, l) => a + (+l.debit || 0), 0), cr: editing.rec.lines.reduce((a, l) => a + (+l.credit || 0), 0) } : { dr: 0, cr: 0 });
+  /** Fill the last empty amount so the voucher balances (as Tally does on the last line). */
+  function balanceLast(v: Voucher) { const l = v.lines[v.lines.length - 1]; const diff = +(vTotals.dr - vTotals.cr).toFixed(dp); if (!l || l.debit || l.credit || !diff) return; if (diff > 0) l.credit = diff; else l.debit = -diff; }
+  function saveVoucher() {
+    if (!books || editing?.kind !== 'voucher') return; const v = editing.rec;
+    v.lines = v.lines.map(l => ({ ledger: l.ledger, debit: +l.debit || 0, credit: +l.credit || 0 })).filter(l => l.ledger && (l.debit || l.credit));
+    const errs = validateVoucher(books, v); if (errs.length) { if (v.lines.length < 2) v.lines.push({ ledger: '', debit: 0, credit: 0 }); return flash(errs[0]); }
+    const i = books.vouchers.findIndex(x => x.id === v.id); if (i >= 0) books.vouchers[i] = v; else books.vouchers.push(v);
+    repost(books); commit(); editing = null; flash(`${VOUCHER_TYPES.find(t => t.type === v.type)?.name} ${v.number} posted.`);
+  }
+  function deleteVoucher(id: string) { if (!books) return; books.vouchers = books.vouchers.filter(v => v.id !== id); repost(books); commit(); editing = null; flash('Voucher deleted.'); }
+  function saveLedger() {
+    if (!books || editing?.kind !== 'ledger') return; const l = editing.rec; if (!l.name.trim()) return flash('Enter a ledger name.');
+    if (books.ledgers.some(x => x.id !== l.id && x.name.trim().toLowerCase() === l.name.trim().toLowerCase())) return flash('A ledger with this name already exists.');
+    l.opening = +l.opening || 0; const i = books.ledgers.findIndex(x => x.id === l.id); if (i >= 0) books.ledgers[i] = l; else books.ledgers.push(l);
+    repost(books); commit(); editing = null; flash('Ledger saved.');
+  }
+  function deleteLedger(id: string) { if (!books) return; const why = ledgerInUse(books, id); if (why) return flash(why); books.ledgers = books.ledgers.filter(l => l.id !== id); commit(); editing = null; flash('Ledger deleted.'); }
+  let ledgerView = $state<string | null>(null), ledgerQuery = $state('');
+  const ledgerStmt = $derived(books && ledgerView && period.from ? ledgerStatement(books, ledgerView, period.from, period.to) : null);
+  const signed = (n: number) => `${money(Math.abs(n))} ${n >= 0 ? 'Dr' : 'Cr'}`;
+  const ledgerOptions = $derived(books ? [...books.ledgers].sort((a, b) => a.name.localeCompare(b.name)) : []);
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -183,10 +256,7 @@
       <h1>Set up Accounts</h1>
       <p class="muted">Invoices, payments and simple books for your business. Everything stays on this device; download a backup from Company any time.</p>
       <label>Business name<input bind:value={setup.name} autocomplete="organization" required /></label>
-      <label>Country<select bind:value={setup.country} onchange={() => (setup.region = '')}>{#each COUNTRY_CHOICES as c}<option value={c.value}>{c.label}</option>{/each}</select></label>
-      {#if regionsFor(setup.country).length}<label>{addressFormat(setup.country).region}<select bind:value={setup.region}><option value="">Choose…</option>{#each regionsFor(setup.country) as r}<option value={r}>{r}</option>{/each}</select></label>{/if}
-      <label><span>{taxIdName(setup.country)} <span class="muted">(optional)</span></span><input bind:value={setup.taxId} autocapitalize="characters" /></label>
-      <label><span>Email <span class="muted">(optional)</span></span><input type="email" bind:value={setup.email} autocomplete="email" /></label>
+      <AddressFields bind:value={setup} taxHint="(optional)" />
       <p class="muted small">Currency {getCountry(setup.country).cur}. {#if setup.country === 'IN'}GST is split into CGST + SGST or IGST by state.{:else if setup.country === 'AU'}10% GST with BAS figures.{:else if setup.country === 'US'}Sales tax by your customers’ states.{:else}{getCountry(setup.country).tax ? `${getCountry(setup.country).tax!.name} ${getCountry(setup.country).tax!.rate}%` : 'No tax by default'}.{/if}</p>
       <button class="primary big" type="submit">Create company</button>
     </form>
@@ -247,6 +317,7 @@
           <button class="primary" onclick={() => saveInvoice('sent')}>Save and post</button>
           <button onclick={() => saveInvoice('draft')}>Save as draft</button>
           <button onclick={() => openPreview(inv)}>Preview</button>
+          {#if inv.customerId}<button onclick={() => emailInvoice(inv)}>Email</button>{/if}
           <button onclick={() => downloadPdf(inv)}>Download PDF</button>
           {#if books.invoices.some(i => i.id === inv.id)}<button class="danger" onclick={() => saveInvoice('void')}>Void</button><button class="danger" onclick={() => del('invoices', inv.id)}>Delete</button>{/if}
         </div>
@@ -256,16 +327,15 @@
         <header class="bar"><h2>{c.name || 'New customer'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>Name<input bind:value={c.name} /></label><label>Company<input bind:value={c.company} /></label>
-          <label>Email<input type="email" bind:value={c.email} /></label><label>Phone<input type="tel" bind:value={c.phone} /></label>
-          <label>Country<select bind:value={c.country}>{#each COUNTRY_CHOICES as o}<option value={o.value}>{o.label}</option>{/each}</select></label>
-          <label>{af.region || 'Region'}{#if regionsFor(c.country).length}<select bind:value={c.region}><option value="">Choose…</option>{#each regionsFor(c.country) as r}<option value={r}>{r}</option>{/each}</select>{:else}<input bind:value={c.region} />{/if}</label>
-          <label>Address<input bind:value={c.line1} /></label><label>Address line 2<input bind:value={c.line2} /></label>
-          <label>{af.city}<input bind:value={c.city} /></label><label>{af.postcode}<input bind:value={c.postcode} /></label>
-          <label>{taxIdName(c.country)}<input bind:value={c.taxId} autocapitalize="characters" />{#if !taxIdOk(c.country, c.taxId)}<small class="warn">This does not look like a valid {taxIdName(c.country)}.</small>{/if}</label>
+        </div>
+        <h3>Address and tax</h3>
+        <AddressFields bind:value={editing.rec} />
+        <div class="grid2" style="margin-top:12px">
           <label>Payment terms (days)<input type="number" inputmode="numeric" min="0" bind:value={c.paymentTerms} placeholder={String(books.company.paymentTerms)} /></label>
+          <label>Opening balance (owed to you)<input type="number" inputmode="decimal" step="any" bind:value={c.opening} placeholder="0" /></label>
           {#if regime === 'us-sales'}<label class="check"><input type="checkbox" bind:checked={c.taxExempt} /> Tax exempt (resale or exemption certificate)</label>{/if}
         </div>
-        <div class="actions"><button class="primary" onclick={saveContact}>Save customer</button>{#if books.contacts.some(x => x.id === c.id)}<button class="danger" onclick={() => del('contacts', c.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveContact}>Save customer</button>{#if books.contacts.some(x => x.id === c.id)}<button onclick={() => statementPdf(c.id)}>Statement PDF</button><button onclick={() => { const id = c.id; editing = null; view = 'invoices'; invQuery = c.name; void id; }}>Invoices</button><button class="danger" onclick={() => del('contacts', c.id)}>Delete</button>{/if}</div>
 
       {:else if editing?.kind === 'item'}
         {@const it = editing.rec}
@@ -303,6 +373,73 @@
         {/if}
         <div class="actions"><button class="primary" onclick={savePayment}>Save payment</button>{#if books.payments.some(x => x.id === p.id)}<button class="danger" onclick={() => del('payments', p.id)}>Delete</button>{/if}</div>
 
+      {:else if editing?.kind === 'voucher'}
+        {@const v = editing.rec}{@const vt = VOUCHER_TYPES.find(t => t.type === v.type)}
+        <header class="bar"><h2>{vt?.name} voucher</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        <p class="muted small">{vt?.hint}</p>
+        <div class="grid3"><label>Number<input bind:value={v.number} /></label><label>Date<input type="date" bind:value={v.date} /></label><label>Type<select bind:value={v.type}>{#each VOUCHER_TYPES as t}<option value={t.type}>{t.name}</option>{/each}</select></label></div>
+        <div class="vlines">
+          <div class="vh"><span>Ledger</span><span class="r">Debit</span><span class="r">Credit</span><span></span></div>
+          {#each v.lines as l, i}
+            <div class="vl">
+              <select aria-label="Ledger" bind:value={l.ledger}><option value="">Choose ledger…</option>{#each GROUPS as g}{@const ls = ledgerOptions.filter(x => x.group === g.id && (v.type !== 'contra' || isCashOrBank(books!, x.id)))}{#if ls.length}<optgroup label={g.name}>{#each ls as x}<option value={x.id}>{x.name}</option>{/each}</optgroup>{/if}{/each}</select>
+              <input aria-label="Debit" type="number" inputmode="decimal" step="any" min="0" bind:value={l.debit} oninput={() => { if (+l.debit) l.credit = 0; }} />
+              <input aria-label="Credit" type="number" inputmode="decimal" step="any" min="0" bind:value={l.credit} oninput={() => { if (+l.credit) l.debit = 0; }} onfocus={() => balanceLast(v)} />
+              <button class="x" aria-label="Remove line" onclick={() => v.lines.splice(i, 1)} disabled={v.lines.length < 3}>×</button>
+            </div>
+          {/each}
+          <div class="vl tot"><span>Total {Math.abs(vTotals.dr - vTotals.cr) < 0.005 ? '' : `(difference ${money(Math.abs(vTotals.dr - vTotals.cr))})`}</span><span class="r">{money(vTotals.dr)}</span><span class="r">{money(vTotals.cr)}</span><span></span></div>
+          <button onclick={() => v.lines.push({ ledger: '', debit: 0, credit: 0 })}>+ Add line</button>
+        </div>
+        <label>Narration<textarea rows="2" bind:value={v.narration} placeholder="What this entry is for"></textarea></label>
+        <div class="actions"><button class="primary" onclick={saveVoucher}>Post voucher</button>{#if books.vouchers.some(x => x.id === v.id)}<button class="danger" onclick={() => deleteVoucher(v.id)}>Delete</button>{/if}</div>
+
+      {:else if editing?.kind === 'ledger'}
+        {@const l = editing.rec}{@const n = natureOf(l.group)}
+        <header class="bar"><h2>{l.name || 'New ledger'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        <div class="grid2">
+          <label>Name<input bind:value={l.name} disabled={!!l.contactId} /></label>
+          <label>Under group<select bind:value={l.group} disabled={!!l.system || !!l.contactId}>{#each GROUPS as g}<option value={g.id}>{g.parent ? '— ' : ''}{g.name}</option>{/each}</select></label>
+          <label>Opening balance ({n === 'asset' || n === 'expense' ? 'debit' : 'credit'})<input type="number" inputmode="decimal" step="any" bind:value={l.opening} disabled={!!l.contactId} /></label>
+        </div>
+        {#if l.contactId}<p class="muted small">This is a customer's ledger; change it from Customers.</p>{/if}
+        <div class="actions"><button class="primary" onclick={saveLedger} disabled={!!l.contactId}>Save ledger</button>{#if books.ledgers.some(x => x.id === l.id) && !l.system && !l.contactId}<button class="danger" onclick={() => deleteLedger(l.id)}>Delete</button>{/if}</div>
+
+      {:else if view === 'vouchers'}
+        <header class="bar"><h2>Vouchers</h2><div class="acts">{#each VOUCHER_TYPES as t}<button class={t.type === 'payment' ? 'primary' : ''} onclick={() => newVoucher(t.type)}>+ {t.name}</button>{/each}</div></header>
+        <p class="muted small">Invoices and customer payments post their own entries (see Reports → Day Book). Record expenses, cash and bank movements and adjustments here.</p>
+        {#if manualVouchers.length}
+          <table class="list"><thead><tr><th>Date</th><th>Type</th><th>No.</th><th>Ledgers</th><th>Narration</th><th class="r">Amount</th></tr></thead><tbody>
+            {#each manualVouchers as v}<tr onclick={() => (editing = { kind: 'voucher', rec: structuredClone($state.snapshot(v)) as Voucher })}><td>{day(v.date)}</td><td>{VOUCHER_TYPES.find(t => t.type === v.type)?.name ?? v.type}</td><td><button class="link">{v.number}</button></td><td>{v.lines.map(l => ledgerName(l.ledger)).join(' / ')}</td><td class="muted">{v.narration}</td><td class="r">{money(v.lines.reduce((a, l) => a + l.debit, 0))}</td></tr>{/each}
+          </tbody></table>
+        {:else}<div class="empty"><p>No vouchers yet. Record rent, wages, bank charges or a cash deposit to see them here.</p><button class="primary" onclick={() => newVoucher('payment')}>Record a payment</button></div>{/if}
+
+      {:else if view === 'ledgers'}
+        {#if ledgerView && ledgerStmt}
+          {@const L = books.ledgers.find(x => x.id === ledgerView)}
+          <header class="bar"><h2>{L?.name}</h2><div class="period"><input type="date" aria-label="From" bind:value={period.from} /><span>to</span><input type="date" aria-label="To" bind:value={period.to} /><button onclick={() => (ledgerView = null)}>All ledgers</button></div></header>
+          <p class="muted small">{groupOf(L?.group ?? '')?.name}</p>
+          <table class="list"><thead><tr><th>Date</th><th>Particulars</th><th>Type</th><th>No.</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead><tbody>
+            <tr><td>{day(period.from)}</td><td class="b">Opening balance</td><td></td><td></td><td></td><td></td><td class="r">{signed(ledgerStmt.opening)}</td></tr>
+            {#each ledgerStmt.rows as r}<tr><td>{day(r.date)}</td><td>{r.against}{#if r.narration}<span class="muted"> · {r.narration}</span>{/if}</td><td>{VOUCHER_TYPES.find(t => t.type === r.type)?.name ?? (r.type === 'sales' ? 'Sales' : r.type)}</td><td>{r.number}</td><td class="r">{r.debit ? money(r.debit) : ''}</td><td class="r">{r.credit ? money(r.credit) : ''}</td><td class="r">{signed(r.balance)}</td></tr>{/each}
+          </tbody><tfoot><tr><td colspan="4">Closing balance</td><td class="r">{money(ledgerStmt.debit)}</td><td class="r">{money(ledgerStmt.credit)}</td><td class="r">{signed(ledgerStmt.closing)}</td></tr></tfoot></table>
+          <button onclick={() => csvDownload(`ledger-${(L?.name ?? '').replace(/\W+/g, '-').toLowerCase()}.csv`, [['Date', 'Particulars', 'Type', 'No.', 'Debit', 'Credit', 'Balance'], ['', 'Opening balance', '', '', 0, 0, ledgerStmt.opening], ...ledgerStmt.rows.map(r => [r.date, r.against, r.type, r.number, r.debit, r.credit, r.balance])])}>Download CSV</button>
+        {:else}
+          {@const gt = groupTotals(books)}{@const bal = ledgerBalances(books)}
+          <header class="bar"><h2>Ledgers</h2><button class="primary" onclick={() => (editing = { kind: 'ledger', rec: { id: newId(), name: '', group: 'indirect-expenses', opening: 0 } })}>+ New ledger</button></header>
+          <div class="filters"><input type="search" placeholder="Search ledgers" aria-label="Search ledgers" bind:value={ledgerQuery} /></div>
+          {#if openingDifference(books)}<p class="warn">Opening balances differ by {signed(openingDifference(books))}. Enter the other side (usually Capital) so the books balance.</p>{/if}
+          <table class="list"><thead><tr><th>Ledger</th><th class="r">Closing balance</th><th></th></tr></thead><tbody>
+            {#each GROUPS.filter(g => !g.parent || gt.get(g.id)) as g}
+              {@const ls = books.ledgers.filter(l => l.group === g.id && matches(ledgerQuery, l.name))}
+              {#if ls.length || (!ledgerQuery && !g.parent)}
+                <tr class="grp"><td>{g.parent ? '— ' : ''}{g.name}</td><td class="r">{gt.get(g.id) ? signed(gt.get(g.id)!) : ''}</td><td></td></tr>
+                {#each ls as l}<tr><td class="indent"><button class="link" onclick={() => (ledgerView = l.id)}>{l.name}</button></td><td class="r">{signed(bal.get(l.id)?.closing ?? 0)}</td><td class="acts"><button onclick={() => (editing = { kind: 'ledger', rec: structuredClone($state.snapshot(l)) as Ledger })}>Edit</button></td></tr>{/each}
+              {/if}
+            {/each}
+          </tbody></table>
+        {/if}
+
       {:else if view === 'dashboard' && dash}
         <header class="bar"><h2>Dashboard</h2><span class="muted">Financial year {dash.fy.label}</span></header>
         <div class="kpis">
@@ -324,13 +461,14 @@
       {:else if view === 'invoices'}
         <header class="bar"><h2>Invoices</h2><button class="primary" onclick={newInvoice}>+ New invoice</button></header>
         {#if books.invoices.length}
+          <div class="filters"><input type="search" placeholder="Search number, customer or reference" aria-label="Search invoices" bind:value={invQuery} />
+            {#each [['all', 'All'], ['unpaid', 'Unpaid'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Drafts']] as [k, l]}<button class:on={invFilter === k} onclick={() => (invFilter = k as typeof invFilter)}>{l}</button>{/each}</div>
           <table class="list"><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Due</th><th>Status</th><th class="r">Total</th><th class="r">Balance</th><th></th></tr></thead><tbody>
-            {#each [...books.invoices].sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number)) as inv}
-              {@const s = invoiceStatus(inv, books, undefined, dp)}
+            {#each invoiceRows as { inv, s }}
               <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td>{day(inv.due)}</td>
                 <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{money(s.total)}</td><td class="r">{money(s.balance)}</td>
-                <td class="acts"><button onclick={() => downloadPdf(inv)}>PDF</button><button onclick={() => printInvoice(inv)}>Print</button>{#if s.balance > 0 && inv.status === 'sent'}<button onclick={() => recordPayment(inv)}>Record payment</button>{/if}</td></tr>
-            {/each}
+                <td class="acts"><button onclick={() => openPreview(inv)}>View</button><button onclick={() => downloadPdf(inv)}>PDF</button><button onclick={() => emailInvoice(inv)}>Email</button><button onclick={() => printInvoice(inv)}>Print</button>{#if s.balance > 0 && inv.status === 'sent'}<button onclick={() => recordPayment(inv)}>Record payment</button>{/if}</td></tr>
+            {:else}<tr><td colspan="8" class="muted">No invoices match.</td></tr>{/each}
           </tbody></table>
         {:else}<div class="empty"><p>No invoices yet.</p><button class="primary" onclick={newInvoice}>Create an invoice</button></div>{/if}
 
@@ -338,8 +476,9 @@
         <header class="bar"><h2>Customers</h2><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!) })}>+ New customer</button></header>
         {#if books.contacts.length}
           {@const r = receivables(books, isoToday(), dp)}
+          <div class="filters"><input type="search" placeholder="Search customers" aria-label="Search customers" bind:value={custQuery} /></div>
           <table class="list"><thead><tr><th>Name</th><th>Email</th><th>Location</th><th class="r">Owes you</th></tr></thead><tbody>
-            {#each books.contacts as c}<tr onclick={() => (editing = { kind: 'contact', rec: structuredClone($state.snapshot(c)) as Contact })}><td>{c.name}{#if c.company}<span class="muted"> · {c.company}</span>{/if}</td><td>{c.email ?? ''}</td><td>{[c.city, c.region, c.country !== books.company.country ? getCountry(c.country).name : ''].filter(Boolean).join(', ')}</td><td class="r">{money(r.rows.find(x => x.contact.id === c.id)?.total ?? 0)}</td></tr>{/each}
+            {#each books.contacts.filter(c => matches(custQuery, c.name, c.company, c.email, c.city)) as c}<tr onclick={() => (editing = { kind: 'contact', rec: structuredClone($state.snapshot(c)) as Contact })}><td>{c.name}{#if c.company}<span class="muted"> · {c.company}</span>{/if}</td><td>{c.email ?? ''}</td><td>{[c.city, c.region, c.country !== books.company.country ? getCountry(c.country).name : ''].filter(Boolean).join(', ')}</td><td class="r">{money(r.rows.find(x => x.contact.id === c.id)?.total ?? 0)}</td></tr>{/each}
           </tbody></table>
         {:else}<div class="empty"><p>No customers yet.</p><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!) })}>Add a customer</button></div>{/if}
 
@@ -374,6 +513,7 @@
         {:else if rep?.kind === 'trial'}
           <table class="list"><thead><tr><th>Ledger</th><th>Group</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
             {#each rep.r.rows as row}<tr><td>{row.ledger.name}</td><td class="muted">{groupOf(row.ledger.group)?.name}</td><td class="r">{row.debit ? money(row.debit) : ''}</td><td class="r">{row.credit ? money(row.credit) : ''}</td></tr>{/each}
+            {#if openingDifference(books)}{@const d = openingDifference(books)}<tr><td>Difference in opening balances</td><td class="muted">Set the other side in Ledgers</td><td class="r">{d < 0 ? money(-d) : ''}</td><td class="r">{d > 0 ? money(d) : ''}</td></tr>{/if}
           </tbody><tfoot><tr><td colspan="2">Total {rep.r.debit === rep.r.credit ? '(balanced)' : '(does not balance)'}</td><td class="r">{money(rep.r.debit)}</td><td class="r">{money(rep.r.credit)}</td></tr></tfoot></table>
           <button onclick={() => csvDownload('trial-balance.csv', [['Ledger', 'Group', 'Debit', 'Credit'], ...rep.r.rows.map(r => [r.ledger.name, groupOf(r.ledger.group)?.name ?? '', r.debit, r.credit])])}>Download CSV</button>
         {:else if rep?.kind === 'pl'}
@@ -436,13 +576,12 @@
         </div>
         <div class="grid2">
           <label>Business name<input bind:value={co.name} onchange={commit} /></label>
-          <label>{taxIdName(co.country)}<input bind:value={co.taxId} onchange={commit} autocapitalize="characters" />{#if !taxIdOk(co.country, co.taxId)}<small class="warn">This does not look like a valid {taxIdName(co.country)}.</small>{/if}</label>
-          <label>Email<input type="email" bind:value={co.email} onchange={commit} /></label><label>Phone<input type="tel" bind:value={co.phone} onchange={commit} /></label>
-          <label>Address<input bind:value={co.line1} onchange={commit} /></label><label>Address line 2<input bind:value={co.line2} onchange={commit} /></label>
-          <label>{af.city}<input bind:value={co.city} onchange={commit} /></label>
-          <label>{af.region || 'Region'}{#if regionsFor(co.country).length}<select bind:value={co.region} onchange={commit}><option value="">Choose…</option>{#each regionsFor(co.country) as r}<option value={r}>{r}</option>{/each}</select>{:else}<input bind:value={co.region} onchange={commit} />{/if}</label>
-          <label>{af.postcode}<input bind:value={co.postcode} onchange={commit} /></label>
-          <label>Country<input value={getCountry(co.country).name} disabled /></label>
+        </div>
+        <h3>Address and tax</h3>
+        <AddressFields bind:value={books.company} onchange={countryOrAddressChanged} />
+        {#if books.invoices.length}<p class="muted small">Changing the country after invoicing keeps the currency and tax rates; start a new company for a different country.</p>{/if}
+        <h3>Numbering and defaults</h3>
+        <div class="grid2">
           <label>Invoice prefix<input bind:value={co.invoicePrefix} onchange={commit} /></label>
           <label>Next invoice number<input type="number" inputmode="numeric" min="1" bind:value={co.nextInvoiceNo} onchange={commit} /></label>
           <label>Payment terms (days)<input type="number" inputmode="numeric" min="0" bind:value={co.paymentTerms} onchange={commit} /></label>
@@ -547,7 +686,14 @@
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
   .alloc { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); } .alloc input { width: 140px; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } .tabs button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: var(--accent); font-weight: 600; }
-  .period { display: flex; align-items: center; gap: 8px; } .period input { width: 160px; }
+  .period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .period input { width: 160px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; } .filters input { max-width: 340px; }
+  .filters button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .bar .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .vlines { margin: 16px 0; display: grid; gap: 8px; } .vh, .vl { display: grid; grid-template-columns: minmax(220px, 1fr) 150px 150px 36px; gap: 8px; align-items: center; }
+  .vh { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } .vl input { text-align: right; } .vl.tot { font-weight: 700; border-top: 1px solid var(--line); padding-top: 8px; } .vlines > button { justify-self: start; }
+  .list tr.grp td { font-weight: 700; background: color-mix(in srgb, var(--accent) 4%, transparent); } .list td.indent { padding-left: 28px; }
+  @media (max-width: 860px) { .vh { display: none; } .vl { grid-template-columns: 1fr 1fr 36px; } .vl select { grid-column: 1 / -1; } }
   .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .big-total { font-size: 16px; } .big-total b { font-size: 20px; margin-left: 8px; }
   .logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; } .logo-row img { max-width: 160px; max-height: 64px; object-fit: contain; background: #fff; border-radius: 8px; padding: 6px; border: 1px solid var(--line); }

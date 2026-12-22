@@ -69,3 +69,22 @@ export function partyFromText(text: string, country: string): Party {
   const l = text.split('\n').map(x => x.trim()).filter(Boolean);
   return { name: l[0] ?? '', line1: l[1] ?? '', line2: l.slice(2, -1).join(', '), city: l.length > 2 ? l[l.length - 1] : '', country };
 }
+
+/** The address fields in the order people in that country write them, with an example for each. */
+export function addressFields(country: string): { key: 'line1' | 'line2' | 'city' | 'region' | 'postcode'; label: string; example?: string }[] {
+  const f = addressFormat(country), ex = POSTCODE_EXAMPLES[country];
+  const line = [{ key: 'line1' as const, label: country === 'JP' ? 'Street address, building' : 'Street address' }, { key: 'line2' as const, label: 'Apartment, suite, unit (optional)' }];
+  const city = { key: 'city' as const, label: f.city }, region = f.region ? [{ key: 'region' as const, label: f.region }] : [], post = f.postcode ? [{ key: 'postcode' as const, label: f.postcode, example: ex }] : [];
+  if (f.layout === 'post\nregion-city') return [...post, ...region, city, ...line];
+  if (f.layout === 'post-city' || f.layout === 'post-city-region') return [...line, ...post, city, ...region];
+  return [...line, city, ...region, ...post];
+}
+const POSTCODE_EXAMPLES: Record<string, string> = { US: '94105', CA: 'K1A 0B1', GB: 'SW1A 1AA', IE: 'D02 X285', AU: '2000', NZ: '6011', IN: '400001', SG: '018956', ZA: '8001', JP: '100-0001', BR: '01310-100', MX: '06600', DE: '10115', FR: '75001', IT: '00184', ES: '28013', NL: '1012 AB', SE: '111 22', PL: '00-001' };
+const POSTCODE_RULES: Record<string, RegExp> = { US: /^\d{5}(-\d{4})?$/, CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i, GB: /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i, AU: /^\d{4}$/, NZ: /^\d{4}$/, IN: /^\d{6}$/, SG: /^\d{6}$/, JP: /^\d{3}-?\d{4}$/, DE: /^\d{5}$/, FR: /^\d{5}$/, IT: /^\d{5}$/, ES: /^\d{5}$/, NL: /^\d{4} ?[A-Z]{2}$/i, BR: /^\d{5}-?\d{3}$/, MX: /^\d{5}$/, ZA: /^\d{4}$/ };
+/** False only when the country has a known postcode format and this one does not match it. */
+export const postcodeOk = (country: string, pc?: string) => !pc?.trim() || !POSTCODE_RULES[country] || POSTCODE_RULES[country].test(pc.trim());
+/** Provinces/states to choose from where the list is short and fixed. */
+export const REGION_CHOICES: Record<string, string[]> = {
+  CA: ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'],
+  AE: ['Abu Dhabi', 'Ajman', 'Dubai', 'Fujairah', 'Ras Al Khaimah', 'Sharjah', 'Umm Al Quwain'],
+};

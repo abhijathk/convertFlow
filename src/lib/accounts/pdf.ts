@@ -72,3 +72,50 @@ export async function previewImage(books: Books, inv: Invoice, template: string,
   await renderPages(new Blob([bytes as BlobPart], { type: 'application/pdf' }), () => [1], scale, async canvas => { url = canvas.toDataURL('image/png'); });
   return url;
 }
+
+/** A customer statement (A4): company and customer, the period's invoices and payments with a running balance,
+ *  the amount owed now and how late it is. */
+export async function renderStatementPdf(books: Books, contactId: string, from: string, to: string, fonts?: { regular: Uint8Array; bold: Uint8Array }): Promise<Uint8Array> {
+  const { customerStatement, receivables, isoToday } = await import('./model');
+  const { rgb, StandardFonts } = await import('../toolkit/pdf-core');
+  const co = books.company, cust = books.contacts.find(c => c.id === contactId)!, loc = getCountry(co.country).loc || co.locale, money = (n: number) => fmtMoney(n, co.currency, loc);
+  const st = customerStatement(books, contactId, from, to), age = receivables(books, isoToday(), minorDigits(co.currency)).rows.find(r => r.contact.id === contactId);
+  const TYPE: Record<string, string> = { sales: 'Invoice', receipt: 'Payment', journal: 'Journal', 'credit-note': 'Credit note', payment: 'Refund', contra: 'Contra', purchase: 'Bill', 'debit-note': 'Debit note' };
+  const doc = await PDFDocument.create(); doc.setTitle(`Statement ${cust.name}`); doc.setCreator('convertFlow Accounts');
+  const texts = [co.name, cust.name, ...st.rows.map(r => r.number), money(1234.5)];
+  const unicode = !texts.every(x => WIN_ANSI.test(x));
+  let reg, bold, clean: (s: string) => string = winAnsi;
+  if (unicode) { const f = fonts ?? await loadFonts(); const fontkit = (await import('@pdf-lib/fontkit')).default; doc.registerFontkit(fontkit); reg = await doc.embedFont(f.regular, { subset: true }); bold = await doc.embedFont(f.bold, { subset: true }); clean = x => x; }
+  else { reg = await doc.embedFont(StandardFonts.Helvetica); bold = await doc.embedFont(StandardFonts.HelveticaBold); }
+  const [W, H] = PAGE_SIZES.A4 as [number, number], M = 46, ink = rgb(0.11, 0.12, 0.14), mute = rgb(0.45, 0.47, 0.5), rule = rgb(0.88, 0.89, 0.9), band = rgb(0.96, 0.96, 0.97);
+  let page = doc.addPage([W, H]), y = H - M;
+  const t = (s: string, x: number, yy: number, size = 9, f = reg, c = ink, r = false) => { const v = clean(s); page.drawText(v, { x: r ? x - f.widthOfTextAtSize(v, size) : x, y: yy, size, font: f, color: c }); };
+  if (co.logo && /^data:image\/(png|jpeg);base64,/.test(co.logo)) { try { const img = co.logo.startsWith('data:image/png') ? await doc.embedPng(dataUrlBytes(co.logo)) : await doc.embedJpg(dataUrlBytes(co.logo)); const sc = Math.min(120 / img.width, 44 / img.height, 1); page.drawImage(img, { x: M, y: y - img.height * sc, width: img.width * sc, height: img.height * sc }); y -= img.height * sc + 12; } catch { /* leave the logo out */ } }
+  t(co.name, M, y - 10, 12, bold); [co.line1, [co.city, co.region, co.postcode].filter(Boolean).join(' '), co.email, co.taxId ? `${taxIdName(co.country)} ${co.taxId}` : ''].filter(Boolean).forEach((l, i) => t(l!, M, y - 26 - i * 12, 9, reg, mute));
+  t('STATEMENT', W - M, H - M - 18, 20, bold, ink, true); t(`${dateFmt(from, loc)} – ${dateFmt(to, loc)}`, W - M, H - M - 36, 9, reg, mute, true);
+  y = Math.min(y - 90, H - M - 100);
+  t('ACCOUNT OF', M, y, 7.5, bold, mute); t(cust.name, M, y - 15, 11, bold); [cust.company, cust.line1, [cust.city, cust.region, cust.postcode].filter(Boolean).join(' '), cust.email].filter(Boolean).forEach((l, i) => t(l!, M, y - 29 - i * 12, 9));
+  page.drawRectangle({ x: W - M - 190, y: y - 50, width: 190, height: 58, color: band });
+  t('AMOUNT DUE', W - M - 12, y - 10, 7.5, bold, mute, true); t(money(Math.max(0, st.closing)), W - M - 12, y - 32, 16, bold, ink, true); t(`as at ${dateFmt(to, loc)}`, W - M - 12, y - 44, 8, reg, mute, true);
+  y -= 96;
+  const cols = { date: M + 6, type: M + 80, no: M + 150, debit: W - M - 170, credit: W - M - 90, bal: W - M - 6 };
+  const head = () => { page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 20, color: band }); t('DATE', cols.date, y, 7.5, bold, mute); t('TYPE', cols.type, y, 7.5, bold, mute); t('REFERENCE', cols.no, y, 7.5, bold, mute); t('CHARGES', cols.debit, y, 7.5, bold, mute, true); t('PAYMENTS', cols.credit, y, 7.5, bold, mute, true); t('BALANCE', cols.bal, y, 7.5, bold, mute, true); y -= 24; };
+  const row = (d: string, ty: string, no: string, dr: string, cr: string, bal: string, b = false) => {
+    if (y < M + 60) { page = doc.addPage([W, H]); y = H - M; head(); }
+    const f = b ? bold : reg; t(d, cols.date, y, 9, f); t(ty, cols.type, y, 9, f); t(no, cols.no, y, 9, f); t(dr, cols.debit, y, 9, f, ink, true); t(cr, cols.credit, y, 9, f, ink, true); t(bal, cols.bal, y, 9, bold, ink, true);
+    page.drawLine({ start: { x: M, y: y - 7 }, end: { x: W - M, y: y - 7 }, thickness: 0.5, color: rule }); y -= 21;
+  };
+  head(); row(dateFmt(from, loc), 'Opening balance', '', '', '', money(st.opening));
+  for (const r of st.rows) row(dateFmt(r.date, loc), TYPE[r.type] ?? r.type, r.number, r.debit ? money(r.debit) : '', r.credit ? money(r.credit) : '', money(r.balance));
+  row('', 'Closing balance', '', money(st.debit), money(st.credit), money(st.closing), true);
+  if (age) {
+    y -= 18; if (y < M + 80) { page = doc.addPage([W, H]); y = H - M; }
+    const labels = ['Current', '1–30 days', '31–60 days', '61–90 days', 'Over 90 days'], w = (W - 2 * M) / 5;
+    t('UNPAID INVOICES BY AGE', M, y, 7.5, bold, mute); y -= 16;
+    labels.forEach((l, i) => { page.drawRectangle({ x: M + i * w + 2, y: y - 30, width: w - 4, height: 40, color: band }); t(l, M + i * w + 10, y - 2, 8, reg, mute); t(money(age.buckets[i]), M + i * w + 10, y - 20, 10, bold); });
+    y -= 50;
+  }
+  if (co.notes) t(co.notes, M, Math.max(y - 10, M + 20), 9, reg, mute);
+  const pages = doc.getPages(); pages.forEach((pg, i) => { const v = clean(`Page ${i + 1} of ${pages.length}`); pg.drawText(v, { x: W - M - reg.widthOfTextAtSize(v, 7.5), y: M - 16, size: 7.5, font: reg, color: mute }); });
+  return doc.save();
+}
