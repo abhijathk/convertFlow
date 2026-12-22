@@ -3,7 +3,7 @@ export const loaders={
     editor:()=>import('./EditorTab.svelte'),tools:()=>import('./ToolkitTab.svelte'),
     sheet:()=>import('./SheetEditorTab.svelte'),
     word:()=>import('./WordEditorTab.svelte'),photo:()=>import('./PhotoEditorTab.svelte'),
-    notepad:()=>import('./NotepadTab.svelte'),palette:()=>import('./CommandPalette.svelte')
+    notepad:()=>import('./NotepadTab.svelte'),accounts:()=>import('./AccountsTab.svelte'),palette:()=>import('./CommandPalette.svelte')
   };
 
 // Prefetch code only after deliberate hover or keyboard focus. The component

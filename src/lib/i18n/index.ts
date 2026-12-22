@@ -58,6 +58,7 @@ const en: Dict = {
   'tab.sheet': 'Sheet Editor',
   'tab.video': 'Downloader',
   'tab.notepad': 'Notepad',
+  'tab.accounts': 'Accounts',
   'tab.home': 'Home',
   'util.catDeveloper': 'Developer',
 

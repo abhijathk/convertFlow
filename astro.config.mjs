@@ -51,6 +51,8 @@ export default defineConfig({
     // Build outputs (flavor bundles, Tauri/Android targets) change constantly during app builds; watching them reloads the dev page.
     server: {
       watch: { ignored: ['**/dist-flavor/**', '**/src-tauri/target/**', '**/src-tauri/gen/**'] },
+      // A git worktree that links node_modules from the main checkout sets CF_DEV_FS_ALLOW to that checkout.
+      ...(process.env.CF_DEV_FS_ALLOW ? { fs: { allow: [process.cwd(), process.env.CF_DEV_FS_ALLOW] } } : {}),
     },
     worker: {
       format: 'es',

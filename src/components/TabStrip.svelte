@@ -62,7 +62,7 @@
   }
 
   // ── Tabs: WAI-ARIA pattern (roving tabindex + arrow keys) ────────────────
-  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
+  type TabKey = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad' | 'accounts';
   const TAB_DEFS: { key: TabKey; label: string; kbd: () => string }[] = [
     { key: 'convert',   label: 'Convert',   kbd: () => a1 },
     { key: 'chunk',     label: 'Chunk',     kbd: () => a2 },
@@ -71,6 +71,7 @@
     { key: 'word',      label: 'Word Editor', kbd: () => k3 },
     { key: 'sheet',     label: 'Sheet Editor', kbd: () => k4 },
     { key: 'notepad',   label: 'Notepad',   kbd: () => k6 },
+    { key: 'accounts',  label: 'Accounts',  kbd: () => '' },
     { key: 'tools',     label: 'Tools',     kbd: () => k7 },
   ];
 
@@ -139,7 +140,7 @@
         tabindex={topActive(td.key) ? 0 : -1}
         class:active={topActive(td.key)}
         onclick={() => setTab(topTarget(td.key))}
-        title="{td.key === 'data' ? 'Data' : $tr('tab.' + td.key)} ({td.kbd()})"
+        title="{td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}{td.kbd() ? ` (${td.kbd()})` : ''}"
       >
         {td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}
       </button>

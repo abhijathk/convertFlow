@@ -30,7 +30,7 @@
     const cover = document.getElementById('cf-startup');
     const status = cover.querySelector('[role=status] span');
     const retry = cover.querySelector('button');
-    const labels = {convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad'};
+    const labels = {convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad',accounts:'Accounts'};
     const tab = new URLSearchParams(location.search).get('tab');
     const title = Object.hasOwn(labels,tab) ? labels[tab] : document.title.split(' — ')[0];
     const percent = cover.querySelector('output');

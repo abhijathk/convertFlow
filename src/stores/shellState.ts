@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { appSettings, setSyntaxTheme } from './appSettings';
 
-export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
+export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad' | 'accounts';
 export type Theme = 'dark' | 'light';
 
 export interface PaletteAction {
@@ -36,7 +36,7 @@ function loadActiveTab(): Tab {
     if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
     // the Downloader moved from its own tab into Tools; old links, shortcuts and saved tabs open it there
     if (v === 'video') { try { localStorage.setItem('dataprep:toolkit-selected', 'downloader'); } catch { /* storage unavailable */ } return 'tools'; }
-    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad') return v;
+    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad' || v === 'accounts') return v;
   } catch { /* ignore */ }
   return 'convert';
 }
