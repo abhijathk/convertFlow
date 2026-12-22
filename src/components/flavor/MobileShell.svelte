@@ -68,6 +68,18 @@
     megaphone: 'M3 10v4h3l7 4V6l-7 4ZM6 14l1 5h3l-1-4M17 9a4 4 0 0 1 0 6',
     briefcase: 'M3 8h18v11H3ZM9 8V5h6v3M3 13h18',
     rss: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
+    flask: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10',
+    atom: 'M12 12h.01M12 3c4 0 7 4 7 9s-3 9-7 9-7-4-7-9 3-9 7-9ZM4.2 7.5c2-3.5 7-3.5 11.3-1s6.6 7 4.6 10.5-7 3.5-11.3 1-6.6-7-4.6-10.5Z',
+    table: 'M3 4h4v4H3zM17 4h4v4h-4zM3 10h18v10H3zM9 10v10m6-10v10M3 15h18',
+    book: 'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11',
+    beaker: 'M5 3h14M6 3v15a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V3M6 12h12',
+    tube: 'M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4',
+    hexagon: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z',
+    play: 'M8 5v14l11-7Z',
+    timer: 'M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
+    note: 'M5 3h10l4 4v14H5ZM9 9h6M9 13h6M9 17h4',
+    spectrum: 'M3 20h18M4 20c2-14 3-14 5 0M9 20c2-9 3-9 5 0M14 20c2-12 3-12 5 0',
+    bands: 'M7 3v18M17 3v18M5 7h4M15 10h4M5 14h4M15 16h4',
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
   };
   const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
@@ -100,11 +112,21 @@
     'home-finance': 'house', 'auto-finance': 'car', 'finance-calculators': 'trend', 'retirement-calculators': 'sprout', 'tax-calculators': 'receipt',
     'debt-calculators': 'card', 'money-tools': 'wallet', 'business-calculators': 'bars', 'ad-metrics': 'megaphone', 'work-pay-calculators': 'briefcase',
     'document-generator': 'file', 'podcast-feed-and-invoice': 'rss',
+    'periodic-table': 'table', 'formula-directory': 'book', 'stoichiometry-tools': 'flask', 'solutions-lab': 'beaker', 'acids-titration': 'tube',
+    'physical-chemistry': 'thermo', 'atoms-ions-complexes': 'atom', 'analysis-spectroscopy': 'spectrum', 'organic-lab': 'hexagon', 'molecule-studio': 'hexagon',
+    'mechanism-animator': 'play', 'plot-studio': 'trend', 'lab-timer': 'timer', 'lab-notebook': 'note', 'chromatography-lab': 'bands',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
   // Interactive tool screens a section app can show. Listed one by one (not customViews.ts) so each app's bundle keeps only its own.
   const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any> }>> = {
     document: () => import('../toolkit/custom/DocumentView.svelte'),
+    periodictable: () => import('../toolkit/custom/PeriodicTableView.svelte'),
+    formuladirectory: () => import('../toolkit/custom/FormulaDirectory.svelte'),
+    molstudio: () => import('../toolkit/custom/MoleculeStudioView.svelte'),
+    mechanism: () => import('../toolkit/custom/MechanismView.svelte'),
+    plotstudio: () => import('../toolkit/custom/PlotStudioView.svelte'),
+    labtimer: () => import('../toolkit/custom/LabTimerView.svelte'),
+    labnotebook: () => import('../toolkit/custom/LabNotebookView.svelte'),
   };
   const MODE_ICON: Record<string, string> = { shoes: 'shoe', womens: 'shirt', mens: 'shirt', rings: 'ring', paper: 'file' };
   const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
   import { molarMass } from '../../../lib/toolkit/chem-core';
   import { parseMolecule, molToSvg, embed3D, hillFormula, type Struct3 } from '../../../lib/toolkit/chem-ocl';
@@ -11,6 +12,7 @@
   const record=$derived(custom ? undefined : matches.find(c=>c.CID===selected) ?? matches[0]);
   const input=$derived(custom ? smiles.trim() : record?.SMILES ?? '');
   const ionic=$derived(record?.category==='Ionic compounds');
+  async function saveSvg(){ const name=(record?.name??'structure')+'.svg'; const blob=svg.startsWith('data:')?await (await fetch(svg)).blob():new Blob([svg],{type:'image/svg+xml'}); void saveFile(name,blob); }
   let svg=$state(''), generated=$state.raw<Struct3>(), message=$state(''), liveFormula=$state('');
   const formula=$derived(record?.formula ?? (custom ? liveFormula : ''));
   const mass=$derived(formula ? molarMass(formula) : null);
@@ -111,7 +113,7 @@
           <div class="controls">
             <button aria-pressed={!three} onclick={()=>three=false}>2D drawing</button>
             <button aria-pressed={three} onclick={()=>three=true}>3D model</button>
-            {#if !three && svg}<a download={(record?.name??'structure')+'.svg'} href={svg}>Save SVG</a>{/if}
+            {#if !three && svg}<button onclick={saveSvg}>Save SVG</button>{/if}
           </div>
           {#if three && model}
             <canvas bind:this={canvas} aria-label="Molecular model. Drag or use arrow keys to rotate." tabindex="0" role="application"

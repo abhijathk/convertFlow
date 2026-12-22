@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveFile } from '../../../lib/save-file';
   import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
   import DOMPurify from 'dompurify';
@@ -31,9 +32,9 @@
   const move = (e: PointerEvent) => { if (!drag) return; rotY += (e.clientX - drag.x) * 0.01; rotX += (e.clientY - drag.y) * 0.01; drag = { x: e.clientX, y: e.clientY }; draw(); };
   const up = () => (drag = undefined);
   const wheel = (e: WheelEvent) => { e.preventDefault(); zoom = Math.min(5, Math.max(0.3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); };
-  function download(name: string, data: string, type = 'text/plain') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([data], { type })); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); }
+  function download(name: string, data: string, type = 'text/plain') { void saveFile(name, new Blob([data], { type })); }
   async function copy(t: string, what: string) { try { await navigator.clipboard.writeText(t); flash = `${what} copied`; } catch { flash = 'Copy failed'; } setTimeout(() => (flash = ''), 1800); }
-  function savePng() { cv?.toBlob(b => { if (b) { const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'molecule-3d.png'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); } }); }
+  function savePng() { cv?.toBlob(b => { if (b) void saveFile('molecule-3d.png', b); }); }
   function sdf3d() { if (!st) return; const n = st.atoms.length, m = st.bonds.length, pad = (v: string, k: number) => v.padStart(k); let s = `molecule\n  convertFlow 3D\n\n${pad(String(n), 3)}${pad(String(m), 3)}  0  0  0  0  0  0  0  0999 V2000\n`; for (const p of st.atoms) s += `${p.x.toFixed(4).padStart(10)}${p.y.toFixed(4).padStart(10)}${p.z.toFixed(4).padStart(10)} ${p.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0\n`; for (const [i, j, o] of st.bonds) s += `${pad(String(i + 1), 3)}${pad(String(j + 1), 3)}${pad(String(o), 3)}  0\n`; download('molecule-3d.mol', s + 'M  END\n'); }
   const tabs: [Tab, string][] = [['draw', 'Draw & properties'], ['view', '3D viewer'], ['stereo', 'Stereochemistry'], ['predict', 'Predictions'], ['batch', 'Batch list']];
   let batchText = $state('CC(=O)Oc1ccccc1C(=O)O aspirin\nCC(=O)Nc1ccc(O)cc1 paracetamol\nCn1cnc2c1c(=O)n(C)c(=O)n2C caffeine\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\nC[C@H](N)C(=O)O L-alanine'), batchRows = $state<string[][]>([]), batchBad = $state<string[]>([]), batchBusy = $state(false);

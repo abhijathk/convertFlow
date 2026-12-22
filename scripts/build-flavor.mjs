@@ -35,8 +35,9 @@ const defSrc = readdirSync(defsDir).filter(f => f.endsWith('.ts')).map(f => read
 const customOf = (c) => new Set([...defSrc.matchAll(new RegExp(`category: '${c}'[^\\n]*?custom: '(\\w+)'|custom: '(\\w+)'[^\\n]*?category: '${c}'`, 'g'))].map(m => m[1] || m[2]));
 const viewFile = Object.fromEntries([...readFileSync('src/components/toolkit/customViews.ts', 'utf8').matchAll(/(\w+): \(\) => import\('\.\/custom\/(\w+)\.svelte'\)/g)].map(m => [m[1], m[2]]));
 const wantViews = new Set([...customOf(cat)].map(k => viewFile[k]).filter(Boolean));
-const panelFor = { PdfPanel: ['pdf'], BusLab: ['hardware'], CaptionPanel: ['media'], TablePanel: ['data', 'dataprep'], DocumentView: ['business'] };
-const dropChunk = (f) => { const m = f.match(/^(\w+(?:View|Panel)|BusLab)\.[\w-]{8}\.(?:js|css)$/); if (!m || m[1] === 'ToolView') return false; return panelFor[m[1]] ? !panelFor[m[1]].includes(cat) : !wantViews.has(m[1]); };
+const panelFor = { PdfPanel: ['pdf'], BusLab: ['hardware'], CaptionPanel: ['media'], TablePanel: ['data', 'dataprep'], DocumentView: ['business'],
+  PeriodicTableView: ['chemistry'], FormulaDirectory: ['chemistry'], MoleculeStudioView: ['chemistry'], MechanismView: ['chemistry'], PlotStudioView: ['chemistry'], LabTimerView: ['chemistry'], LabNotebookView: ['chemistry'] };
+const dropChunk = (f) => { const m = f.match(/^(\w+(?:View|Panel)|BusLab|FormulaDirectory)\.[\w-]{8}\.(?:js|css)$/); if (!m || m[1] === 'ToolView') return false; return panelFor[m[1]] ? !panelFor[m[1]].includes(cat) : !wantViews.has(m[1]); };
 const astro = join(out, '_astro');
 const files = new Set(readdirSync(astro));
 const keep = new Set(), todo = [readFileSync(join(out, 'index.html'), 'utf8')];

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveFile } from '../../../lib/save-file';
   import { parseData, fit, bestFit, linearStats, FIT_NAMES, type FitKind, type Fit, type Pt } from '../../../lib/toolkit/fit-core';
   let { def }: { def: unknown } = $props();
   void def;
@@ -20,7 +21,7 @@
   const g = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '—');
   let svg = $state<SVGSVGElement>();
   function exportSvg() { if (!svg) return ''; return new XMLSerializer().serializeToString(svg); }
-  function download(kind: 'svg' | 'png') { const s = exportSvg(); if (!s) return; const a = document.createElement('a'); if (kind === 'svg') { a.href = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); a.download = 'plot.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; } const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => { if (!b) return; a.href = URL.createObjectURL(b); a.download = 'plot.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); }
+  function download(kind: 'svg' | 'png') { const s = exportSvg(); if (!s) return; if (kind === 'svg') { void saveFile('plot.svg', new Blob([s], { type: 'image/svg+xml' })); return; } const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => { if (b) void saveFile('plot.png', b); }); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); }
   async function loadFile(e: Event) { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) text = await f.text(); }
   async function copy(t: string) { try { await navigator.clipboard.writeText(t); } catch { /* clipboard unavailable */ } }
 </script>
