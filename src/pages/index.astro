@@ -33,9 +33,8 @@ const spaces = [
   {id:'photo', name:'Image Editor', key:'2', icon:'image', detail:'Crop, retouch and layer images.'},
   {id:'word', name:'Word Editor', key:'3', icon:'document', detail:'Write and format documents.'},
   {id:'sheet', name:'Sheet Editor', key:'4', icon:'table', detail:'Build spreadsheets with formulas.'},
-  {id:'video', name:'Downloader', key:'5', icon:'play', detail:'Save video, audio or files from a link.', tool:'downloader'},
+  {id:'accounts', name:'Accounts', key:'', icon:'calculator', detail:'Invoices, bills, stock and the books.'},
   {id:'notepad', name:'Notepad', key:'6', icon:'pen', detail:'Keep notes and edit code.'},
-  {id:'accounts', name:'Accounts', key:'', icon:'calculator', detail:'Invoices, bills, payments, stock and the books, with GST, BAS and sales tax reports. Several companies, saved on your device.'},
 ];
 // Seed the layout so the icons keep their positions between page loads.
 let heroSeed = 734;
@@ -144,15 +143,17 @@ const FIRST = 12;
       <div class="bh"><h2 data-ui="Workspaces">Workspaces</h2><a href="#toolkit"><span data-ui="Browse all tools">Browse all tools</span> <svg><use href={icons+'#cf-arrow-right'} /></svg></a></div>
       <div class="ws">
         {spaces.map((space,i) => (
-          <a class:list={['wcard', { wide: space.id === 'accounts' }]} href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={space.key ? `${space.name} (⌘${space.key})` : space.name}>
+          <a class="wcard" href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={space.key ? `${space.name} (⌘${space.key})` : space.name}>
             <div class="wt"><svg><use href={icons+'#cf-'+space.icon} /></svg><h3 data-workspace={space.id}>{space.name}</h3></div>
             <p>{space.detail}</p>
             <div class="sample" aria-hidden="true">
-              {space.id==='convert' ? <div class="sheet">
-                <div class="mini"><b>CSV</b> <svg><use href={icons+'#cf-arrow-right'} /></svg> JSONL <i>Convert</i></div>
-                <table><thead><tr><th></th><th>Product</th><th>Units</th><th>Sales</th></tr></thead>
-                  <tbody>{[['Studio lamp',48,'$2,160'],['Oak desk',16,'$5,920'],['Chair',32,'$3,840']].map((row,j)=><tr><td>{j+1}</td>{row.map(v=><td>{v}</td>)}</tr>)}</tbody>
-                </table>
+              {space.id==='convert' ? <div class="flow">
+                <div class="mini"><b>CSV</b> <svg><use href={icons+'#cf-arrow-right'} /></svg> JSONL <i>3 rows · 92 tokens</i></div>
+                <div class="fbody">
+                  <pre class="fin"><span>product,units</span><br/>Studio lamp,48<br/>Oak desk,16<br/>Chair,32</pre>
+                  <span class="farrow"><svg><use href={icons+'#cf-arrow-right'} /></svg></span>
+                  <pre class="fout">{'{'}<b>"product"</b>:<em>"Studio lamp"</em>,<b>"units"</b>:48{'}'}<br/>{'{'}<b>"product"</b>:<em>"Oak desk"</em>,<b>"units"</b>:16{'}'}<br/>{'{'}<b>"product"</b>:<em>"Chair"</em>,<b>"units"</b>:32{'}'}</pre>
+                </div>
               </div> : space.id==='sheet' ? <div class="sheet">
                 <div class="mini"><b>B4</b> <i>=B2*C2+B3*C3</i></div>
                 <table><thead><tr><th></th><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
@@ -161,15 +162,31 @@ const FIRST = 12;
               </div> : space.id==='video' ? <div class="vid">
                 <div class="mini"><b>MP4</b> <i>1080p</i> yt-dlp</div>
                 <pre><span>$</span> yt-dlp -f "bv*[height&lt;=1080]+ba"<br/><span>›</span> youtube.com/watch?v=…<br/><span>›</span> saves as MP4 · 1080p<br/><span>✓</span> ready to copy</pre>
-              </div> : space.id==='accounts' ? <div class="sheet acct">
-                <div class="mini"><b>INV-0042</b> Northwind Studio <i>Part paid</i></div>
-                <table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead>
-                  <tbody>{[['Brand design','1','1,200.00','1,200.00'],['Website (10 pages)','10','180.00','1,800.00'],['GST 10%','','','300.00'],['Total','','','3,300.00']].map(row=><tr>{row.map(v=><td>{v}</td>)}</tr>)}</tbody>
-                </table>
+              </div> : space.id==='accounts' ? <div class="inv">
+                <div class="ih"><span class="logo"></span><span class="who"><b>Demo Café</b><small>Surry Hills NSW</small></span><span class="title">TAX INVOICE<small>INV-0042 · Part paid</small></span></div>
+                <div class="il"><span>Event catering × 80</span><span>2,240.00</span></div>
+                <div class="il"><span>Coffee beans × 6</span><span>228.00</span></div>
+                <div class="il muted"><span>GST 10%</span><span>246.80</span></div>
+                <div class="it"><span>Total AUD</span><b>2,714.80</b></div>
               </div> : space.id==='notepad' ? <div class="notes">
                 <div class="mini"><b>main.js</b> notes.md <i>+</i></div>
                 <pre><span>1</span>  <b>const</b> project = {'{'}<br/><span>2</span>    name: <em>'Aqua'</em>,<br/><span>3</span>    version: <strong>1.0</strong>,<br/><span>4</span>    active: <b>true</b><br/><span>5</span>  {'}'}</pre>
-              </div> : ['light','dark'].map(theme=><img data-editor-preview={space.id} class={theme} width="1040" height="500" src={`/home/${space.id==='photo'?'image':'word'}-editor-${theme}.webp?v=tools-1`} alt="" loading="lazy" decoding="async" />)}
+              </div> : space.id==='photo' ? <div class="pic">
+                <div class="mini"><b>Sunset.png</b> 50% · RGB <i>Layers 3</i></div>
+                <div class="pbody">
+                  <div class="prail">{[0,1,2,3,4].map(()=><span></span>)}</div>
+                  <div class="pcanvas"><svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid slice"><rect width="120" height="70" class="sky"/><circle cx="84" cy="26" r="11" class="sun"/><path d="M0 70 L30 36 L48 52 L70 30 L120 70 Z" class="hill"/><path d="M0 70 L22 54 L44 64 L66 50 L120 70 Z" class="front"/><rect x="58" y="12" width="44" height="34" class="sel"/></svg></div>
+                  <div class="players">{['Sun glow','Hills','Background'].map((l,j)=><span class={j===0?'on':''}>{l}</span>)}</div>
+                </div>
+              </div> : <div class="doc">
+                <div class="mini"><b>Report.docx</b> Home · Insert <i>Saved</i></div>
+                <div class="dpage">
+                  <b class="dh">Quarterly report</b>
+                  <span class="dl" style="width:92%"></span><span class="dl" style="width:86%"></span><span class="dl" style="width:64%"></span>
+                  <div class="dt">{[['Region','Q3','Q4'],['North','42','51'],['South','38','44']].map(r=><div>{r.map(c=><span>{c}</span>)}</div>)}</div>
+                  <span class="dl" style="width:78%"></span>
+                </div>
+              </div>}
             </div>
           </a>
         ))}

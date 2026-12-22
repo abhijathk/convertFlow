@@ -62,6 +62,7 @@ function sync(s:AppSettings){
   if(typeof document==='undefined')return;
   document.documentElement.dataset.density=s.density;
   document.documentElement.dataset.accent=s.accent;
+  document.documentElement.dataset.font=String(s.font||'plex');
 }
 appSettings.subscribe(s=>{
   sync(s);

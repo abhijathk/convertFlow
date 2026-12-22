@@ -745,5 +745,7 @@
   "dialog.storage": "Tab storage unavailable. Continue and select the file again?",
   "dialog.simplified": "Open a simplified copy? Some formatting, comments and tracked edits may change. Keep the original file.",
   "dialog.wordCopy": "Download a Word copy? Tabs become sections. Comments and inline text revisions are included. Paragraph breaks export as shown without revision markers. Fields and equations become text. Diagrams become pictures. Page drawings are appended as images at the end of each tab. Formatting may change.",
-  "set.fontScaleExtraLarge": "Extra Large"
+  "set.fontScaleExtraLarge": "Extra Large",
+  "settings.accounts": "Accounts",
+  "scope.accounts": "Apply to Accounts on this device. Company details, tax and numbering are in Accounts → Company settings."
 }

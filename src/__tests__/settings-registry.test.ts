@@ -13,7 +13,7 @@ describe('every setting has a place in the window', () => {
     for (const d of DEFS) for (const k of keysOf(d)) expect(Object.hasOwn(settingsDefaults, k), d.id + ' → ' + String(k)).toBe(true);
   });
   it('groups application, storage and desktop settings in the expected order', () => {
-    expect(SECTIONS.map((s) => s.key)).toEqual(['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support']);
+    expect(SECTIONS.map((s) => s.key)).toEqual(['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','accounts','tools','connections','workspace','privacy','desktop','about','support']);
     for (const s of SECTIONS) expect(defsFor(s.key).length, s.key).toBeGreaterThan(0);
   });
   it('groups related sections once and starts with Display Mode', () => {
@@ -24,7 +24,7 @@ describe('every setting has a place in the window', () => {
   });
   it('offers one Data startup destination and keeps the downloader inside Tools', () => {
     expect(DEFS.find(d => d.key === 'startup')!.options!.map(o => o.label)).toEqual([
-      'Resume last app', 'Home page', 'Data', 'Word Editor', 'Sheet Editor', 'Image Editor', 'Notepad', 'Tools'
+      'Resume last app', 'Home page', 'Data', 'Word Editor', 'Sheet Editor', 'Image Editor', 'Notepad', 'Accounts', 'Tools'
     ]);
   });
   it('lists Sky first and the remaining accents in alphabetical order', () => {

@@ -1,0 +1,4 @@
+IBM Plex Sans, Atkinson Hyperlegible, Lexend and JetBrains Mono are used under the SIL Open Font License 1.1
+(https://openfontlicense.org). Copyright: IBM Corp. (IBM Plex); Braille Institute of America (Atkinson Hyperlegible);
+The Lexend Project Authors (Lexend); The JetBrains Mono Project Authors (JetBrains Mono).
+Files are the latin subsets served by Google Fonts.

@@ -20,15 +20,15 @@
   import {setTab,type Tab} from '../stores/shellState';
   let pins=$state<string[]>([]),pinQuery=$state('');
   let undo=$state<Partial<AppSettings>>({});
-  const apps:Partial<Record<SectionKey,Tab>>={word:'word',sheet:'sheet',notepad:'notepad',photo:'photo',editor:'editor',tools:'tools',chunk:'chunk',convert:'convert'};
+  const apps:Partial<Record<SectionKey,Tab>>={word:'word',sheet:'sheet',notepad:'notepad',accounts:'accounts',photo:'photo',editor:'editor',tools:'tools',chunk:'chunk',convert:'convert'};
   import RibbonIcon from './ribbon/RibbonIcon.svelte';
   import { Palette, Languages, Accessibility, FileCode, Code, ArrowLeftRight, Layers,
-    SlidersHorizontal, FileText, Table, Image, Notebook, Wrench, Plug, HardDrive,
+    SlidersHorizontal, FileText, Table, Image, Notebook, Calculator, Wrench, Plug, HardDrive,
     ShieldCheck, Monitor, Info, Heart, Settings, Sun, Moon, Maximize2, Minimize2, X } from 'lucide';
   const sectionIcons = {
     appearance:Palette, language:Languages, accessibility:Accessibility, editor:FileCode,
     syntax:Code, convert:ArrowLeftRight, chunk:Layers, advanced:SlidersHorizontal,
-    word:FileText, sheet:Table, photo:Image, notepad:Notebook, tools:Wrench,
+    word:FileText, sheet:Table, photo:Image, notepad:Notebook, accounts:Calculator, tools:Wrench,
     connections:Plug, workspace:HardDrive, privacy:ShieldCheck, desktop:Monitor, about:Info, support:Heart,
   };
   const groups:Partial<Record<SectionKey,string>>={appearance:'general',editor:'data',word:'apps',connections:'system',about:'help'};

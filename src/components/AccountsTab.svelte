@@ -6,6 +6,7 @@
   import { addressFormat } from '../lib/toolkit/address-format';
   import { saveFile } from '../lib/save-file';
   import AddressFields from './accounts/AddressFields.svelte';
+  import { appSettings } from '../stores/appSettings';
   import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, DOC_TYPES, fxRate, runRecurring, addPeriod, overdueInvoices, reminderText, searchBooks, isLocked, docCurrency, type Recurring, profitAndLoss, balanceSheet, stockSummary, stockAt, stockMoves, negativeCash, reconciliation, parseStatementCsv, autoMatch, cashBankLedgers, type StatementLine, docType, convertDoc, payables, expenseReport, type DocType, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
   import { regimeOf, IN_STATES, AU_STATES, US_STATES, usRateFor, taxIdName, validGstin, validAbn, validEin } from '../lib/accounts/tax';
   import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues, vatReturn } from '../lib/accounts/tax-reports';
@@ -25,34 +26,35 @@
     { group: 'Purchases', items: [
       { label: 'Vendors', view: 'customers', contact: 'vendor', icon: 'store' }, { label: 'Purchase orders', view: 'invoices', doc: 'purchase-order', icon: 'po' },
       { label: 'Bills', view: 'invoices', doc: 'bill', icon: 'bill' }, { label: 'Expenses', view: 'invoices', doc: 'expense', icon: 'wallet' },
-      { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit', icon: 'credit' }, { label: 'Payments made', view: 'payments', pay: 'out', icon: 'out' }] },
+      { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit', icon: 'vcredit' }, { label: 'Payments made', view: 'payments', pay: 'out', icon: 'out' }] },
     { group: 'Stock and banking', items: [{ label: 'Items', view: 'items', icon: 'tag' }, { label: 'Stock', view: 'stock', icon: 'box' }, { label: 'Banking', view: 'banking', icon: 'bank' }] },
     { group: 'Accountant', items: [{ label: 'Vouchers', view: 'vouchers', icon: 'journal' }, { label: 'Ledgers', view: 'ledgers', icon: 'book' }, { label: 'Reports', view: 'reports', icon: 'chart' }] },
   ];
   // 24×24 outline glyphs in the convertFlow style
   const IC: Record<string, string> = {
-    home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
-    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.4c1.6.6 2.7 2.1 3 4.6"/>',
-    quote: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h4"/>',
-    proforma: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h7" stroke-dasharray="2 2"/>',
-    invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-    receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="m9 11 2 2 4-4"/>',
-    credit: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 12h8"/>',
-    in: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
-    out: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
-    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-    repeat: '<path d="M4 12a7 7 0 0 1 12-5l2 2M20 12a7 7 0 0 1-12 5l-2-2"/><path d="M18 4v5h-5M6 20v-5h5"/>',
-    store: '<path d="M4 9 5.5 4h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/>',
-    po: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
-    bill: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6"/><path d="M12 13.5v5M10.3 15c0-.9.8-1.5 1.7-1.5s1.7.4 1.7 1.2"/>',
-    wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7l11-3 1 3"/><circle cx="16" cy="13.5" r="1.2"/>',
-    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
-    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
-    bank: '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
-    journal: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/>',
-    book: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13"/><path d="M8 7h7"/>',
-    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+    vcredit: '<path d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="m3.5 8.5 8.5 4.5 8.5-4.5M12 13v7"/><path d="M8 6.2l8.5 4.5"/>',
+    home: '<rect x="3.5" y="3.5" width="7" height="8" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.5"/>',
+    people: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
+    quote: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M9 8.5v2.2c0 .9-.6 1.5-1.4 1.6M14 8.5v2.2c0 .9-.6 1.5-1.4 1.6"/>',
+    proforma: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H11"/><path d="M14 3l5 5v2"/><path d="M14 3v5h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.3 1"/>',
+    invoice: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M8.5 12.5h3M8.5 16h7"/><path d="M15 10.8v3.4M13.8 11.6c0-.5.5-.8 1.2-.8s1.2.3 1.2.9-.6.8-1.2.9-1.2.3-1.2.9.5.9 1.2.9 1.2-.3 1.2-.8"/>',
+    receipt: '<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="m9 11.5 2 2 4-4.5"/>',
+    credit: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M15.5 15H9m0 0 2.2-2.2M9 15l2.2 2.2"/>',
+    in: '<path d="M3.5 13.5 6 5.5A1.5 1.5 0 0 1 7.4 4.5h9.2A1.5 1.5 0 0 1 18 5.5l2.5 8"/><path d="M3.5 13.5v5A1.5 1.5 0 0 0 5 20h14a1.5 1.5 0 0 0 1.5-1.5v-5h-5a3.5 3.5 0 0 1-7 0z"/><path d="M12 7v5.5M9.8 10.3 12 12.5l2.2-2.2"/>',
+    out: '<path d="M3.5 13.5v5A1.5 1.5 0 0 0 5 20h14a1.5 1.5 0 0 0 1.5-1.5v-5"/><path d="M12 15V4M8 8l4-4 4 4"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>',
+    repeat: '<path d="M17 2.5 20 5.5l-3 3"/><path d="M4 11.5V10a4.5 4.5 0 0 1 4.5-4.5H20"/><path d="M7 21.5 4 18.5l3-3"/><path d="M20 12.5V14a4.5 4.5 0 0 1-4.5 4.5H4"/>',
+    store: '<path d="M4 9.5 5.3 4.6A1 1 0 0 1 6.3 4h11.4a1 1 0 0 1 1 .6L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/>',
+    po: '<circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/><path d="M2.5 3.5h2.4l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6"/>',
+    bill: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18"/><path d="M14.5 14.5h3"/><circle cx="8" cy="14.5" r="1.6"/>',
+    wallet: '<path d="M19 7.5V6a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20H19a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2H5.5"/><path d="M16.5 13.8h.01"/><circle cx="16.5" cy="13.8" r="1.1"/>',
+    tag: '<path d="M3.5 12.4V4.9a1.4 1.4 0 0 1 1.4-1.4h7.5l8.4 8.4a1.4 1.4 0 0 1 0 2l-7.5 7.5a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.5"/>',
+    box: '<path d="M3 9.5 7.5 7 12 9.5 7.5 12z"/><path d="M3 9.5v5L7.5 17V12M12 9.5v5L7.5 17"/><path d="M12 9.5 16.5 7 21 9.5 16.5 12z"/><path d="M21 9.5v5L16.5 17V12M12 14.5l4.5 2.5"/><path d="M7.5 7 12 4.5 16.5 7"/>',
+    bank: '<path d="M3 9.5 12 4l9 5.5"/><path d="M4.5 9.5h15"/><path d="M6.5 12v5.5M10 12v5.5M14 12v5.5M17.5 12v5.5"/><path d="M3.5 20.5h17"/>',
+    journal: '<path d="M6 3.5h11A1.5 1.5 0 0 1 18.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M3.5 7.5H6M3.5 12H6M3.5 16.5H6"/><path d="M10 8.5h5M10 12h3"/><path d="m13.5 17 3.3-3.3 1.2 1.2-3.3 3.3h-1.2z"/>',
+    book: '<path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2z"/><path d="M12 6.5v14"/>',
+    chart: '<path d="M12 3.5v8.5h8.5A8.5 8.5 0 1 1 12 3.5z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/>',
+    company: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 9h4a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3M17.5 13h0M17.5 17h0"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     chev: '<path d="m8 10 4 4 4-4"/>', rail: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
@@ -86,9 +88,18 @@
   // which groups are folded, and the icon-only rail, are remembered on this device
   const loadPref = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
   const savePref = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
-  let folded = $state<Record<string, boolean>>(loadPref('cf-accounts:nav-folded', {})), rail = $state<boolean>(loadPref('cf-accounts:nav-rail', false)), createOpen = $state(false);
+  let folded = $state<Record<string, boolean>>(loadPref('cf-accounts:nav-folded', {})), rail = $state<boolean>(loadPref('cf-accounts:nav-rail', !!$appSettings.acctRail)), createOpen = $state(false);
   function fold(g: string) { folded = { ...folded, [g]: !folded[g] }; savePref('cf-accounts:nav-folded', folded); }
-  function toggleRail() { rail = !rail; savePref('cf-accounts:nav-rail', rail); switcher = false; createOpen = false; }
+  // collapsed panel: each icon's name floats beside the panel (outside its scroll area, so it is never clipped)
+  let railTip = $state<{ text: string; top: number; left: number } | null>(null);
+  function railLabel(node: HTMLElement, text: string) {
+    let label = text;
+    const show = () => { if (!rail) return; const r = node.getBoundingClientRect(); railTip = { text: label, top: r.top + r.height / 2, left: r.right + 10 }; };
+    const hide = () => { railTip = null; };
+    node.addEventListener('pointerenter', show); node.addEventListener('focus', show); node.addEventListener('pointerleave', hide); node.addEventListener('blur', hide); node.addEventListener('click', hide);
+    return { update(t: string) { label = t; }, destroy() { node.removeEventListener('pointerenter', show); node.removeEventListener('focus', show); node.removeEventListener('pointerleave', hide); node.removeEventListener('blur', hide); node.removeEventListener('click', hide); } };
+  }
+  function toggleRail() { railTip = null; rail = !rail; savePref('cf-accounts:nav-rail', rail); switcher = false; createOpen = false; }
   const initials = (name: string) => name.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w[0] ?? '')).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
   const CREATE: { label: string; icon: string; group: 'Sales' | 'Purchases' | 'Other'; run: () => void }[] = [
     { group: 'Sales', label: 'Invoice', icon: 'invoice', run: () => newInvoice('invoice') }, { group: 'Sales', label: 'Quote', icon: 'quote', run: () => newInvoice('quote') },
@@ -103,6 +114,7 @@
   ];
   function create(c: typeof CREATE[number]) { createOpen = false; navOpen = false; c.run(); }
   const navOn = (n: NavItem) => view === n.view && (!n.doc || n.doc === docKind) && (!n.contact || n.contact === contactKind) && (!n.pay || n.pay === payDir);
+  $effect(() => { if (loaded) savePref('cf-accounts:last-page', { view, doc: docKind }); }); // only after the start page is restored
   function go(n: NavItem) { view = n.view; if (n.doc) docKind = n.doc; if (n.contact) contactKind = n.contact; if (n.pay) payDir = n.pay; editing = null; invQuery = ''; invFilter = 'all'; navOpen = false; }
   let navOpen = $state(false);
 
@@ -114,17 +126,20 @@
   let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
   let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' });
 
-  onMount(() => { try { if (matchMedia('(max-width: 860px)').matches) rail = false; } catch { /* old browser */ } companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
+  onMount(() => {
+    // Settings → Accounts: which page to open on
+    const start = $appSettings.acctStart; if (start === 'invoice') { view = 'invoices'; docKind = 'invoice'; } else if (start === 'last') { const last = loadPref<{ view?: View; doc?: DocType } | null>('cf-accounts:last-page', null); if (last?.view) { view = last.view; if (last.doc) docKind = last.doc; } }
+    try { if (matchMedia('(max-width: 860px)').matches) rail = false; } catch { /* old browser */ } companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
   /** Recurring documents due since the app was last opened are made when it opens (or the company is switched). */
   function makeDue() {
     // run on a plain copy: documents are cloned, and the live (reactive) books cannot be
-    if (!books) return; const copy = $state.snapshot(books) as Books, made = runRecurring(copy); if (made.length) { books = copy; commit(); flash(`${made.length} recurring ${made.length === 1 ? 'document was' : 'documents were'} created: ${made.map(d => d.number).join(', ')}.`); }
+    if (!books || !$appSettings.acctRecurring) return; const copy = $state.snapshot(books) as Books, made = runRecurring(copy); if (made.length) { books = copy; commit(); flash(`${made.length} recurring ${made.length === 1 ? 'document was' : 'documents were'} created: ${made.map(d => d.number).join(', ')}.`); }
   }
   function commit() {
     if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) return flash('Could not save on this device (storage full or blocked). Download a backup.'); companies = listCompanies();
     // like Tally: warn (but allow) when cash would go below zero or stock runs out
     setTimeout(() => {
-      if (!books) return; const neg = negativeCash(books)[0];
+      if (!books || !$appSettings.acctWarnings) return; const neg = negativeCash(books)[0];
       if (neg) flash(`Warning: ${neg.ledger.name} goes below zero (${money(neg.balance)}) on ${day(neg.date)}. Check the entries.`);
       else { const low = books.items.filter(i => i.trackStock).map(i => ({ i, q: stockAt(books!, i).qty })).find(x => x.q < 0); if (low) flash(`Warning: ${low.i.name} stock is below zero (${low.q} ${low.i.unit}).`); }
     }, 3600);
@@ -144,6 +159,7 @@
   function startCompany(e: Event) {
     e.preventDefault(); if (!setup.name.trim()) return flash('Enter your business name.');
     books = createCompany(setup); Object.assign(books.company, { line1: setup.line1 || undefined, line2: setup.line2 || undefined, city: setup.city || undefined, postcode: setup.postcode || undefined, phone: setup.phone || undefined });
+    books.company.template = $appSettings.acctDesign || 'minimal'; books.company.paymentTerms = Number($appSettings.acctTerms) || 14;
     commit(); setActiveCompany(books.company.id); adding = false; lastCountry = ''; thumbsKey = ''; view = 'dashboard'; period = { from: '', to: '' }; flash('Company created.');
   }
 
@@ -161,7 +177,7 @@
     }
     const received = books.payments.filter(p => p.direction !== 'out' && p.date >= fy.from && p.date <= fy.to).reduce((a, p) => a + p.amount * fxRate(books!, p), 0);
     const bal = ledgerBalances(books), cash = books.ledgers.filter(l => l.group === 'cash-in-hand' || l.group === 'bank-accounts').reduce((a, l) => a + (bal.get(l.id)?.closing ?? 0), 0);
-    const recent = [...books.invoices].filter(i => docType(i).side === 'sales').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), owe = payables(books, today, dp).total;
+    const recent = [...books.invoices].filter(i => (i.kind ?? 'invoice') === 'invoice').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), owe = payables(books, today, dp).total;
     return { fy, sales, outstanding, overdue, received, cash, counts, recent, spent, owe };
   });
 
@@ -379,7 +395,14 @@
     if (preview.inv && editing?.kind === 'invoice') editing.rec.template = id; else { books.company.template = id; commit(); }
     flash(`${TEMPLATES.find(t => t.id === id)?.name} design selected.`); preview = null;
   }
-  function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && preview) preview = null; }
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    // Esc closes the innermost thing: preview, menus, then the editor (unless typing in a field)
+    if (preview) { preview = null; return; }
+    if (createOpen || switcher || globalOpen) { createOpen = false; switcher = false; globalOpen = false; return; }
+    const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return; }
+    if (editing && document.getElementById('panel-accounts')?.hidden === false) editing = null;
+  }
 
   // ── other currencies ──
   const CURRENCIES = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'IDR', 'INR', 'JPY', 'KRW', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TRY', 'USD', 'ZAR', 'AED', 'SAR'];
@@ -487,7 +510,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-<div class="acc">
+<div class="acc" class:compact={$appSettings.acctCompact}>
   {#if !loaded}
     <div class="center"><span class="spin" aria-label="Loading"></span></div>
   {:else if !books || adding}
@@ -507,28 +530,29 @@
     {#if navOpen}<div class="scrim" role="presentation" onclick={() => { navOpen = false; createOpen = false; switcher = false; }}></div>{/if}
     <nav class="anav" class:open={navOpen} class:rail aria-label="Accounts">
       <div class="cosw">
-        <button class="cocard" aria-expanded={switcher} aria-haspopup="menu" title={books.company.name} onclick={() => { switcher = !switcher; createOpen = false; }}>
+        <button class="cocard" aria-expanded={switcher} aria-haspopup="menu" aria-label={rail ? `${books.company.name}: switch company` : undefined} use:railLabel={books.company.name} onclick={() => { switcher = !switcher; createOpen = false; }}>
           <span class="avatar">{#if books.company.logo}<img src={books.company.logo} alt="" />{:else}{initials(books.company.name)}{/if}</span>
           {#if !rail}<span class="coname"><b>{books.company.name}</b><small>{books.company.currency} · FY {financialYear(isoToday(), books.company.fyStartMonth).label}</small></span><span class="chev">{@render icon('chev', 16)}</span>{/if}
         </button>
         {#if switcher}<div class="pop" role="menu">
           <div class="pophead">Companies</div>
           {#each companies as c}<button role="menuitemradio" aria-checked={c.id === books.company.id} class:on={c.id === books.company.id} onclick={() => switchCompany(c.id)}>
-            <span class="avatar sm">{#if c.logo}<img src={c.logo} alt="" />{:else}{initials(c.name)}{/if}</span><span class="coname"><b>{c.name}</b><small>{getCountry(c.country).name}</small></span>{#if c.id === books.company.id}<span class="tickmark">✓</span>{/if}</button>{/each}
+            <span class="avatar sm">{#if c.logo}<img src={c.logo} alt="" />{:else}{initials(c.name)}{/if}</span><span class="coname"><b>{c.name}</b><small>{getCountry(c.country).name}</small></span>{#if c.id === books.company.id}<span class="tickmark">{@render icon('check', 16)}</span>{/if}</button>{/each}
           <div class="popsep"></div>
-          <button role="menuitem" onclick={() => { switcher = false; navOpen = false; view = 'settings'; editing = null; }}>{@render icon('gear', 16)}<span>Company settings</span></button>
+          <button role="menuitem" onclick={() => { switcher = false; navOpen = false; view = 'settings'; editing = null; }}>{@render icon('company', 16)}<span>Company settings</span></button>
           <button role="menuitem" onclick={addCompany}>{@render icon('plus', 16)}<span>Add company</span></button>
         </div>{/if}
       </div>
 
       <div class="createw">
-        <button class="create" aria-expanded={createOpen} aria-haspopup="menu" title="Create" onclick={() => { createOpen = !createOpen; switcher = false; }}>{@render icon('plus', 18)}{#if !rail}<span>New</span><span class="chev">{@render icon('chev', 16)}</span>{/if}</button>
+        <button class="create" aria-expanded={createOpen} aria-haspopup="menu" aria-label="New" use:railLabel={'New'} onclick={() => { createOpen = !createOpen; switcher = false; }}>{@render icon('plus', 18)}{#if !rail}<span>New</span><span class="chev">{@render icon('chev', 16)}</span>{/if}</button>
         {#if createOpen}<div class="pop newmenu" role="menu">
           {#each ['Sales', 'Purchases', 'Other'] as g}<div class="ncol" class:wide={g === 'Other'}><div class="pophead">{g}</div>
             <div class="nitems">{#each CREATE.filter(c => c.group === g) as c}<button role="menuitem" onclick={() => create(c)}><span class="nic">{@render icon(c.icon, 16)}</span><span>{c.label}</span></button>{/each}</div></div>{/each}
         </div>{/if}
       </div>
 
+      {#if rail}<button class="item" aria-label="Search everything" use:railLabel={'Search everything'} onclick={() => { toggleRail(); setTimeout(() => (document.querySelector('.gsearch input') as HTMLInputElement | null)?.focus(), 50); }}>{@render icon('search')}</button>{/if}
       {#if !rail}
         <div class="gsearch">{@render icon('search', 16)}<input type="search" placeholder="Search everything" aria-label="Search everything" bind:value={globalQ} onfocus={() => (globalOpen = true)} onkeydown={e => { if (e.key === 'Enter' && globalHits[0]) openHit(globalHits[0]); if (e.key === 'Escape') globalOpen = false; }} />
           {#if globalOpen && globalQ.trim().length > 1}<div class="ghits" role="listbox">{#each globalHits as h}<button role="option" aria-selected="false" onclick={() => { openHit(h); navOpen = false; }}><span class="gk">{h.kind}</span><b>{h.title}</b><span class="muted small">{h.sub}{h.date ? ` · ${day(h.date)}` : ''}</span></button>{:else}<p class="muted small" style="padding:8px">Nothing found.</p>{/each}</div>{/if}
@@ -540,7 +564,7 @@
           {#if g.group && !rail}<button class="ng" aria-expanded={!folded[g.group]} onclick={() => fold(g.group)}><span>{g.group}</span><span class="chev" class:shut={folded[g.group]}>{@render icon('chev', 14)}</span></button>{:else if g.group}<div class="ngsep"></div>{/if}
           {#if !folded[g.group] || rail}
             {#each g.items as n}{@const bd = badgeOf(n)}
-              <button class="item" class:on={navOn(n)} aria-current={navOn(n) ? 'page' : undefined} title={rail ? n.label : undefined} onclick={() => go(n)}>
+              <button class="item" class:on={navOn(n)} aria-current={navOn(n) ? 'page' : undefined} aria-label={rail ? `${n.label}${bd ? ` (${bd.n})` : ''}` : undefined} use:railLabel={bd ? `${n.label} · ${bd.n}` : n.label} onclick={() => go(n)}>
                 {@render icon(n.icon)}{#if !rail}<span class="lbl">{n.label}</span>{/if}{#if bd}<span class="badge {bd.tone}" class:dot={rail}>{rail ? '' : bd.n}</span>{/if}
               </button>
             {/each}
@@ -549,16 +573,19 @@
       </div>
 
       <div class="navfoot">
-        <button class="item" class:on={view === 'settings'} title="Company settings" onclick={() => go({ label: 'Company', view: 'settings', icon: 'gear' })}>{@render icon('gear')}{#if !rail}<span class="lbl">Company settings</span>{/if}</button>
+        <button class="item" class:on={view === 'settings'} aria-label={rail ? 'Company settings' : undefined} use:railLabel={'Company settings'} onclick={() => go({ label: 'Company', view: 'settings', icon: 'company' })}>{@render icon('company')}{#if !rail}<span class="lbl">Company settings</span>{/if}</button>
         {#if !rail}<div class="saved"><span class="dotok"></span><span>Saved on this device</span><button class="link" onclick={backup}>Backup</button></div>{/if}
-        <button class="railbtn" title={rail ? 'Expand menu' : 'Collapse menu'} aria-label={rail ? 'Expand menu' : 'Collapse menu'} onclick={toggleRail}>{@render icon('rail', 16)}{#if !rail}<span>Collapse</span>{/if}</button>
+        <button class="railbtn" aria-label={rail ? 'Expand menu' : 'Collapse menu'} use:railLabel={'Expand menu'} onclick={toggleRail}>{@render icon('rail', 16)}{#if !rail}<span>Collapse</span>{/if}</button>
       </div>
     </nav>
+    {#if railTip && rail}<div class="railtip" role="tooltip" style="top:{railTip.top}px;left:{railTip.left}px">{railTip.text}</div>{/if}
 
     <section class="main">
       {#if editing?.kind === 'invoice'}
         {@const inv = editing.rec}{@const dt = docType(inv)}{@const purchase = dt.side === 'purchase'}
-        <header class="bar"><h2>{books.invoices.some(i => i.id === inv.id) ? `${dt.name} ${inv.number}` : `New ${dt.name.toLowerCase()}`}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        {@const saved = books.invoices.find(i => i.id === inv.id)}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>{dt.plural}</button><span>/</span><span>{saved ? inv.number : `New ${dt.name.toLowerCase()}`}</span></nav>
+        <header class="bar"><h2>{saved ? `${dt.name} ${inv.number}` : `New ${dt.name.toLowerCase()}`}{#if saved}{@const st = invoiceStatus(saved, books, undefined, dp)}<span class="pill {st.status} hpill">{STATUS_LABEL[st.status]}</span>{/if}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid3">
           <label>{dt.party}{inv.kind === 'expense' ? ' (optional)' : ''}<select bind:value={inv.customerId} onchange={() => customerChanged(inv)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === (purchase ? 'vendor' : 'customer')) as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
           <label>{dt.name} no.<input bind:value={inv.number} /></label>
@@ -629,6 +656,7 @@
 
       {:else if editing?.kind === 'contact'}
         {@const c = editing.rec}{@const af = addressFormat(c.country)}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>{c.kind === 'vendor' ? 'Vendors' : 'Customers'}</button><span>/</span><span>{c.name || 'New'}</span></nav>
         <header class="bar"><h2>{c.name || (c.kind === 'vendor' ? 'New vendor' : 'New customer')}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>Name<input bind:value={c.name} /></label><label>Company<input bind:value={c.company} /></label>
@@ -644,6 +672,7 @@
 
       {:else if editing?.kind === 'item'}
         {@const it = editing.rec}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>Items</button><span>/</span><span>{it.name || 'New item'}</span></nav>
         <header class="bar"><h2>{it.name || 'New item'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>Name<input bind:value={it.name} /></label>
@@ -671,6 +700,7 @@
       {:else if editing?.kind === 'payment'}
         {@const p = editing.rec}
         {@const out = p.direction === 'out'}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>{out ? 'Payments made' : 'Payments received'}</button><span>/</span><span>{p.number}</span></nav>
         <header class="bar"><h2>{out ? 'Pay a vendor' : 'Record payment'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>{out ? 'Paid to' : 'Received from'}<select bind:value={p.contactId} onchange={() => autoAllocate(p)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === (out ? 'vendor' : 'customer')) as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
@@ -694,6 +724,7 @@
 
       {:else if editing?.kind === 'voucher'}
         {@const v = editing.rec}{@const vt = VOUCHER_TYPES.find(t => t.type === v.type)}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>Vouchers</button><span>/</span><span>{v.number}</span></nav>
         <header class="bar"><h2>{vt?.name} voucher</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <p class="muted small">{vt?.hint}</p>
         <div class="grid3"><label>Number<input bind:value={v.number} /></label><label>Date<input type="date" bind:value={v.date} /></label><label>Type<select bind:value={v.type}>{#each VOUCHER_TYPES as t}<option value={t.type}>{t.name}</option>{/each}</select></label></div>
@@ -715,6 +746,7 @@
 
       {:else if editing?.kind === 'ledger'}
         {@const l = editing.rec}{@const n = natureOf(l.group)}
+        <nav class="crumbs" aria-label="Breadcrumb"><button class="link" onclick={() => (editing = null)}>Ledgers</button><span>/</span><span>{l.name || 'New ledger'}</span></nav>
         <header class="bar"><h2>{l.name || 'New ledger'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>Name<input bind:value={l.name} disabled={!!l.contactId} /></label>
@@ -772,7 +804,7 @@
             {/each}
           </tbody></table>
           <p class="muted small">Reminders open your email (or the share sheet on a phone) with the invoice PDF; the tone becomes firmer after 14 and 45 days.</p>
-        {:else}<div class="empty"><p>No overdue invoices. 🎉</p></div>{/if}
+        {:else}<div class="empty"><p>No overdue invoices. Every customer is up to date.</p></div>{/if}
 
       {:else if view === 'recurring'}
         <header class="bar"><h2>Recurring</h2></header>
@@ -823,7 +855,7 @@
             <div class="kpi"><span>Deposits not yet in bank</span><b>{money(recon.deposits)}</b></div>
             <div class="kpi"><span>Payments not yet in bank</span><b>{money(recon.withdrawals)}</b></div>
             <div class="kpi"><span>Should match the bank</span><b>{money(recon.bankBalance)}</b></div>
-            <div class="kpi" class:alert={stmtBalance != null && Math.abs(stmtBalance - recon.bankBalance) > 0.005}><span>Bank statement balance</span><input type="number" inputmode="decimal" step="any" aria-label="Bank statement balance" bind:value={stmtBalance} placeholder="Enter to compare" />{#if stmtBalance != null}<small>{Math.abs(stmtBalance - recon.bankBalance) < 0.005 ? 'Reconciled ✓' : `Difference ${money(stmtBalance - recon.bankBalance)}`}</small>{/if}</div>
+            <div class="kpi" class:alert={stmtBalance != null && Math.abs(stmtBalance - recon.bankBalance) > 0.005}><span>Bank statement balance</span><input type="number" inputmode="decimal" step="any" aria-label="Bank statement balance" bind:value={stmtBalance} placeholder="Enter to compare" />{#if stmtBalance != null}<small>{Math.abs(stmtBalance - recon.bankBalance) < 0.005 ? 'Reconciled' : `Difference ${money(stmtBalance - recon.bankBalance)}`}</small>{/if}</div>
           </div>
           <div class="actions"><label class="btn">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" onchange={importStatement} hidden /></label><span class="muted small">Matches entries with the same amount within 4 days.</span></div>
           {#if unmatched.length}
@@ -855,7 +887,7 @@
           <div class="kpi"><span>Cash and bank</span><b>{money(dash.cash)}</b></div>
           <div class="kpi"><span>Spent this year</span><b>{money(dash.spent)}</b></div>
           <div class="kpi"><span>You owe vendors</span><b>{money(dash.owe)}</b></div>
-          {#if books.items.some(i => i.trackStock)}{@const ss = stockSummary(books)}<button class="kpi kbtn" class:alert={ss.rows.some(r => r.low || r.negative)} onclick={() => (view = 'stock')}><span>Stock value · {ss.rows.filter(r => r.low || r.negative).length} to reorder</span><b>{money(ss.value)}</b></button>{/if}
+          {#if books.items.some(i => i.trackStock)}{@const ss = stockSummary(books)}<button class="kpi kbtn" class:alert={ss.rows.some(r => r.low || r.negative)} onclick={() => (view = 'stock')}><span>Stock value{ss.rows.some(r => r.low || r.negative) ? ` · ${ss.rows.filter(r => r.low || r.negative).length} to reorder` : ''}</span><b>{money(ss.value)}</b></button>{/if}
         </div>
         <div class="quick">{#each ['quote', 'invoice', 'sales-receipt', 'bill', 'expense'] as k}<button onclick={() => newInvoice(k as DocType)}>+ {DOC_TYPES[k as DocType].name}</button>{/each}<button onclick={() => { view = 'payments'; recordPayment(undefined, 'in'); }}>+ Payment received</button></div>
         <h3>Recent invoices</h3>
@@ -1103,9 +1135,19 @@
   .rate { display: flex; gap: 6px; } .rate input { flex: 1; min-width: 0; } .rate button { flex: none; }
   pre.mail { white-space: pre-wrap; font: inherit; margin: 0; padding: 12px; background: var(--bg); border-radius: 8px; }
   .kbtn { text-align: left; align-items: flex-start; flex-direction: column; justify-content: flex-start; min-height: 0; cursor: pointer; }
-  .kpi input { min-height: 34px; padding: 4px 8px; } .kpi small { font-size: 12px; color: var(--muted); }
+  .kbtn span { font-weight: 400; } .kpi input { min-height: 34px; padding: 4px 8px; } .kpi small { font-size: 12px; color: var(--muted); }
   .adj { padding: 14px; margin-bottom: 14px; } .list tr.done td { color: var(--muted); } .list td input[type=date] { width: 150px; }
   td.warn, span.warn { color: #d24b4b; font-weight: 600; }
+  .compact .list td { padding-top: 5px; padding-bottom: 5px; } .compact .list th { padding-top: 7px; padding-bottom: 7px; } .compact .ib { width: 26px; height: 26px; min-height: 26px; }
+
+  /* ── editor polish ── */
+  .crumbs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: -4px 0 6px; } .crumbs .link { font-size: 12px; font-weight: 500; }
+  .bar h2 { display: flex; align-items: center; gap: 10px; } .hpill { font-size: 11.5px; letter-spacing: 0; }
+  .lines .line { align-items: start; } .lines .line > input, .lines .line > select { height: 40px; } .lines .line .amt, .lines .line .x { height: 40px; display: flex; align-items: center; justify-content: flex-end; }
+  .line input[type=number], .totals input[type=number], .vl input[type=number], .alloc input[type=number] { text-align: right; font-variant-numeric: tabular-nums; }
+  .foot2 { align-items: start; } dl.totals { align-self: start; column-gap: 0; } dl.totals dt { padding-right: 16px; }
+  .totals dt.g, .totals dd.g { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
+  .actions { align-items: center; } .actions .ib { width: 38px; height: 38px; min-height: 38px; }
   /* ── icon actions with tooltips ── */
   .ibs { display: inline-flex; gap: 2px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
   .ib { position: relative; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 9px; color: var(--ink-dim, var(--muted)); flex: none; }
@@ -1126,7 +1168,14 @@
   /* ── left panel ── */
   .anav { --navw: 248px; width: var(--navw); flex: none; position: sticky; top: 0; align-self: flex-start; height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 10px; box-sizing: border-box;
     background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface) 40%); border-right: 1px solid var(--line); transition: width .18s ease; z-index: 5; }
-  .anav.rail { --navw: 64px; padding: 14px 10px 10px; align-items: center; }
+  .anav.rail { --navw: 76px; padding: 14px 0 10px; align-items: center; }
+  .rail .cosw, .rail .createw, .rail .navfoot { display: flex; flex-direction: column; align-items: center; }
+  .rail .navlist { overflow-x: hidden; margin: 0; padding: 0 0 4px; align-items: center; scrollbar-width: none; }
+  .rail .navlist::-webkit-scrollbar { display: none; }
+  .rail .ngsep { width: 32px; margin: 8px auto; }
+  .rail .navfoot { width: 52px; }
+  .railtip { position: fixed; z-index: 80; transform: translateY(-50%); pointer-events: none; white-space: nowrap; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500; padding: 6px 9px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+  .railtip::before { content: ''; position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; background: inherit; transform: translateY(-50%) rotate(45deg); border-radius: 1px; }
   .anav .ic { flex: none; }
   .anav button { font: inherit; color: var(--ink); background: none; border: 0; border-radius: 9px; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 0; padding: 0; }
   .anav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1140,7 +1189,8 @@
   .chev { color: var(--muted); display: inline-flex; transition: transform .15s; } .chev.shut { transform: rotate(-90deg); }
   .create { width: 100%; justify-content: center; padding: 9px 12px !important; background: var(--accent) !important; color: var(--accent-ink, #fff) !important; font-weight: 600; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
   .create:hover { filter: brightness(1.06); } .create .chev { color: inherit; margin-left: auto; } .create > span:not(.chev) { flex: 1; text-align: left; }
-  .rail .create { width: 40px; height: 40px; padding: 0 !important; }
+  .rail .create { width: 44px; height: 44px; padding: 0 !important; justify-content: center; margin: 0 auto; }
+  .rail .cocard { width: 44px; height: 44px; margin: 0 auto; }
   .pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: max(100%, 236px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; gap: 1px; box-shadow: 0 16px 40px rgba(0,0,0,.28); }
   .rail .pop { left: calc(100% + 8px); top: 0; }
   .newmenu { width: 420px; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 8px; }
@@ -1162,10 +1212,12 @@
   .ng:hover { color: var(--ink) !important; } .ngsep { height: 1px; background: var(--line); margin: 8px 6px; }
   .item { position: relative; width: 100%; padding: 7px 9px !important; font-size: 13px; color: color-mix(in srgb, var(--ink) 82%, transparent) !important; }
   .item .ic { color: var(--muted); transition: color .12s; } .item .lbl { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .item:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; color: var(--ink) !important; } .item:hover .ic { color: var(--ink); }
+  .item:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; color: var(--ink) !important; } .item:hover .ic { color: var(--accent); }
+  .railbtn:hover .ic, .cocard:hover .chev, .ng:hover .chev { color: var(--accent); }
   .item.on { background: color-mix(in srgb, var(--accent) 15%, transparent) !important; color: var(--ink) !important; font-weight: 600; }
   .item.on .ic { color: var(--accent); } .item.on::before { content: ''; position: absolute; left: -4px; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--accent); }
-  .rail .item { justify-content: center; width: 42px; height: 40px; padding: 0 !important; }
+  .rail .item { justify-content: center; width: 44px; height: 40px; flex: none; padding: 0 !important; margin: 0 auto; }
+  .rail .item.on::before { left: -12px; }
   .badge { font-size: 11px; font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; box-sizing: border-box; background: color-mix(in srgb, var(--muted) 20%, transparent); color: var(--ink); }
   .badge.red { background: #d24b4b; color: #fff; } .badge.amber { background: color-mix(in srgb, #e0a84e 30%, transparent); color: #b7791f; }
   .badge.dot { position: absolute; top: 6px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; }
@@ -1173,12 +1225,14 @@
   .saved { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); padding: 2px 9px; } .saved .link { margin-left: auto; font-size: 11.5px; }
   .dotok { width: 7px; height: 7px; border-radius: 50%; background: #2fa36b; box-shadow: 0 0 0 3px color-mix(in srgb, #2fa36b 20%, transparent); }
   .railbtn { justify-content: flex-start !important; padding: 6px 9px !important; font-size: 12px; color: var(--muted) !important; } .railbtn:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; }
-  .rail .railbtn { justify-content: center; width: 42px; height: 34px; padding: 0 !important; }
+  .rail .railbtn { justify-content: center !important; width: 44px; height: 34px; padding: 0 !important; margin: 0 auto; }
   .mtop, .scrim { display: none; }
   .main { flex: 1; min-width: 0; padding: 20px 26px 60px; overflow-x: auto; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   .bar h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.3; } h3 { margin: 24px 0 10px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
   .kpi span { color: var(--muted); font-size: 12px; } .kpi b { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } .kpi.alert b { color: #d24b4b; }
   table.list { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
