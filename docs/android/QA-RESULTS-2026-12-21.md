@@ -30,3 +30,21 @@ haptics and safe-area insets. Those need the phone run.
   runs only, xlsx 0.18.5 from the npm registry stood in; package.json and the lockfile are unchanged.
 - The sweep runs MobileShell in jsdom with Svelte's browser build (`vitest.e2e.config.ts`); `PUBLIC_APP_CATEGORY`
   picks the section the same way `build-flavor.mjs` does.
+
+## chemistryFlow, 22 Dec 2026 (branch feat/chemistryflow-kit)
+
+| Check | Result |
+|---|---|
+| Unit tests | 2,531 of 2,531 pass |
+| Web bundle | builds, 15.1 MB (unitsFlow 9.9 MB and businessFlow 12.5 MB unchanged) |
+| Shell sweep (`FLAVOR=chemistry npm run test:flavor`) | 15 tools, 71 screens (64 calculators and 7 interactive tools), 0 problems |
+| Android build, phone test, screenshots | yours, as for the other apps |
+
+**Scope:** all 15 tools of the Chemistry section. None is left out: every tool runs in the phone's WebView with
+no internet. The seven interactive tools (periodic table, formula directory, molecule studio, mechanism animator,
+plot studio, lab timer, lab notebook) open in their own screens, and their exports (CSV, PNG, PDF, SVG, MOL, notes)
+save through the share sheet.
+
+**Check on a phone:** file import in Plot studio and Lab notebook, the periodic table's Print button (Android's
+WebView may not print; PDF works), lab timer alerts (the WebView has no notifications, so the timer beeps only while
+the app is open), and the PubChem and RSC links.
