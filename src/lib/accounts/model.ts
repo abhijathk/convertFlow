@@ -65,7 +65,10 @@ export interface Contact {
   /** US: holds a resale or exemption certificate, so no sales tax is charged. */ taxExempt?: boolean;
 }
 export interface Item { id: Id; name: string; sku?: string; kind: 'service' | 'goods'; unit: string; rate: number; taxRateId?: Id; description?: string; incomeLedger?: Id; /** where purchases of this item are posted */ expenseLedger?: Id;
-  /** India: HSN code (goods) or SAC code (services). */ hsn?: string; /** US: false when the item is not subject to sales tax. */ taxable?: boolean }
+  /** India: HSN code (goods) or SAC code (services). */ hsn?: string; /** US: false when the item is not subject to sales tax. */ taxable?: boolean;
+  /** goods: keep stock levels and value */ trackStock?: boolean; openingQty?: number; /** total cost of the opening stock */ openingValue?: number;
+  /** warn when stock falls to this level */ reorderLevel?: number; /** usual cost price, filled in on bills */ purchaseRate?: number }
+export interface StockAdjustment { id: Id; date: string; itemId: Id; /** + found or produced, − damaged, lost or used */ qty: number; /** cost of stock added (for + only); removals use the average cost */ value?: number; reason: string }
 
 // ── documents ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Every business document. Sales: quote → (proforma) → invoice or sales receipt, credit note. Purchases: purchase
@@ -107,6 +110,8 @@ export interface Voucher { id: Id; type: VoucherType; number: string; date: stri
 export interface Books {
   company: Company; ledgers: Ledger[]; taxRates: TaxRate[]; contacts: Contact[]; items: Item[];
   invoices: Invoice[]; payments: Payment[]; vouchers: Voucher[];
+  adjustments?: StockAdjustment[];
+  /** bank reconciliation: "voucherId|ledgerId" → the date the entry appeared on the bank statement */ cleared?: Record<string, string>;
 }
 
 // ── money ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -389,4 +394,108 @@ export function customerStatement(books: Books, contactId: Id, from: string, to:
   const l = books.ledgers.find(x => x.contactId === contactId);
   if (!l) return { opening: 0, rows: [] as ReturnType<typeof ledgerStatement>['rows'], debit: 0, credit: 0, closing: 0 };
   return ledgerStatement(books, l.id, from, to);
+}
+
+// ── phase 4: inventory (weighted average cost, as Tally does by default) ───────────────────────────────────────────
+export interface StockMove { date: string; ref: string; kind: string; qty: number; /** cost of stock in; 0 for stock out (valued at average) */ value: number; party?: string }
+/** Every movement of an item, oldest first: bills and expenses bring stock in at their net cost, invoices and sales
+ *  receipts take it out, credit notes bring it back, vendor credits send it back, adjustments correct it. */
+export function stockMoves(books: Books, itemId: Id): StockMove[] {
+  const out: StockMove[] = [], dp = minorDigits(books.company.currency);
+  for (const d of books.invoices) {
+    const dt = docType(d); if (d.status !== 'sent' || !dt.posts) continue;
+    const t = d.lines.some(l => l.itemId === itemId) ? invoiceTotals(d, books.taxRates, dp, taxContext(books, d)) : null; if (!t) continue;
+    const party = books.contacts.find(c => c.id === d.customerId)?.name;
+    d.lines.forEach((l, i) => {
+      if (l.itemId !== itemId || !l.qty) return;
+      const inward = (dt.side === 'purchase') !== !!dt.reverses, cost = dt.side === 'purchase' ? t.lines[i].net : 0;
+      out.push({ date: d.date, ref: d.number, kind: dt.name, qty: inward ? l.qty : -l.qty, value: inward ? cost : 0, party });
+    });
+  }
+  for (const a of books.adjustments ?? []) if (a.itemId === itemId) out.push({ date: a.date, ref: 'Adjustment', kind: a.reason || 'Stock adjustment', qty: a.qty, value: a.qty > 0 ? a.value ?? 0 : 0 });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Quantity and value of one item on a date, at weighted average cost. Items with no cost yet use the purchase rate. */
+export function stockAt(books: Books, item: Item, to = '9999-12-31') {
+  let qty = item.openingQty ?? 0, value = item.openingValue ?? 0, inQty = 0, inValue = 0, outQty = 0, outValue = 0;
+  for (const m of stockMoves(books, item.id)) {
+    if (m.date > to) break;
+    if (m.qty > 0) { const v = m.value || m.qty * (qty > 0 ? value / qty : item.purchaseRate ?? 0); qty += m.qty; value += v; inQty += m.qty; inValue += v; }
+    else { const avg = qty > 0 ? value / qty : item.purchaseRate ?? 0, v = -m.qty * avg; qty += m.qty; value = qty > 0 ? value - v : qty === 0 ? 0 : qty * avg; outQty -= m.qty; outValue += v; }
+  }
+  return { qty: roundTo(qty, 3), value: roundTo(value), avgCost: qty > 0 ? roundTo(value / qty, 4) : item.purchaseRate ?? 0, inQty: roundTo(inQty, 3), inValue: roundTo(inValue), outQty: roundTo(outQty, 3), outValue: roundTo(outValue) };
+}
+/** All stock items with opening, in, out and closing figures for a period, and which are at or below their reorder level. */
+export function stockSummary(books: Books, from = '0000-01-01', to = '9999-12-31') {
+  const rows = books.items.filter(i => i.trackStock).map(item => {
+    const before = stockAt(books, item, addDays(from, -1)), end = stockAt(books, item, to);
+    return { item, openingQty: before.qty, openingValue: before.value, inQty: roundTo(end.inQty - before.inQty, 3), inValue: roundTo(end.inValue - before.inValue), outQty: roundTo(end.outQty - before.outQty, 3), outValue: roundTo(end.outValue - before.outValue),
+      qty: end.qty, value: end.value, avgCost: end.avgCost, low: item.reorderLevel != null && end.qty <= item.reorderLevel, negative: end.qty < 0 };
+  });
+  return { rows, openingValue: roundTo(rows.reduce((a, r) => a + r.openingValue, 0)), value: roundTo(rows.reduce((a, r) => a + r.value, 0)) };
+}
+/** The value of all stock on a date (closing stock for the P&L and Balance Sheet). */
+export const stockValue = (books: Books, to?: string) => roundTo(books.items.filter(i => i.trackStock).reduce((a, i) => a + stockAt(books, i, to).value, 0));
+/** Stock held before any entries (it sits in the opening balances, like Tally's opening stock). */
+export const openingStockValue = (books: Books) => roundTo(books.items.filter(i => i.trackStock).reduce((a, i) => a + (i.openingValue ?? 0), 0));
+
+/** Profit and loss for a period in Tally's trading form: income − expenses − opening stock + closing stock. */
+export function profitAndLoss(books: Books, from: string, to: string) {
+  const bal = ledgerBalances(books, to, from), pick = (n: Nature) => books.ledgers.filter(l => natureOf(l.group) === n).map(l => ({ l, v: (n === 'income' ? -1 : 1) * (bal.get(l.id)?.closing ?? 0) - (n === 'income' ? -1 : 1) * (bal.get(l.id)?.opening ?? 0) })).filter(x => Math.abs(x.v) >= 0.005);
+  const income = pick('income'), expense = pick('expense'), openStock = stockValue(books, addDays(from, -1)), closeStock = stockValue(books, to);
+  const profit = roundTo(income.reduce((a, x) => a + x.v, 0) - expense.reduce((a, x) => a + x.v, 0) - openStock + closeStock);
+  return { income, expense, openStock, closeStock, profit };
+}
+/** Balance sheet on a date. Profit to date includes closing stock; opening stock is part of the opening balances. */
+export function balanceSheet(books: Books, to: string) {
+  const bal = ledgerBalances(books, to), rows = (ns: Nature[]) => books.ledgers.filter(l => ns.includes(natureOf(l.group))).map(l => ({ l, v: bal.get(l.id)?.closing ?? 0 })).filter(x => Math.abs(x.v) >= 0.005);
+  const stock = stockValue(books, to), assets = rows(['asset']), liab = rows(['liability', 'equity']).map(x => ({ ...x, v: -x.v }));
+  const profit = roundTo(rows(['income', 'expense']).reduce((a, x) => a - x.v, 0) + stock - openingStockValue(books)), diff = roundTo(openingDifference(books) + openingStockValue(books));
+  const totalA = roundTo(assets.reduce((a, x) => a + x.v, 0) + stock), totalL = roundTo(liab.reduce((a, x) => a + x.v, 0) + profit + diff);
+  return { assets, liab, stock, profit, openingDiff: diff, totalA, totalL };
+}
+
+// ── phase 4: cash, bank and reconciliation ─────────────────────────────────────────────────────────────────────────
+export const cashBankLedgers = (books: Books) => books.ledgers.filter(l => l.group === 'cash-in-hand' || l.group === 'bank-accounts');
+/** Cash ledgers whose balance goes below zero on any day (you cannot pay out more cash than you hold). */
+export function negativeCash(books: Books): { ledger: Ledger; date: string; balance: number }[] {
+  const out: { ledger: Ledger; date: string; balance: number }[] = [];
+  for (const l of books.ledgers.filter(x => x.group === 'cash-in-hand')) {
+    let bal = l.opening; const byDate = new Map<string, number>();
+    for (const v of books.vouchers) for (const ln of v.lines) if (ln.ledger === l.id) byDate.set(v.date, (byDate.get(v.date) ?? 0) + ln.debit - ln.credit);
+    for (const [d, chg] of [...byDate].sort((a, b) => a[0].localeCompare(b[0]))) { bal = roundTo(bal + chg); if (bal < 0) { out.push({ ledger: l, date: d, balance: bal }); break; } }
+  }
+  return out;
+}
+export const clearKey = (voucherId: Id, ledgerId: Id) => `${voucherId}|${ledgerId}`;
+/** Bank reconciliation on a date: the book balance, entries not yet on the bank statement, and the bank's balance. */
+export function reconciliation(books: Books, ledgerId: Id, to: string) {
+  const cleared = books.cleared ?? {}, rows: { key: string; date: string; number: string; narration: string; debit: number; credit: number; cleared?: string }[] = [];
+  for (const v of books.vouchers) if (v.date <= to) for (const ln of v.lines) if (ln.ledger === ledgerId) { const key = clearKey(v.id, ledgerId); rows.push({ key, date: v.date, number: v.number, narration: v.narration ?? '', debit: ln.debit, credit: ln.credit, cleared: cleared[key] }); }
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  const books_ = ledgerBalances(books, to).get(ledgerId)?.closing ?? 0, open = rows.filter(r => !r.cleared || r.cleared > to);
+  const notInBank = roundTo(open.reduce((a, r) => a + r.debit - r.credit, 0));
+  return { rows, bookBalance: roundTo(books_), deposits: roundTo(open.reduce((a, r) => a + r.debit, 0)), withdrawals: roundTo(open.reduce((a, r) => a + r.credit, 0)), bankBalance: roundTo(books_ - notInBank) };
+}
+/** A bank statement line read from a CSV export. */
+export interface StatementLine { date: string; desc: string; amount: number }
+/** Read a bank's CSV: finds the date, description and either an amount column or separate debit/credit columns. */
+export function parseStatementCsv(text: string): StatementLine[] {
+  const rows = text.replace(/\r/g, '').split('\n').filter(r => r.trim()).map(r => { const out: string[] = []; let cur = '', q = false; for (const ch of r) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); });
+  if (rows.length < 2) return [];
+  const h = rows[0].map(x => x.toLowerCase()), find = (...ks: string[]) => h.findIndex(x => ks.some(k => x.includes(k)));
+  const di = find('date'), de = find('description', 'narration', 'details', 'particular', 'memo', 'payee'), am = find('amount'), dr = find('debit', 'withdrawal', 'paid out'), cr = find('credit', 'deposit', 'paid in');
+  const num = (x?: string) => { const v = (x ?? '').replace(/[^0-9.\-()]/g, ''); if (!v) return 0; const n = parseFloat(v.replace(/[()]/g, '')); return /\(.*\)/.test(v) ? -n : n; };
+  const iso = (x: string) => { let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x); if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(x); if (!m) return ''; const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
+  return rows.slice(1).map(r => ({ date: iso(r[di] ?? ''), desc: r[de] ?? '', amount: am >= 0 ? num(r[am]) : num(r[cr]) - Math.abs(num(r[dr])) })).filter(x => x.date && x.amount);
+}
+/** Match statement lines to uncleared book entries of the same amount within a few days; returns keys → bank dates. */
+export function autoMatch(books: Books, ledgerId: Id, lines: StatementLine[], days = 4): Record<string, string> {
+  const rec = reconciliation(books, ledgerId, '9999-12-31'), used = new Set<string>(), out: Record<string, string> = {};
+  for (const s of lines) {
+    const hit = rec.rows.filter(r => !r.cleared && !used.has(r.key) && Math.abs((r.debit - r.credit) - s.amount) < 0.005 && Math.abs(daysBetween(r.date, s.date)) <= days)
+      .sort((a, b) => Math.abs(daysBetween(a.date, s.date)) - Math.abs(daysBetween(b.date, s.date)))[0];
+    if (hit) { used.add(hit.key); out[hit.key] = s.date; }
+  }
+  return out;
 }
