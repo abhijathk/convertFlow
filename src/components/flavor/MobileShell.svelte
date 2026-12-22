@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './phone-views.css';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
@@ -358,7 +359,7 @@
     country = initRegion();
     mq = window.matchMedia('(prefers-color-scheme: light)');
     applyTheme(); mq.addEventListener('change', onSystemTheme);
-    for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => (loaded[m.id] = d)).catch(() => { /* listed again on next open */ });
+    for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => { loaded[m.id] = d; }).catch(() => { /* listed again on next open */ });
     return () => mq?.removeEventListener('change', onSystemTheme);
   });
 </script>
@@ -691,8 +692,8 @@
   .icon svg { width: 23px; height: 23px; }
   .dark .icon { color: var(--ink); }
   .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
-  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 14px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
-  .search input { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
+  .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
@@ -703,7 +704,7 @@
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
   .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
-  .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 36px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
+  .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
   .tool strong { display: block; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; margin: 12px 0 3px; overflow-wrap: anywhere; }
@@ -738,7 +739,7 @@
   .unitrow.hl { background: var(--tint, var(--blue)); }
   .unitrow small { color: var(--ink); }
   .all .divider { margin: 8px 0; }
-  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 650; }
+  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 650; }
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }

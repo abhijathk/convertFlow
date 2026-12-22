@@ -97,6 +97,26 @@
     if (!scroll) return; await tick();
     const r = detailsEl?.getBoundingClientRect(); if (r && r.top > innerHeight - 220) detailsEl?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
+  // Phone layout: symbol-only cells you can pinch (or tap − / +) to zoom, from the whole table to large tiles.
+  let phone = $state(false), cell = $state(44), scroller = $state<HTMLElement>(), justPinched = false;
+  const CELL_MAX = 72;
+  onMount(() => { const mq = matchMedia('(max-width: 600px)'); const on = () => (phone = mq.matches); on(); mq.addEventListener?.('change', on); return () => mq.removeEventListener?.('change', on); });
+  const fitCell = () => Math.max(12, Math.floor(((scroller?.clientWidth || 320) - 26 - 17 * 2) / 18));
+  async function zoomTo(n: number, cx = (scroller?.clientWidth ?? 0) / 2) {
+    const old = cell, next = Math.round(Math.min(CELL_MAX, Math.max(fitCell(), n)));
+    if (next === old) return;
+    const left = scroller?.scrollLeft ?? 0; cell = next; await tick();
+    if (scroller) scroller.scrollLeft = (left + cx) * ((next + 2) / (old + 2)) - cx;
+  }
+  const touches = new Map<number, { x: number; y: number }>(); let pinch: { d: number; cell: number } | null = null;
+  const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: (a.x + b.x) / 2 }; };
+  function pdown(ev: PointerEvent) { if (!phone || ev.pointerType !== 'touch') return; touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (touches.size === 2) { pinch = { d: spread().d, cell }; justPinched = true; } }
+  function pmove(ev: PointerEvent) {
+    if (!touches.has(ev.pointerId)) return; touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch && touches.size === 2) { ev.preventDefault(); const { d, mid } = spread(); void zoomTo(pinch.cell * d / pinch.d, mid - (scroller?.getBoundingClientRect().left ?? 0)); }
+  }
+  function pup(ev: PointerEvent) { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; if (!touches.size && justPinched) setTimeout(() => (justPinched = false), 250); }
+  async function showDetails() { await tick(); detailsEl?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
   function key(ev: KeyboardEvent) {
     if (!(ev.target instanceof HTMLElement) || !ev.target.matches('.ptv .el')) return;
     const p = pos(sel); let n: El | undefined;
@@ -146,13 +166,16 @@
     hover=null;
   }
   function choose(e:El) {
+    if (justPinched) return;
     if(panel==='Compare'){sel=e;addCompare(e.z);return}
+    // on a phone the selected element shows above the table, so stay where the person is
+    if (phone) { void pick(e, false); return; }
     void pick(e);
   }
   function matchSearch() {
     const q=query.trim().toLowerCase();
     const e=pool.find(e=>e.sym.toLowerCase()===q||e.name.toLowerCase()===q||String(e.z)===q)??pool[0];
-    if(e&&q)choose(e);
+    if(e&&q){choose(e); if (phone) void tick().then(() => document.getElementById(`pt-el-${e.z}`)?.scrollIntoView({ block: 'nearest', inline: 'center' }));}
   }
   let trend=$state<Mode>('en'), series=$state<'period'|'group'|'matches'>('period'), seriesNo=$state(3);
   const trendInfo=$derived(MODES.find(m=>m[0]===trend)!);
@@ -200,7 +223,7 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="ptv">
+<div class="ptv" class:phone style={phone ? `--cell:${cell}px` : undefined}>
   <header class="head">
     <div><h2>Periodic Table of the Elements</h2><p>Select one of 118 elements to see its profile. Use the arrow keys to move between cells.</p></div>
   </header>
@@ -319,12 +342,31 @@
     </div>
   {/if}
   {#if panel!=='Practice'}
-  <div class="scroll">
+  {#if phone}
+    <div class="zoombar" role="group" aria-label="Zoom the table">
+      <span>Pinch to zoom</span>
+      <button aria-label="Zoom out" onclick={() => zoomTo(cell - 10)} disabled={cell <= fitCell()}>−</button>
+      <button onclick={() => zoomTo(cell <= fitCell() ? 44 : fitCell())}>{cell <= fitCell() ? 'Normal size' : 'Whole table'}</button>
+      <button aria-label="Zoom in" onclick={() => zoomTo(cell + 10)} disabled={cell >= CELL_MAX}>+</button>
+    </div>
+    <div class="picked" style="--c:{bg(sel)}">
+      <div class="pk"><small>{sel.z}</small><b>{sel.sym}</b></div>
+      <div class="pinfo">
+        <div class="pname">{sel.name} <em>{sel.category}</em></div>
+        <div class="prow">Mass <b>{d?.weight ?? sel.mass}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
+        {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
+        {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
+      </div>
+      <button class="pdet" onclick={showDetails}>Details</button>
+    </div>
+  {/if}
+  <div class="scroll" bind:this={scroller} data-zoom={phone ? '' : undefined} onpointerdown={pdown} onpointermove={pmove} onpointerup={pup} onpointercancel={pup}>
     <div class="table" role="grid" aria-label="Periodic table">
       {#each Array.from({ length: 18 }, (_, i) => i + 1) as g}<span class="gh" style="grid-row:1;grid-column:{g + 1}">{g}</span>{/each}
       {#each [1, 2, 3, 4, 5, 6, 7] as p}<span class="ph" style="grid-row:{p + 1};grid-column:1">{p}</span>{/each}
 
-      <!-- Inset key: the hovered / selected element -->
+      <!-- Inset key: the hovered / selected element (on a phone it shows above the table instead) -->
+      {#if !phone}
       <div class="inset" style="grid-row:2 / 5;grid-column:4 / 14" aria-hidden="true">
         <div class="ik" style="--c:{bg(shown)}">
           <small>{shown.z}</small><b>{shown.sym}</b><span>{shown.name}</span><i>{shown.mass}</i>
@@ -342,6 +384,7 @@
           {#if mode === 'state'}<div class="irow"><span>State at {reading} {unit}</span><b>{phase(shown)}</b></div>{/if}
         </div>
       </div>
+      {/if}
 
       {#each ELEMENTS as e (e.z)}{@const p = pos(e)}
         <button id="pt-el-{e.z}" class="el" class:sel={panel==='Compare'?compare.includes(e.z):sel.z === e.z} class:dim={!matches(e)} class:pred={estimated(e,mode)} role="gridcell" aria-selected={panel==='Compare'?compare.includes(e.z):sel.z === e.z}
@@ -576,6 +619,32 @@
   .bar button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; } .bar button:hover { color: var(--ink); border-color: var(--accent); }
 
   .scroll { overflow-x: auto; padding-bottom: 4px; }
+  /* phone: symbol-only tiles sized by --cell, period numbers stay on the left while the table scrolls */
+  .ptv.phone { --cell: 44px; }
+  .ptv.phone .scroll { touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+  .ptv.phone .table { grid-template-columns: 26px repeat(18, var(--cell)); grid-template-rows: 24px repeat(7, auto) 10px repeat(2, auto); gap: 2px; min-width: 0; width: max-content; }
+  .ptv.phone .el { aspect-ratio: auto; width: var(--cell); height: calc(var(--cell) * 1.08); padding: 0; border-radius: 4px; }
+  .ptv.phone .el small, .ptv.phone .el .nm, .ptv.phone .el i { display: none; }
+  .ptv.phone .el b { font-size: calc(var(--cell) * .4); margin: 0; line-height: 1; }
+  .ptv.phone .el:hover { transform: none; box-shadow: none; }
+  .ptv.phone .gh, .ptv.phone .ph, .ptv.phone .fref, .ptv.phone .flbl { font-size: 12px; }
+  .ptv.phone .ph { position: sticky; left: 0; z-index: 4; background: var(--card, var(--bg)); align-self: stretch; }
+  .ptv.phone .flbl { position: sticky; left: 0; z-index: 4; justify-content: flex-start; padding: 0 6px; background: var(--card, var(--bg)); }
+  .zoombar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .zoombar span { margin-right: auto; }
+  .zoombar button { min-height: 44px; min-width: 44px; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+  .zoombar button:disabled { opacity: .4; }
+  .picked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .pk { width: 56px; height: 60px; border-radius: 8px; background: var(--c); color: #12161c; display: grid; place-items: center; position: relative; }
+  .pk small { position: absolute; top: 3px; left: 6px; font-size: 12px; } .pk b { font-size: 24px; line-height: 1; }
+  .pinfo { display: grid; gap: 3px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .pname { font-size: 16px; font-weight: 600; color: var(--ink); } .pname em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 4px; }
+  .prow b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+  .pdet { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .ptv.phone .bar input[type='search'], .ptv.phone .bar select, .ptv.phone .bar button { min-height: 44px; font-size: 15px; }
+  .ptv.phone .pt-controls :is(button, select, input:not([type=range]):not([type=checkbox])), .ptv.phone .dnav button { min-height: 44px; font-size: 14px; }
+  .ptv.phone .legend button, .ptv.phone .legend span { min-height: 40px; font-size: 13px; }
+  .ptv.phone .chip { font-size: 12.5px; padding: 4px 10px; }
   .table { display: grid; grid-template-columns: 22px repeat(18, minmax(46px, 1fr)); grid-template-rows: 20px repeat(7, auto) 12px repeat(2, auto); gap: 3px; min-width: 900px; }
   .gh, .ph { font-size: 10.5px; color: var(--muted); display: grid; place-items: center; font-variant-numeric: tabular-nums; }
   .el { position: relative; aspect-ratio: 1 / 1.08; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 2px; border: 1px solid color-mix(in srgb, #000 12%, transparent); border-radius: 5px; background: var(--c); color: #12161c; font: inherit; cursor: pointer; line-height: 1.1; min-width: 0; overflow: hidden; transition: transform .12s, box-shadow .12s, opacity .15s; }

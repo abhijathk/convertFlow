@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
   import { molarMass } from '../../../lib/toolkit/chem-core';
@@ -20,6 +21,7 @@
   let canvas=$state<HTMLCanvasElement>(), pitch=$state(.4), yaw=$state(.6), zoom=$state(1);
   let labels=$state(false), style=$state('ball'), drag:number[]|undefined;
   function reset(){pitch=.4;yaw=.6;zoom=1}
+  const pinch=pinchZoom(()=>zoom,z=>zoom=z,.5,3);
   $effect(()=>{
     const text=input, live=custom, needModel=three && live;
     generated=undefined; liveFormula=''; svg=''; message='';reset();
@@ -117,9 +119,10 @@
           </div>
           {#if three && model}
             <canvas bind:this={canvas} aria-label="Molecular model. Drag or use arrow keys to rotate." tabindex="0" role="application"
-              onpointerdown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}}
+              onpointerdown={e=>{e.currentTarget.setPointerCapture(e.pointerId);if(pinch.down(e)){drag=undefined;return}drag=[e.clientX,e.clientY]}}
+              onpointerup={e=>{if(!pinch.up(e))drag=undefined}} onpointercancel={e=>{if(!pinch.up(e))drag=undefined}}
               onlostpointercapture={()=>drag=undefined}
-              onpointermove={e=>{if(drag){yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY]}}}
+              onpointermove={e=>{if(pinch.move(e))return;if(drag){yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY]}}}
               onkeydown={e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();yaw+=e.key==='ArrowRight'?.12:e.key==='ArrowLeft'?-.12:0;pitch+=e.key==='ArrowDown'?.12:e.key==='ArrowUp'?-.12:0}}></canvas>
             <div class="controls">
               <select aria-label="Model style" bind:value={style}><option value="ball">Ball and stick</option><option value="space">Space filling</option><option value="stick">Sticks</option></select>
@@ -127,7 +130,7 @@
               <label><input type="checkbox" bind:checked={labels}/> Labels</label>
               <button onclick={reset}>Reset</button>
             </div>
-            <small>Drag to rotate · One computed {custom?'OpenChemLib':'PubChem'} conformer. Unspecified stereochemistry may appear as one possible configuration.</small>
+            <small>Drag to rotate, pinch to zoom · One computed {custom?'OpenChemLib':'PubChem'} conformer. Unspecified stereochemistry may appear as one possible configuration.</small>
           {:else if !three && svg}
             <img src={svg} alt={'Structure of '+(record?.name??input)}/>
           {:else if !message}<p>{input?'Drawing structure…':'Enter SMILES to start.'}</p>{/if}

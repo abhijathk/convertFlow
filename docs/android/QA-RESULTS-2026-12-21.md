@@ -48,3 +48,34 @@ save through the share sheet.
 **Check on a phone:** file import in Plot studio and Lab notebook, the periodic table's Print button (Android's
 WebView may not print; PDF works), lab timer alerts (the WebView has no notifications, so the timer beeps only while
 the app is open), and the PubChem and RSC links.
+
+## Phone readability check, 22 Dec 2026 (branch feat/chemistryflow-kit)
+
+The shell sweep now also checks every screen the way a phone shows it (`e2e/phone-check.ts`), at 360 px wide:
+no text under 12 px (SVG text measured as drawn), nothing wider than the screen unless the view zooms to fit, and
+buttons, links and fields at least 40 px tall. A screen that only opens no longer counts as a pass.
+
+| App | Before | After |
+|---|---|---|
+| chemistryFlow | 44 problems: periodic table (900 px wide, 7 to 11 px text), plot and mechanism drawings (5.5 to 9 px labels), 21 small controls | 0 |
+| unitsFlow | converter column heading at 11 px; one false alarm in the check, fixed | 0 |
+| businessFlow | invoice table headings at 11 px | 0; the invoice item table still scrolls sideways (a note, not a failure) |
+
+**chemistryFlow changes**
+- Periodic table: on a phone, symbol-only tiles (44 px), period numbers stay on the left while the table scrolls,
+  pinch to zoom or − / Whole table / + buttons, and the selected element shows above the table with a Details button
+  instead of jumping down the page. Search scrolls the table to the element it finds.
+- Molecule studio and formula directory: pinch to zoom on the 3D viewers, plus − and + buttons in molecule studio.
+- Plot studio: the chart is drawn at phone size, so axis labels are 12 px or more.
+- Mechanism animator: larger atom labels in the structures; 44 px step buttons.
+- Every interactive tool: 44 px buttons and fields, 15 px field text, 44 px checkbox rows (`src/components/flavor/phone-views.css`, app only; the website keeps its layout).
+
+**Still needs a real phone:** how pinch zoom feels on the periodic table and 3D viewers, drawing in molecule studio's
+structure editor with a finger, and the earlier items (file import, Print, timer alerts, links). Before each release,
+`node scripts/phone-check.mjs <app>` runs the same check in real Chromium on your Mac.
+
+| Run | Result |
+|---|---|
+| Unit tests | 2,531 of 2,531 pass |
+| Sweeps with phone check | units 94 screens, business 69, chemistry 71: 0 problems each |
+| Bundles | unitsFlow 10.0 MiB, businessFlow 12.6 MiB, chemistryFlow 15.2 MiB |
