@@ -13,7 +13,7 @@ import { writable, derived, get } from 'svelte/store';
 // as flat key→string JSON per locale under ./locales. Merged into DICTS below so
 // they layer on top of the inline chrome dictionaries. en-GB inherits en.
 import genEn from './locales/en.json';
-export type Locale = 'en-US' | 'en-GB' | 'es' | 'fr' | 'zh-Hans' | 'zh-Hant' | 'ar' | 'hi';
+export type Locale = 'en-US' | 'en-GB' | 'es' | 'fr' | 'zh-Hans' | 'zh-Hant' | 'ar' | 'hi' | 'ta' | 'ml';
 
 export interface LocaleMeta {
   code: Locale;
@@ -29,6 +29,8 @@ export const LOCALES: LocaleMeta[] = [
   { code: 'zh-Hans', label: '简体中文',       dir: 'ltr' },
   { code: 'zh-Hant', label: '繁體中文',       dir: 'ltr' },
   { code: 'ar',      label: 'العربية',        dir: 'rtl' },
+  { code: 'ta',      label: 'தமிழ்',         dir: 'ltr' },
+  { code: 'ml',      label: 'മലയാളം',       dir: 'ltr' },
   { code: 'hi',      label: 'हिन्दी',          dir: 'ltr' },
 ];
 
@@ -187,7 +189,7 @@ const hi: Dict = {
 const DICTS: Record<Locale, Dict> = {
   'en-US': en,
   'en-GB': { ...en, ...enGB },
-  'es': es, 'fr': fr, 'zh-Hans': zhHans, 'zh-Hant': zhHant, 'ar': ar, 'hi': hi,
+  'es': es, 'fr': fr, 'zh-Hans': zhHans, 'zh-Hant': zhHant, 'ar': ar, 'hi': hi, 'ta': {}, 'ml': {},
 };
 
 // ── Extended chrome keys (toolbar actions, status bar, all settings labels) ──
@@ -238,7 +240,7 @@ for (const code of Object.keys(DICTS) as Locale[]) {
 // ── Phase B: settings-panel content + Convert prep panel ──
 const EXTRA2: Partial<Record<Locale, Dict>> = {
   'en-US': {
-    'set.theme': 'Theme', 'set.showSupport': 'Show support panel', 'set.syntaxTheme': 'syntax theme',
+    'set.theme': 'Display Mode', 'set.showSupport': 'Show support panel', 'set.syntaxTheme': 'syntax theme',
     'set.wordWrap': 'Word wrap', 'set.minimap': 'Minimap', 'set.fontSize': 'Font size',
     'set.sampleThreshold': 'Sample threshold (rows)', 'set.defaultPreset': 'Default preset',
     'set.telemetry': 'Anonymous telemetry', 'set.clearHfToken': 'Clear HF Hub token', 'set.clearAll': 'Clear all stored data…',
@@ -248,7 +250,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': 'Q&A skeleton', 'prep.contextAnswer': 'Context-answer', 'prep.instruction': 'Instruction',
   },
   'es': {
-    'set.theme': 'Tema', 'set.showSupport': 'Mostrar panel de apoyo', 'set.syntaxTheme': 'tema de sintaxis',
+    'set.theme': 'Modo de visualización', 'set.showSupport': 'Mostrar panel de apoyo', 'set.syntaxTheme': 'tema de sintaxis',
     'set.wordWrap': 'Ajuste de línea', 'set.minimap': 'Minimapa', 'set.fontSize': 'Tamaño de fuente',
     'set.sampleThreshold': 'Umbral de muestreo (filas)', 'set.defaultPreset': 'Preajuste predeterminado',
     'set.telemetry': 'Telemetría anónima', 'set.clearHfToken': 'Borrar token de HF Hub', 'set.clearAll': 'Borrar todos los datos…',
@@ -258,7 +260,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': 'Esquema P&R', 'prep.contextAnswer': 'Contexto-respuesta', 'prep.instruction': 'Instrucción',
   },
   'fr': {
-    'set.theme': 'Thème', 'set.showSupport': 'Afficher le panneau de soutien', 'set.syntaxTheme': 'thème de syntaxe',
+    'set.theme': 'Mode d’affichage', 'set.showSupport': 'Afficher le panneau de soutien', 'set.syntaxTheme': 'thème de syntaxe',
     'set.wordWrap': 'Retour à la ligne', 'set.minimap': 'Minimap', 'set.fontSize': 'Taille de police',
     'set.sampleThreshold': "Seuil d'échantillon (lignes)", 'set.defaultPreset': 'Préréglage par défaut',
     'set.telemetry': 'Télémétrie anonyme', 'set.clearHfToken': 'Effacer le jeton HF Hub', 'set.clearAll': 'Effacer toutes les données…',
@@ -268,7 +270,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': 'Squelette Q&R', 'prep.contextAnswer': 'Contexte-réponse', 'prep.instruction': 'Instruction',
   },
   'zh-Hans': {
-    'set.theme': '主题', 'set.showSupport': '显示支持面板', 'set.syntaxTheme': '语法主题',
+    'set.theme': '显示模式', 'set.showSupport': '显示支持面板', 'set.syntaxTheme': '语法主题',
     'set.wordWrap': '自动换行', 'set.minimap': '缩略图', 'set.fontSize': '字体大小',
     'set.sampleThreshold': '采样阈值（行）', 'set.defaultPreset': '默认预设',
     'set.telemetry': '匿名遥测', 'set.clearHfToken': '清除 HF Hub 令牌', 'set.clearAll': '清除所有存储的数据…',
@@ -278,7 +280,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': '问答骨架', 'prep.contextAnswer': '上下文-回答', 'prep.instruction': '指令',
   },
   'zh-Hant': {
-    'set.theme': '主題', 'set.showSupport': '顯示支持面板', 'set.syntaxTheme': '語法主題',
+    'set.theme': '顯示模式', 'set.showSupport': '顯示支持面板', 'set.syntaxTheme': '語法主題',
     'set.wordWrap': '自動換行', 'set.minimap': '縮圖', 'set.fontSize': '字型大小',
     'set.sampleThreshold': '取樣閾值（列）', 'set.defaultPreset': '預設配置',
     'set.telemetry': '匿名遙測', 'set.clearHfToken': '清除 HF Hub 權杖', 'set.clearAll': '清除所有儲存的資料…',
@@ -288,7 +290,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': '問答骨架', 'prep.contextAnswer': '上下文-回答', 'prep.instruction': '指令',
   },
   'ar': {
-    'set.theme': 'السمة', 'set.showSupport': 'إظهار لوحة الدعم', 'set.syntaxTheme': 'سمة الصياغة',
+    'set.theme': 'وضع العرض', 'set.showSupport': 'إظهار لوحة الدعم', 'set.syntaxTheme': 'سمة الصياغة',
     'set.wordWrap': 'التفاف النص', 'set.minimap': 'خريطة مصغّرة', 'set.fontSize': 'حجم الخط',
     'set.sampleThreshold': 'حدّ العيّنة (صفوف)', 'set.defaultPreset': 'الإعداد الافتراضي',
     'set.telemetry': 'قياس مجهول الهوية', 'set.clearHfToken': 'مسح رمز HF Hub', 'set.clearAll': 'مسح جميع البيانات المخزّنة…',
@@ -298,7 +300,7 @@ const EXTRA2: Partial<Record<Locale, Dict>> = {
     'prep.qa': 'هيكل سؤال وجواب', 'prep.contextAnswer': 'سياق-إجابة', 'prep.instruction': 'تعليمات',
   },
   'hi': {
-    'set.theme': 'थीम', 'set.showSupport': 'सहायता पैनल दिखाएँ', 'set.syntaxTheme': 'सिंटैक्स थीम',
+    'set.theme': 'डिस्प्ले मोड', 'set.showSupport': 'सहायता पैनल दिखाएँ', 'set.syntaxTheme': 'सिंटैक्स थीम',
     'set.wordWrap': 'वर्ड रैप', 'set.minimap': 'मिनीमैप', 'set.fontSize': 'फ़ॉन्ट आकार',
     'set.sampleThreshold': 'नमूना सीमा (पंक्तियाँ)', 'set.defaultPreset': 'डिफ़ॉल्ट प्रीसेट',
     'set.telemetry': 'अनाम टेलीमेट्री', 'set.clearHfToken': 'HF Hub टोकन हटाएँ', 'set.clearAll': 'सभी संग्रहीत डेटा हटाएँ…',

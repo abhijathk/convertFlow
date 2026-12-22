@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Notepad</title>
   <script src="/editor-palette.js"></script>
-  <link rel="preload" href="./pkg/notepad_clone_bg.wasm?v=earth-9" as="fetch" type="application/wasm" crossorigin>
-  <link rel="modulepreload" href="./pkg/notepad_clone.js?v=earth-9">
+  <link rel="preload" href="./pkg/notepad_clone_bg.wasm?v=controls-10" as="fetch" type="application/wasm" crossorigin>
+  <link rel="modulepreload" href="./pkg/notepad_clone.js?v=controls-10">
   <style>
     @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/IBMPlexMono-Regular.woff2") format("woff2"); font-display: swap; }
     :root { --bg: #0e1116; --ink: #e6e1d7; --dim: #a8a296; --accent: #e0a84e; --border: #242933; }
@@ -23,7 +23,7 @@
   <div id="loading"><div class="spin"></div><div id="loading-label">Loading Notepad…</div></div>
   <canvas id="editor_canvas"></canvas>
   <script type="module">
-    import init, { start, set_dark, refresh_preferences } from "./pkg/notepad_clone.js?v=earth-9";
+    import init, { start, set_dark, refresh_preferences } from "./pkg/notepad_clone.js?v=controls-10";
     // Light/dark follows convertFlow: ?theme=light|dark on load, then {type:'cf-theme'} messages from the page.
     let dark = new URLSearchParams(location.search).get('theme') !== 'light';
     const paint = () => document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -38,7 +38,7 @@
       if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.type !== 'cf-theme') return;
       dark = e.data.theme !== 'light'; paint(); if (ready) set_dark(dark);
     });
-    const response = await fetch('./pkg/notepad_clone_bg.wasm?v=earth-9');
+    const response = await fetch('./pkg/notepad_clone_bg.wasm?v=controls-10');
     if (!response.ok || !response.body) throw new Error('Notepad download failed');
     const total = response.headers.has('content-encoding') ? 0 : Number(response.headers.get('content-length'));
     let received = 0, last = -1;

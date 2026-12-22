@@ -7,7 +7,8 @@ describe('floating window geometry', () => {
     const r = defaultRect(vp);
     expect(r.y).toBe(52);
     expect(r.x + r.w).toBe(vp.w - 16);
-    expect(r.w).toBe(640);
+    expect(r.w).toBe(884);
+    expect(r.h).toBe(732);
   });
   it('fits itself to a small screen', () => {
     const r = defaultRect({ w: 500, h: 600 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appConfirm } from '../../../lib/app-dialog';
   import { onMount } from 'svelte';
   let { def }: { def: unknown } = $props();
   void def;
@@ -12,7 +13,7 @@
   onMount(() => { try { entries = JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { entries = []; } cur = entries[0]?.id ?? null; });
   function add() { const id = Date.now(); entries.unshift({ id, title: 'New experiment', body: 'Aim:\n\nMaterials:\n\nProcedure:\n\nObservations:\n\nResult:\n', tags: '', date: today(), updated: Date.now() }); cur = id; save(); }
   function touch() { if (e) { e.updated = Date.now(); save(); } }
-  function del() { if (!e || !confirm(`Delete “${e.title}”?`)) return; entries = entries.filter(x => x !== e); cur = entries[0]?.id ?? null; save(); }
+  async function del() { if (!e || !await appConfirm('dialog.deleteEntry', {title:e.title})) return; entries = entries.filter(x => x !== e); cur = entries[0]?.id ?? null; save(); }
   function download(name: string, data: string, type: string) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   const exportJson = () => download('lab-notebook.json', JSON.stringify(entries, null, 2), 'application/json');
   const exportMd = () => download('lab-notebook.md', entries.map(x => `# ${x.title}\n\n*${x.date}${x.tags ? ' · ' + x.tags : ''}*\n\n${x.body}\n`).join('\n---\n\n'), 'text/markdown');

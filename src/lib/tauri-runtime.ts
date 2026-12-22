@@ -1,3 +1,4 @@
+import { appConfirm } from './app-dialog';
 // Small runtime helper for Tauri-specific behavior. Imported once from the
 // app shell (index.astro). All API calls are guarded so it does nothing
 // in the web build.
@@ -31,7 +32,7 @@ function getEvent(): TauriEvent | null {
  * Wires the close-request handler. Rust always prevents the OS close and
  * emits `desktop://request-exit`. We then:
  *   1. Read `desktopConfirmExit` from localStorage
- *   2. If true → confirm() prompt; if user says no, do nothing (window stays open)
+ *   2. If true → show the exit dialog; if user says no, do nothing (window stays open)
  *   3. If false (default) → close immediately
  * Either way, the actual close is done by `plugin:window|destroy`.
  */
@@ -52,7 +53,7 @@ export async function wireDesktopExitConfirm(): Promise<void> {
     } catch { /* ignore */ }
 
     if (confirmExit) {
-      const ok = window.confirm('Close convertFlow?');
+      const ok = await appConfirm('dialog.close');
       if (!ok) return; // user cancelled — keep the window open
     }
     await invoke('plugin:window|destroy').catch(() => { /* ignore */ });

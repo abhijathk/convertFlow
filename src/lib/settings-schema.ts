@@ -64,7 +64,7 @@ export interface AppSettings extends ExtraSettings {
   // Accessibility (WCAG 2 / POUR) — applied as data attributes on <html>.
   // Perceivable: UI text scale + high-contrast token overrides.
   // Operable: force-reduced motion (in addition to the OS media query).
-  a11yFontScale: 'sm' | 'md' | 'lg';
+  a11yFontScale: 'sm' | 'md' | 'lg' | 'xl';
   a11yHighContrast: boolean;
   a11yReduceMotion: boolean;
 

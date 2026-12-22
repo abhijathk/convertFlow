@@ -1,12 +1,14 @@
 ---
+import LabGraphic from '../components/home/LabGraphic.astro';
 import HomeLayout from '../layouts/HomeLayout.astro';
 import icons from '../../ConvertFlow-UI-Kit/icons/sprite.svg?url';
+import { ICONS } from '../lib/toolkit/icons';
 import ToolIcon from '../components/toolkit/ToolIcon.svelte';
 import SectionBanner from '../components/toolkit/SectionBanner.svelte';
 import HomeSettings from '../components/HomeSettings.svelte';
 import AppsMenu from '../components/AppsMenu.svelte';
 import { TOOL_META } from '../lib/toolkit/meta.generated';
-import { toolCount, simCount, sections as bySize, searchIndex, TABS } from '../lib/home/data';
+import { toolCount, sections as bySize, searchIndex, TABS } from '../lib/home/data';
 
 const sections = [...bySize.filter(s => s.id === 'dataprep'), ...bySize.filter(s => s.id === 'llm'), ...bySize.filter(s => s.id !== 'llm' && s.id !== 'dataprep')];
 // "From → to" recipes: the conversions people come for, each one click away.
@@ -34,10 +36,42 @@ const spaces = [
   {id:'video', name:'Downloader', key:'5', icon:'play', detail:'Save video, audio or files from a link.', tool:'downloader'},
   {id:'notepad', name:'Notepad', key:'6', icon:'pen', detail:'Keep notes and edit code.'},
 ];
-const ELEMENTS = [['H', 'n'], ['He', 'g'], ['Li', 'a'], ['Be', 'e'], ['B', 'm'], ['C', 'n'], ['N', 'n'], ['O', 'n'], ['F', 'h'], ['Ne', 'g'], ['Na', 'a'], ['Mg', 'e'], ['Al', 'p'], ['Si', 'm'], ['P', 'n'], ['S', 'n'], ['Cl', 'h'], ['Ar', 'g']];
+// Seed the layout so the icons keep their positions between page loads.
+let heroSeed = 734;
+function heroRandom() {
+  heroSeed = (Math.imul(heroSeed, 1664525) + 1013904223) >>> 0;
+  return heroSeed / 4294967296;
+}
+const toolGlyphs = Object.values(ICONS);
+const heroColumns = 22;
+const heroRows = 8;
+const heroIcons = Array.from({ length: heroColumns * heroRows }, (_, index) => {
+  const glyph = toolGlyphs[index % toolGlyphs.length];
+  const size = 14 + Math.round(heroRandom() * 36);
+  const angle = Math.round(heroRandom() * 180 - 90);
+  const offsetX = Math.round(heroRandom() * 60 - 30);
+  const offsetY = Math.round(heroRandom() * 70 - 35);
+  return { glyph, size, angle, offsetX, offsetY };
+});
+
 const FIRST = 12;
 ---
 <HomeLayout>
+  <svg class="home-icon-background" width="100%" height="100%" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="home-tool-pattern" width="1320" height="480" patternUnits="userSpaceOnUse">
+        {heroIcons.map(({ glyph, size, angle, offsetX, offsetY }, index) => {
+          const x = (index % heroColumns) * 60 + 30 + offsetX * 0.42;
+          const y = Math.floor(index / heroColumns) * 60 + 30 + offsetY * 0.42;
+          return (
+            <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${size / 24}) translate(-12 -12)`}
+              set:html={glyph} />
+          );
+        })}
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#home-tool-pattern)" stroke="none" />
+  </svg>
   <header class="topbar">
     <a class="brand" href="/" aria-current="page" aria-label="convertFlow home"><span>convert<b>Flow</b></span></a>
     <nav class="tabstrip" aria-label="Workspaces">
@@ -48,7 +82,7 @@ const FIRST = 12;
         <button id="favBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Favourite tools" title="Favourite tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3.3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.6l6-.8L12 3.3Z"/></svg><span id="favN" hidden></span></button>
         <div id="favMenu" class="favmenu" role="menu" aria-label="Favourite tools" hidden></div>
       </div>
-      <button id="showSearch" aria-haspopup="dialog" aria-label="Search tools"><svg><use href={icons+'#cf-search'} /></svg></button>
+      <button id="showSearch" aria-controls="searchField" aria-expanded="false" aria-label="Search tools"><svg><use href={icons+'#cf-search'} /></svg></button>
       <a href="/help" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v1"/></svg></a>
       <a href="/support" class="support" aria-label="Support convertFlow" title="Support convertFlow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 3v3m4-3v3m4-3v3"/></svg></a>
       <AppsMenu variant="home" client:idle />
@@ -68,31 +102,31 @@ const FIRST = 12;
       </div>
     </form>
   </dialog>
-  <dialog id="homeSearch" aria-label="Search tools">
-    <div class="cmd">
-      <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
-      <input id="q" type="text" placeholder={`Search ${toolCount} tools…`} autocomplete="off" spellcheck="false" aria-label="Search tools" role="combobox" aria-expanded="false" aria-controls="hits" />
-      <button id="hideSearch" aria-label="Close search">Esc</button>
-    </div>
-    <ul id="hits" role="listbox" hidden></ul>
-    <div id="searchHint">Type a tool name or keyword</div>
-  </dialog>
 
   <main>
     <section class="hero" id="router">
-      <svg class="tides" viewBox="0 0 1440 400" preserveAspectRatio="none" aria-hidden="true">
-        {Array.from({length: 34},(_,i)=><path d={`M-30 ${65+i*6} C160 ${36+i*10} 206 ${448-i*3} 535 ${330-i*2} S840 ${50+i*7} 1050 ${216+i*3} S1310 ${60+i*5} 1490 ${88+i*7}`} />)}
-      </svg>
-      <h1>One workspace for <span>your files.</span></h1>
-      <p>Convert data, edit images and write documents right in your browser.</p>
+      <h1>Do more with <span>your files.</span></h1>
+      <p>Convert files, edit documents and images, and explore {toolCount} tools in your browser.</p>
       <div class="launcher">
-        <button id="findTool" aria-haspopup="dialog"><svg><use href={icons+'#cf-search'} /></svg>Search {toolCount} tools</button>
+        <div class="launcher-search">
+          <button data-count={toolCount} id="findTool" aria-controls="searchField" aria-expanded="false"><svg><use href={icons+'#cf-search'} /></svg><span>Search {toolCount} tools</span></button>
+          <div class="cmd" id="searchField" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></svg>
+            <input id="q" type="text" placeholder={`Search ${toolCount} tools…`} autocomplete="off" spellcheck="false" aria-label="Search tools" role="combobox" aria-expanded="false" aria-controls="hits" />
+            <button id="hideSearch" aria-label="Close search">×</button>
+          </div>
+        </div>
+        <div id="homeSearch" hidden>
+          <ul id="hits" role="listbox" hidden></ul>
+          <div id="searchHint">Type a tool name or keyword</div>
+        </div>
         <label id="drop" tabindex="0" role="button">
           <input id="file" type="file" hidden />
-          <svg><use href={icons+'#cf-folder'} /></svg>Choose file
+          <svg aria-hidden="true"><use href={icons+'#cf-upload'} /></svg>
+          Choose file
         </label>
       </div>
-      <div class="hint">Drop a file or paste text to find matching tools.</div>
+      <div class="hint" data-ui="Drop a file or paste text to find matching tools.">Drop a file or paste text to find matching tools.</div>
       <div id="suggestions" hidden>
         <div class="file-info"><b id="ftype"></b><strong id="fname"></strong><span id="fsize"></span><button id="dismiss" aria-label="Dismiss suggestions"><svg><use href={icons+'#cf-close'} /></svg></button></div>
         <div id="outs">{Array.from({length:4},()=> <button class="o"><span></span> ↗</button>)}</div>
@@ -106,11 +140,11 @@ const FIRST = 12;
     </section>
 
     <section class="block workspaces">
-      <div class="bh"><h2>Workspaces</h2><a href="#toolkit">Browse all tools <svg><use href={icons+'#cf-arrow-right'} /></svg></a></div>
+      <div class="bh"><h2 data-ui="Workspaces">Workspaces</h2><a href="#toolkit"><span data-ui="Browse all tools">Browse all tools</span> <svg><use href={icons+'#cf-arrow-right'} /></svg></a></div>
       <div class="ws">
         {spaces.map((space,i) => (
           <a class="wcard" href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={`${space.name} (⌘${space.key})`}>
-            <div class="wt"><svg><use href={icons+'#cf-'+space.icon} /></svg><h3>{space.name}</h3><svg class="go"><use href={icons+'#cf-arrow-right'} /></svg></div>
+            <div class="wt"><svg><use href={icons+'#cf-'+space.icon} /></svg><h3 data-workspace={space.id}>{space.name}</h3></div>
             <p>{space.detail}</p>
             <div class="sample" aria-hidden="true">
               {space.id==='convert' ? <div class="sheet">
@@ -137,7 +171,7 @@ const FIRST = 12;
     </section>
     <!-- RECIPES -->
     <section class="block">
-      <div class="bh"><h2>Quick actions</h2><div class="data-links"><a href="/app/" data-tab="convert">Convert</a><a href="/app/" data-tab="chunk">Chunk</a><a href="/app/" data-tab="editor">Data Editor</a></div></div>
+      <div class="bh"><h2 data-ui="Quick actions">Quick actions</h2><div class="data-links"><a href="/app/" data-tab="convert">Convert</a><a href="/app/" data-tab="chunk">Chunk</a><a href="/app/" data-tab="editor">Data Editor</a></div></div>
       <div class="recipes">
         {RECIPES.map((r) => (
           <a class="rc" href="/app/" {...link(r.go)}>
@@ -164,28 +198,26 @@ const FIRST = 12;
           </div>
         ))}
       </div>
-      <div class="more"><button type="button" class="btn" id="showall">Show all {toolCount} tools</button><span id="none" hidden>No tool matches that. Try a simpler word.</span></div>
+      <div class="more"><button type="button" class="btn" id="showall"><svg aria-hidden="true"><use href={icons+'#cf-grid'} /></svg><span>Show all {toolCount} tools</span></button><span id="none" hidden>No tool matches that. Try a simpler word.</span></div>
     </section>
 
     <!-- LABS -->
-    <section class="block labs">
-      <a class="lab phys" href="/app/" data-tab="tools" data-tool="pendulum-lab">
-        <div><span class="tag">{simCount} simulations</span><h3>Physics Lab</h3><p>Pendulums, springs, orbits, waves and fields — with live graphs, readouts and the theory behind each one.</p><span class="lnk">Open the lab →</span></div>
-        <canvas id="pend" aria-hidden="true"></canvas>
-      </a>
-      <a class="lab chem" href="/app/" data-tab="tools" data-tool="periodic-table">
-        <div><span class="tag">{sections.find(s => s.id === 'chemistry')?.count} tools</span><h3>Chemistry Lab</h3><p>Periodic table, molecules in 3D, titrations, equation balancing — every answer shows its working.</p><span class="lnk">Open the lab →</span></div>
-        <div class="pt" aria-hidden="true">{ELEMENTS.map(([e, k], i) => <span class={`e ${k}`} style={`--d:${i * 0.05}s`}><small>{i + 1}</small>{e}</span>)}</div>
-      </a>
-      <a class="lab maths" href="/app/" data-tab="tools" data-tool="math-lab">
-        <div><span class="tag">{sections.find(s => s.id === 'mathlab')?.count} tools</span><h3>Math Lab</h3><p>Graph functions, solve equations and explore geometry, probability and statistics.</p><span class="lnk">Open the lab →</span></div>
-        <svg class="math-plot" viewBox="0 0 160 140" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="M6 70H154M80 5V135" opacity=".5"/>
-          <path d="M8 116Q80 -96 152 116" stroke-width="2.5"/>
-          <path d="M8 42C44 42 44 98 80 98S116 42 152 42" stroke-dasharray="4 3" stroke-width="2"/>
-          <circle cx="80" cy="10" r="4" fill="currentColor"/>
-        </svg>
-      </a>
+    <section class="block" aria-labelledby="labs-heading">
+      <div class="bh"><h2 id="labs-heading">Labs</h2></div>
+      <div class="labs">
+        <a class="lab phys" href="/app/" data-tab="tools" data-tool="pendulum-lab">
+          <div><h3>Physics Lab</h3><p>Simulate pendulums, orbits and waves.</p></div>
+          <LabGraphic lab="physics" />
+        </a>
+        <a class="lab chem" href="/app/" data-tab="tools" data-tool="periodic-table">
+          <div><h3>Chemistry Lab</h3><p>Explore elements and molecules or balance equations.</p></div>
+          <LabGraphic lab="chemistry" />
+        </a>
+        <a class="lab maths" href="/app/" data-tab="tools" data-tool="math-lab">
+          <div><h3>Math Lab</h3><p>Graph functions, solve equations and explore geometry.</p></div>
+          <LabGraphic lab="math" />
+        </a>
+      </div>
     </section>
 
   </main>
@@ -195,6 +227,7 @@ const FIRST = 12;
 </HomeLayout>
 
 <script>
+  import { appConfirm } from '../lib/app-dialog';
   import { themeEditorPreviews } from '../lib/home/editor-previews';
   themeEditorPreviews();
   import {iconFor} from '../lib/toolkit/icons';
@@ -213,7 +246,7 @@ const FIRST = 12;
       for(const t of TOOL_META){const item=byId.get(t.id);if(item){item.d=t.description;item.k=(t.keywords??[]).join(' ')}}
       const order = [...document.querySelectorAll<HTMLElement>('.fchip')].map(el => el.dataset.cat);
       catalog = [...TOOL_META].sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
-      if(homeSearch.open) render();
+      if(!homeSearch.hidden) render();
       if(cat !== 'all' || expanded) filter();
     }).catch(()=>{
       fullIndex=undefined;
@@ -229,23 +262,70 @@ const FIRST = 12;
 
 
   // ── Search + shortcuts ───────────────────────────────────────────
-  const homeSearch=$<HTMLDialogElement>('homeSearch');
-  function openSearch(){enrich();if(!homeSearch.open)homeSearch.showModal();q.focus();q.select()}
-  for(const button of [$('showSearch'),$('findTool')]){
-    button.addEventListener('pointerenter',enrich,{once:true});button.addEventListener('focus',enrich,{once:true});
+  const homeSearch = $('homeSearch'), searchField = $('searchField');
+  const findTool = $('findTool'), showSearch = $('showSearch');
+  let searchOpener = findTool;
+  function openSearch(opener = findTool) {
+    if (homeSearch.hidden) {
+      searchOpener = opener;
+      findTool.hidden = true;
+      searchField.hidden = false;
+      homeSearch.hidden = false;
+      for (const button of [findTool, showSearch]) button.setAttribute('aria-expanded', 'true');
+    }
+    searchField.scrollIntoView({block:'nearest'});
+    q.focus({preventScroll:true});
+    q.select();
+    enrich();
   }
-  $('showSearch').onclick=openSearch;
-  $('findTool').onclick=openSearch;
-  $('hideSearch').onclick=()=>homeSearch.close();
-  homeSearch.onpointerdown=e=>{if(e.target===homeSearch)homeSearch.close()};
-  homeSearch.onclose=()=>{q.value='';sel=0;render()};
+  function closeSearch(restoreFocus = true) {
+    homeSearch.hidden = true;
+    searchField.hidden = true;
+    findTool.hidden = false;
+    for (const button of [findTool, showSearch]) button.setAttribute('aria-expanded', 'false');
+    q.value = '';
+    sel = 0;
+    render();
+    if (restoreFocus) searchOpener.focus({preventScroll:true});
+  }
+  for (const button of [showSearch, findTool]) {
+    button.addEventListener('pointerenter', enrich, {once:true});
+    button.addEventListener('focus', enrich, {once:true});
+    button.onclick = () => openSearch(button);
+  }
+  $('hideSearch').onclick = () => closeSearch();
+  document.addEventListener('pointerdown', event => {
+    if (!homeSearch.hidden && event.target instanceof Element &&
+      !event.target.closest('.launcher, #showSearch')) closeSearch(false);
+  });
   const q = $<HTMLInputElement>('q'), hits = $<HTMLUListElement>('hits'); let sel = 0, found: Hit[] = [];
+  import '../stores/appSettings';
+  import { t } from '../lib/i18n';
+  t.subscribe(tr => {
+    const count = $('findTool').dataset.count!;
+    const search = tr('ui.Search {n} tools').replace('{n}', count);
+    $('findTool').querySelector('span')!.textContent = search;
+    q.placeholder = search + '…';
+    for (const el of [q,homeSearch,$('showSearch')]) el.setAttribute('aria-label',search);
+    $('showall').querySelector('span')!.textContent = tr('ui.Show all {n} tools').replace('{n}', count);
+    document.querySelectorAll<HTMLElement>('[data-ui]').forEach(el => el.textContent = tr('ui.' + el.dataset.ui));
+    document.querySelectorAll<HTMLElement>('.tabstrip [data-tab], [data-workspace], .data-links [data-tab]').forEach(el => {
+      const id = el.dataset.workspace ?? el.dataset.tab;
+      const key = 'tab.' + (id === 'convert' && !el.closest('.data-links') ? 'data' : id);
+      const name = tr(key);
+      if (name === key) return;
+      el.textContent = name;
+      const link = el.closest('a');
+      if (link?.title) link.title = link.title.replace(/^.*?(?= \(⌘)/, name);
+    });
+  });
+
   addEventListener('keydown', e => { const mod = e.metaKey || e.ctrlKey; if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !(e.target instanceof HTMLInputElement))) { e.preventDefault(); openSearch(); } else if (mod && ['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); openApp(['convert', 'photo', 'word', 'sheet', 'video', 'notepad', 'tools'][Number(e.key) - 1]); } });
   const render = () => { found = search(index, q.value, 12); $('searchHint').textContent=found.length?'↑↓ Navigate · Enter to open':q.value.trim()?'No matching tools':'Type a tool name or keyword';
     if(found.length)q.setAttribute('aria-activedescendant','hit-'+sel);else q.removeAttribute('aria-activedescendant');
      hits.hidden = !found.length; q.setAttribute('aria-expanded', String(!hits.hidden)); hits.innerHTML = found.map((h, i) => `<li id="hit-${i}" role="option" aria-selected="${i === sel}" data-i="${i}"><i style="background:${h.a}"></i><b>${esc(h.n)}</b><span>${esc(h.s)}</span></li>`).join(''); };
   q.addEventListener('input', () => { sel = 0; render(); });
-  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.max(0,Math.min(sel + 1, found.length - 1)); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openHit(found[sel].id); else if (e.key === 'Escape') { homeSearch.close(); } });
+  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.max(0,Math.min(sel + 1, found.length - 1)); render(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); } else if (e.key === 'Enter' && found[sel]) openHit(found[sel].id); else if (e.key === 'Escape') { closeSearch(); } });
   q.addEventListener('keydown',()=>hits.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'}));
   hits.addEventListener('click', e => { const li = (e.target as HTMLElement).closest('li'); if (li) openHit(found[Number(li.dataset.i)].id); });
 
@@ -399,7 +479,7 @@ const FIRST = 12;
   async function go(s: Sug) {
     if(pickedFile&&carriesFile(s)){
       try{await stageFile(pickedFile,s.tool??s.tab)}
-      catch{if(!confirm('Tab storage unavailable. Continue and select the file again?'))return}
+      catch{if(!await appConfirm('dialog.storage'))return}
     }
     if (text !== null && s.text) { try { if (s.tab === 'convert' || s.tab === 'chunk') sessionStorage.setItem('dataprep:handoff-tab', JSON.stringify({ tab: s.tab, text })); else if (s.tool && !sensitive(s.tool)) sessionStorage.setItem('cf-import',JSON.stringify({id:s.tool,text,until:Date.now()+60000})); } catch { /* too large for storage */ } }
     openApp(s.tab, s.tool ?? null);
@@ -413,19 +493,4 @@ const FIRST = 12;
   $<HTMLInputElement>('file').addEventListener('change', e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) take(f); });
   addEventListener('paste', e => { if (e.target instanceof HTMLInputElement) return; const f = e.clipboardData?.files?.[0]; if (f) { take(f); return; } const t = e.clipboardData?.getData('text'); if (!t) return; const s = t.trim(), name = s.split('\n').filter(Boolean).every(l => /^\s*[{[]/.test(l)) ? (s.includes('\n') ? 'pasted.jsonl' : 'pasted.json') : /^[^\n]*,[^\n]*\n/.test(s) ? 'pasted.csv' : 'pasted.txt'; take(new File([t], name, { type: 'text/plain' })); });
 
-  // ── Physics card: a small double pendulum (RK4) ───────────────────
-  const cv = $<HTMLCanvasElement>('pend'), c = cv.getContext('2d')!; let W = 300, H = 200, a1 = 2.3, a2 = 2.7, w1 = 0, w2 = 0; const trail: [number, number][] = [];
-  const fit = () => { const d = devicePixelRatio || 1; W = cv.clientWidth || 300; H = cv.clientHeight || 200; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); trail.length = 0; }; fit(); addEventListener('resize', fit);
-  const f = (s: number[]) => { const g = 9.81, d = s[0] - s[1], den = 3 - Math.cos(2 * d); return [s[2], s[3], (-3 * g * Math.sin(s[0]) - g * Math.sin(s[0] - 2 * s[1]) - 2 * Math.sin(d) * (s[3] ** 2 + s[2] ** 2 * Math.cos(d))) / den, (2 * Math.sin(d) * (2 * s[2] ** 2 + 2 * g * Math.cos(s[0]) + s[3] ** 2 * Math.cos(d))) / den]; };
-  const frame = () => { for (let k = 0; k < 4; k++) { const h = 0.004, s = [a1, a2, w1, w2], k1 = f(s), k2 = f(s.map((v, i) => v + (h / 2) * k1[i])), k3 = f(s.map((v, i) => v + (h / 2) * k2[i])), k4 = f(s.map((v, i) => v + h * k3[i])); [a1, a2, w1, w2] = s.map((v, i) => v + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])); }
-    const L = H * 0.26, ox = W / 2, oy = H * 0.42, x1 = ox + L * Math.sin(a1), y1 = oy + L * Math.cos(a1), x2 = x1 + L * Math.sin(a2), y2 = y1 + L * Math.cos(a2); trail.push([x2, y2]); if (trail.length > 260) trail.shift();
-    c.clearRect(0, 0, W, H); trail.forEach(([x, y], i) => { if (!i) return; c.strokeStyle = `rgba(79,140,255,${(i / trail.length) * 0.9})`; c.lineWidth = 1.4; c.beginPath(); c.moveTo(trail[i - 1][0], trail[i - 1][1]); c.lineTo(x, y); c.stroke(); });
-    c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink-dim'); c.lineWidth = 2; c.beginPath(); c.moveTo(ox, oy); c.lineTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.fillStyle = '#4f8cff'; for (const [x, y] of [[x1, y1], [x2, y2]]) { c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill(); }
-    if (running) requestAnimationFrame(frame); };
-  let running = false;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.a11yMotion === 'reduce';
-  new IntersectionObserver(([entry]) => {
-    running = entry.isIntersecting && !reduce;
-    if (entry.isIntersecting) frame();
-  }).observe(cv);
 </script>

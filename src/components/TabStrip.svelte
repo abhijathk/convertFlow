@@ -140,9 +140,9 @@
         tabindex={topActive(td.key) ? 0 : -1}
         class:active={topActive(td.key)}
         onclick={() => setTab(topTarget(td.key))}
-        title="{td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}{td.kbd() ? ` (${td.kbd()})` : ''}"
+        title="{$tr('tab.' + td.key)}{td.kbd() ? ` (${td.kbd()})` : ''}"
       >
-        {td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}
+        {$tr('tab.' + td.key)}
       </button>
     {/each}
   </div>
