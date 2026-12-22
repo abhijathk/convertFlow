@@ -52,3 +52,23 @@ export async function renderInvoicePdf(books: Books, inv: Invoice, fonts?: { reg
   await drawTemplate(doc, templateOf(inv.template ?? books.company.template), c, { unicode, regular: f?.regular, bold: f?.bold, clean: unicode ? (x: string) => x.replace(/\t/g, '    ') : winAnsi }, PAGE_SIZES.A4 as [number, number]);
   return doc.save();
 }
+
+/** The invoice the design previews use: the latest real one, or a sample with this company's details. */
+export function sampleInvoice(books: Books): { books: Books; inv: Invoice } {
+  const latest = [...books.invoices].filter(i => i.status !== 'void').sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (latest && books.contacts.some(c => c.id === latest.customerId)) return { books, inv: latest };
+  const taxed = books.taxRates.find(t => t.rate > 0)?.id, today = new Date().toISOString().slice(0, 10);
+  const cust = { id: '__sample', kind: 'customer' as const, name: 'Sample Customer', company: 'Customer Co.', line1: '8 Mill Lane', city: books.company.city || 'Town', region: books.company.region, postcode: books.company.postcode, country: books.company.country, createdAt: '' };
+  const inv: Invoice = { id: '__sample', number: `${books.company.invoicePrefix}${String(books.company.nextInvoiceNo).padStart(4, '0')}`, date: today, due: today, customerId: cust.id, status: 'sent', createdAt: '', updatedAt: '',
+    lines: [{ desc: 'Brand identity design', qty: 1, rate: 1200, taxRateId: taxed }, { desc: 'Website design (10 pages)', qty: 10, rate: 180, taxRateId: taxed }, { desc: 'Hosting, 12 months', qty: 12, rate: 15, taxRateId: taxed }, { desc: 'Copywriting', qty: 6, rate: 45, discountPct: 10, taxRateId: taxed }] };
+  return { books: { ...books, contacts: [...books.contacts, cust], payments: [] }, inv };
+}
+
+/** Page 1 of the invoice in a design, as an image (for thumbnails and the full-size preview). */
+export async function previewImage(books: Books, inv: Invoice, template: string, scale: number): Promise<string> {
+  const { renderPages } = await import('../toolkit/pdf-core');
+  const bytes = await renderInvoicePdf(books, { ...inv, template });
+  let url = '';
+  await renderPages(new Blob([bytes as BlobPart], { type: 'application/pdf' }), () => [1], scale, async canvas => { url = canvas.toDataURL('image/png'); });
+  return url;
+}

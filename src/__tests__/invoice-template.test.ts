@@ -69,3 +69,11 @@ describe('all ten designs', () => {
     }
   }, 120000);
 });
+
+describe('addresses with blank parts', () => {
+  it('leave no stray punctuation', async () => {
+    const { formatAddress } = await import('../lib/toolkit/address-format');
+    expect(formatAddress({ name: 'A', line1: '', city: '', region: 'NSW', country: 'AU' })).toEqual(['NSW']);
+    expect(formatAddress({ name: 'A', line1: '', city: '', region: '', postcode: '400001', country: 'IN' })).toEqual(['400001']);
+  });
+});

@@ -143,8 +143,38 @@
   function backup() { if (books) void saveFile(`accounts-${books.company.name.replace(/\W+/g, '-').toLowerCase()}-${isoToday()}.json`, exportBackup($state.snapshot(books) as Books)); }
   async function restore(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; try { books = importBackup(await f.text()); commit(); flash('Backup restored.'); } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be read.'); } }
   let confirmReset = $state(false);
+
+  // ── design previews: real PDF pages, rendered with this company's details ──
+  let thumbs = $state<Record<string, string>>({}), thumbsKey = '', thumbsBusy = $state(false);
+  let preview = $state<{ inv: Invoice | null; template: string; img: string; busy: boolean } | null>(null);
+  const designOf = (inv?: Invoice | null) => inv?.template ?? books?.company.template ?? 'minimal';
+  async function loadThumbs() {
+    if (!books || thumbsBusy) return; const snap = $state.snapshot(books) as Books;
+    const key = JSON.stringify([snap.company, snap.taxRates, snap.invoices.length]); if (key === thumbsKey && Object.keys(thumbs).length === TEMPLATES.length) return;
+    thumbsBusy = true; thumbsKey = key; thumbs = {};
+    try { const P = await import('../lib/accounts/pdf'); const { books: b, inv } = P.sampleInvoice(snap); for (const t of TEMPLATES) thumbs[t.id] = await P.previewImage(b, inv, t.id, 0.5); }
+    catch (e) { flash(e instanceof Error ? e.message : 'Previews could not be made.'); thumbsKey = ''; } finally { thumbsBusy = false; }
+  }
+  $effect(() => { if (view === 'settings' && books && !editing) void loadThumbs(); });
+  async function openPreview(inv: Invoice | null, template = designOf(inv)) {
+    if (!books) return; preview = { inv, template, img: preview?.template === template ? preview.img : '', busy: true };
+    try {
+      const P = await import('../lib/accounts/pdf'), snap = $state.snapshot(books) as Books;
+      const src = inv ? { books: snap, inv: $state.snapshot(inv) as Invoice } : P.sampleInvoice(snap);
+      if (inv && !inv.customerId) { const s = P.sampleInvoice({ ...snap, invoices: [] }); src.books = s.books; src.inv = { ...src.inv, customerId: s.inv.customerId }; }
+      const img = await P.previewImage(src.books, src.inv, template, 1.6); if (preview?.template === template) preview = { ...preview, img, busy: false };
+      if (!inv && !thumbs[template]) void loadThumbs();
+    } catch (e) { flash(e instanceof Error ? e.message : 'The preview could not be made.'); preview = null; }
+  }
+  function useDesign(id: string) {
+    if (!books || !preview) return;
+    if (preview.inv && editing?.kind === 'invoice') editing.rec.template = id; else { books.company.template = id; commit(); }
+    flash(`${TEMPLATES.find(t => t.id === id)?.name} design selected.`); preview = null;
+  }
+  function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && preview) preview = null; }
 </script>
 
+<svelte:window onkeydown={onKey} />
 <div class="acc">
   {#if !loaded}
     <div class="center"><span class="spin" aria-label="Loading"></span></div>
@@ -216,6 +246,7 @@
         <div class="actions">
           <button class="primary" onclick={() => saveInvoice('sent')}>Save and post</button>
           <button onclick={() => saveInvoice('draft')}>Save as draft</button>
+          <button onclick={() => openPreview(inv)}>Preview</button>
           <button onclick={() => downloadPdf(inv)}>Download PDF</button>
           {#if books.invoices.some(i => i.id === inv.id)}<button class="danger" onclick={() => saveInvoice('void')}>Void</button><button class="danger" onclick={() => del('invoices', inv.id)}>Delete</button>{/if}
         </div>
@@ -420,7 +451,13 @@
           <label>Default terms<textarea rows="2" bind:value={co.terms} onchange={commit}></textarea></label>
         </div>
         <h3>Invoice design</h3>
-        <div class="designs">{#each TEMPLATES as t}<button class:on={co.template === t.id} onclick={() => { co.template = t.id; commit(); }}><b>{t.name}</b><span>{t.desc}</span></button>{/each}</div>
+        <p class="muted small">Previews use your logo and details{books.invoices.length ? ' with your latest invoice' : ' with a sample invoice'}. Tap one to see it full size.</p>
+        <div class="designs">{#each TEMPLATES as t}
+          <div class="design" class:on={co.template === t.id}>
+            <button class="thumb" aria-label="Preview {t.name}" onclick={() => openPreview(null, t.id)}>{#if thumbs[t.id]}<img src={thumbs[t.id]} alt="{t.name} invoice design" />{:else}<span class="spin" aria-hidden="true"></span>{/if}</button>
+            <div class="dmeta"><b>{t.name}</b>{#if co.template === t.id}<span class="tick">Default</span>{:else}<button class="use" onclick={() => { co.template = t.id; commit(); flash(`${t.name} is now the default design.`); }}>Use</button>{/if}</div>
+            <span class="muted small">{t.desc}</span>
+          </div>{/each}</div>
         <h3>Tax rates</h3>
         <table class="list"><thead><tr><th>Name</th><th class="r">Rate %</th>{#if regime === 'us-sales'}<th>State</th>{/if}<th></th></tr></thead><tbody>
           {#each co && books.taxRates as t, i}<tr><td><input aria-label="Tax name" bind:value={t.name} onchange={commit} /></td><td class="r"><input aria-label="Rate" type="number" inputmode="decimal" step="any" min="0" bind:value={t.rate} onchange={commit} /></td>{#if regime === 'us-sales'}<td>{t.jurisdiction ?? ''}</td>{/if}<td><button class="x" aria-label="Remove rate" onclick={() => { if (books!.invoices.some(inv => inv.lines.some(l => l.taxRateId === t.id))) return flash('This rate is used on invoices.'); books!.taxRates.splice(i, 1); commit(); }}>×</button></td></tr>{/each}
@@ -432,6 +469,21 @@
           {#if !confirmReset}<button class="danger" onclick={() => (confirmReset = true)}>Delete company…</button>{:else}<button class="danger" onclick={() => { clearBooks(); books = null; confirmReset = false; }}>Yes, delete all data on this device</button><button onclick={() => (confirmReset = false)}>Keep it</button>{/if}</div>
       {/if}
     </section>
+  {/if}
+  {#if preview}
+    {@const cur2 = TEMPLATES.find(t => t.id === preview!.template)}
+    <div class="pv-back" role="presentation" onclick={() => (preview = null)}></div>
+    <div class="pv" role="dialog" aria-modal="true" aria-label="Invoice design preview">
+      <header><b>{cur2?.name}</b><span class="muted small">{cur2?.desc}</span>
+        <span class="grow"></span>
+        {#if preview.inv}<button onclick={() => downloadPdf({ ...preview!.inv!, template: preview!.template })}>Download PDF</button>{/if}
+        <button class="primary" onclick={() => useDesign(preview!.template)} disabled={designOf(preview.inv) === preview.template}>{designOf(preview.inv) === preview.template ? 'In use' : preview.inv ? 'Use for this invoice' : 'Make default'}</button>
+        <button class="x" aria-label="Close preview" onclick={() => (preview = null)}>×</button></header>
+      <div class="pv-body">
+        <div class="pv-page">{#if preview.img}<img src={preview.img} alt="Invoice preview" class:dim={preview.busy} />{/if}{#if preview.busy}<span class="spin pv-spin" aria-label="Making preview"></span>{/if}</div>
+        <div class="pv-list">{#each TEMPLATES as t}<button class:on={preview.template === t.id} onclick={() => openPreview(preview!.inv, t.id)}>{#if thumbs[t.id]}<img src={thumbs[t.id]} alt="" />{/if}<span>{t.name}</span></button>{/each}</div>
+      </div>
+    </div>
   {/if}
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 </div>
@@ -500,9 +552,24 @@
   .big-total { font-size: 16px; } .big-total b { font-size: 20px; margin-left: 8px; }
   .logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; } .logo-row img { max-width: 160px; max-height: 64px; object-fit: contain; background: #fff; border-radius: 8px; padding: 6px; border: 1px solid var(--line); }
   .logo-ph { width: 120px; height: 56px; border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
-  .designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-  .designs button { flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 12px; gap: 2px; } .designs span { color: var(--muted); font-size: 12px; }
-  .designs button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+  .design { display: grid; gap: 6px; align-content: start; }
+  .thumb { padding: 0; aspect-ratio: 210 / 297; width: 100%; background: #fff; border-radius: 8px; overflow: hidden; display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .15s; } .thumb:hover img { transform: scale(1.02); }
+  .design.on .thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .dmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dmeta .use { min-height: 30px; padding: 2px 12px; font-size: 12.5px; } .tick { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .pv-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60; }
+  .pv { position: fixed; inset: 3vh 3vw; z-index: 61; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .pv header { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; } .pv .grow { flex: 1; }
+  .pv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 150px; }
+  .pv-page { overflow: auto; padding: 20px; display: flex; justify-content: center; align-items: flex-start; position: relative; background: color-mix(in srgb, var(--bg) 70%, #000); }
+  .pv-page img { width: min(100%, 760px); height: auto; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.3); border-radius: 3px; transition: opacity .15s; } .pv-page img.dim { opacity: .45; }
+  .pv-spin { position: absolute; top: 40%; left: 50%; margin-left: -14px; }
+  .pv-list { overflow-y: auto; border-left: 1px solid var(--line); padding: 10px; display: grid; gap: 10px; align-content: start; }
+  .pv-list button { flex-direction: column; padding: 6px; gap: 4px; font-size: 12px; } .pv-list img { width: 100%; border-radius: 3px; background: #fff; }
+  .pv-list button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); font-weight: 600; }
+  @media (max-width: 860px) { .pv { inset: 0; border-radius: 0; } .pv-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .pv-list { grid-auto-flow: column; grid-auto-columns: 92px; overflow-x: auto; border-left: 0; border-top: 1px solid var(--line); } .pv-page { padding: 10px; } }
   .toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 13.5px; z-index: 50; max-width: calc(100% - 32px); }
   @media (max-width: 860px) {
     .acc { flex-direction: column; } .side { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }

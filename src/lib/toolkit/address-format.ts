@@ -53,7 +53,8 @@ export function formatAddress(p: Party, countryName = ''): string[] {
     'city-region\npost': [j(city + (reg ? ',' : ''), reg), pc],
     'post-city-region': [j(pc, city + (reg ? ',' : ''), reg)],
   };
-  return [p.line1, p.line2, ...tail[f.layout], countryName].map(x => (x ?? '').trim().replace(/,$/, '')).filter(Boolean);
+  // a blank part never leaves a stray comma or dash (", NSW", "- 400001")
+  return [p.line1, p.line2, ...tail[f.layout], countryName].map(x => (x ?? '').trim().replace(/^[,\-]\s*/, '').replace(/,$/, '')).filter(Boolean);
 }
 
 /** The whole block printed for a party: name, company, address, then contact and tax details. */
