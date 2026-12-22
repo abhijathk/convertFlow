@@ -3,6 +3,7 @@
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
   import { groups, modes as MODES, massNumber, particles, kelvin, temperature, position as pos, phaseAt, quantity, searchElement, sublimation, type Mode, type Unit } from '../../../lib/toolkit/periodic';
   import PeriodicPractice from './PeriodicPractice.svelte';
+  import { getPref } from '../../../lib/app-prefs';
   import ElementModel from './ElementModel.svelte';
   import ElementReference from './ElementReference.svelte';
   let { def }: { def: unknown } = $props();
@@ -116,6 +117,7 @@
     if (pinch && touches.size === 2) { ev.preventDefault(); const { d, mid } = spread(); void zoomTo(pinch.cell * d / pinch.d, mid - (scroller?.getBoundingClientRect().left ?? 0)); }
   }
   function pup(ev: PointerEvent) { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; if (!touches.size && justPinched) setTimeout(() => (justPinched = false), 250); }
+  const inUnit = (k: number | undefined) => k === undefined ? '—' : `${+temperature(k, unit).toFixed(unit === 'K' ? 2 : 1)} ${unit}`;
   async function showDetails() { await tick(); detailsEl?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
   function key(ev: KeyboardEvent) {
     if (!(ev.target instanceof HTMLElement) || !ev.target.matches('.ptv .el')) return;
@@ -144,7 +146,7 @@
   }
   let compare=$state<number[]>([]), property=$state<Mode>('mass'), filterState=$state(''), savedOnly=$state(false);
   let low=$state<number | undefined>(), high=$state<number | undefined>(), period=$state(0), group=$state(0);
-  let unit=$state<Unit>('K');
+  let unit=$state<Unit>(getPref<Unit>('tempUnit', 'K'));
   const reading=$derived(Number(temperature(temp,unit).toFixed(2)));
   const filtered=$derived(Boolean(query||cat||period||group||filterState||savedOnly||low!=null||high!=null));
   function clearFilters(){ query='';cat='';period=0;group=0;filterState='';savedOnly=false;low=high=undefined; }
@@ -355,8 +357,8 @@
         <div class="pname">{sel.name} <em>{sel.category}</em></div>
         <div class="prow">Mass <b>{d?.weight ?? sel.mass}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
         <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
-        {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{sublimation[sel.z]} K</b></div>
-        {:else}<div class="prow">Melting <b>{prop(sel, 'mp') !== undefined ? `${prop(sel, 'mp')} K` : '—'}</b> · Boiling <b>{prop(sel, 'bp') !== undefined ? `${prop(sel, 'bp')} K` : '—'}</b></div>{/if}
+        {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{inUnit(sublimation[sel.z])}</b></div>
+        {:else}<div class="prow">Melting <b>{inUnit(prop(sel, 'mp'))}</b> · Boiling <b>{inUnit(prop(sel, 'bp'))}</b></div>{/if}
         {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
         {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
       </div>

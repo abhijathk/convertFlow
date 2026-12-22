@@ -106,3 +106,22 @@ option the web shows for a mode is on the phone form (checked for all 226 modes)
 The sweep now counts these on every screen, and the counts match what the calculators produce. Unit tests: 2,531 of
 2,531 pass. Phone check: 0 problems in all three apps (its width rule now takes off the screen's side padding).
 Bundles: unitsFlow 10.1 MiB, businessFlow 12.6 MiB, chemistryFlow 15.2 MiB.
+
+## Short lines, loader, settings and icons, 22 Dec 2026 (branch feat/chemistryflow-kit)
+
+- **Short lines:** every businessFlow and chemistryFlow tool and calculator now has a few-word line under its name,
+  as unitsFlow's converters do (`src/lib/flavor-briefs.ts`, 27 tools and 136 calculators, unitsFlow's 5 size charts
+  included). They replace the first sentence of the About text that used to show in calculator lists. The full About
+  text still shows on each calculator's screen.
+- **Icons:** molecule studio shared organic chemistry's hexagon; it now has a molecule icon. The sweep fails if two
+  tools in an app share an icon, and if a calculator's line runs past 40 characters.
+- **Loader:** the start screen now says "Opening unitsFlow…", "Opening businessFlow…" or "Opening chemistryFlow…"
+  (it said "Opening convertFlow section app…" in every app). Tool screens that load show the same spinner, with the
+  tool's name, in place of a plain "Loading…".
+- **Settings:** the same sections as unitsFlow (Appearance, Region where it applies, Your data, About), plus:
+  - Calculators (businessFlow, chemistryFlow): **Remember my values**, on by default. Each calculator opens with the
+    numbers last typed into it. Turning it off clears what was kept.
+  - Live data (businessFlow): **Live exchange rates**, on by default. Off stops the currency converter from going
+    online and says so; nothing else in the app uses the internet.
+  - Lab (chemistryFlow): **Temperature unit** (Kelvin, °C, °F) for the periodic table's states and its melting and
+    boiling points, and **Lab timer sound**.

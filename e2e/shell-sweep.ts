@@ -51,6 +51,9 @@ export async function sweep(flavor: string): Promise<SweepReport> {
     const toolNames = rows(container).map(title);
     report.tools = toolNames.length;
     check('Tools list');
+    // every tool has its own icon
+    const icons = new Map<string, string>();
+    for (const b of rows(container)) { const svg = b.querySelector('.icon')?.innerHTML ?? ''; const t = title(b); if (icons.has(svg)) report.problems.push(`${t}: same icon as ${icons.get(svg)}`); else icons.set(svg, t); }
     if (!toolNames.length) report.problems.push(`${flavor}: Tools tab lists no tools`);
     for (const name of toolNames) {
       await tools();
@@ -69,6 +72,8 @@ export async function sweep(flavor: string): Promise<SweepReport> {
         continue;
       }
       await waitFor(() => { items = rows(container).map(title); if (!items.length) throw new Error('no items'); }, { timeout: 8000 }).catch(() => report.problems.push(`${name}: opens with nothing to pick`));
+      // each calculator's line stays short, as unitsFlow's do
+      for (const b of rows(container)) { const sub = b.querySelector('small')?.textContent?.trim() ?? ''; if (sub.length > 40) report.problems.push(`${name} › ${title(b)}: line under it is ${sub.length} characters`); }
       for (const item of items) {
         await tools();
         await fireEvent.click(rows(container).find(b => title(b) === name)!); await tick();

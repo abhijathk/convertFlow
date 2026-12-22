@@ -1,6 +1,8 @@
 <script lang="ts">
   import './phone-views.css';
   import PhoneCalc from './PhoneCalc.svelte';
+  import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
+  import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
@@ -77,6 +79,7 @@
     beaker: 'M5 3h14M6 3v15a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V3M6 12h12',
     tube: 'M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4',
     hexagon: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z',
+    molecule: 'M8 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM21 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM14.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 8h8M7 10l4 5.8M17 10l-4 5.8',
     play: 'M8 5v14l11-7Z',
     timer: 'M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
     note: 'M5 3h10l4 4v14H5ZM9 9h6M9 13h6M9 17h4',
@@ -106,7 +109,7 @@
   let loaded = $state<Record<string, ToolDef>>({});
   const modeGroups = (id: string) => { const g = new Map<string, { value: string; label: string }[]>(); for (const m of loaded[id]?.modes ?? []) if (!HIDDEN_MODES[id]?.includes(m.value)) g.set(m.group ?? '', [...(g.get(m.group ?? '') ?? []), m]); return [...g]; };
   // Short line under a tool: its group names.
-  const brief = (id: string) => partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? '');
+  const brief = (id: string) => TOOL_BRIEF[id] ?? (partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? ''));
   const TOOL_ICON: Record<string, string> = {
     'size-converter': 'shirt', 'convert-length-area-volume': 'ruler', 'convert-mass-density': 'weight', 'convert-temperature-heat': 'thermo',
     'convert-time-speed-angle': 'gauge', 'convert-force-pressure-energy': 'bolt', 'convert-data-prefixes': 'database', 'convert-electricity': 'plug',
@@ -115,7 +118,7 @@
     'debt-calculators': 'card', 'money-tools': 'wallet', 'business-calculators': 'bars', 'ad-metrics': 'megaphone', 'work-pay-calculators': 'briefcase',
     'document-generator': 'file', 'podcast-feed-and-invoice': 'rss',
     'periodic-table': 'table', 'formula-directory': 'book', 'stoichiometry-tools': 'flask', 'solutions-lab': 'beaker', 'acids-titration': 'tube',
-    'physical-chemistry': 'thermo', 'atoms-ions-complexes': 'atom', 'analysis-spectroscopy': 'spectrum', 'organic-lab': 'hexagon', 'molecule-studio': 'hexagon',
+    'physical-chemistry': 'thermo', 'atoms-ions-complexes': 'atom', 'analysis-spectroscopy': 'spectrum', 'organic-lab': 'hexagon', 'molecule-studio': 'molecule',
     'mechanism-animator': 'play', 'plot-studio': 'trend', 'lab-timer': 'timer', 'lab-notebook': 'note', 'chromatography-lab': 'bands',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
@@ -286,6 +289,7 @@
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
     mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? '';
+    if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
   }
@@ -294,6 +298,9 @@
   const fieldLabel = (o: ToolOption) => (mDef?.countryAware ? localise(o.label, getCountry(country)) : o.label);
   $effect(() => {
     const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2; if (!d) return;
+    const v = view as { tool: string; mode: string };
+    if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
+    if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
     let live = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
@@ -343,6 +350,16 @@
   function setHaptics(on: boolean) { haptics = on; store('haptics', on); if (on) bridge()?.haptic?.(); }
   function setTextSize(v: string) { textSize = v; store('text', v); }
   function setPrecision(p: 'auto' | '4' | '6' | '8') { precision = p; store('precision', p); }
+  // Calculator apps: keep the values typed into each calculator; businessFlow: let people switch off live exchange rates;
+  // chemistryFlow: the periodic table's temperature unit and the lab timer's sound.
+  let remember = $state(load('remember', true) as boolean), liveRates = $state(load('liveRates', true) as boolean);
+  let tempUnit = $state(getPref('tempUnit', 'K') as string), timerSound = $state(getPref('timerSound', true) as boolean);
+  const hasOnline = metas.some(m => ONLINE_MODES[m.id]?.length);
+  const hasTool = (id: string) => metas.some(m => m.id === id);
+  function setRemember(on: boolean) { remember = on; store('remember', on); if (!on) for (const k of Object.keys(localStorage)) if (k.startsWith(`${KEY}:vals:`)) localStorage.removeItem(k); }
+  function setLiveRates(on: boolean) { liveRates = on; store('liveRates', on); }
+  function setTempUnit(u: string) { tempUnit = u; setPref('tempUnit', u); }
+  function setTimerSound(on: boolean) { timerSound = on; setPref('timerSound', on); }
 
   // Day / night: follows the phone until the toggle is used, then remembers the choice.
   let theme = $state<'system' | 'dark' | 'light'>('system'), mq: MediaQueryList | undefined;
@@ -457,6 +474,36 @@
             <button class="unit pill" aria-haspopup="dialog" onclick={openCountry}><span>{getCountry(country).name}</span>{@render ic('chev')}</button>
           </div>
         {/if}
+        {#if !converters}
+          <div class="between sub"><h3>Calculators</h3></div>
+          <div class="card">
+            <div class="between res"><div><strong>Remember my values</strong><small>Each calculator opens with the numbers you last used</small></div>
+              <button class="toggle" class:on={remember} aria-pressed={remember} aria-label="Remember my values" onclick={() => setRemember(!remember)}></button></div>
+          </div>
+        {/if}
+        {#if hasOnline}
+          <div class="between sub"><h3>Live data</h3></div>
+          <div class="card">
+            <div class="between res"><div><strong>Live exchange rates</strong><small>The currency converter fetches today's rates from the European Central Bank (frankfurter.dev). Nothing else uses the internet.</small></div>
+              <button class="toggle" class:on={liveRates} aria-pressed={liveRates} aria-label="Live exchange rates" onclick={() => setLiveRates(!liveRates)}></button></div>
+          </div>
+        {/if}
+        {#if hasTool('periodic-table') || hasTool('lab-timer')}
+          <div class="between sub"><h3>Lab</h3></div>
+          <div class="card">
+            {#if hasTool('periodic-table')}
+              <strong>Temperature unit</strong><small>For the periodic table's states and melting and boiling points</small>
+              <div class="seg" role="group" aria-label="Temperature unit">
+                {#each [['K', 'Kelvin'], ['°C', '°C'], ['°F', '°F']] as [v, l] (v)}<button class:active={tempUnit === v} aria-pressed={tempUnit === v} onclick={() => setTempUnit(v)}>{l}</button>{/each}
+              </div>
+            {/if}
+            {#if hasTool('lab-timer')}
+              {#if hasTool('periodic-table')}<div class="divider"></div>{/if}
+              <div class="between res"><div><strong>Lab timer sound</strong><small>A tone when each timer finishes</small></div>
+                <button class="toggle" class:on={timerSound} aria-pressed={timerSound} aria-label="Lab timer sound" onclick={() => setTimerSound(!timerSound)}></button></div>
+            {/if}
+          </div>
+        {/if}
         {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
@@ -503,15 +550,15 @@
         {:else if loaded[view.id]?.custom && CUSTOM_VIEWS[loaded[view.id].custom!] && !loaded[view.id].modes?.length}
           {@const d = loaded[view.id]}
           <div class="card sp custom" data-custom={d.custom}>
-            {#await CUSTOM_VIEWS[d.custom!]()}<small aria-busy="true">Loading…</small>{:then mod}<mod.default def={d} />{:catch}<div class="formula err" role="alert">This tool could not load.</div>{/await}
+            {#await CUSTOM_VIEWS[d.custom!]()}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Opening {d.name}…</small></div>{:then mod}<mod.default def={d} />{:catch}<div class="formula err" role="alert">This tool could not load.</div>{/await}
           </div>
         {:else}
           {#each modeGroups(view.id) as [group, list], gi (group)}
             {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
             <div class="card" class:sp={!group}>
-              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
+              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
             </div>
-          {:else}<small aria-busy="true">Loading…</small>{/each}
+          {:else}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Loading calculators…</small></div>{/each}
         {/if}
 
       {:else if view.k === 'conv' && conv}
@@ -745,6 +792,7 @@
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
   .about strong { margin-bottom: 8px; } .about p { color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; margin: 0 0 10px; } .about p:last-child { margin: 0; }
+  .loadrow { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 120px; }
   .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
   .custom { overflow-x: auto; }
