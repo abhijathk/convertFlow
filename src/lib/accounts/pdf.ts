@@ -17,7 +17,7 @@ export async function loadFonts(): Promise<{ regular: Uint8Array; bold: Uint8Arr
 
 /** Everything printed on the invoice, worked out from the books (taxes split by the country's rules). */
 export function invoiceContent(books: Books, inv: Invoice, opts: { packingSlip?: boolean } = {}): DocContent {
-  const co = books.company, cust = books.contacts.find(c => c.id === inv.customerId), loc = getCountry(co.country).loc || co.locale, cur = co.currency;
+  const co = books.company, cust = books.contacts.find(c => c.id === inv.customerId), loc = getCountry(co.country).loc || co.locale, cur = inv.currency || co.currency;
   const money = (n: number) => fmtMoney(n, cur, loc), t = totalsOf(books, inv), st = invoiceStatus(inv, books, undefined, minorDigits(cur));
   const country = (code?: string) => (code ? getCountry(code).name : '');
   const from = partyLines({ name: co.name, line1: co.line1 ?? '', line2: co.line2, city: co.city ?? '', region: co.region, postcode: co.postcode, country: co.country, email: co.email, phone: co.phone, taxId: co.taxId }, country(co.country))

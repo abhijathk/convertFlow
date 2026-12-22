@@ -1,7 +1,7 @@
 // Tax returns worked out from the posted invoices: India GSTR-1 and GSTR-3B summaries, the Australian BAS GST
 // labels, and US sales tax collected by state. Purchases and input tax credits arrive with bills (phase 3); until
 // then the input side of each return is zero.
-import { invoiceTotals, taxContext, minorDigits, roundTo, docType, type Books, type Invoice } from './model';
+import { invoiceTotals, taxContext, minorDigits, roundTo, docType, fxRate, type Books, type Invoice } from './model';
 import { taxParts, inStateCode, inStateLabel, validGstin, validAbn, usState, regimeOf, AU_BUYER_ABN_FROM, taxIdName } from './tax';
 
 const inPeriod = (inv: Invoice, from: string, to: string) => inv.status === 'sent' && inv.date >= from && inv.date <= to && docType(inv).posts;
@@ -11,10 +11,10 @@ function lines(books: Books, from: string, to: string, side: 'sales' | 'purchase
   const dp = minorDigits(books.company.currency);
   const out: { inv: Invoice; cust: Books['contacts'][number] | undefined; line: Invoice['lines'][number]; item: Books['items'][number] | undefined; net: number; rate: number; parts: ReturnType<typeof taxParts>; total: number; invShipping: number }[] = [];
   for (const inv of books.invoices.filter(i => inPeriod(i, from, to) && docType(i).side === side)) {
-    const ctx = taxContext(books, inv), t = invoiceTotals(inv, books.taxRates, dp, ctx), cust = books.contacts.find(c => c.id === inv.customerId), sg = docType(inv).reverses ? -1 : 1;
+    const ctx = taxContext(books, inv), t = invoiceTotals(inv, books.taxRates, dp, ctx), cust = books.contacts.find(c => c.id === inv.customerId), sg = (docType(inv).reverses ? -1 : 1) * fxRate(books, inv);
     inv.lines.forEach((l, i) => {
-      const tr = books.taxRates.find(x => x.id === l.taxRateId), item = books.items.find(x => x.id === l.itemId), net = sg * t.lines[i].net;
-      out.push({ inv, cust, line: l, item, net, rate: tr?.rate ?? 0, parts: (tr ? taxParts(tr, t.lines[i].net, ctx, item, dp) : []).map(p => ({ ...p, amount: sg * p.amount })), total: sg * t.total, invShipping: sg * t.shipping });
+      const tr = books.taxRates.find(x => x.id === l.taxRateId), item = books.items.find(x => x.id === l.itemId), net = roundTo(sg * t.lines[i].net);
+      out.push({ inv, cust, line: l, item, net, rate: tr?.rate ?? 0, parts: (tr ? taxParts(tr, t.lines[i].net, ctx, item, dp) : []).map(p => ({ ...p, amount: roundTo(sg * p.amount) })), total: roundTo(sg * t.total), invShipping: roundTo(sg * t.shipping) });
     });
   }
   return out;

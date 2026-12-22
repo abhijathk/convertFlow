@@ -17,6 +17,7 @@ export interface Company {
   taxName: string; template: string;
   invoicePrefix: string; nextInvoiceNo: number; paymentTerms: number;
   notes: string; terms: string; createdAt: string;
+  /** entries on or before this date cannot be added, changed or deleted */ lockedUntil?: string;
 }
 
 // ── chart of accounts (Tally-style groups) ─────────────────────────────────────────────────────────────────────────
@@ -87,6 +88,12 @@ export const DOC_TYPES: Record<DocType, DocTypeInfo> = {
   'vendor-credit': { type: 'vendor-credit', name: 'Vendor credit', plural: 'Vendor credits', side: 'purchase', posts: true, prefix: 'VC-', title: 'DEBIT NOTE', party: 'Vendor', dueLabel: 'Date', reverses: true },
 };
 export const docType = (inv: Pick<Invoice, 'kind'>) => DOC_TYPES[inv.kind ?? 'invoice'];
+/** The exchange rate into the company's currency (1 for documents in the company's own currency). */
+export const fxRate = (books: Pick<Books, 'company'>, d: { currency?: string; rate?: number }) => (d.currency && d.currency !== books.company.currency && d.rate && d.rate > 0 ? d.rate : 1);
+/** The currency a document or payment is written in. */
+export const docCurrency = (books: Pick<Books, 'company'>, d: { currency?: string }) => d.currency || books.company.currency;
+/** True when the date falls in a locked (closed) period. */
+export const isLocked = (books: Pick<Books, 'company'>, date: string) => !!books.company.lockedUntil && date <= books.company.lockedUntil;
 export interface InvoiceLine { itemId?: Id; desc: string; qty: number; rate: number; discountPct?: number; taxRateId?: Id; /** purchases: the expense or asset ledger */ ledger?: Id }
 export interface Invoice {
   id: Id; number: string; date: string; due: string; /** customer, or vendor on purchase documents */ customerId: Id; lines: InvoiceLine[];
@@ -98,9 +105,12 @@ export interface Invoice {
   /** quote, proforma or purchase order: the document it became */ convertedTo?: Id;
   /** quote: the customer's answer */ response?: 'accepted' | 'declined';
   /** sales: ship-to address (packing slip and invoice) */ shipTo?: string;
+  /** a foreign currency document: its currency and how many units of the company's currency one unit is worth */ currency?: string; rate?: number;
+  /** dates payment reminders were sent */ reminders?: string[];
 }
 export interface PaymentAllocation { invoiceId: Id; amount: number }
-export interface Payment { id: Id; number: string; date: string; contactId: Id; amount: number; ledger: Id; method?: string; reference?: string; notes?: string; allocations: PaymentAllocation[]; createdAt: string; /** 'out' pays a vendor */ direction?: 'in' | 'out' }
+export interface Payment { id: Id; number: string; date: string; contactId: Id; amount: number; ledger: Id; method?: string; reference?: string; notes?: string; allocations: PaymentAllocation[]; createdAt: string; /** 'out' pays a vendor */ direction?: 'in' | 'out';
+  /** foreign currency payment: units of the company's currency per unit on the payment date */ currency?: string; rate?: number }
 
 // ── vouchers: the double-entry record ───────────────────────────────────────────────────────────────────────────────
 export type VoucherType = 'sales' | 'receipt' | 'payment' | 'purchase' | 'journal' | 'contra' | 'credit-note' | 'debit-note';
@@ -111,6 +121,7 @@ export interface Books {
   company: Company; ledgers: Ledger[]; taxRates: TaxRate[]; contacts: Contact[]; items: Item[];
   invoices: Invoice[]; payments: Payment[]; vouchers: Voucher[];
   adjustments?: StockAdjustment[];
+  recurring?: Recurring[];
   /** bank reconciliation: "voucherId|ledgerId" → the date the entry appeared on the bank statement */ cleared?: Record<string, string>;
 }
 
@@ -217,6 +228,7 @@ export function postInvoice(books: Books, inv: Invoice, dp = 2): Voucher | null 
     for (const [ledger, v] of acc) if (v) lines.push({ ledger, debit: v, credit: 0 }); lines.push({ ledger: party, debit: 0, credit: t.total });
   }
   if (dt.reverses) for (const l of lines) [l.debit, l.credit] = [l.credit, l.debit];
+  const fx = fxRate(books, inv); if (fx !== 1) for (const l of lines) { l.debit = r(l.debit * fx); l.credit = r(l.credit * fx); }
   const vt: VoucherType = dt.side === 'sales' ? (dt.reverses ? 'credit-note' : 'sales') : (dt.reverses ? 'debit-note' : 'purchase');
   const who = c?.name ?? 'cash';
   return balance({ id: `v-${inv.id}`, type: vt, number: inv.number, date: inv.date, lines, narration: `${dt.name} ${inv.number} ${dt.side === 'sales' ? 'to' : 'from'} ${who}`, source: { kind: 'invoice', id: inv.id } }, dp);
@@ -224,8 +236,19 @@ export function postInvoice(books: Books, inv: Invoice, dp = 2): Voucher | null 
 /** A payment received (debit bank, credit the customer) or made (debit the vendor, credit bank). */
 export function postPayment(books: Books, p: Payment, dp = 2): Voucher | null {
   const c = books.contacts.find(x => x.id === p.contactId); if (!c || !(p.amount > 0)) return null;
-  const a = roundTo(p.amount, dp), party = contactLedger(books, c).id, out = p.direction === 'out';
-  return balance({ id: `v-${p.id}`, type: out ? 'payment' : 'receipt', number: p.number, date: p.date, lines: out ? [{ ledger: party, debit: a, credit: 0 }, { ledger: p.ledger, debit: 0, credit: a }] : [{ ledger: p.ledger, debit: a, credit: 0 }, { ledger: party, debit: 0, credit: a }], narration: `Payment ${p.number} ${out ? 'to' : 'from'} ${c.name}`, source: { kind: 'payment', id: p.id } }, dp);
+  const out = p.direction === 'out', pr = fxRate(books, p), cash = roundTo(p.amount * pr, dp), party = contactLedger(books, c).id;
+  // the customer or vendor is settled at each invoice's own rate; any difference is an exchange gain or loss
+  let settled = 0, alloc = 0;
+  for (const a of p.allocations) { const inv = books.invoices.find(i => i.id === a.invoiceId); settled += a.amount * (inv ? fxRate(books, inv) : pr); alloc += a.amount; }
+  settled = roundTo(settled + (p.amount - alloc) * pr, dp); const diff = roundTo(cash - settled, dp), lines: VoucherLine[] = [];
+  if (out) { lines.push({ ledger: party, debit: settled, credit: 0 }, { ledger: p.ledger, debit: 0, credit: cash }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: diff, credit: 0 } : { ledger: fxLedger(books), debit: 0, credit: -diff }); }
+  else { lines.push({ ledger: p.ledger, debit: cash, credit: 0 }, { ledger: party, debit: 0, credit: settled }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: 0, credit: diff } : { ledger: fxLedger(books), debit: -diff, credit: 0 }); }
+  return balance({ id: `v-${p.id}`, type: out ? 'payment' : 'receipt', number: p.number, date: p.date, lines, narration: `Payment ${p.number} ${out ? 'to' : 'from'} ${c.name}`, source: { kind: 'payment', id: p.id } }, dp);
+}
+/** Exchange gains (credit) and losses (debit) on foreign currency payments. */
+function fxLedger(books: Books): Id {
+  if (!books.ledgers.some(l => l.id === 'fx')) books.ledgers.push({ id: 'fx', name: 'Exchange gain or loss', group: 'indirect-expenses', opening: 0, system: 'fx' });
+  return 'fx';
 }
 /** Any rounding difference goes to the Rounding ledger so every voucher balances to the cent. */
 function balance(v: Voucher, dp: number): Voucher {
@@ -268,11 +291,11 @@ export function receivables(books: Books, today = isoToday(), dp = 2) {
     const buckets = AGEING.map(() => 0); let total = 0;
     for (const inv of books.invoices.filter(i => i.customerId === c.id && (i.kind ?? 'invoice') === 'invoice')) {
       const s = invoiceStatus(inv, books, today, dp); if (s.status === 'draft' || s.status === 'void' || s.balance <= 0) continue;
-      const late = Math.max(0, daysBetween(inv.due, today)), b = AGEING.findIndex(a => late <= a.max);
-      buckets[b] = roundTo(buckets[b] + s.balance, dp); total = roundTo(total + s.balance, dp);
+      const late = Math.max(0, daysBetween(inv.due, today)), b = AGEING.findIndex(a => late <= a.max), v = s.balance * fxRate(books, inv);
+      buckets[b] = roundTo(buckets[b] + v, dp); total = roundTo(total + v, dp);
     }
     // payments not yet allocated to an invoice reduce what the customer owes
-    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction !== 'out').reduce((a, p) => a + p.amount - p.allocations.reduce((b, x) => b + x.amount, 0), 0), dp);
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction !== 'out').reduce((a, p) => a + (p.amount - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
     return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
   }).filter(r => r.total !== 0 || r.credit !== 0);
   return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
@@ -284,9 +307,9 @@ export function payables(books: Books, today = isoToday(), dp = 2) {
     const buckets = AGEING.map(() => 0); let total = 0;
     for (const bill of books.invoices.filter(i => i.customerId === c.id && i.kind === 'bill')) {
       const s = invoiceStatus(bill, books, today, dp); if (s.balance <= 0) continue;
-      const b = AGEING.findIndex(a => Math.max(0, daysBetween(bill.due, today)) <= a.max); buckets[b] = roundTo(buckets[b] + s.balance, dp); total = roundTo(total + s.balance, dp);
+      const b = AGEING.findIndex(a => Math.max(0, daysBetween(bill.due, today)) <= a.max), v = s.balance * fxRate(books, bill); buckets[b] = roundTo(buckets[b] + v, dp); total = roundTo(total + v, dp);
     }
-    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction === 'out').reduce((a, p) => a + p.amount - p.allocations.reduce((b, x) => b + x.amount, 0), 0), dp);
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction === 'out').reduce((a, p) => a + (p.amount - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
     return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
   }).filter(r => r.total !== 0 || r.credit !== 0);
   return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
@@ -310,9 +333,9 @@ export function expenseReport(books: Books, from: string, to: string, dp = 2) {
   const rows: { date: string; number: string; vendor: string; category: string; desc: string; net: number; tax: number; total: number }[] = [];
   for (const d of books.invoices) {
     const dt = docType(d); if (d.status !== 'sent' || dt.side !== 'purchase' || !dt.posts || d.date < from || d.date > to) continue;
-    const t = invoiceTotals(d, books.taxRates, dp, taxContext(books, d)), sign = dt.reverses ? -1 : 1;
+    const t = invoiceTotals(d, books.taxRates, dp, taxContext(books, d)), sign = (dt.reverses ? -1 : 1) * fxRate(books, d);
     d.lines.forEach((l, i) => { const led = l.ledger || books.items.find(x => x.id === l.itemId)?.expenseLedger || 'purchases';
-      rows.push({ date: d.date, number: d.number, vendor: books.contacts.find(c => c.id === d.customerId)?.name ?? '', category: books.ledgers.find(x => x.id === led)?.name ?? led, desc: l.desc, net: sign * t.lines[i].net, tax: sign * t.lines[i].tax, total: roundTo(sign * (t.lines[i].net + t.lines[i].tax), dp) }); });
+      rows.push({ date: d.date, number: d.number, vendor: books.contacts.find(c => c.id === d.customerId)?.name ?? '', category: books.ledgers.find(x => x.id === led)?.name ?? led, desc: l.desc, net: roundTo(sign * t.lines[i].net, dp), tax: roundTo(sign * t.lines[i].tax, dp), total: roundTo(sign * (t.lines[i].net + t.lines[i].tax), dp) }); });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date));
   const byCat = new Map<string, number>(); for (const r of rows) byCat.set(r.category, roundTo((byCat.get(r.category) ?? 0) + r.total, dp));
@@ -408,7 +431,7 @@ export function stockMoves(books: Books, itemId: Id): StockMove[] {
     const party = books.contacts.find(c => c.id === d.customerId)?.name;
     d.lines.forEach((l, i) => {
       if (l.itemId !== itemId || !l.qty) return;
-      const inward = (dt.side === 'purchase') !== !!dt.reverses, cost = dt.side === 'purchase' ? t.lines[i].net : 0;
+      const inward = (dt.side === 'purchase') !== !!dt.reverses, cost = dt.side === 'purchase' ? roundTo(t.lines[i].net * fxRate(books, d), dp) : 0;
       out.push({ date: d.date, ref: d.number, kind: dt.name, qty: inward ? l.qty : -l.qty, value: inward ? cost : 0, party });
     });
   }
@@ -498,4 +521,56 @@ export function autoMatch(books: Books, ledgerId: Id, lines: StatementLine[], da
     if (hit) { used.add(hit.key); out[hit.key] = s.date; }
   }
   return out;
+}
+
+// ── phase 5: recurring documents and reminders ─────────────────────────────────────────────────────────────────────
+export interface Recurring { id: Id; sourceId: Id; every: 'week' | 'month' | 'quarter' | 'year'; next: string; end?: string; /** post straight away, or leave as drafts to check */ post: boolean; active: boolean; made: number }
+export function addPeriod(iso: string, every: Recurring['every']): string {
+  if (every === 'week') return addDays(iso, 7);
+  const [y, m, d] = iso.split('-').map(Number), months = every === 'month' ? 1 : every === 'quarter' ? 3 : 12, t = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); // 31 Jan + 1 month = 28/29 Feb
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+/** Make every document that is due by today from its recurring profile; returns what was made. */
+export function runRecurring(books: Books, today = isoToday()): Invoice[] {
+  const made: Invoice[] = [];
+  for (const r of books.recurring ?? []) {
+    const src = books.invoices.find(i => i.id === r.sourceId); if (!r.active || !src) continue;
+    let guard = 0;
+    while (r.next <= today && (!r.end || r.next <= r.end) && guard++ < 120) {
+      if (isLocked(books, r.next)) { r.next = addPeriod(r.next, r.every); continue; } // never add entries to a closed period
+      const kind = src.kind ?? 'invoice', now = new Date().toISOString();
+      const d: Invoice = { ...structuredClone(src), id: newId(), number: nextDocNumber(books, kind), date: r.next, due: addDays(r.next, Math.max(0, daysBetween(src.date, src.due))), status: r.post ? 'sent' : 'draft', reminders: undefined, convertedTo: undefined, response: undefined, againstId: undefined, createdAt: now, updatedAt: now };
+      books.invoices.push(d); if (kind === 'invoice') books.company.nextInvoiceNo++; made.push(d); r.made++; r.next = addPeriod(r.next, r.every);
+    }
+    if (r.end && r.next > r.end) r.active = false;
+  }
+  if (made.length) repost(books);
+  return made;
+}
+/** Overdue invoices to chase, most overdue first, with when each was last reminded. */
+export function overdueInvoices(books: Books, today = isoToday()) {
+  const dp = minorDigits(books.company.currency);
+  return books.invoices.filter(i => (i.kind ?? 'invoice') === 'invoice').map(inv => ({ inv, s: invoiceStatus(inv, books, today, dp), contact: books.contacts.find(c => c.id === inv.customerId) }))
+    .filter(x => x.s.status === 'overdue').sort((a, b) => b.s.daysOverdue - a.s.daysOverdue).map(x => ({ ...x, last: x.inv.reminders?.at(-1) }));
+}
+/** A polite reminder that becomes firmer the longer the invoice is overdue. */
+export function reminderText(books: Books, inv: Invoice, days: number, balance: string, due: string): { subject: string; body: string } {
+  const c = books.contacts.find(x => x.id === inv.customerId), co = books.company.name, hi = `Hello ${c?.name ?? ''},`;
+  if (days <= 14) return { subject: `Friendly reminder: invoice ${inv.number}`, body: `${hi}\n\nThis is a friendly reminder that invoice ${inv.number} for ${balance} was due on ${due}. If you have already paid, thank you and please ignore this message.\n\nKind regards,\n${co}` };
+  if (days <= 45) return { subject: `Overdue: invoice ${inv.number}`, body: `${hi}\n\nInvoice ${inv.number} for ${balance} is now ${days} days overdue (due ${due}). Please arrange payment, or let us know if there is a problem with the invoice.\n\nKind regards,\n${co}` };
+  return { subject: `Final reminder: invoice ${inv.number}`, body: `${hi}\n\nInvoice ${inv.number} for ${balance} is ${days} days overdue (due ${due}). Please pay within 7 days. If we do not hear from you we may need to stop further work.\n\nRegards,\n${co}` };
+}
+/** Everything that matches a search, across documents, contacts, items, vouchers and ledgers. */
+export function searchBooks(books: Books, q: string, limit = 30) {
+  const v = q.trim().toLowerCase(); if (v.length < 2) return [];
+  const hit = (...xs: (string | number | undefined)[]) => xs.some(x => x != null && String(x).toLowerCase().includes(v)), out: { kind: string; id: Id; title: string; sub: string; date?: string }[] = [];
+  const dp = minorDigits(books.company.currency);
+  for (const d of books.invoices) { const c = books.contacts.find(x => x.id === d.customerId)?.name, t = invoiceTotals(d, books.taxRates, dp).total; if (hit(d.number, c, d.reference, d.notes, t.toFixed(dp), ...d.lines.map(l => l.desc))) out.push({ kind: docType(d).name, id: d.id, title: `${d.number}${c ? ' · ' + c : ''}`, sub: `${docCurrency(books, d)} ${t.toFixed(dp)}`, date: d.date }); }
+  for (const c of books.contacts) if (hit(c.name, c.company, c.email, c.phone, c.taxId, c.city)) out.push({ kind: c.kind === 'vendor' ? 'Vendor' : 'Customer', id: c.id, title: c.name, sub: [c.email, c.city].filter(Boolean).join(' · ') });
+  for (const i of books.items) if (hit(i.name, i.sku, i.hsn, i.description)) out.push({ kind: 'Item', id: i.id, title: i.name, sub: i.sku ?? '' });
+  for (const p of books.payments) { const c = books.contacts.find(x => x.id === p.contactId)?.name; if (hit(p.number, c, p.reference, p.amount.toFixed(dp))) out.push({ kind: p.direction === 'out' ? 'Payment made' : 'Payment received', id: p.id, title: `${p.number} · ${c ?? ''}`, sub: p.amount.toFixed(dp), date: p.date }); }
+  for (const vo of books.vouchers.filter(x => !x.source)) if (hit(vo.number, vo.narration)) out.push({ kind: 'Voucher', id: vo.id, title: vo.number, sub: vo.narration ?? '', date: vo.date });
+  for (const l of books.ledgers) if (hit(l.name)) out.push({ kind: 'Ledger', id: l.id, title: l.name, sub: groupOf(l.group)?.name ?? '' });
+  return out.slice(0, limit);
 }

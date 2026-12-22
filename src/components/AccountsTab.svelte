@@ -6,18 +6,18 @@
   import { addressFormat } from '../lib/toolkit/address-format';
   import { saveFile } from '../lib/save-file';
   import AddressFields from './accounts/AddressFields.svelte';
-  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, DOC_TYPES, profitAndLoss, balanceSheet, stockSummary, stockAt, stockMoves, negativeCash, reconciliation, parseStatementCsv, autoMatch, cashBankLedgers, type StatementLine, docType, convertDoc, payables, expenseReport, type DocType, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
+  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, DOC_TYPES, fxRate, runRecurring, addPeriod, overdueInvoices, reminderText, searchBooks, isLocked, docCurrency, type Recurring, profitAndLoss, balanceSheet, stockSummary, stockAt, stockMoves, negativeCash, reconciliation, parseStatementCsv, autoMatch, cashBankLedgers, type StatementLine, docType, convertDoc, payables, expenseReport, type DocType, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
   import { regimeOf, IN_STATES, AU_STATES, US_STATES, usRateFor, taxIdName, validGstin, validAbn, validEin } from '../lib/accounts/tax';
   import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues, vatReturn } from '../lib/accounts/tax-reports';
   import { loadBooks, saveBooks, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, listCompanies, setActiveCompany, deleteCompany, type CompanyEntry } from '../lib/accounts/store';
 
-  type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings' | 'stock' | 'banking';
+  type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings' | 'stock' | 'banking' | 'reminders' | 'recurring';
   // the menu, grouped like Zoho: sales, purchases, then the accountant's tools
   let docKind = $state<DocType>('invoice'), contactKind = $state<'customer' | 'vendor'>('customer'), payDir = $state<'in' | 'out'>('in');
   type NavItem = { label: string; view: View; doc?: DocType; contact?: 'customer' | 'vendor'; pay?: 'in' | 'out' };
   const NAV: { group: string; items: NavItem[] }[] = [
     { group: '', items: [{ label: 'Dashboard', view: 'dashboard' }] },
-    { group: 'Sales', items: [{ label: 'Customers', view: 'customers', contact: 'customer' }, { label: 'Quotes', view: 'invoices', doc: 'quote' }, { label: 'Proforma invoices', view: 'invoices', doc: 'proforma' }, { label: 'Invoices', view: 'invoices', doc: 'invoice' }, { label: 'Sales receipts', view: 'invoices', doc: 'sales-receipt' }, { label: 'Credit notes', view: 'invoices', doc: 'credit-note' }, { label: 'Payments received', view: 'payments', pay: 'in' }] },
+    { group: 'Sales', items: [{ label: 'Customers', view: 'customers', contact: 'customer' }, { label: 'Quotes', view: 'invoices', doc: 'quote' }, { label: 'Proforma invoices', view: 'invoices', doc: 'proforma' }, { label: 'Invoices', view: 'invoices', doc: 'invoice' }, { label: 'Sales receipts', view: 'invoices', doc: 'sales-receipt' }, { label: 'Credit notes', view: 'invoices', doc: 'credit-note' }, { label: 'Payments received', view: 'payments', pay: 'in' }, { label: 'Reminders', view: 'reminders' }, { label: 'Recurring', view: 'recurring' }] },
     { group: 'Purchases', items: [{ label: 'Vendors', view: 'customers', contact: 'vendor' }, { label: 'Purchase orders', view: 'invoices', doc: 'purchase-order' }, { label: 'Bills', view: 'invoices', doc: 'bill' }, { label: 'Expenses', view: 'invoices', doc: 'expense' }, { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit' }, { label: 'Payments made', view: 'payments', pay: 'out' }] },
     { group: 'Stock and banking', items: [{ label: 'Items', view: 'items' }, { label: 'Stock', view: 'stock' }, { label: 'Banking', view: 'banking' }] },
     { group: 'Accountant', items: [{ label: 'Vouchers', view: 'vouchers' }, { label: 'Ledgers', view: 'ledgers' }, { label: 'Reports', view: 'reports' }, { label: 'Company', view: 'settings' }] },
@@ -28,13 +28,18 @@
 
   // ── companies ──
   let companies = $state<CompanyEntry[]>([]), adding = $state(false), switcher = $state(false);
-  function switchCompany(id: string) { setActiveCompany(id); books = loadBooks(id); lastCountry = ''; thumbsKey = ''; view = 'dashboard'; editing = null; switcher = false; period = { from: '', to: '' }; }
+  function switchCompany(id: string) { setActiveCompany(id); books = loadBooks(id); makeDue(); lastCountry = ''; thumbsKey = ''; view = 'dashboard'; editing = null; switcher = false; period = { from: '', to: '' }; }
   function addCompany() { adding = true; switcher = false; setup = { name: '', country: books?.company.country ?? setup.country, region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' }; }
   let books = $state<Books | null>(null), view = $state<View>('dashboard'), toast = $state(''), loaded = $state(false);
   let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
   let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' });
 
-  onMount(() => { companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; });
+  onMount(() => { companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
+  /** Recurring documents due since the app was last opened are made when it opens (or the company is switched). */
+  function makeDue() {
+    // run on a plain copy: documents are cloned, and the live (reactive) books cannot be
+    if (!books) return; const copy = $state.snapshot(books) as Books, made = runRecurring(copy); if (made.length) { books = copy; commit(); flash(`${made.length} recurring ${made.length === 1 ? 'document was' : 'documents were'} created: ${made.map(d => d.number).join(', ')}.`); }
+  }
   function commit() {
     if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) return flash('Could not save on this device (storage full or blocked). Download a backup.'); companies = listCompanies();
     // like Tally: warn (but allow) when cash would go below zero or stock runs out
@@ -49,7 +54,8 @@
 
   const cur = $derived(books?.company.currency ?? 'USD'), loc = $derived(books ? getCountry(books.company.country).loc || books.company.locale : 'en-US');
   const dp = $derived(minorDigits(cur)), regime = $derived(books ? regimeOf(books.company.country) : 'vat');
-  const money = (n: number) => fmtMoney(n, cur, loc);
+  const money = (n: number, currency = cur) => fmtMoney(n, currency, loc);
+  const dm = (inv: { currency?: string }) => (n: number) => money(n, inv.currency || cur);
   const day = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(+m[1], +m[2] - 1, +m[3])) : iso; };
   const custName = (id: string) => books?.contacts.find(c => c.id === id)?.name ?? '—';
   const regionsFor = (country: string): string[] => (country === 'IN' ? IN_STATES.map(s => s.name) : country === 'AU' ? AU_STATES : country === 'US' ? US_STATES.map(s => s.code) : []);
@@ -69,11 +75,11 @@
     let spent = 0;
     for (const inv of books.invoices) {
       const s = invoiceStatus(inv, books, today, dp), dt = docType(inv); counts[s.status] = (counts[s.status] ?? 0) + 1; if (!dt.posts || s.status === 'draft' || s.status === 'void') continue;
-      const inYear = inv.date >= fy.from && inv.date <= fy.to, sign = dt.reverses ? -1 : 1;
-      if (dt.side === 'sales') { if (inYear) sales += sign * s.total; if (dt.type === 'invoice') { outstanding += s.balance; if (s.status === 'overdue') overdue += s.balance; } }
+      const inYear = inv.date >= fy.from && inv.date <= fy.to, fx = fxRate(books, inv), sign = (dt.reverses ? -1 : 1) * fx;
+      if (dt.side === 'sales') { if (inYear) sales += sign * s.total; if (dt.type === 'invoice') { outstanding += s.balance * fx; if (s.status === 'overdue') overdue += s.balance * fx; } }
       else if (inYear) spent += sign * s.total;
     }
-    const received = books.payments.filter(p => p.direction !== 'out' && p.date >= fy.from && p.date <= fy.to).reduce((a, p) => a + p.amount, 0);
+    const received = books.payments.filter(p => p.direction !== 'out' && p.date >= fy.from && p.date <= fy.to).reduce((a, p) => a + p.amount * fxRate(books!, p), 0);
     const bal = ledgerBalances(books), cash = books.ledgers.filter(l => l.group === 'cash-in-hand' || l.group === 'bank-accounts').reduce((a, l) => a + (bal.get(l.id)?.closing ?? 0), 0);
     const recent = [...books.invoices].filter(i => docType(i).side === 'sales').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), owe = payables(books, today, dp).total;
     return { fy, sales, outstanding, overdue, received, cash, counts, recent, spent, owe };
@@ -106,7 +112,7 @@
   // ── stock adjustments ──
   let adjust = $state<{ itemId: string; date: string; qty: number; value: number; reason: string } | null>(null), stockItem = $state<string | null>(null);
   function saveAdjust() {
-    if (!books || !adjust) return; if (!adjust.itemId || !adjust.qty) return flash('Choose the item and quantity.');
+    if (!books || !adjust) return; if (!adjust.itemId || !adjust.qty) return flash('Choose the item and quantity.'); if (locked(adjust.date)) return;
     books.adjustments = [...(books.adjustments ?? []), { id: newId(), date: adjust.date, itemId: adjust.itemId, qty: +adjust.qty, value: adjust.qty > 0 ? +adjust.value || undefined : undefined, reason: adjust.reason || (adjust.qty > 0 ? 'Stock added' : 'Stock removed') }];
     commit(); adjust = null; flash('Stock adjusted.');
   }
@@ -146,6 +152,8 @@
     if (!books || editing?.kind !== 'invoice') return; const inv = editing.rec, dt = docType(inv);
     if (!inv.customerId && inv.kind !== 'expense') return flash(`Choose the ${dt.side === 'sales' ? 'customer' : 'vendor'}.`); if (!inv.lines.length || inv.lines.some(l => !l.desc.trim())) return flash('Every line needs a description.');
     if (inv.lines.some(l => !(l.qty >= 0) || !Number.isFinite(l.rate))) return flash('Check the quantities and prices.');
+    if (locked(inv.date) || (books.invoices.some(i => i.id === inv.id) && locked(books.invoices.find(i => i.id === inv.id)!.date))) return;
+    if (inv.currency === books.company.currency) { inv.currency = undefined; inv.rate = undefined; } else if (inv.currency && !(inv.rate! > 0)) return flash(`Enter the exchange rate for ${inv.currency}.`);
     if (status) inv.status = status; inv.updatedAt = new Date().toISOString();
     upsert(books, 'invoices', inv); commit(); editing = null; flash(inv.status === 'draft' ? `Draft ${inv.number} saved.` : inv.status === 'void' ? `${dt.name} ${inv.number} voided.` : dt.posts ? `${dt.name} ${inv.number} saved and posted to the books.` : `${dt.name} ${inv.number} saved.`);
   }
@@ -178,9 +186,12 @@
     if (!books || editing?.kind !== 'payment') return; const p = editing.rec;
     if (!p.contactId) return flash(p.direction === 'out' ? 'Choose the vendor.' : 'Choose who paid.'); if (!(p.amount > 0)) return flash('Enter the amount.');
     const alloc = p.allocations.reduce((a, x) => a + x.amount, 0); if (alloc - p.amount > 0.001) return flash('The amounts applied to invoices are more than the payment.');
+    if (locked(p.date)) return; if (p.currency === books.company.currency) { p.currency = undefined; p.rate = undefined; } else if (p.currency && !(p.rate! > 0)) return flash(`Enter the exchange rate for ${p.currency}.`);
     p.allocations = p.allocations.filter(a => a.amount > 0); upsert(books, 'payments', p); commit(); editing = null; flash(`Payment ${p.number} recorded.`);
   }
-  function del(key: 'contacts' | 'items' | 'invoices' | 'payments', id: string) { if (!books) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
+  /** Closed periods cannot change (Company → Lock entries up to). */
+  function locked(date: string) { if (books && isLocked(books, date)) { flash(`The books are locked up to ${day(books.company.lockedUntil!)}. Unlock in Company to change this entry.`); return true; } return false; }
+  function del(key: 'contacts' | 'items' | 'invoices' | 'payments', id: string) { if (!books) return; const d = key === 'invoices' ? books.invoices.find(i => i.id === id)?.date : key === 'payments' ? books.payments.find(p => p.id === id)?.date : undefined; if (d && locked(d)) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
 
   // ── reports ──
   type Report = 'receivables' | 'payables' | 'expenses' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax' | 'stock';
@@ -208,6 +219,28 @@
     return { kind: 'vat' as const, r: vatReturn(b, period.from, period.to) };
   });
   const ledgerName = (id: string) => books?.ledgers.find(l => l.id === id)?.name ?? id;
+  async function xlsxDownload(name: string, rows: (string | number)[][]) {
+    try { const { xlsxBlob } = await import('../lib/accounts/excel'); await saveFile(name.replace(/\.csv$/, '.xlsx'), await xlsxBlob([{ name: name.replace(/\.csv$/, '').replace(/-/g, ' '), rows }])); }
+    catch { flash('The Excel file could not be made.'); }
+  }
+  /** Every main report for the period in one workbook. */
+  async function exportAll() {
+    if (!books) return; const b = books, { xlsxBlob } = await import('../lib/accounts/excel'), tb = trialBalance(b, period.to), pl = profitAndLoss(b, period.from, period.to), bs = balanceSheet(b, period.to);
+    const rc = receivables(b, isoToday(), dp), py = payables(b, isoToday(), dp), ex = expenseReport(b, period.from, period.to, dp), ss = stockSummary(b, period.from, period.to);
+    const sheets = [
+      { name: 'Trial Balance', rows: [['Ledger', 'Group', 'Debit', 'Credit'], ...tb.rows.map(r => [r.ledger.name, groupOf(r.ledger.group)?.name ?? '', r.debit, r.credit]), ['Total', '', tb.debit, tb.credit]] },
+      { name: 'Profit and Loss', rows: [['Item', 'Amount'], ...pl.income.map(x => [x.l.name, x.v]), ['Closing stock', pl.closeStock], ['Opening stock', -pl.openStock], ...pl.expense.map(x => [x.l.name, -x.v]), ['Net profit', pl.profit]] },
+      { name: 'Balance Sheet', rows: [['Liabilities and equity', 'Amount'], ...bs.liab.map(x => [x.l.name, x.v]), ['Profit & Loss account', bs.profit], ['Difference in opening balances', bs.openingDiff], ['Total', bs.totalL], [], ['Assets', 'Amount'], ...bs.assets.map(x => [x.l.name, x.v]), ['Closing stock', bs.stock], ['Total', bs.totalA]] },
+      { name: 'Receivables', rows: [['Customer', ...AGEING.map(a => a.label), 'Total'], ...rc.rows.map(r => [r.contact.name, ...r.buckets, r.total])] },
+      { name: 'Payables', rows: [['Vendor', ...AGEING.map(a => a.label), 'Total'], ...py.rows.map(r => [r.contact.name, ...r.buckets, r.total])] },
+      { name: 'Day Book', rows: [['Date', 'Type', 'No.', 'Ledger', 'Debit', 'Credit', 'Narration'], ...b.vouchers.filter(v => v.date >= period.from && v.date <= period.to).flatMap(v => v.lines.map(l => [v.date, v.type, v.number, ledgerName(l.ledger), l.debit, l.credit, v.narration ?? '']))] },
+      { name: 'Expenses', rows: [['Date', 'No.', 'Vendor', 'Category', 'Description', 'Net', 'Tax', 'Total'], ...ex.rows.map(x => [x.date, x.number, x.vendor, x.category, x.desc, x.net, x.tax, x.total])] },
+      { name: 'Stock', rows: [['Item', 'Opening qty', 'In', 'Out', 'Closing qty', 'Avg cost', 'Value'], ...ss.rows.map(x => [x.item.name, x.openingQty, x.inQty, x.outQty, x.qty, x.avgCost, x.value])] },
+      { name: 'Sales documents', rows: [['Type', 'No.', 'Date', 'Customer', 'Currency', 'Total', 'Balance', 'Status'], ...b.invoices.filter(i => docType(i).side === 'sales').map(i => { const s = invoiceStatus(i, b, undefined, dp); return [docType(i).name, i.number, i.date, custName(i.customerId), i.currency || b.company.currency, s.total, s.balance, STATUS_LABEL[s.status]]; })] },
+      { name: 'Purchase documents', rows: [['Type', 'No.', 'Date', 'Vendor', 'Currency', 'Total', 'Balance', 'Status'], ...b.invoices.filter(i => docType(i).side === 'purchase').map(i => { const s = invoiceStatus(i, b, undefined, dp); return [docType(i).name, i.number, i.date, i.customerId ? custName(i.customerId) : '', i.currency || b.company.currency, s.total, s.balance, STATUS_LABEL[s.status]]; })] },
+    ];
+    await saveFile(`${b.company.name.replace(/\W+/g, '-').toLowerCase()}-${period.from}-to-${period.to}.xlsx`, await xlsxBlob(sheets)); flash('Workbook downloaded.');
+  }
   function csvDownload(name: string, rows: (string | number)[][]) { const q = (v: string | number) => (typeof v === 'number' ? v.toFixed(dp) : `"${String(v).replace(/"/g, '""')}"`); void saveFile(name, new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' })); }
 
   // ── company settings ──
@@ -268,6 +301,51 @@
   }
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && preview) preview = null; }
 
+  // ── other currencies ──
+  const CURRENCIES = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'IDR', 'INR', 'JPY', 'KRW', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TRY', 'USD', 'ZAR', 'AED', 'SAR'];
+  /** Today's rate from the European Central Bank (via Frankfurter); the field stays editable. */
+  async function fetchRate(d: { currency?: string; rate?: number }) {
+    if (!books || !d.currency) return;
+    try { const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${d.currency}&symbols=${books.company.currency}`); if (!r.ok) throw 0; const j = await r.json(); const v = j?.rates?.[books.company.currency]; if (!(v > 0)) throw 0; d.rate = +(+v).toFixed(6); flash(`1 ${d.currency} = ${d.rate} ${books.company.currency} (ECB, ${j.date}).`); }
+    catch { flash(`No live rate for ${d.currency} → ${books.company.currency}. Enter it by hand.`); }
+  }
+
+  // ── recurring ──
+  let recur = $state<{ every: Recurring['every']; next: string; end: string; post: boolean } | null>(null);
+  function saveRecurring(inv: Invoice) {
+    if (!books || !recur) return; if (!books.invoices.some(i => i.id === inv.id)) return flash('Save the document first.');
+    const list = (books.recurring ?? []).filter(r => r.sourceId !== inv.id);
+    list.push({ id: newId(), sourceId: inv.id, every: recur.every, next: recur.next, end: recur.end || undefined, post: recur.post, active: true, made: 0 });
+    books.recurring = list; commit(); recur = null; flash(`Repeats every ${list.at(-1)!.every} from ${day(list.at(-1)!.next)}.`); makeDue();
+  }
+  function toggleRecurring(id: string) { if (!books?.recurring) return; const r = books.recurring.find(x => x.id === id); if (r) { r.active = !r.active; commit(); } }
+  function deleteRecurring(id: string) { if (!books?.recurring) return; books.recurring = books.recurring.filter(x => x.id !== id); commit(); }
+
+  // ── reminders ──
+  async function sendReminder(inv: Invoice) {
+    if (!books) return; const s = invoiceStatus(inv, books, undefined, dp), c = books.contacts.find(x => x.id === inv.customerId), t = reminderText(books, inv, s.daysOverdue, dm(inv)(s.balance), day(inv.due));
+    try {
+      const { renderInvoicePdf } = await import('../lib/accounts/pdf'), bytes = await renderInvoicePdf($state.snapshot(books) as Books, $state.snapshot(inv) as Invoice), file = new File([bytes as BlobPart], `${inv.number}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: t.subject, text: t.body });
+      else { await saveFile(file.name, file); location.href = `mailto:${encodeURIComponent(c?.email ?? '')}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`; }
+      const o = books.invoices.find(i => i.id === inv.id); if (o) { o.reminders = [...(o.reminders ?? []), isoToday()]; commit(); } flash(`Reminder for ${inv.number} prepared.`);
+    } catch (e) { if ((e as Error)?.name !== 'AbortError') flash('The reminder could not be prepared.'); }
+  }
+  let reminderPreview = $state<string | null>(null);
+
+  // ── search everything ──
+  let globalQ = $state(''), globalOpen = $state(false);
+  const globalHits = $derived(books && globalQ.trim().length > 1 ? searchBooks(books, globalQ) : []);
+  function openHit(h: { kind: string; id: string }) {
+    if (!books) return; globalOpen = false; globalQ = '';
+    const d = books.invoices.find(i => i.id === h.id); if (d) { docKind = d.kind ?? 'invoice'; view = 'invoices'; editInvoice(d); return; }
+    const c = books.contacts.find(x => x.id === h.id); if (c) { contactKind = c.kind; view = 'customers'; editing = { kind: 'contact', rec: structuredClone($state.snapshot(c)) as Contact }; return; }
+    const it = books.items.find(x => x.id === h.id); if (it) { view = 'items'; editing = { kind: 'item', rec: structuredClone($state.snapshot(it)) as Item }; return; }
+    const p = books.payments.find(x => x.id === h.id); if (p) { payDir = p.direction ?? 'in'; view = 'payments'; editing = { kind: 'payment', rec: structuredClone($state.snapshot(p)) as Payment }; return; }
+    const v = books.vouchers.find(x => x.id === h.id); if (v) { view = 'vouchers'; editing = { kind: 'voucher', rec: structuredClone($state.snapshot(v)) as Voucher }; return; }
+    if (books.ledgers.some(l => l.id === h.id)) { view = 'ledgers'; editing = null; ledgerView = h.id; }
+  }
+
   // ── search and filters ──
   let invQuery = $state(''), invFilter = $state<'all' | 'unpaid' | 'overdue' | 'paid' | 'draft'>('all'), custQuery = $state('');
   const matches = (q: string, ...xs: (string | undefined)[]) => { const v = q.trim().toLowerCase(); return !v || xs.some(x => x?.toLowerCase().includes(v)); };
@@ -280,7 +358,7 @@
   // ── email: share the PDF where the device can, otherwise download it and open the mail app ──
   async function emailInvoice(inv: Invoice) {
     if (!books) return; const c = books.contacts.find(x => x.id === inv.customerId), s = invoiceStatus(inv, books, undefined, dp);
-    const subject = `Invoice ${inv.number} from ${books.company.name}`, body = `Hello ${c?.name ?? ''},\n\nPlease find invoice ${inv.number} for ${money(s.balance || s.total)}, due ${day(inv.due)}, attached.\n\nThank you,\n${books.company.name}`;
+    const subject = `Invoice ${inv.number} from ${books.company.name}`, body = `Hello ${c?.name ?? ''},\n\nPlease find invoice ${inv.number} for ${dm(inv)(s.balance || s.total)}, due ${day(inv.due)}, attached.\n\nThank you,\n${books.company.name}`;
     try {
       const { renderInvoicePdf } = await import('../lib/accounts/pdf'), bytes = await renderInvoicePdf($state.snapshot(books) as Books, $state.snapshot(inv) as Invoice);
       const file = new File([bytes as BlobPart], `${inv.number}.pdf`, { type: 'application/pdf' });
@@ -309,12 +387,12 @@
   function saveVoucher() {
     if (!books || editing?.kind !== 'voucher') return; const v = editing.rec;
     v.lines = v.lines.map(l => ({ ledger: l.ledger, debit: +l.debit || 0, credit: +l.credit || 0 })).filter(l => l.ledger && (l.debit || l.credit));
-    const errs = validateVoucher(books, v); if (errs.length) { if (v.lines.length < 2) v.lines.push({ ledger: '', debit: 0, credit: 0 }); return flash(errs[0]); }
+    if (locked(v.date)) return; const errs = validateVoucher(books, v); if (errs.length) { if (v.lines.length < 2) v.lines.push({ ledger: '', debit: 0, credit: 0 }); return flash(errs[0]); }
     const i = books.vouchers.findIndex(x => x.id === v.id); if (i >= 0) books.vouchers[i] = v; else books.vouchers.push(v);
     if (fromStatement?.id === v.id && v.lines.some(l => l.ledger === fromStatement!.ledger)) books.cleared = { ...(books.cleared ?? {}), [`${v.id}|${fromStatement.ledger}`]: fromStatement.date }; fromStatement = null;
     repost(books); commit(); editing = null; flash(`${VOUCHER_TYPES.find(t => t.type === v.type)?.name} ${v.number} posted.`);
   }
-  function deleteVoucher(id: string) { if (!books) return; books.vouchers = books.vouchers.filter(v => v.id !== id); repost(books); commit(); editing = null; flash('Voucher deleted.'); }
+  function deleteVoucher(id: string) { if (!books) return; const d = books.vouchers.find(v => v.id === id)?.date; if (d && locked(d)) return; books.vouchers = books.vouchers.filter(v => v.id !== id); repost(books); commit(); editing = null; flash('Voucher deleted.'); }
   function saveLedger() {
     if (!books || editing?.kind !== 'ledger') return; const l = editing.rec; if (!l.name.trim()) return flash('Enter a ledger name.');
     if (books.ledgers.some(x => x.id !== l.id && x.name.trim().toLowerCase() === l.name.trim().toLowerCase())) return flash('A ledger with this name already exists.');
@@ -351,6 +429,9 @@
           <button role="menuitem" class="addco" onclick={addCompany}>+ Add company</button>
         </div>{/if}
       </div>
+      <div class="gsearch"><input type="search" placeholder="Search everything" aria-label="Search everything" bind:value={globalQ} onfocus={() => (globalOpen = true)} onkeydown={e => { if (e.key === 'Enter' && globalHits[0]) openHit(globalHits[0]); if (e.key === 'Escape') globalOpen = false; }} />
+        {#if globalOpen && globalQ.trim().length > 1}<div class="ghits" role="listbox">{#each globalHits as h}<button role="option" aria-selected="false" onclick={() => openHit(h)}><span class="gk">{h.kind}</span><b>{h.title}</b><span class="muted small">{h.sub}{h.date ? ` · ${day(h.date)}` : ''}</span></button>{:else}<p class="muted small" style="padding:8px">Nothing found.</p>{/each}</div>{/if}
+      </div>
       <button class="menu-toggle" aria-expanded={navOpen} onclick={() => (navOpen = !navOpen)}>Menu ▾</button>
       <div class="navlist">
         {#each NAV as g}{#if g.group}<div class="ng">{g.group}</div>{/if}{#each g.items as n}<button class:on={navOn(n)} onclick={() => go(n)}>{n.label}</button>{/each}{/each}
@@ -370,6 +451,8 @@
           {#if dt.paidNow}<label>{dt.side === 'sales' ? 'Paid into' : 'Paid from'}<select bind:value={inv.depositTo}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
           {:else if dt.reverses}<label>Against {purchase ? 'bill' : 'invoice'}<select bind:value={inv.againstId}><option value={undefined}>Not applied (keep as credit)</option>{#each books.invoices.filter(i => i.customerId === inv.customerId && i.kind === (purchase ? 'bill' : 'invoice') || (!i.kind && !purchase && i.customerId === inv.customerId)) as i}<option value={i.id}>{i.number} · {money(totalsOf(books, i, dp).total)}</option>{/each}</select></label>
           {:else}<label>{dt.dueLabel}<input type="date" bind:value={inv.due} /></label>{/if}
+          <label>Currency<select value={inv.currency || books.company.currency} onchange={e => { const v = (e.target as HTMLSelectElement).value; inv.currency = v === books!.company.currency ? undefined : v; if (inv.currency) void fetchRate(inv); }}>{#each CURRENCIES as c}<option value={c}>{c}</option>{/each}</select></label>
+          {#if inv.currency && inv.currency !== books.company.currency}<label>1 {inv.currency} = ? {books.company.currency}<span class="rate"><input type="number" inputmode="decimal" step="any" min="0" bind:value={inv.rate} /><button onclick={() => fetchRate(inv)} title="Today’s rate from the European Central Bank">Get rate</button></span></label>{/if}
           {#if !purchase || inv.kind === 'purchase-order'}<label>Design<select bind:value={inv.template}><option value={undefined}>Company default</option>{#each TEMPLATES as t}<option value={t.id}>{t.name}</option>{/each}</select></label>{/if}
         </div>
         <div class="lines">
@@ -386,7 +469,7 @@
               <input aria-label="Price" type="number" inputmode="decimal" step="any" bind:value={line.rate} />
               <input aria-label="Discount percent" type="number" inputmode="decimal" min="0" max="100" step="any" bind:value={line.discountPct} />
               <select aria-label="Tax" bind:value={line.taxRateId}><option value={undefined}>No tax</option>{#each books.taxRates as t}<option value={t.id}>{t.name}</option>{/each}</select>
-              <span class="r amt">{money(draftTotals?.lines[i]?.net ?? 0)}</span>
+              <span class="r amt">{dm(inv)(draftTotals?.lines[i]?.net ?? 0)}</span>
               <button class="x" aria-label="Remove line" onclick={() => inv.lines.splice(i, 1)} disabled={inv.lines.length < 2}>×</button>
             </div>
           {/each}
@@ -401,20 +484,29 @@
           </div>
           {#if draftTotals}
             <dl class="totals">
-              <dt>Subtotal</dt><dd>{money(draftTotals.subtotal)}</dd>
-              {#if draftTotals.discount}<dt>Discount</dt><dd>-{money(draftTotals.discount)}</dd>{/if}
+              <dt>Subtotal</dt><dd>{dm(inv)(draftTotals.subtotal)}</dd>
+              {#if draftTotals.discount}<dt>Discount</dt><dd>-{dm(inv)(draftTotals.discount)}</dd>{/if}
               {#each draftTotals.taxByRate.filter(t => t.tax) as t}<dt>{t.name}</dt><dd>{money(t.tax)}</dd>{/each}
               <dt>Shipping</dt><dd><input aria-label="Shipping" type="number" inputmode="decimal" step="any" bind:value={inv.shipping} /></dd>
-              <dt class="g">{dt.reverses ? 'Credit total' : 'Total'}</dt><dd class="g">{money(draftTotals.total)}</dd>
+              <dt class="g">{dt.reverses ? 'Credit total' : 'Total'}</dt><dd class="g">{dm(inv)(draftTotals.total)}</dd>
             </dl>
           {/if}
         </div>
+        {#if recur}
+          <div class="card adj"><h3 style="margin-top:0">Repeat this {dt.name.toLowerCase()}</h3><div class="grid3">
+            <label>Every<select bind:value={recur.every}><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+            <label>Next one on<input type="date" bind:value={recur.next} /></label>
+            <label>Stop after (optional)<input type="date" bind:value={recur.end} /></label>
+          </div><label class="check" style="margin-top:10px"><input type="checkbox" bind:checked={recur.post} /> Post them straight away (otherwise they wait as drafts for you to check)</label>
+          <div class="actions"><button class="primary" onclick={() => saveRecurring(inv)}>Save schedule</button><button onclick={() => (recur = null)}>Cancel</button></div></div>
+        {/if}
         <div class="actions">
           <button class="primary" onclick={() => saveInvoice('sent')}>{dt.posts ? 'Save and post' : 'Save'}</button>
           <button onclick={() => saveInvoice('draft')}>Save as draft</button>
           <button onclick={() => openPreview(inv)}>Preview</button>
           {#if inv.customerId && (!purchase || inv.kind === 'purchase-order')}<button onclick={() => emailInvoice(inv)}>Email</button>{/if}
           <button onclick={() => downloadPdf(inv)}>Download PDF</button>
+          {#if books.invoices.some(i => i.id === inv.id) && ['invoice', 'bill', 'expense', 'sales-receipt'].includes(inv.kind ?? 'invoice')}<button onclick={() => (recur = recur ? null : { every: 'month', next: addPeriod(inv.date, 'month'), end: '', post: false })}>{books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'Recurring ✓' : 'Make recurring'}</button>{/if}
           {#if books.invoices.some(i => i.id === inv.id)}<button class="danger" onclick={() => saveInvoice('void')}>Void</button><button class="danger" onclick={() => del('invoices', inv.id)}>Delete</button>{/if}
         </div>
 
@@ -470,12 +562,14 @@
           <label>{out ? 'Paid from' : 'Deposit to'}<select bind:value={p.ledger}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
           <label>Method<select bind:value={p.method}>{#each ['Bank transfer', 'Cash', 'Card', 'Cheque', 'UPI', 'Other'] as m}<option>{m}</option>{/each}</select></label>
           <label>Reference<input bind:value={p.reference} /></label>
+          <label>Currency<select value={p.currency || books.company.currency} onchange={e => { const v = (e.target as HTMLSelectElement).value; p.currency = v === books!.company.currency ? undefined : v; if (p.currency) void fetchRate(p); }}>{#each CURRENCIES as c}<option value={c}>{c}</option>{/each}</select></label>
+          {#if p.currency && p.currency !== books.company.currency}<label>1 {p.currency} = ? {books.company.currency} (on the payment date)<span class="rate"><input type="number" inputmode="decimal" step="any" min="0" bind:value={p.rate} /><button onclick={() => fetchRate(p)}>Get rate</button></span></label>{/if}
         </div>
         {#if p.contactId}
           <h3>Apply to {out ? 'bills' : 'invoices'}</h3>
           {#each openInvoicesFor(p.contactId, p.direction ?? 'in') as { inv, s }}
             {@const a = p.allocations.find(x => x.invoiceId === inv.id)}
-            <div class="alloc"><span>{inv.number} · due {day(inv.due)} · balance {money(s.balance)}</span>
+            <div class="alloc"><span>{inv.number} · due {day(inv.due)} · balance {dm(inv)(s.balance)}</span>
               <input aria-label="Amount for {inv.number}" type="number" inputmode="decimal" step="any" min="0" value={a?.amount ?? 0} onchange={e => { const v = +(e.target as HTMLInputElement).value || 0; if (a) a.amount = v; else p.allocations.push({ invoiceId: inv.id, amount: v }); }} /></div>
           {:else}<p class="muted">Nothing unpaid. The payment is kept as an advance for this {out ? 'vendor' : 'customer'}.</p>{/each}
         {/if}
@@ -531,7 +625,7 @@
             <tr><td>{day(period.from)}</td><td class="b">Opening balance</td><td></td><td></td><td></td><td></td><td class="r">{signed(ledgerStmt.opening)}</td></tr>
             {#each ledgerStmt.rows as r}<tr><td>{day(r.date)}</td><td>{r.against}{#if r.narration}<span class="muted"> · {r.narration}</span>{/if}</td><td>{VOUCHER_TYPES.find(t => t.type === r.type)?.name ?? (r.type === 'sales' ? 'Sales' : r.type)}</td><td>{r.number}</td><td class="r">{r.debit ? money(r.debit) : ''}</td><td class="r">{r.credit ? money(r.credit) : ''}</td><td class="r">{signed(r.balance)}</td></tr>{/each}
           </tbody><tfoot><tr><td colspan="4">Closing balance</td><td class="r">{money(ledgerStmt.debit)}</td><td class="r">{money(ledgerStmt.credit)}</td><td class="r">{signed(ledgerStmt.closing)}</td></tr></tfoot></table>
-          <button onclick={() => csvDownload(`ledger-${(L?.name ?? '').replace(/\W+/g, '-').toLowerCase()}.csv`, [['Date', 'Particulars', 'Type', 'No.', 'Debit', 'Credit', 'Balance'], ['', 'Opening balance', '', '', 0, 0, ledgerStmt.opening], ...ledgerStmt.rows.map(r => [r.date, r.against, r.type, r.number, r.debit, r.credit, r.balance])])}>Download CSV</button>
+          <button onclick={() => csvDownload(`ledger-${(L?.name ?? '').replace(/\W+/g, '-').toLowerCase()}.csv`, [['Date', 'Particulars', 'Type', 'No.', 'Debit', 'Credit', 'Balance'], ['', 'Opening balance', '', '', 0, 0, ledgerStmt.opening], ...ledgerStmt.rows.map(r => [r.date, r.against, r.type, r.number, r.debit, r.credit, r.balance])])}>Download CSV</button><button onclick={() => xlsxDownload(`ledger-${(L?.name ?? '').replace(/\W+/g, '-').toLowerCase()}.csv`, [['Date', 'Particulars', 'Type', 'No.', 'Debit', 'Credit', 'Balance'], ['', 'Opening balance', '', '', 0, 0, ledgerStmt.opening], ...ledgerStmt.rows.map(r => [r.date, r.against, r.type, r.number, r.debit, r.credit, r.balance])])}>Excel</button>
         {:else}
           {@const gt = groupTotals(books)}{@const bal = ledgerBalances(books)}
           <header class="bar"><h2>Ledgers</h2><button class="primary" onclick={() => (editing = { kind: 'ledger', rec: { id: newId(), name: '', group: 'indirect-expenses', opening: 0 } })}>+ New ledger</button></header>
@@ -547,6 +641,31 @@
             {/each}
           </tbody></table>
         {/if}
+
+      {:else if view === 'reminders'}
+        {@const od = overdueInvoices(books)}
+        <header class="bar"><h2>Payment reminders</h2><span class="muted">{od.length} overdue</span></header>
+        {#if od.length}
+          <table class="list"><thead><tr><th>Invoice</th><th>Customer</th><th>Due</th><th class="r">Days late</th><th class="r">Balance</th><th>Last reminder</th><th></th></tr></thead><tbody>
+            {#each od as x}{@const t = reminderText(books, x.inv, x.s.daysOverdue, dm(x.inv)(x.s.balance), day(x.inv.due))}<tr>
+              <td><button class="link" onclick={() => { docKind = 'invoice'; view = 'invoices'; editInvoice(x.inv); }}>{x.inv.number}</button></td><td>{x.contact?.name ?? '—'}{#if !x.contact?.email}<span class="muted small"> · no email</span>{/if}</td><td>{day(x.inv.due)}</td>
+              <td class="r"><span class="pill overdue">{x.s.daysOverdue}</span></td><td class="r">{dm(x.inv)(x.s.balance)}</td><td>{x.last ? day(x.last) : 'Never'}{#if x.inv.reminders?.length}<span class="muted small"> ({x.inv.reminders.length})</span>{/if}</td>
+              <td class="acts"><button onclick={() => (reminderPreview = reminderPreview === x.inv.id ? null : x.inv.id)}>Preview</button><button class="primary" onclick={() => sendReminder(x.inv)}>{t.subject.split(':')[0]}</button></td></tr>
+              {#if reminderPreview === x.inv.id}<tr><td colspan="7"><pre class="mail"><b>{t.subject}</b>{'\n\n'}{t.body}</pre></td></tr>{/if}
+            {/each}
+          </tbody></table>
+          <p class="muted small">Reminders open your email (or the share sheet on a phone) with the invoice PDF; the tone becomes firmer after 14 and 45 days.</p>
+        {:else}<div class="empty"><p>No overdue invoices. 🎉</p></div>{/if}
+
+      {:else if view === 'recurring'}
+        <header class="bar"><h2>Recurring</h2></header>
+        {#if books.recurring?.length}
+          <table class="list"><thead><tr><th>Document</th><th>Party</th><th>Every</th><th>Next</th><th>Ends</th><th class="r">Made</th><th>Mode</th><th></th></tr></thead><tbody>
+            {#each books.recurring as r}{@const src = books.invoices.find(i => i.id === r.sourceId)}<tr class:done={!r.active}>
+              <td>{src ? `${docType(src).name} ${src.number}` : 'Deleted document'}</td><td>{src?.customerId ? custName(src.customerId) : '—'}</td><td>{r.every}</td><td>{r.active ? day(r.next) : 'Stopped'}</td><td>{r.end ? day(r.end) : 'Never'}</td><td class="r">{r.made}</td><td>{r.post ? 'Posts' : 'Drafts'}</td>
+              <td class="acts"><button onclick={() => toggleRecurring(r.id)}>{r.active ? 'Pause' : 'Resume'}</button><button class="danger" onclick={() => deleteRecurring(r.id)}>Delete</button></td></tr>{/each}
+          </tbody></table>
+        {:else}<div class="empty"><p>Nothing repeats yet. Open a saved invoice, bill or expense and choose “Make recurring”.</p></div>{/if}
 
       {:else if view === 'stock'}
         {#if stockItem}
@@ -625,7 +744,7 @@
         <h3>Recent invoices</h3>
         {#if dash.recent.length}
           <table class="list"><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
-            {#each dash.recent as inv}{@const s = invoiceStatus(inv, books, undefined, dp)}<tr onclick={() => { docKind = inv.kind ?? 'invoice'; view = 'invoices'; editInvoice(inv); }}><td>{inv.number}</td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td><span class="pill {s.status}">{STATUS_LABEL[s.status]}</span></td><td class="r">{money(s.total)}</td></tr>{/each}
+            {#each dash.recent as inv}{@const s = invoiceStatus(inv, books, undefined, dp)}<tr onclick={() => { docKind = inv.kind ?? 'invoice'; view = 'invoices'; editInvoice(inv); }}><td>{inv.number}</td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td><span class="pill {s.status}">{STATUS_LABEL[s.status]}</span></td><td class="r">{dm(inv)(s.total)}</td></tr>{/each}
           </tbody></table>
         {:else}
           <div class="empty"><p>No invoices yet.</p><button class="primary" onclick={() => newInvoice("invoice")}>Create your first invoice</button></div>
@@ -640,7 +759,7 @@
           <table class="list"><thead><tr><th>No.</th><th>{purchase ? 'Vendor' : 'Customer'}</th><th>Date</th>{#if !DT.paidNow && !DT.reverses}<th>{DT.dueLabel}</th>{/if}<th>Status</th><th class="r">Total</th>{#if DT.posts && !DT.paidNow && !DT.reverses}<th class="r">Balance</th>{/if}<th></th></tr></thead><tbody>
             {#each invoiceRows as { inv, s }}
               <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{inv.customerId ? custName(inv.customerId) : '—'}</td><td>{day(inv.date)}</td>{#if !DT.paidNow && !DT.reverses}<td>{day(inv.due)}</td>{/if}
-                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{money(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r">{money(s.balance)}</td>{/if}
+                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{dm(inv)(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r">{dm(inv)(s.balance)}</td>{/if}
                 <td class="acts">
                   <button onclick={() => openPreview(inv)}>View</button><button onclick={() => downloadPdf(inv)}>PDF</button>
                   {#if !purchase || docKind === 'purchase-order'}<button onclick={() => emailInvoice(inv)}>Email</button><button onclick={() => printInvoice(inv)}>Print</button>{/if}
@@ -684,7 +803,7 @@
 
       {:else if view === 'reports'}
         <header class="bar"><h2>Reports</h2>
-          <div class="period"><input type="date" aria-label="From" bind:value={period.from} /><span>to</span><input type="date" aria-label="To" bind:value={period.to} /></div></header>
+          <div class="period"><input type="date" aria-label="From" bind:value={period.from} /><span>to</span><input type="date" aria-label="To" bind:value={period.to} /><button onclick={exportAll}>Export all to Excel</button></div></header>
         <div class="tabs">
           {#each [['receivables', 'Receivables'], ['payables', 'Payables'], ['expenses', 'Expenses'], ['pl', 'Profit & Loss'], ['stock', 'Stock summary'], ['bs', 'Balance Sheet'], ['trial', 'Trial Balance'], ['daybook', 'Day Book'], ['tax', regime === 'in-gst' ? 'GST returns' : regime === 'au-gst' ? 'BAS' : regime === 'us-sales' ? 'Sales tax' : 'Tax summary']] as [k, l]}
             <button class:on={report === k} onclick={() => (report = k as Report)}>{l}</button>{/each}
@@ -701,18 +820,18 @@
           <table class="list"><thead><tr><th>Date</th><th>No.</th><th>Vendor</th><th>Category</th><th>Description</th><th class="r">Net</th><th class="r">Tax</th><th class="r">Total</th></tr></thead><tbody>
             {#each rep.r.rows as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.vendor}</td><td>{x.category}</td><td>{x.desc}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td><td class="r">{money(x.total)}</td></tr>{/each}
           </tbody></table>
-          <div class="actions"><button onclick={expenseReportPdf}>Download PDF</button><button onclick={() => csvDownload('expense-report.csv', [['Date', 'No.', 'Vendor', 'Category', 'Description', 'Net', 'Tax', 'Total'], ...rep.r.rows.map(x => [x.date, x.number, x.vendor, x.category, x.desc, x.net, x.tax, x.total])])}>Download CSV</button></div>
+          <div class="actions"><button onclick={expenseReportPdf}>Download PDF</button><button onclick={() => csvDownload('expense-report.csv', [['Date', 'No.', 'Vendor', 'Category', 'Description', 'Net', 'Tax', 'Total'], ...rep.r.rows.map(x => [x.date, x.number, x.vendor, x.category, x.desc, x.net, x.tax, x.total])])}>Download CSV</button><button onclick={() => xlsxDownload('expense-report.csv', [['Date', 'No.', 'Vendor', 'Category', 'Description', 'Net', 'Tax', 'Total'], ...rep.r.rows.map(x => [x.date, x.number, x.vendor, x.category, x.desc, x.net, x.tax, x.total])])}>Excel</button></div>
         {:else if rep?.kind === 'receivables'}
           <table class="list"><thead><tr><th>Customer</th>{#each AGEING as a}<th class="r">{a.label}</th>{/each}<th class="r">Total</th></tr></thead><tbody>
             {#each rep.r.rows as row}<tr><td>{row.contact.name}</td>{#each row.buckets as v}<td class="r">{v ? money(v) : '—'}</td>{/each}<td class="r b">{money(row.total)}</td></tr>{/each}
           </tbody><tfoot><tr><td>Total</td>{#each rep.r.totals as v}<td class="r">{money(v)}</td>{/each}<td class="r">{money(rep.r.total)}</td></tr></tfoot></table>
-          <button onclick={() => csvDownload('receivables.csv', [['Customer', ...AGEING.map(a => a.label), 'Total'], ...rep.r.rows.map(r => [r.contact.name, ...r.buckets, r.total])])}>Download CSV</button>
+          <button onclick={() => csvDownload('receivables.csv', [['Customer', ...AGEING.map(a => a.label), 'Total'], ...rep.r.rows.map(r => [r.contact.name, ...r.buckets, r.total])])}>Download CSV</button><button onclick={() => xlsxDownload('receivables.csv', [['Customer', ...AGEING.map(a => a.label), 'Total'], ...rep.r.rows.map(r => [r.contact.name, ...r.buckets, r.total])])}>Excel</button>
         {:else if rep?.kind === 'trial'}
           <table class="list"><thead><tr><th>Ledger</th><th>Group</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
             {#each rep.r.rows as row}<tr><td>{row.ledger.name}</td><td class="muted">{groupOf(row.ledger.group)?.name}</td><td class="r">{row.debit ? money(row.debit) : ''}</td><td class="r">{row.credit ? money(row.credit) : ''}</td></tr>{/each}
             {#if openingDifference(books)}{@const d = openingDifference(books)}<tr><td>Difference in opening balances</td><td class="muted">Set the other side in Ledgers</td><td class="r">{d < 0 ? money(-d) : ''}</td><td class="r">{d > 0 ? money(d) : ''}</td></tr>{/if}
           </tbody><tfoot><tr><td colspan="2">Total {rep.r.debit === rep.r.credit ? '(balanced)' : '(does not balance)'}</td><td class="r">{money(rep.r.debit)}</td><td class="r">{money(rep.r.credit)}</td></tr></tfoot></table>
-          <button onclick={() => csvDownload('trial-balance.csv', [['Ledger', 'Group', 'Debit', 'Credit'], ...rep.r.rows.map(r => [r.ledger.name, groupOf(r.ledger.group)?.name ?? '', r.debit, r.credit])])}>Download CSV</button>
+          <button onclick={() => csvDownload('trial-balance.csv', [['Ledger', 'Group', 'Debit', 'Credit'], ...rep.r.rows.map(r => [r.ledger.name, groupOf(r.ledger.group)?.name ?? '', r.debit, r.credit])])}>Download CSV</button><button onclick={() => xlsxDownload('trial-balance.csv', [['Ledger', 'Group', 'Debit', 'Credit'], ...rep.r.rows.map(r => [r.ledger.name, groupOf(r.ledger.group)?.name ?? '', r.debit, r.credit])])}>Excel</button>
         {:else if rep?.kind === 'pl'}
           <div class="twocol">
             <table class="list"><thead><tr><th>Expenses</th><th class="r"></th></tr></thead><tbody>
@@ -732,7 +851,7 @@
           <table class="list"><thead><tr><th>Item</th><th class="r">Opening</th><th class="r">In</th><th class="r">Out</th><th class="r">Closing qty</th><th class="r">Avg cost</th><th class="r">Value</th></tr></thead><tbody>
             {#each rep.r.rows as x}<tr><td>{x.item.name}{#if x.low}<span class="pill overdue" style="margin-left:6px">Low</span>{/if}</td><td class="r">{x.openingQty}</td><td class="r">{x.inQty}</td><td class="r">{x.outQty}</td><td class="r b">{x.qty} {x.item.unit}</td><td class="r">{money(x.avgCost)}</td><td class="r">{money(x.value)}</td></tr>{:else}<tr><td colspan="7" class="muted">No stock items. Tick “Track stock” on a goods item.</td></tr>{/each}
           </tbody><tfoot><tr><td colspan="6">Closing stock value</td><td class="r">{money(rep.r.value)}</td></tr></tfoot></table>
-          <button onclick={() => csvDownload('stock-summary.csv', [['Item', 'Opening qty', 'In', 'Out', 'Closing qty', 'Avg cost', 'Value'], ...rep.r.rows.map(x => [x.item.name, x.openingQty, x.inQty, x.outQty, x.qty, x.avgCost, x.value])])}>Download CSV</button>
+          <button onclick={() => csvDownload('stock-summary.csv', [['Item', 'Opening qty', 'In', 'Out', 'Closing qty', 'Avg cost', 'Value'], ...rep.r.rows.map(x => [x.item.name, x.openingQty, x.inQty, x.outQty, x.qty, x.avgCost, x.value])])}>Download CSV</button><button onclick={() => xlsxDownload('stock-summary.csv', [['Item', 'Opening qty', 'In', 'Out', 'Closing qty', 'Avg cost', 'Value'], ...rep.r.rows.map(x => [x.item.name, x.openingQty, x.inQty, x.outQty, x.qty, x.avgCost, x.value])])}>Excel</button>
         {:else if rep?.kind === 'daybook'}
           <table class="list"><thead><tr><th>Date</th><th>Type</th><th>No.</th><th>Ledger</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>
             {#each rep.r as v}{#each v.lines as l, i}<tr class:first={i === 0}><td>{i ? '' : day(v.date)}</td><td>{i ? '' : v.type}</td><td>{i ? '' : v.number}</td><td>{ledgerName(l.ledger)}</td><td class="r">{l.debit ? money(l.debit) : ''}</td><td class="r">{l.credit ? money(l.credit) : ''}</td></tr>{/each}{:else}<tr><td colspan="6" class="muted">No entries in this period.</td></tr>{/each}
@@ -769,7 +888,7 @@
           <table class="list"><thead><tr><th>State</th><th class="r">Gross sales</th><th class="r">Exempt</th><th class="r">Taxable</th><th class="r">Tax collected</th></tr></thead><tbody>
             {#each rep.r.rows as x}<tr><td>{x.name} ({x.state})</td><td class="r">{money(x.gross)}</td><td class="r">{money(x.exempt)}</td><td class="r">{money(x.taxable)}</td><td class="r">{money(x.tax)}</td></tr>{:else}<tr><td colspan="5" class="muted">No sales in this period.</td></tr>{/each}
           </tbody><tfoot><tr><td>Total</td><td class="r">{money(rep.r.total.gross)}</td><td class="r">{money(rep.r.total.exempt)}</td><td class="r">{money(rep.r.total.taxable)}</td><td class="r">{money(rep.r.total.tax)}</td></tr></tfoot></table>
-          <button onclick={() => csvDownload('sales-tax-by-state.csv', [['State', 'Gross', 'Exempt', 'Taxable', 'Tax'], ...rep.r.rows.map(x => [x.state, x.gross, x.exempt, x.taxable, x.tax])])}>Download CSV</button>
+          <button onclick={() => csvDownload('sales-tax-by-state.csv', [['State', 'Gross', 'Exempt', 'Taxable', 'Tax'], ...rep.r.rows.map(x => [x.state, x.gross, x.exempt, x.taxable, x.tax])])}>Download CSV</button><button onclick={() => xlsxDownload('sales-tax-by-state.csv', [['State', 'Gross', 'Exempt', 'Taxable', 'Tax'], ...rep.r.rows.map(x => [x.state, x.gross, x.exempt, x.taxable, x.tax])])}>Excel</button>
         {:else if rep?.kind === 'vat'}
           <table class="list"><thead><tr><th>Sales</th><th class="r">Net</th><th class="r">Tax charged</th></tr></thead><tbody>{#each rep.r.sales as x}<tr><td>{x.name}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td></tr>{:else}<tr><td colspan="3" class="muted">No sales in this period.</td></tr>{/each}</tbody></table>
           <table class="list"><thead><tr><th>Purchases</th><th class="r">Net</th><th class="r">Tax reclaimable</th></tr></thead><tbody>{#each rep.r.purchases as x}<tr><td>{x.name}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td></tr>{:else}<tr><td colspan="3" class="muted">No purchases in this period.</td></tr>{/each}</tbody></table>
@@ -799,6 +918,9 @@
           <label>Default notes<textarea rows="2" bind:value={co.notes} onchange={commit}></textarea></label>
           <label>Default terms<textarea rows="2" bind:value={co.terms} onchange={commit}></textarea></label>
         </div>
+        <h3>Close the books</h3>
+        <div class="grid2"><label>Lock entries up to (and including)<input type="date" bind:value={co.lockedUntil} onchange={() => { if (!co.lockedUntil) co.lockedUntil = undefined; commit(); flash(co.lockedUntil ? `Entries up to ${day(co.lockedUntil)} are locked.` : 'The books are unlocked.'); }} /></label>
+          <p class="muted small" style="align-self:end">After filing a tax return or closing the year, lock that period so nothing in it can be added, changed or deleted by mistake.</p></div>
         <h3>Invoice design</h3>
         <p class="muted small">Previews use your logo and details{books.invoices.length ? ' with your latest invoice' : ' with a sample invoice'}. Tap one to see it full size.</p>
         <div class="designs">{#each TEMPLATES as t}
@@ -869,6 +991,12 @@
   .navlist { display: flex; flex-direction: column; gap: 1px; } .ng { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 12px 10px 4px; font-weight: 600; }
   .menu-toggle { display: none; }
   .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .rate { display: flex; gap: 6px; } .rate input { flex: 1; min-width: 0; } .rate button { flex: none; }
+  .gsearch { position: relative; margin-bottom: 6px; } .gsearch input { min-height: 36px; padding: 6px 10px; font-size: 13.5px; }
+  .ghits { position: absolute; left: 0; width: 340px; max-width: 80vw; top: calc(100% + 4px); z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; max-height: 60vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  .ghits button { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 0 8px; text-align: left; border: 0; justify-content: stretch; align-items: center; }
+  .ghits .gk { grid-row: span 2; font-size: 11px; color: var(--accent); font-weight: 600; min-width: 74px; } .ghits b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  pre.mail { white-space: pre-wrap; font: inherit; margin: 0; padding: 12px; background: var(--bg); border-radius: 8px; }
   .kbtn { text-align: left; align-items: flex-start; flex-direction: column; justify-content: flex-start; min-height: 0; cursor: pointer; }
   .kpi input { min-height: 34px; padding: 4px 8px; } .kpi small { font-size: 12px; color: var(--muted); }
   .adj { padding: 14px; margin-bottom: 14px; } .list tr.done td { color: var(--muted); } .list td input[type=date] { width: 150px; }
