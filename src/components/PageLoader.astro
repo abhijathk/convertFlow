@@ -1,5 +1,5 @@
 ---
-import { TOOL_META } from '../lib/toolkit/meta.generated';
+import { TOOL_META } from '../lib/toolkit/meta';
 // tool id → name, so the loader can say which tool is opening
 const toolNames = JSON.stringify(Object.fromEntries(TOOL_META.map(t => [t.id, t.name])));
 ---

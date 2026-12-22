@@ -193,6 +193,7 @@
   .side button, .side .nv { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; background: none; border: 1px solid transparent; border-radius: 5px; color: var(--ink-dim); font: inherit; font-size: 13.5px; padding: 9px 12px; cursor: pointer; text-align: left; }
   .side .back { border-color: var(--border); color: var(--ink); margin-bottom: 14px; } .side button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .side .nv.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+  .side button :global(svg), .side .nv :global(svg) { transition: color .12s; } .side button:hover :global(svg), .side .nv:hover :global(svg) { color: var(--accent); }
   .lab { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px 12px 6px; } .grow { flex: 1; }
   .pg { flex: 1; min-width: 0; overflow-y: auto; padding: 44px max(32px, 6vw); }
   .kick { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 14px; }

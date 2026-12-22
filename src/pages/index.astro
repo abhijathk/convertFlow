@@ -7,7 +7,7 @@ import ToolIcon from '../components/toolkit/ToolIcon.svelte';
 import SectionBanner from '../components/toolkit/SectionBanner.svelte';
 import HomeSettings from '../components/HomeSettings.svelte';
 import AppsMenu from '../components/AppsMenu.svelte';
-import { TOOL_META } from '../lib/toolkit/meta.generated';
+import { TOOL_META } from '../lib/toolkit/meta';
 import { toolCount, sections as bySize, searchIndex, TABS } from '../lib/home/data';
 
 const sections = [...bySize.filter(s => s.id === 'dataprep'), ...bySize.filter(s => s.id === 'llm'), ...bySize.filter(s => s.id !== 'llm' && s.id !== 'dataprep')];
@@ -263,9 +263,9 @@ const FIRST = 12;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const index: Hit[] = JSON.parse($('idx').textContent!).map((t:Hit)=>({...t,k:'',d:''}));
   let fullIndex:Promise<void>|undefined;
-  let catalog:typeof import('../lib/toolkit/meta.generated').TOOL_META | undefined;
+  let catalog:typeof import('../lib/toolkit/meta').TOOL_META | undefined;
   function enrich(){
-    fullIndex??=import('../lib/toolkit/meta.generated').then(({TOOL_META})=>{
+    fullIndex??=import('../lib/toolkit/meta').then(({TOOL_META})=>{
       for(const t of TOOL_META){const item=byId.get(t.id);if(item){item.d=t.description;item.k=(t.keywords??[]).join(' ')}}
       const order = [...document.querySelectorAll<HTMLElement>('.fchip')].map(el => el.dataset.cat);
       catalog = [...TOOL_META].sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));

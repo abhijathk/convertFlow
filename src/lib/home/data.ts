@@ -1,5 +1,5 @@
 // Figures and indexes shared by the home-page designs, computed at build time from the real registries.
-import { TOOL_META } from '../toolkit/meta.generated';
+import { TOOL_META } from '../toolkit/meta';
 import { SECTIONS } from '../toolkit/sections';
 import { CATEGORY_LABELS, type ToolCategory } from '../toolkit/types';
 import { CATALOG } from '../physics/catalog.generated';

@@ -562,6 +562,7 @@
     padding: 9px 10px; font: inherit; color: var(--ink-dim); cursor: pointer;
   }
   .nav-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .nav-btn :global(svg) { transition: color .12s; } .nav-btn:hover :global(svg), .nav-btn:focus-visible :global(svg), .nav-btn.active :global(svg) { color: var(--accent); }
   .nav-btn.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
   .sw-content { overflow-y: auto; padding: 4px 0 12px; overflow-wrap: anywhere; scroll-padding-top: 8px; }

@@ -1,5 +1,5 @@
 // The numbered subject index for the editorial home page: each subject groups real workspaces and tools.
-import { TOOL_META } from '../toolkit/meta.generated';
+import { TOOL_META } from '../toolkit/meta';
 
 export interface Item { label: string; tab: string; tool?: string; note?: string }
 export interface Subject { n: string; name: string; blurb: string; art: string; items: Item[] }

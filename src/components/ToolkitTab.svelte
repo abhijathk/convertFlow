@@ -144,7 +144,7 @@
   .side button b { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .side button:hover { background: color-mix(in srgb, var(--border) 60%, transparent); color: var(--ink); }
   .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 600; }
-  .side button :global(svg) { color: var(--muted); flex: none; } .side button.on :global(svg) { color: var(--accent); }
+  .side button :global(svg) { color: var(--muted); flex: none; transition: color .12s; } .side button.on :global(svg), .side button:hover :global(svg), .side button:focus-visible :global(svg) { color: var(--accent); }
   .chev { font-style: normal; margin-left: 4px; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; text-align: center; } .chev.open { transform: rotate(90deg); }
   .side .all { font-weight: 600; margin-bottom: 4px; }
   .side ul { list-style: none; margin: 2px 0 6px 16px; padding: 0 0 0 8px; border-left: 1px solid var(--border); }

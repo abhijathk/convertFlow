@@ -287,7 +287,10 @@
   }
   /** Closed periods cannot change (Company → Lock entries up to). */
   function locked(date: string) { if (books && isLocked(books, date)) { flash(`The books are locked up to ${day(books.company.lockedUntil!)}. Unlock in Company to change this entry.`); return true; } return false; }
-  function del(key: 'contacts' | 'items' | 'invoices' | 'payments', id: string) { if (!books) return; const d = key === 'invoices' ? books.invoices.find(i => i.id === id)?.date : key === 'payments' ? books.payments.find(p => p.id === id)?.date : undefined; if (d && locked(d)) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
+  async function del(key: 'contacts' | 'items' | 'invoices' | 'payments', id: string) {
+    if (!books) return;
+    const what = key === 'invoices' ? books.invoices.find(i => i.id === id) : null, name = what ? `${docType(what).name.toLowerCase()} ${what.number}` : key === 'contacts' ? books.contacts.find(c => c.id === id)?.name ?? 'this contact' : key === 'items' ? books.items.find(i => i.id === id)?.name ?? 'this item' : books.payments.find(p => p.id === id)?.number ?? 'this payment';
+    if (!(await confirmAction(`Delete ${name}?`, key === 'invoices' && what?.status === 'sent' ? 'Its entries are removed from the books. To keep a record instead, void it. This cannot be undone.' : 'This cannot be undone.'))) return; const d = key === 'invoices' ? books.invoices.find(i => i.id === id)?.date : key === 'payments' ? books.payments.find(p => p.id === id)?.date : undefined; if (d && locked(d)) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
 
   // ── reports ──
   type Report = 'receivables' | 'payables' | 'expenses' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax' | 'stock';
@@ -351,8 +354,15 @@
   }
   const taxIdOk = (country: string, id?: string) => !id || (country === 'IN' ? validGstin(id) : country === 'AU' ? validAbn(id) : country === 'US' ? validEin(id) : true);
   function backup() { if (books) void saveFile(`accounts-${books.company.name.replace(/\W+/g, '-').toLowerCase()}-${isoToday()}.json`, exportBackup($state.snapshot(books) as Books)); }
-  async function restore(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; try { books = importBackup(await f.text()); commit(); flash('Backup restored.'); } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be read.'); } }
-  let confirmReset = $state(false);
+  async function restore(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; (e.target as HTMLInputElement).value = '';
+    if (!(await confirmAction('Restore this backup?', `The company in ${f.name} replaces the copy on this device with the same name. Other companies are not touched.`, 'Restore', false))) return; try { books = importBackup(await f.text()); commit(); flash('Backup restored.'); } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be read.'); } }
+  // Floating confirmation for anything that deletes, voids or replaces data (no inline confirm buttons).
+  let ask = $state<{ title: string; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void } | null>(null);
+  function confirmAction(title: string, message: string, ok = 'Delete', danger = true): Promise<boolean> {
+    return new Promise(resolve => { ask = { title, message, ok, danger, resolve }; });
+  }
+  const focusOk = (n: HTMLElement) => { setTimeout(() => n.focus(), 0); };
+  function answer(v: boolean) { const a = ask; ask = null; a?.resolve(v); }
 
   /** The company's country decides currency, tax rates and financial year until the first invoice is made. */
   let lastCountry = '';
@@ -379,7 +389,7 @@
     try { const P = await import('../lib/accounts/pdf'); const { books: b, inv } = P.sampleInvoice(snap); for (const t of TEMPLATES) thumbs[t.id] = await P.previewImage(b, inv, t.id, 0.5); }
     catch (e) { flash(e instanceof Error ? e.message : 'Previews could not be made.'); thumbsKey = ''; } finally { thumbsBusy = false; }
   }
-  $effect(() => { if (view === 'settings' && books && !editing) void loadThumbs(); });
+  // thumbnails are made only when a preview is opened (they fill the design strip in the preview window)
   async function openPreview(inv: Invoice | null, template = designOf(inv)) {
     if (!books) return; preview = { inv, template, img: preview?.template === template ? preview.img : '', busy: true };
     try {
@@ -396,6 +406,7 @@
     flash(`${TEMPLATES.find(t => t.id === id)?.name} design selected.`); preview = null;
   }
   function onKey(e: KeyboardEvent) {
+    if (ask) { if (e.key === 'Escape') { e.preventDefault(); answer(false); } return; }
     if (e.key !== 'Escape') return;
     // Esc closes the innermost thing: preview, menus, then the editor (unless typing in a field)
     if (preview) { preview = null; return; }
@@ -422,7 +433,7 @@
     books.recurring = list; commit(); recur = null; flash(`Repeats every ${list.at(-1)!.every} from ${day(list.at(-1)!.next)}.`); makeDue();
   }
   function toggleRecurring(id: string) { if (!books?.recurring) return; const r = books.recurring.find(x => x.id === id); if (r) { r.active = !r.active; commit(); } }
-  function deleteRecurring(id: string) { if (!books?.recurring) return; books.recurring = books.recurring.filter(x => x.id !== id); commit(); }
+  async function deleteRecurring(id: string) { if (!books?.recurring) return; if (!(await confirmAction('Delete this schedule?', 'Documents already made stay. No new ones will be created.'))) return; books.recurring = books.recurring.filter(x => x.id !== id); commit(); }
 
   // ── reminders ──
   async function sendReminder(inv: Invoice) {
@@ -495,14 +506,14 @@
     if (fromStatement?.id === v.id && v.lines.some(l => l.ledger === fromStatement!.ledger)) books.cleared = { ...(books.cleared ?? {}), [`${v.id}|${fromStatement.ledger}`]: fromStatement.date }; fromStatement = null;
     repost(books); commit(); editing = null; flash(`${VOUCHER_TYPES.find(t => t.type === v.type)?.name} ${v.number} posted.`);
   }
-  function deleteVoucher(id: string) { if (!books) return; const d = books.vouchers.find(v => v.id === id)?.date; if (d && locked(d)) return; books.vouchers = books.vouchers.filter(v => v.id !== id); repost(books); commit(); editing = null; flash('Voucher deleted.'); }
+  async function deleteVoucher(id: string) { if (!books) return; if (!(await confirmAction(`Delete voucher ${books.vouchers.find(v => v.id === id)?.number ?? ''}?`, 'Its entries are removed from the ledgers. This cannot be undone.'))) return; const d = books.vouchers.find(v => v.id === id)?.date; if (d && locked(d)) return; books.vouchers = books.vouchers.filter(v => v.id !== id); repost(books); commit(); editing = null; flash('Voucher deleted.'); }
   function saveLedger() {
     if (!books || editing?.kind !== 'ledger') return; const l = editing.rec; if (!l.name.trim()) return flash('Enter a ledger name.');
     if (books.ledgers.some(x => x.id !== l.id && x.name.trim().toLowerCase() === l.name.trim().toLowerCase())) return flash('A ledger with this name already exists.');
     l.opening = +l.opening || 0; const i = books.ledgers.findIndex(x => x.id === l.id); if (i >= 0) books.ledgers[i] = l; else books.ledgers.push(l);
     repost(books); commit(); editing = null; flash('Ledger saved.');
   }
-  function deleteLedger(id: string) { if (!books) return; const why = ledgerInUse(books, id); if (why) return flash(why); books.ledgers = books.ledgers.filter(l => l.id !== id); commit(); editing = null; flash('Ledger deleted.'); }
+  async function deleteLedger(id: string) { if (!books) return; const why = ledgerInUse(books, id); if (why) return flash(why); if (!(await confirmAction(`Delete ledger ${books.ledgers.find(l => l.id === id)?.name ?? ''}?`, 'This cannot be undone.'))) return; books.ledgers = books.ledgers.filter(l => l.id !== id); commit(); editing = null; flash('Ledger deleted.'); }
   let ledgerView = $state<string | null>(null), ledgerQuery = $state('');
   const ledgerStmt = $derived(books && ledgerView && period.from ? ledgerStatement(books, ledgerView, period.from, period.to) : null);
   const signed = (n: number) => `${money(Math.abs(n))} ${n >= 0 ? 'Dr' : 'Cr'}`;
@@ -651,7 +662,7 @@
           {#if inv.customerId && (!purchase || inv.kind === 'purchase-order')}{@render act('mail', 'Email', () => emailInvoice(inv))}{/if}
           {@render act('download', 'Download PDF', () => downloadPdf(inv))}
           {#if books.invoices.some(i => i.id === inv.id) && ['invoice', 'bill', 'expense', 'sales-receipt'].includes(inv.kind ?? 'invoice')}{@render act('repeat', books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'Recurring (change schedule)' : 'Make recurring', () => (recur = recur ? null : { every: 'month', next: addPeriod(inv.date, 'month'), end: '', post: false }), books.recurring?.some(r => r.sourceId === inv.id && r.active) ? 'accent' : '')}{/if}
-          {#if books.invoices.some(i => i.id === inv.id)}{@render act('ban', 'Void', () => saveInvoice('void'), 'danger')}{@render act('trash', 'Delete', () => del('invoices', inv.id), 'danger')}{/if}
+          {#if books.invoices.some(i => i.id === inv.id)}{@render act('ban', 'Void', async () => { if (await confirmAction(`Void ${inv.number}?`, 'A voided document stays on file but is taken out of the books and reports.', 'Void')) saveInvoice('void'); }, 'danger')}{@render act('trash', 'Delete', () => del('invoices', inv.id), 'danger')}{/if}
         </div>
 
       {:else if editing?.kind === 'contact'}
@@ -1050,7 +1061,7 @@
         <div class="logo-row">
           {#if co.logo}<img src={co.logo} alt="Company logo" />{:else}<div class="logo-ph">Logo</div>{/if}
           <label class="btn">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange={pickLogo} hidden /></label>
-          {#if co.logo}<button onclick={() => { co.logo = undefined; commit(); }}>Remove</button>{/if}
+          {#if co.logo}<button onclick={async () => { if (await confirmAction('Remove the logo?', 'It is taken off new PDFs. You can upload it again.', 'Remove')) { co.logo = undefined; commit(); } }}>Remove</button>{/if}
         </div>
         <div class="grid2">
           <label>Business name<input bind:value={co.name} onchange={commit} /></label>
@@ -1071,22 +1082,22 @@
         <div class="grid2"><label>Lock entries up to (and including)<input type="date" bind:value={co.lockedUntil} onchange={() => { if (!co.lockedUntil) co.lockedUntil = undefined; commit(); flash(co.lockedUntil ? `Entries up to ${day(co.lockedUntil)} are locked.` : 'The books are unlocked.'); }} /></label>
           <p class="muted small" style="align-self:end">After filing a tax return or closing the year, lock that period so nothing in it can be added, changed or deleted by mistake.</p></div>
         <h3>Invoice design</h3>
-        <p class="muted small">Previews use your logo and details{books.invoices.length ? ' with your latest invoice' : ' with a sample invoice'}. Tap one to see it full size.</p>
-        <div class="designs">{#each TEMPLATES as t}
-          <div class="design" class:on={co.template === t.id}>
-            <button class="thumb" aria-label="Preview {t.name}" onclick={() => openPreview(null, t.id)}>{#if thumbs[t.id]}<img src={thumbs[t.id]} alt="{t.name} invoice design" />{:else}<span class="spin" aria-hidden="true"></span>{/if}</button>
-            <div class="dmeta"><b>{t.name}</b>{#if co.template === t.id}<span class="tick">Default</span>{:else}<button class="use" onclick={() => { co.template = t.id; commit(); flash(`${t.name} is now the default design.`); }}>Use</button>{/if}</div>
-            <span class="muted small">{t.desc}</span>
+        <p class="muted small">Choose the design for new documents. Use the eye to preview it with your logo and details.</p>
+        <div class="dlist">{#each TEMPLATES as t}
+          <div class="drow" class:on={co.template === t.id}>
+            <span class="dname"><b>{t.name}</b><span class="muted">{t.desc}</span></span>
+            {@render act('eye', `Preview ${t.name}`, () => openPreview(null, t.id))}
+            {#if co.template === t.id}<span class="tick">{@render icon('check', 15)}Default</span>{:else}<button class="use" onclick={() => { co.template = t.id; commit(); flash(`${t.name} is now the default design.`); }}>Use</button>{/if}
           </div>{/each}</div>
         <h3>Tax rates</h3>
         <table class="list"><thead><tr><th>Name</th><th class="r">Rate %</th>{#if regime === 'us-sales'}<th>State</th>{/if}<th></th></tr></thead><tbody>
-          {#each co && books.taxRates as t, i}<tr><td><input aria-label="Tax name" bind:value={t.name} onchange={commit} /></td><td class="r"><input aria-label="Rate" type="number" inputmode="decimal" step="any" min="0" bind:value={t.rate} onchange={commit} /></td>{#if regime === 'us-sales'}<td>{t.jurisdiction ?? ''}</td>{/if}<td><button class="x" aria-label="Remove rate" onclick={() => { if (books!.invoices.some(inv => inv.lines.some(l => l.taxRateId === t.id))) return flash('This rate is used on invoices.'); books!.taxRates.splice(i, 1); commit(); }}>×</button></td></tr>{/each}
+          {#each co && books.taxRates as t, i}<tr><td><input aria-label="Tax name" bind:value={t.name} onchange={commit} /></td><td class="r"><input aria-label="Rate" type="number" inputmode="decimal" step="any" min="0" bind:value={t.rate} onchange={commit} /></td>{#if regime === 'us-sales'}<td>{t.jurisdiction ?? ''}</td>{/if}<td><button class="x" aria-label="Remove rate" onclick={async () => { if (books!.invoices.some(inv => inv.lines.some(l => l.taxRateId === t.id))) return flash('This rate is used on invoices.'); if (await confirmAction(`Remove ${t.name}?`, 'Items using it will have no tax until you choose another rate.', 'Remove')) { books!.taxRates.splice(i, 1); commit(); } }}>×</button></td></tr>{/each}
         </tbody></table>
         <button onclick={() => { books!.taxRates.push({ id: crypto.randomUUID(), name: `${co.taxName} `, rate: 0 }); commit(); }}>+ Add tax rate</button>
         <h3>Backup</h3>
         <p class="muted">Your books are saved in this browser only. Download a backup regularly, and restore it on another device.</p>
         <div class="actions"><button onclick={backup}>Download backup</button><label class="btn">Restore backup<input type="file" accept="application/json,.json" onchange={restore} hidden /></label>
-          {#if !confirmReset}<button class="danger" onclick={() => (confirmReset = true)}>Delete this company…</button>{:else}<button class="danger" onclick={() => { const id = books!.company.id; deleteCompany(id); companies = listCompanies(); confirmReset = false; if (companies.length) switchCompany(companies[0].id); else books = null; flash('Company deleted from this device.'); }}>Yes, delete {books.company.name} from this device</button><button onclick={() => (confirmReset = false)}>Keep it</button>{/if}</div>
+          <button class="danger" onclick={async () => { if (!(await confirmAction(`Delete ${books!.company.name}?`, 'All its invoices, contacts, ledgers and settings are removed from this device. Download a backup first if you may need them. This cannot be undone.', 'Delete company'))) return; const id = books!.company.id; deleteCompany(id); companies = listCompanies(); if (companies.length) switchCompany(companies[0].id); else books = null; flash('Company deleted from this device.'); }}>Delete this company…</button></div>
       {/if}
     </section>
   {/if}
@@ -1103,6 +1114,13 @@
         <div class="pv-page">{#if preview.img}<img src={preview.img} alt="Invoice preview" class:dim={preview.busy} />{/if}{#if preview.busy}<span class="spin pv-spin" aria-label="Making preview"></span>{/if}</div>
         <div class="pv-list">{#each TEMPLATES as t}<button class:on={preview.template === t.id} onclick={() => openPreview(preview!.inv, t.id)}>{#if thumbs[t.id]}<img src={thumbs[t.id]} alt="" />{/if}<span>{t.name}</span></button>{/each}</div>
       </div>
+    </div>
+  {/if}
+  {#if ask}
+    <div class="pv-back" role="presentation" onclick={() => answer(false)}></div>
+    <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby="ask-m">
+      <h3 id="ask-t">{ask.title}</h3><p id="ask-m">{ask.message}</p>
+      <div class="askb"><button onclick={() => answer(false)}>Cancel</button><button class={ask.danger ? 'dangerbtn' : 'primary'} use:focusOk onclick={() => answer(true)}>{ask.ok}</button></div>
     </div>
   {/if}
   {#if toast}<div class="toast" role="status">{toast}</div>{/if}
@@ -1148,6 +1166,15 @@
   .foot2 { align-items: start; } dl.totals { align-self: start; column-gap: 0; } dl.totals dt { padding-right: 16px; }
   .totals dt.g, .totals dd.g { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
   .actions { align-items: center; } .actions .ib { width: 38px; height: 38px; min-height: 38px; }
+  .ask { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 62; width: min(420px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 16px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .ask h3 { margin: 0 0 8px; font-size: 15px; } .ask p { margin: 0 0 18px; color: var(--ink-dim); line-height: 1.55; }
+  .askb { display: flex; justify-content: flex-end; gap: 8px; } .dangerbtn { background: #d24b4b; border-color: #d24b4b; color: #fff; } .dangerbtn:hover { filter: brightness(1.06); border-color: #d24b4b; }
+  .dlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .drow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .drow.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .dname { flex: 1; min-width: 0; display: grid; gap: 2px; } .dname b { font-weight: 600; } .dname .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drow .use { min-height: 30px; padding: 2px 12px; font-size: 12px; } .drow .tick { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--accent); min-width: 64px; justify-content: flex-end; }
+  @media (max-width: 860px) { .dlist { grid-template-columns: 1fr; } }
   /* ── icon actions with tooltips ── */
   .ibs { display: inline-flex; gap: 2px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
   .ib { position: relative; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 9px; color: var(--ink-dim, var(--muted)); flex: none; }
