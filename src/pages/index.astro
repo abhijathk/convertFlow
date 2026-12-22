@@ -35,6 +35,7 @@ const spaces = [
   {id:'sheet', name:'Sheet Editor', key:'4', icon:'table', detail:'Build spreadsheets with formulas.'},
   {id:'video', name:'Downloader', key:'5', icon:'play', detail:'Save video, audio or files from a link.', tool:'downloader'},
   {id:'notepad', name:'Notepad', key:'6', icon:'pen', detail:'Keep notes and edit code.'},
+  {id:'accounts', name:'Accounts', key:'', icon:'calculator', detail:'Invoices, bills, payments, stock and the books, with GST, BAS and sales tax reports. Several companies, saved on your device.'},
 ];
 // Seed the layout so the icons keep their positions between page loads.
 let heroSeed = 734;
@@ -75,7 +76,7 @@ const FIRST = 12;
   <header class="topbar">
     <a class="brand" href="/" aria-current="page" aria-label="convertFlow home"><span>convert<b>Flow</b></span></a>
     <nav class="tabstrip" aria-label="Workspaces">
-      {[{ id: 'convert', name: 'Data', key: '1' }, ...TABS.filter(t => !['convert', 'chunk', 'editor'].includes(t.id))].map(t => <a href="/app/" data-tab={t.id} title={`${t.name} (⌘${t.key})`}>{t.name}</a>)}
+      {[{ id: 'convert', name: 'Data', key: '1' }, ...TABS.filter(t => !['convert', 'chunk', 'editor'].includes(t.id))].map(t => <a href="/app/" data-tab={t.id} title={t.key ? `${t.name} (⌘${t.key})` : t.name}>{t.name}</a>)}
     </nav>
     <nav class="actions" aria-label="Help and search">
       <div class="favwrap">
@@ -143,7 +144,7 @@ const FIRST = 12;
       <div class="bh"><h2 data-ui="Workspaces">Workspaces</h2><a href="#toolkit"><span data-ui="Browse all tools">Browse all tools</span> <svg><use href={icons+'#cf-arrow-right'} /></svg></a></div>
       <div class="ws">
         {spaces.map((space,i) => (
-          <a class="wcard" href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={`${space.name} (⌘${space.key})`}>
+          <a class:list={['wcard', { wide: space.id === 'accounts' }]} href="/app/" data-tab={space.tool ? 'tools' : space.id} data-tool={space.tool} title={space.key ? `${space.name} (⌘${space.key})` : space.name}>
             <div class="wt"><svg><use href={icons+'#cf-'+space.icon} /></svg><h3 data-workspace={space.id}>{space.name}</h3></div>
             <p>{space.detail}</p>
             <div class="sample" aria-hidden="true">
@@ -160,6 +161,11 @@ const FIRST = 12;
               </div> : space.id==='video' ? <div class="vid">
                 <div class="mini"><b>MP4</b> <i>1080p</i> yt-dlp</div>
                 <pre><span>$</span> yt-dlp -f "bv*[height&lt;=1080]+ba"<br/><span>›</span> youtube.com/watch?v=…<br/><span>›</span> saves as MP4 · 1080p<br/><span>✓</span> ready to copy</pre>
+              </div> : space.id==='accounts' ? <div class="sheet acct">
+                <div class="mini"><b>INV-0042</b> Northwind Studio <i>Part paid</i></div>
+                <table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead>
+                  <tbody>{[['Brand design','1','1,200.00','1,200.00'],['Website (10 pages)','10','180.00','1,800.00'],['GST 10%','','','300.00'],['Total','','','3,300.00']].map(row=><tr>{row.map(v=><td>{v}</td>)}</tr>)}</tbody>
+                </table>
               </div> : space.id==='notepad' ? <div class="notes">
                 <div class="mini"><b>main.js</b> notes.md <i>+</i></div>
                 <pre><span>1</span>  <b>const</b> project = {'{'}<br/><span>2</span>    name: <em>'Aqua'</em>,<br/><span>3</span>    version: <strong>1.0</strong>,<br/><span>4</span>    active: <b>true</b><br/><span>5</span>  {'}'}</pre>

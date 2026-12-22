@@ -45,9 +45,9 @@
 <style>
   .af { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .wide { grid-column: 1 / -1; }
-  label { display: grid; gap: 5px; font-size: 12.5px; color: var(--ink-dim); }
-  input, select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; min-height: 40px; width: 100%; box-sizing: border-box; }
+  label { display: grid; gap: 5px; font-size: 12px; color: var(--ink-dim); }
+  input, select { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; min-height: 40px; width: 100%; box-sizing: border-box; }
   input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .warn { color: #c98a1f; font-size: 12.5px; }
+  .warn { color: #c98a1f; font-size: 12px; }
   @media (max-width: 860px) { .af { grid-template-columns: 1fr; } input, select { font-size: 16px; min-height: 44px; } }
 </style>

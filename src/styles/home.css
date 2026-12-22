@@ -297,3 +297,14 @@ html[data-theme="light"] .home .home-icon-background { opacity: .14; }
 .home #removeFavourite .fconfirm { display:flex; justify-content:flex-end; gap:8px; }
 .home #removeFavourite button { height:36px; padding:0 15px; font-size:14px; }
 .home #removeFavourite button:hover { filter:brightness(.92); }
+
+/* Accounts spans the workspace grid: text on the left, a sample invoice on the right */
+@media (min-width: 900px) {
+  .home .ws .wcard.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); grid-template-rows: auto 1fr; column-gap: 24px; }
+  .home .ws .wcard.wide .wt { grid-column: 1; } .home .ws .wcard.wide p { grid-column: 1; max-width: 42ch; }
+  .home .ws .wcard.wide .sample { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+}
+.home .sheet.acct td:nth-child(n+2), .home .sheet.acct th:nth-child(n+2) { text-align: right; }
+.home .sheet.acct tr:last-child td { font-weight: 600; color: var(--accent); }
+.home .sample > .sheet.acct { width: 100%; }
+.home .sheet.acct tr:nth-child(2) td:nth-child(2) { outline: 0; background: none; }
