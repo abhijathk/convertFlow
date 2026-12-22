@@ -39,10 +39,12 @@ const toolNames = JSON.stringify(Object.fromEntries(TOOL_META.map(t => [t.id, t.
     // Which app or tool is opening: the link's ?tab= / ?tool=, else the app last used (as the shell restores it).
     const query = new URLSearchParams(location.search);
     let tab = query.get('tab');
-    try { tab = tab || sessionStorage.getItem('cf-explicit-tab') || localStorage.getItem('dataprep-active-tab'); } catch { /* storage unavailable */ }
+    // only the app page restores a workspace; other pages (help, tool pages…) use their own title
+    const inApp = /^\/app\/?$/.test(location.pathname);
+    if (inApp) try { tab = tab || sessionStorage.getItem('cf-explicit-tab') || localStorage.getItem('dataprep-active-tab'); } catch { /* storage unavailable */ }
     if (tab === 'video' || tab === 'utilities') tab = 'tools';
     let title = Object.hasOwn(labels, tab) ? labels[tab] : document.title.split(' — ')[0];
-    if (tab === 'tools') {
+    if (tab === 'tools' && inApp) {
       let id = query.get('tool'); try { id = id || localStorage.getItem('dataprep:toolkit-selected'); } catch { /* storage unavailable */ }
       const names = TOOL_NAMES; if (id && Object.hasOwn(names, id)) title = names[id];
     }
