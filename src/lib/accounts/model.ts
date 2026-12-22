@@ -64,18 +64,40 @@ export interface Contact {
   paymentTerms?: number; notes?: string; opening?: number; createdAt: string;
   /** US: holds a resale or exemption certificate, so no sales tax is charged. */ taxExempt?: boolean;
 }
-export interface Item { id: Id; name: string; sku?: string; kind: 'service' | 'goods'; unit: string; rate: number; taxRateId?: Id; description?: string; incomeLedger?: Id;
+export interface Item { id: Id; name: string; sku?: string; kind: 'service' | 'goods'; unit: string; rate: number; taxRateId?: Id; description?: string; incomeLedger?: Id; /** where purchases of this item are posted */ expenseLedger?: Id;
   /** India: HSN code (goods) or SAC code (services). */ hsn?: string; /** US: false when the item is not subject to sales tax. */ taxable?: boolean }
 
 // ── documents ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface InvoiceLine { itemId?: Id; desc: string; qty: number; rate: number; discountPct?: number; taxRateId?: Id }
+/** Every business document. Sales: quote → (proforma) → invoice or sales receipt, credit note. Purchases: purchase
+ *  order → bill, expense, vendor credit. Quotes, proformas and purchase orders never post to the books. */
+export type DocType = 'invoice' | 'quote' | 'proforma' | 'sales-receipt' | 'credit-note' | 'purchase-order' | 'bill' | 'expense' | 'vendor-credit';
+export interface DocTypeInfo { type: DocType; name: string; plural: string; side: 'sales' | 'purchase'; posts: boolean; prefix: string; title: string; party: string; dueLabel: string; paidNow?: boolean; reverses?: boolean }
+export const DOC_TYPES: Record<DocType, DocTypeInfo> = {
+  quote: { type: 'quote', name: 'Quote', plural: 'Quotes', side: 'sales', posts: false, prefix: 'QT-', title: 'QUOTE', party: 'Quote for', dueLabel: 'Valid until' },
+  proforma: { type: 'proforma', name: 'Proforma invoice', plural: 'Proforma invoices', side: 'sales', posts: false, prefix: 'PF-', title: 'PROFORMA INVOICE', party: 'Bill to', dueLabel: 'Valid until' },
+  invoice: { type: 'invoice', name: 'Invoice', plural: 'Invoices', side: 'sales', posts: true, prefix: 'INV-', title: 'INVOICE', party: 'Bill to', dueLabel: 'Due date' },
+  'sales-receipt': { type: 'sales-receipt', name: 'Sales receipt', plural: 'Sales receipts', side: 'sales', posts: true, prefix: 'SR-', title: 'RECEIPT', party: 'Received from', dueLabel: 'Paid on', paidNow: true },
+  'credit-note': { type: 'credit-note', name: 'Credit note', plural: 'Credit notes', side: 'sales', posts: true, prefix: 'CN-', title: 'CREDIT NOTE', party: 'Credit to', dueLabel: 'Date', reverses: true },
+  'purchase-order': { type: 'purchase-order', name: 'Purchase order', plural: 'Purchase orders', side: 'purchase', posts: false, prefix: 'PO-', title: 'PURCHASE ORDER', party: 'Vendor', dueLabel: 'Deliver by' },
+  bill: { type: 'bill', name: 'Bill', plural: 'Bills', side: 'purchase', posts: true, prefix: 'BILL-', title: 'BILL', party: 'Vendor', dueLabel: 'Due date' },
+  expense: { type: 'expense', name: 'Expense', plural: 'Expenses', side: 'purchase', posts: true, prefix: 'EXP-', title: 'EXPENSE', party: 'Paid to', dueLabel: 'Paid on', paidNow: true },
+  'vendor-credit': { type: 'vendor-credit', name: 'Vendor credit', plural: 'Vendor credits', side: 'purchase', posts: true, prefix: 'VC-', title: 'DEBIT NOTE', party: 'Vendor', dueLabel: 'Date', reverses: true },
+};
+export const docType = (inv: Pick<Invoice, 'kind'>) => DOC_TYPES[inv.kind ?? 'invoice'];
+export interface InvoiceLine { itemId?: Id; desc: string; qty: number; rate: number; discountPct?: number; taxRateId?: Id; /** purchases: the expense or asset ledger */ ledger?: Id }
 export interface Invoice {
-  id: Id; number: string; date: string; due: string; customerId: Id; lines: InvoiceLine[];
+  id: Id; number: string; date: string; due: string; /** customer, or vendor on purchase documents */ customerId: Id; lines: InvoiceLine[];
   reference?: string; notes?: string; terms?: string; shipping?: number;
   status: 'draft' | 'sent' | 'void'; template?: string; createdAt: string; updatedAt: string;
+  kind?: DocType;
+  /** credit note / vendor credit: the invoice or bill it reduces */ againstId?: Id;
+  /** sales receipt / expense: the cash or bank ledger the money went through */ depositTo?: Id;
+  /** quote, proforma or purchase order: the document it became */ convertedTo?: Id;
+  /** quote: the customer's answer */ response?: 'accepted' | 'declined';
+  /** sales: ship-to address (packing slip and invoice) */ shipTo?: string;
 }
 export interface PaymentAllocation { invoiceId: Id; amount: number }
-export interface Payment { id: Id; number: string; date: string; contactId: Id; amount: number; ledger: Id; method?: string; reference?: string; notes?: string; allocations: PaymentAllocation[]; createdAt: string }
+export interface Payment { id: Id; number: string; date: string; contactId: Id; amount: number; ledger: Id; method?: string; reference?: string; notes?: string; allocations: PaymentAllocation[]; createdAt: string; /** 'out' pays a vendor */ direction?: 'in' | 'out' }
 
 // ── vouchers: the double-entry record ───────────────────────────────────────────────────────────────────────────────
 export type VoucherType = 'sales' | 'receipt' | 'payment' | 'purchase' | 'journal' | 'contra' | 'credit-note' | 'debit-note';
@@ -119,12 +141,22 @@ export const totalsOf = (books: Books, inv: Invoice, dp = minorDigits(books.comp
 
 /** Amount paid against an invoice so far, from payment allocations. */
 export const paidOn = (invoiceId: Id, payments: Payment[]) => roundTo(payments.reduce((a, p) => a + p.allocations.filter(x => x.invoiceId === invoiceId).reduce((b, x) => b + x.amount, 0), 0));
+/** Credit notes or vendor credits applied to an invoice or bill. */
+function creditedOn(inv: Invoice, books: Partial<Books> & Pick<Books, 'taxRates'>, dp: number) {
+  if (!books.invoices) return 0;
+  return roundTo(books.invoices.filter(c => c.againstId === inv.id && c.status === 'sent' && docType(c).reverses).reduce((a, c) => a + (books.company && books.contacts ? invoiceTotals(c, books.taxRates, dp, taxContext(books as Books, c)) : invoiceTotals(c, books.taxRates, dp)).total, 0), dp);
+}
 
-export type InvoiceStatus = 'draft' | 'void' | 'paid' | 'partial' | 'overdue' | 'unpaid';
+export type InvoiceStatus = 'draft' | 'void' | 'paid' | 'partial' | 'overdue' | 'unpaid' | 'open' | 'accepted' | 'declined' | 'converted' | 'applied';
 export function invoiceStatus(inv: Invoice, books: Pick<Books, 'payments' | 'taxRates'> & Partial<Books>, today = isoToday(), dp = 2): { status: InvoiceStatus; total: number; paid: number; balance: number; daysOverdue: number } {
-  const total = (books.company && books.contacts ? invoiceTotals(inv, books.taxRates, dp, taxContext(books as Books, inv)) : invoiceTotals(inv, books.taxRates, dp)).total, paid = paidOn(inv.id, books.payments), balance = roundTo(total - paid, dp);
+  const t = docType(inv), total = (books.company && books.contacts ? invoiceTotals(inv, books.taxRates, dp, taxContext(books as Books, inv)) : invoiceTotals(inv, books.taxRates, dp)).total;
+  if (inv.status === 'draft' || inv.status === 'void') return { status: inv.status, total, paid: 0, balance: 0, daysOverdue: 0 };
+  if (!t.posts) { const st: InvoiceStatus = inv.convertedTo ? 'converted' : inv.response ?? 'open'; return { status: st, total, paid: 0, balance: 0, daysOverdue: 0 }; }
+  if (t.paidNow) return { status: 'paid', total, paid: total, balance: 0, daysOverdue: 0 };
+  if (t.reverses) return { status: inv.againstId ? 'applied' : 'open', total, paid: 0, balance: 0, daysOverdue: 0 };
+  const paid = roundTo(paidOn(inv.id, books.payments) + creditedOn(inv, books, dp), dp), balance = roundTo(total - paid, dp);
   const daysOverdue = Math.max(0, daysBetween(inv.due, today));
-  const status: InvoiceStatus = inv.status === 'draft' ? 'draft' : inv.status === 'void' ? 'void' : balance <= 0 ? 'paid' : daysOverdue > 0 ? 'overdue' : paid > 0 ? 'partial' : 'unpaid';
+  const status: InvoiceStatus = balance <= 0 ? 'paid' : daysOverdue > 0 ? 'overdue' : paid > 0 ? 'partial' : 'unpaid';
   return { status, total, paid, balance: Math.max(0, balance), daysOverdue: status === 'overdue' ? daysOverdue : 0 };
 }
 
@@ -148,30 +180,47 @@ export function contactLedger(books: Books, c: Contact): Ledger {
   books.ledgers.push(l); return l;
 }
 /** The ledger a tax is owed to (Output CGST, GST collected, Sales tax payable CA, Output VAT 20%), created on first use. */
-export function taxLedger(books: Books, name: string): Ledger {
+export function taxLedger(books: Books, name: string, nature: 'liability' | 'asset' = 'liability'): Ledger {
   const sys = `tax-out:${name}`, found = books.ledgers.find(l => l.system === sys);
   if (found) return found;
-  const l: Ledger = { id: newId(), name, group: 'duties-taxes', opening: 0, system: sys };
+  // input tax is money the tax office owes back, so it sits with current assets
+  const l: Ledger = { id: newId(), name, group: nature === 'asset' ? 'current-assets' : 'duties-taxes', opening: 0, system: sys };
   books.ledgers.push(l); return l;
 }
 
-/** Sales voucher for an invoice: debit the customer with the total; credit sales (net of discount), each tax, shipping. */
+/** Input tax on purchases goes to the matching "Input" ledger; US sales tax paid is part of the cost. */
+const inputLedger = (out: string) => (out === 'GST collected' ? 'GST paid' : out.replace(/^Output /, 'Input '));
+/** The voucher a document posts. Sales debit the customer (or cash for a sales receipt) and credit income and output tax;
+ *  purchases debit expenses and input tax and credit the vendor (or cash for an expense). Credit notes and vendor
+ *  credits post the same lines reversed. Quotes, proformas and purchase orders post nothing. */
 export function postInvoice(books: Books, inv: Invoice, dp = 2): Voucher | null {
-  if (inv.status !== 'sent') return null;
-  const c = books.contacts.find(x => x.id === inv.customerId); if (!c) return null;
+  const dt = docType(inv); if (inv.status !== 'sent' || !dt.posts) return null;
+  const c = books.contacts.find(x => x.id === inv.customerId); if (!c && !dt.paidNow) return null;
   const t = invoiceTotals(inv, books.taxRates, dp, taxContext(books, inv)), r = (x: number) => roundTo(x, dp), lines: VoucherLine[] = [];
-  lines.push({ ledger: contactLedger(books, c).id, debit: t.total, credit: 0 });
-  const income = new Map<Id, number>();
-  inv.lines.forEach((l, i) => { const it = books.items.find(x => x.id === l.itemId), led = it?.incomeLedger ?? 'sales'; income.set(led, r((income.get(led) ?? 0) + t.lines[i].net)); });
-  for (const [ledger, amount] of income) if (amount) lines.push({ ledger, debit: 0, credit: amount });
-  for (const tx of t.taxByRate) if (tx.tax) lines.push({ ledger: taxLedger(books, tx.ledger).id, debit: 0, credit: tx.tax });
-  if (t.shipping) lines.push({ ledger: 'sales', debit: 0, credit: t.shipping });
-  return balance({ id: `v-${inv.id}`, type: 'sales', number: inv.number, date: inv.date, lines, narration: `Invoice ${inv.number} to ${c.name}`, source: { kind: 'invoice', id: inv.id } }, dp);
+  const party = dt.paidNow ? (inv.depositTo || (dt.side === 'sales' ? 'bank' : 'bank')) : contactLedger(books, c!).id;
+  const acc = new Map<Id, number>(), add = (l: Id, v: number) => acc.set(l, r((acc.get(l) ?? 0) + v));
+  if (dt.side === 'sales') {
+    inv.lines.forEach((l, i) => add(books.items.find(x => x.id === l.itemId)?.incomeLedger ?? 'sales', t.lines[i].net));
+    if (t.shipping) add('sales', t.shipping);
+    for (const tx of t.taxByRate) if (tx.tax) add(taxLedger(books, tx.ledger).id, tx.tax);
+    lines.push({ ledger: party, debit: t.total, credit: 0 }); for (const [ledger, v] of acc) if (v) lines.push({ ledger, debit: 0, credit: v });
+  } else {
+    const us = regimeOf(books.company.country) === 'us-sales';
+    inv.lines.forEach((l, i) => { const led = l.ledger || books.items.find(x => x.id === l.itemId)?.expenseLedger || 'purchases'; add(led, t.lines[i].net + (us ? t.lines[i].tax : 0)); });
+    if (t.shipping) add('purchases', t.shipping);
+    if (!us) for (const tx of t.taxByRate) if (tx.tax) add(taxLedger(books, inputLedger(tx.ledger), 'asset').id, tx.tax);
+    for (const [ledger, v] of acc) if (v) lines.push({ ledger, debit: v, credit: 0 }); lines.push({ ledger: party, debit: 0, credit: t.total });
+  }
+  if (dt.reverses) for (const l of lines) [l.debit, l.credit] = [l.credit, l.debit];
+  const vt: VoucherType = dt.side === 'sales' ? (dt.reverses ? 'credit-note' : 'sales') : (dt.reverses ? 'debit-note' : 'purchase');
+  const who = c?.name ?? 'cash';
+  return balance({ id: `v-${inv.id}`, type: vt, number: inv.number, date: inv.date, lines, narration: `${dt.name} ${inv.number} ${dt.side === 'sales' ? 'to' : 'from'} ${who}`, source: { kind: 'invoice', id: inv.id } }, dp);
 }
-/** Receipt voucher for a customer payment: debit bank or cash, credit the customer. */
+/** A payment received (debit bank, credit the customer) or made (debit the vendor, credit bank). */
 export function postPayment(books: Books, p: Payment, dp = 2): Voucher | null {
   const c = books.contacts.find(x => x.id === p.contactId); if (!c || !(p.amount > 0)) return null;
-  return balance({ id: `v-${p.id}`, type: 'receipt', number: p.number, date: p.date, lines: [{ ledger: p.ledger, debit: roundTo(p.amount, dp), credit: 0 }, { ledger: contactLedger(books, c).id, debit: 0, credit: roundTo(p.amount, dp) }], narration: `Payment ${p.number} from ${c.name}`, source: { kind: 'payment', id: p.id } }, dp);
+  const a = roundTo(p.amount, dp), party = contactLedger(books, c).id, out = p.direction === 'out';
+  return balance({ id: `v-${p.id}`, type: out ? 'payment' : 'receipt', number: p.number, date: p.date, lines: out ? [{ ledger: party, debit: a, credit: 0 }, { ledger: p.ledger, debit: 0, credit: a }] : [{ ledger: p.ledger, debit: a, credit: 0 }, { ledger: party, debit: 0, credit: a }], narration: `Payment ${p.number} ${out ? 'to' : 'from'} ${c.name}`, source: { kind: 'payment', id: p.id } }, dp);
 }
 /** Any rounding difference goes to the Rounding ledger so every voucher balances to the cent. */
 function balance(v: Voucher, dp: number): Voucher {
@@ -212,16 +261,57 @@ export const AGEING = [{ label: 'Current', max: 0 }, { label: '1–30 days', max
 export function receivables(books: Books, today = isoToday(), dp = 2) {
   const rows = books.contacts.filter(c => c.kind === 'customer').map(c => {
     const buckets = AGEING.map(() => 0); let total = 0;
-    for (const inv of books.invoices.filter(i => i.customerId === c.id)) {
+    for (const inv of books.invoices.filter(i => i.customerId === c.id && (i.kind ?? 'invoice') === 'invoice')) {
       const s = invoiceStatus(inv, books, today, dp); if (s.status === 'draft' || s.status === 'void' || s.balance <= 0) continue;
       const late = Math.max(0, daysBetween(inv.due, today)), b = AGEING.findIndex(a => late <= a.max);
       buckets[b] = roundTo(buckets[b] + s.balance, dp); total = roundTo(total + s.balance, dp);
     }
     // payments not yet allocated to an invoice reduce what the customer owes
-    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id).reduce((a, p) => a + p.amount - p.allocations.reduce((b, x) => b + x.amount, 0), 0), dp);
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction !== 'out').reduce((a, p) => a + p.amount - p.allocations.reduce((b, x) => b + x.amount, 0), 0), dp);
     return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
   }).filter(r => r.total !== 0 || r.credit !== 0);
   return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
+}
+
+/** What the business owes each vendor on unpaid bills, by age. */
+export function payables(books: Books, today = isoToday(), dp = 2) {
+  const rows = books.contacts.filter(c => c.kind === 'vendor').map(c => {
+    const buckets = AGEING.map(() => 0); let total = 0;
+    for (const bill of books.invoices.filter(i => i.customerId === c.id && i.kind === 'bill')) {
+      const s = invoiceStatus(bill, books, today, dp); if (s.balance <= 0) continue;
+      const b = AGEING.findIndex(a => Math.max(0, daysBetween(bill.due, today)) <= a.max); buckets[b] = roundTo(buckets[b] + s.balance, dp); total = roundTo(total + s.balance, dp);
+    }
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction === 'out').reduce((a, p) => a + p.amount - p.allocations.reduce((b, x) => b + x.amount, 0), 0), dp);
+    return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
+  }).filter(r => r.total !== 0 || r.credit !== 0);
+  return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
+}
+
+/** A document made from another: quote → invoice, proforma → invoice, purchase order → bill, invoice → credit note. */
+export function convertDoc(books: Books, src: Invoice, to: DocType): Invoice {
+  const today = isoToday(), now = new Date().toISOString(), dt = DOC_TYPES[to];
+  const terms = books.contacts.find(c => c.id === src.customerId)?.paymentTerms ?? books.company.paymentTerms;
+  return { ...structuredClone(src), id: newId(), kind: to, number: nextDocNumber(books, to), date: today, due: dt.paidNow || dt.reverses ? today : addDays(today, terms), status: 'draft',
+    againstId: dt.reverses ? src.id : undefined, convertedTo: undefined, response: undefined, reference: src.reference || src.number, createdAt: now, updatedAt: now };
+}
+/** The next number in a document series (invoices keep the company's own counter). */
+export function nextDocNumber(books: Books, kind: DocType): string {
+  if (kind === 'invoice') return nextNumber(books.company.invoicePrefix, books.company.nextInvoiceNo);
+  const prefix = DOC_TYPES[kind].prefix; let n = books.invoices.filter(i => i.kind === kind).length + 1, num = nextNumber(prefix, n);
+  while (books.invoices.some(i => i.number === num)) num = nextNumber(prefix, ++n); return num;
+}
+/** Expenses and bills in a period grouped by category (ledger), for the expense report. */
+export function expenseReport(books: Books, from: string, to: string, dp = 2) {
+  const rows: { date: string; number: string; vendor: string; category: string; desc: string; net: number; tax: number; total: number }[] = [];
+  for (const d of books.invoices) {
+    const dt = docType(d); if (d.status !== 'sent' || dt.side !== 'purchase' || !dt.posts || d.date < from || d.date > to) continue;
+    const t = invoiceTotals(d, books.taxRates, dp, taxContext(books, d)), sign = dt.reverses ? -1 : 1;
+    d.lines.forEach((l, i) => { const led = l.ledger || books.items.find(x => x.id === l.itemId)?.expenseLedger || 'purchases';
+      rows.push({ date: d.date, number: d.number, vendor: books.contacts.find(c => c.id === d.customerId)?.name ?? '', category: books.ledgers.find(x => x.id === led)?.name ?? led, desc: l.desc, net: sign * t.lines[i].net, tax: sign * t.lines[i].tax, total: roundTo(sign * (t.lines[i].net + t.lines[i].tax), dp) }); });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  const byCat = new Map<string, number>(); for (const r of rows) byCat.set(r.category, roundTo((byCat.get(r.category) ?? 0) + r.total, dp));
+  return { rows, byCategory: [...byCat].sort((a, b) => b[1] - a[1]), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
 }
 
 /** New, empty books for a company, with the standard ledgers and its country's tax rate. */

@@ -1,19 +1,20 @@
 // Tax returns worked out from the posted invoices: India GSTR-1 and GSTR-3B summaries, the Australian BAS GST
 // labels, and US sales tax collected by state. Purchases and input tax credits arrive with bills (phase 3); until
 // then the input side of each return is zero.
-import { invoiceTotals, taxContext, minorDigits, roundTo, type Books, type Invoice } from './model';
+import { invoiceTotals, taxContext, minorDigits, roundTo, docType, type Books, type Invoice } from './model';
 import { taxParts, inStateCode, inStateLabel, validGstin, validAbn, usState, regimeOf, AU_BUYER_ABN_FROM, taxIdName } from './tax';
 
-const inPeriod = (inv: Invoice, from: string, to: string) => inv.status === 'sent' && inv.date >= from && inv.date <= to;
-/** Every line of every invoice in the period, with its net amount and the taxes on it. */
-function lines(books: Books, from: string, to: string) {
+const inPeriod = (inv: Invoice, from: string, to: string) => inv.status === 'sent' && inv.date >= from && inv.date <= to && docType(inv).posts;
+/** Every line of every sales document (or purchase document) in the period, with its net amount and taxes.
+ *  Credit notes and vendor credits count as negative. */
+function lines(books: Books, from: string, to: string, side: 'sales' | 'purchase' = 'sales') {
   const dp = minorDigits(books.company.currency);
   const out: { inv: Invoice; cust: Books['contacts'][number] | undefined; line: Invoice['lines'][number]; item: Books['items'][number] | undefined; net: number; rate: number; parts: ReturnType<typeof taxParts>; total: number; invShipping: number }[] = [];
-  for (const inv of books.invoices.filter(i => inPeriod(i, from, to))) {
-    const ctx = taxContext(books, inv), t = invoiceTotals(inv, books.taxRates, dp, ctx), cust = books.contacts.find(c => c.id === inv.customerId);
+  for (const inv of books.invoices.filter(i => inPeriod(i, from, to) && docType(i).side === side)) {
+    const ctx = taxContext(books, inv), t = invoiceTotals(inv, books.taxRates, dp, ctx), cust = books.contacts.find(c => c.id === inv.customerId), sg = docType(inv).reverses ? -1 : 1;
     inv.lines.forEach((l, i) => {
-      const tr = books.taxRates.find(x => x.id === l.taxRateId), item = books.items.find(x => x.id === l.itemId), net = t.lines[i].net;
-      out.push({ inv, cust, line: l, item, net, rate: tr?.rate ?? 0, parts: tr ? taxParts(tr, net, ctx, item, dp) : [], total: t.total, invShipping: t.shipping });
+      const tr = books.taxRates.find(x => x.id === l.taxRateId), item = books.items.find(x => x.id === l.itemId), net = sg * t.lines[i].net;
+      out.push({ inv, cust, line: l, item, net, rate: tr?.rate ?? 0, parts: (tr ? taxParts(tr, t.lines[i].net, ctx, item, dp) : []).map(p => ({ ...p, amount: sg * p.amount })), total: sg * t.total, invShipping: sg * t.shipping });
     });
   }
   return out;
@@ -47,7 +48,7 @@ export function gstr3b(books: Books, from: string, to: string) {
   const ls = lines(books, from, to), dom = ls.filter(l => !l.cust || l.cust.country === 'IN');
   const taxed = dom.filter(l => l.rate > 0), nil = dom.filter(l => l.rate === 0), exp = ls.filter(l => l.cust && l.cust.country !== 'IN'), parts = taxed.flatMap(l => l.parts);
   const outward = { taxable: sum(taxed.map(l => l.net)), igst: of(parts, 'igst'), cgst: of(parts, 'cgst'), sgst: of(parts, 'sgst', 'utgst') };
-  const itc = { igst: 0, cgst: 0, sgst: 0 };
+  const pp = lines(books, from, to, 'purchase').flatMap(l => l.parts), itc = { igst: of(pp, 'igst'), cgst: of(pp, 'cgst'), sgst: of(pp, 'sgst', 'utgst') };
   return { outward, zeroRated: { taxable: sum(exp.map(l => l.net)) }, nilRated: { taxable: sum(nil.map(l => l.net)) }, itc,
     payable: { igst: roundTo(outward.igst - itc.igst), cgst: roundTo(outward.cgst - itc.cgst), sgst: roundTo(outward.sgst - itc.sgst) } };
 }
@@ -57,9 +58,10 @@ export function gstr3b(books: Books, from: string, to: string) {
 export function bas(books: Books, from: string, to: string) {
   const ls = lines(books, from, to), invs = [...new Map(ls.map(l => [l.inv.id, l])).values()];
   const g1 = sum(invs.map(l => l.total)), g2 = sum(invs.filter(l => l.cust && l.cust.country !== 'AU').map(l => l.total));
-  const g3 = sum(ls.filter(l => (!l.cust || l.cust.country === 'AU') && l.rate === 0).map(l => l.net)), a1 = of(ls.flatMap(l => l.parts), 'gst'), b1 = 0;
+  const g3 = sum(ls.filter(l => (!l.cust || l.cust.country === 'AU') && l.rate === 0).map(l => l.net)), a1 = of(ls.flatMap(l => l.parts), 'gst');
+  const pl = lines(books, from, to, 'purchase'), b1 = of(pl.flatMap(l => l.parts), 'gst'), g11 = sum([...new Map(pl.map(l => [l.inv.id, l])).values()].map(l => l.total));
   const whole = (n: number) => Math.floor(n);
-  return { g1, g2, g3, a1, b1, net: roundTo(a1 - b1), whole: { g1: whole(g1), g2: whole(g2), g3: whole(g3), a1: whole(a1), b1: whole(b1) } };
+  return { g1, g2, g3, g11, a1, b1, net: roundTo(a1 - b1), whole: { g1: whole(g1), g2: whole(g2), g3: whole(g3), g11: whole(g11), a1: whole(a1), b1: whole(b1) } };
 }
 
 // ── United States ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -80,6 +82,7 @@ export function salesTaxByState(books: Books, from: string, to: string) {
 // ── checks before an invoice is sent ───────────────────────────────────────────────────────────────────────────────
 /** Missing details that the country's rules expect on an invoice. Warnings only; the invoice can still be saved. */
 export function complianceIssues(books: Books, inv: Invoice): string[] {
+  if (docType(inv).side === 'purchase') return [];
   const co = books.company, cust = books.contacts.find(c => c.id === inv.customerId), out: string[] = [], idName = taxIdName(co.country);
   const total = invoiceTotals(inv, books.taxRates, minorDigits(co.currency), taxContext(books, inv)).total;
   switch (regimeOf(co.country)) {
@@ -102,4 +105,11 @@ export function complianceIssues(books: Books, inv: Invoice): string[] {
       break;
   }
   return out;
+}
+
+/** VAT and other single-rate taxes: tax on sales, tax reclaimable on purchases, and the net to pay. */
+export function vatReturn(books: Books, from: string, to: string) {
+  const group = (side: 'sales' | 'purchase') => { const m = new Map<string, { name: string; net: number; tax: number }>(); for (const l of lines(books, from, to, side)) { const k = l.parts[0]?.name ?? 'No tax', e = m.get(k) ?? { name: k, net: 0, tax: 0 }; e.net = roundTo(e.net + l.net); e.tax = roundTo(e.tax + l.parts.reduce((a, p) => a + p.amount, 0)); m.set(k, e); } return [...m.values()]; };
+  const sales = group('sales'), purchases = group('purchase'), out = sum(sales.map(x => x.tax)), inp = sum(purchases.map(x => x.tax));
+  return { sales, purchases, output: out, input: inp, net: roundTo(out - inp) };
 }

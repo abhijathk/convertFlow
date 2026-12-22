@@ -44,7 +44,7 @@ export interface DocContent {
   title: string; numberLabel: string; number: string; date: string; due?: string; dueLabel: string; reference?: string;
   from: string[]; to: string[]; toLabel: string; shipTo: string[];
   contact: string[]; taxIdLine?: string;
-  columns: { extra?: string; qty: string; rates: boolean };
+  columns: { extra?: string; qty: string; rates: boolean; price?: string; amount?: string };
   items: { desc: string; extra?: string; qty: string; price?: string; amount?: string }[];
   totals: { label: string; value: string; grand?: boolean }[];
   amountDue?: string;
@@ -184,7 +184,7 @@ export async function drawTemplate(doc: PDFDocument, id: TemplateId, c: DocConte
     if (th.head === 'italic') { hc = accent; hf = ital; }
     const label = (s: string, x: number, align: 'l' | 'r' = 'l') => (th.head === 'italic' ? text(s, x, ty, { size: 9, font: hf, color: hc, align }) : text(s.toUpperCase(), x, ty, { size: 6.8, font: hf, color: hc, align, space: 0.6 }));
     label('Description', descX); if (c.columns.extra) label(c.columns.extra, extraX); label(c.columns.qty, qtyR, 'r');
-    if (c.columns.rates) { label('Price', priceR, 'r'); label('Amount', amountR, 'r'); }
+    if (c.columns.rates) { label(c.columns.price ?? 'Price', priceR, 'r'); label(c.columns.amount ?? 'Amount', amountR, 'r'); }
     if (th.head === 'rule') line(X0, ty - 7, X1, ty - 7, ink, 0.8); if (th.head === 'accentRule') line(X0, ty - 7, X1, ty - 7, accent, 1.6);
     if (th.head === 'italic') line(X0, ty - 7, X1, ty - 7, ruleC, 0.8); if (th.head === 'dashed') line(X0, ty - 7, X1, ty - 7, ink, 0.8, [3, 2]);
     y -= hh + 6;

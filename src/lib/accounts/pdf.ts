@@ -3,7 +3,7 @@ import { PDFDocument, PAGE_SIZES, winAnsi } from '../toolkit/pdf-core';
 import { drawTemplate, templateOf, type DocContent } from '../toolkit/doc-templates';
 import { partyLines } from '../toolkit/address-format';
 import { getCountry } from '../toolkit/countries';
-import { totalsOf, invoiceStatus, fmtMoney, minorDigits, type Books, type Invoice } from './model';
+import { totalsOf, invoiceStatus, fmtMoney, minorDigits, docType, expenseReport, type Books, type Invoice } from './model';
 import { invoiceTitle, taxIdName, inStateLabel, regimeOf } from './tax';
 
 const WIN_ANSI = /^[\x09\x0a\x0d\x20-\x7e\xa0-\xff‘’“”–—…€ŠšŽžŒœŸƒˆ˜•†‡‰‹›™]*$/u;
@@ -16,35 +16,37 @@ export async function loadFonts(): Promise<{ regular: Uint8Array; bold: Uint8Arr
 }
 
 /** Everything printed on the invoice, worked out from the books (taxes split by the country's rules). */
-export function invoiceContent(books: Books, inv: Invoice): DocContent {
+export function invoiceContent(books: Books, inv: Invoice, opts: { packingSlip?: boolean } = {}): DocContent {
   const co = books.company, cust = books.contacts.find(c => c.id === inv.customerId), loc = getCountry(co.country).loc || co.locale, cur = co.currency;
   const money = (n: number) => fmtMoney(n, cur, loc), t = totalsOf(books, inv), st = invoiceStatus(inv, books, undefined, minorDigits(cur));
   const country = (code?: string) => (code ? getCountry(code).name : '');
   const from = partyLines({ name: co.name, line1: co.line1 ?? '', line2: co.line2, city: co.city ?? '', region: co.region, postcode: co.postcode, country: co.country, email: co.email, phone: co.phone, taxId: co.taxId }, country(co.country))
     .filter(l => !l.includes(': ') || !co.taxId || !l.endsWith(co.taxId)); // the tax number goes in the footer
   const to = cust ? partyLines({ name: cust.name, company: cust.company, line1: cust.line1 ?? '', line2: cust.line2, city: cust.city ?? '', region: cust.region, postcode: cust.postcode, country: cust.country, email: cust.email, taxId: cust.taxId }, cust.country !== co.country ? country(cust.country) : '') : ['—'];
-  if (regimeOf(co.country) === 'in-gst' && cust?.country === 'IN') to.push(`Place of supply: ${inStateLabel(cust.region || co.region)}`);
+  const dt = docType(inv), slip = !!opts.packingSlip;
+  if (regimeOf(co.country) === 'in-gst' && cust?.country === 'IN' && dt.side === 'sales' && !slip) to.push(`Place of supply: ${inStateLabel(cust.region || co.region)}`);
   const idName = taxIdName(co.country), rows: DocContent['totals'] = [{ label: 'Subtotal', value: money(t.subtotal) }];
   if (t.discount) rows.push({ label: 'Discount', value: '-' + money(t.discount) });
   for (const x of t.taxByRate) if (x.tax) rows.push({ label: x.name, value: money(x.tax) });
   if (t.shipping) rows.push({ label: 'Shipping', value: money(t.shipping) });
-  rows.push({ label: 'Total', value: money(t.total), grand: true });
-  if (st.paid) { rows.push({ label: 'Paid', value: '-' + money(st.paid) }); rows.push({ label: 'Balance due', value: money(st.balance), grand: true }); }
+  rows.push({ label: dt.reverses ? 'Credit total' : dt.paidNow ? 'Total paid' : 'Total', value: money(t.total), grand: true });
+  if (st.paid && !dt.paidNow && dt.posts && !dt.reverses) { rows.push({ label: 'Paid', value: '-' + money(st.paid) }); rows.push({ label: 'Balance due', value: money(st.balance), grand: true }); }
   const qty = (q: number) => new Intl.NumberFormat(loc, { maximumFractionDigits: 3 }).format(q);
   const hsnCol = regimeOf(co.country) === 'in-gst';
   return {
-    title: invoiceTitle(co.country, !!co.taxId), numberLabel: 'Invoice no.', number: inv.number, date: dateFmt(inv.date, loc), due: dateFmt(inv.due, loc), dueLabel: 'Due date', reference: inv.reference?.trim() || undefined,
-    from, to, toLabel: 'Bill to', shipTo: [],
+    title: slip ? 'PACKING SLIP' : dt.type === 'invoice' ? invoiceTitle(co.country, !!co.taxId) : dt.title, numberLabel: slip ? 'Invoice no.' : `${dt.name} no.`, number: inv.number, date: dateFmt(inv.date, loc),
+    due: slip || dt.paidNow || dt.reverses ? undefined : dateFmt(inv.due, loc), dueLabel: dt.dueLabel, reference: inv.reference?.trim() || undefined,
+    from, to, toLabel: slip ? 'Deliver to' : dt.party, shipTo: !slip && inv.shipTo?.trim() ? inv.shipTo.split('\n').map(x => x.trim()).filter(Boolean) : [],
     contact: [co.email, co.phone, co.taxId ? `${idName} ${co.taxId}` : ''].filter((x): x is string => !!x), taxIdLine: co.taxId ? `${idName}: ${co.taxId}` : undefined,
-    columns: { extra: hsnCol ? 'HSN/SAC' : undefined, qty: 'Qty', rates: true },
+    columns: { extra: hsnCol && !slip ? 'HSN/SAC' : slip ? 'Packed' : undefined, qty: 'Qty', rates: !slip },
     items: inv.lines.map((l, i) => ({ desc: l.desc + (l.discountPct ? ` (less ${l.discountPct}%)` : ''), extra: hsnCol ? books.items.find(x => x.id === l.itemId)?.hsn ?? '' : undefined, qty: qty(l.qty), price: money(l.rate), amount: money(t.lines[i].net) })),
-    totals: rows, amountDue: money(st.paid ? st.balance : t.total), notes: inv.notes ?? co.notes ?? '', terms: inv.terms ?? co.terms ?? '',
+    totals: slip ? [] : rows, amountDue: slip ? undefined : money(st.paid && !dt.paidNow ? st.balance : t.total), notes: inv.notes ?? co.notes ?? '', terms: inv.terms ?? co.terms ?? '',
     logo: co.logo && /^data:image\/(png|jpeg);base64,/.test(co.logo) ? { bytes: dataUrlBytes(co.logo), png: co.logo.startsWith('data:image/png') } : undefined,
   };
 }
 
-export async function renderInvoicePdf(books: Books, inv: Invoice, fonts?: { regular: Uint8Array; bold: Uint8Array }): Promise<Uint8Array> {
-  const c = invoiceContent(books, inv), doc = await PDFDocument.create(); doc.setTitle(`${c.title} ${c.number}`); doc.setCreator('convertFlow Accounts');
+export async function renderInvoicePdf(books: Books, inv: Invoice, fonts?: { regular: Uint8Array; bold: Uint8Array }, opts: { packingSlip?: boolean } = {}): Promise<Uint8Array> {
+  const c = invoiceContent(books, inv, opts), doc = await PDFDocument.create(); doc.setTitle(`${c.title} ${c.number}`); doc.setCreator('convertFlow Accounts');
   const texts = [c.title, c.number, c.date, c.due ?? '', c.reference ?? '', ...c.from, ...c.to, ...c.contact, ...c.items.flatMap(i => [i.desc, i.extra ?? '', i.qty, i.price ?? '', i.amount ?? '']), ...c.totals.flatMap(r => [r.label, r.value]), c.notes, c.terms];
   const unicode = !texts.every(x => WIN_ANSI.test(x));
   let f: { regular: Uint8Array; bold: Uint8Array } | undefined;
@@ -117,5 +119,24 @@ export async function renderStatementPdf(books: Books, contactId: string, from: 
   }
   if (co.notes) t(co.notes, M, Math.max(y - 10, M + 20), 9, reg, mute);
   const pages = doc.getPages(); pages.forEach((pg, i) => { const v = clean(`Page ${i + 1} of ${pages.length}`); pg.drawText(v, { x: W - M - reg.widthOfTextAtSize(v, 7.5), y: M - 16, size: 7.5, font: reg, color: mute }); });
+  return doc.save();
+}
+
+/** The expense report as a PDF in the company's design: each expense as a line, the category in the second column. */
+export async function renderExpenseReportPdf(books: Books, from: string, to: string): Promise<Uint8Array> {
+  const co = books.company, loc = getCountry(co.country).loc || co.locale, money = (n: number) => fmtMoney(n, co.currency, loc), r = expenseReport(books, from, to, minorDigits(co.currency));
+  const c: DocContent = {
+    title: 'EXPENSE REPORT', numberLabel: 'Period', number: `${dateFmt(from, loc)} – ${dateFmt(to, loc)}`, date: dateFmt(new Date().toISOString().slice(0, 10), loc), dueLabel: '',
+    from: [co.name, co.line1 ?? '', [co.city, co.region, co.postcode].filter(Boolean).join(' ')].filter(Boolean), to: r.byCategory.map(([k, v]) => `${k}: ${money(v)}`), toLabel: 'By category', shipTo: [],
+    contact: [co.email, co.phone].filter((x): x is string => !!x), columns: { extra: 'Category', qty: 'Tax', rates: true, price: 'Net', amount: 'Total' },
+    items: r.rows.map(x => ({ desc: `${dateFmt(x.date, loc)} · ${x.vendor ? x.vendor + ' · ' : ''}${x.desc}`, extra: x.category, qty: money(x.tax), price: money(x.net), amount: money(x.total) })),
+    totals: [{ label: 'Total expenses', value: money(r.total), grand: true }], notes: '', terms: '',
+    logo: co.logo && /^data:image\/(png|jpeg);base64,/.test(co.logo) ? { bytes: dataUrlBytes(co.logo), png: co.logo.startsWith('data:image/png') } : undefined,
+  };
+  const doc = await PDFDocument.create(); doc.setTitle('Expense report');
+  const texts = [...c.from, ...c.to, ...c.items.flatMap(i => [i.desc, i.extra ?? '', i.amount ?? ''])], unicode = !texts.every(x => WIN_ANSI.test(x));
+  let f: { regular: Uint8Array; bold: Uint8Array } | undefined;
+  if (unicode) { f = await loadFonts(); const fontkit = (await import('@pdf-lib/fontkit')).default; doc.registerFontkit(fontkit); }
+  await drawTemplate(doc, templateOf(co.template), c, { unicode, regular: f?.regular, bold: f?.bold, clean: unicode ? (x: string) => x : winAnsi }, PAGE_SIZES.A4 as [number, number]);
   return doc.save();
 }

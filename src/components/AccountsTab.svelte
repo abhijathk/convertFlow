@@ -6,22 +6,35 @@
   import { addressFormat } from '../lib/toolkit/address-format';
   import { saveFile } from '../lib/save-file';
   import AddressFields from './accounts/AddressFields.svelte';
-  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
+  import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, DOC_TYPES, docType, convertDoc, payables, expenseReport, type DocType, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
   import { regimeOf, IN_STATES, AU_STATES, US_STATES, usRateFor, taxIdName, validGstin, validAbn, validEin } from '../lib/accounts/tax';
-  import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues } from '../lib/accounts/tax-reports';
-  import { loadBooks, saveBooks, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, clearBooks } from '../lib/accounts/store';
+  import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues, vatReturn } from '../lib/accounts/tax-reports';
+  import { loadBooks, saveBooks, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, listCompanies, setActiveCompany, deleteCompany, type CompanyEntry } from '../lib/accounts/store';
 
   type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings';
-  const NAV: { key: View; label: string }[] = [
-    { key: 'dashboard', label: 'Dashboard' }, { key: 'invoices', label: 'Invoices' }, { key: 'customers', label: 'Customers' },
-    { key: 'items', label: 'Items' }, { key: 'payments', label: 'Payments' }, { key: 'vouchers', label: 'Vouchers' }, { key: 'ledgers', label: 'Ledgers' }, { key: 'reports', label: 'Reports' }, { key: 'settings', label: 'Company' },
+  // the menu, grouped like Zoho: sales, purchases, then the accountant's tools
+  let docKind = $state<DocType>('invoice'), contactKind = $state<'customer' | 'vendor'>('customer'), payDir = $state<'in' | 'out'>('in');
+  type NavItem = { label: string; view: View; doc?: DocType; contact?: 'customer' | 'vendor'; pay?: 'in' | 'out' };
+  const NAV: { group: string; items: NavItem[] }[] = [
+    { group: '', items: [{ label: 'Dashboard', view: 'dashboard' }] },
+    { group: 'Sales', items: [{ label: 'Customers', view: 'customers', contact: 'customer' }, { label: 'Quotes', view: 'invoices', doc: 'quote' }, { label: 'Proforma invoices', view: 'invoices', doc: 'proforma' }, { label: 'Invoices', view: 'invoices', doc: 'invoice' }, { label: 'Sales receipts', view: 'invoices', doc: 'sales-receipt' }, { label: 'Credit notes', view: 'invoices', doc: 'credit-note' }, { label: 'Payments received', view: 'payments', pay: 'in' }] },
+    { group: 'Purchases', items: [{ label: 'Vendors', view: 'customers', contact: 'vendor' }, { label: 'Purchase orders', view: 'invoices', doc: 'purchase-order' }, { label: 'Bills', view: 'invoices', doc: 'bill' }, { label: 'Expenses', view: 'invoices', doc: 'expense' }, { label: 'Vendor credits', view: 'invoices', doc: 'vendor-credit' }, { label: 'Payments made', view: 'payments', pay: 'out' }] },
+    { group: 'Accountant', items: [{ label: 'Items', view: 'items' }, { label: 'Vouchers', view: 'vouchers' }, { label: 'Ledgers', view: 'ledgers' }, { label: 'Reports', view: 'reports' }, { label: 'Company', view: 'settings' }] },
   ];
+  const navOn = (n: NavItem) => view === n.view && (!n.doc || n.doc === docKind) && (!n.contact || n.contact === contactKind) && (!n.pay || n.pay === payDir);
+  function go(n: NavItem) { view = n.view; if (n.doc) docKind = n.doc; if (n.contact) contactKind = n.contact; if (n.pay) payDir = n.pay; editing = null; invQuery = ''; invFilter = 'all'; navOpen = false; }
+  let navOpen = $state(false);
+
+  // ── companies ──
+  let companies = $state<CompanyEntry[]>([]), adding = $state(false), switcher = $state(false);
+  function switchCompany(id: string) { setActiveCompany(id); books = loadBooks(id); lastCountry = ''; thumbsKey = ''; view = 'dashboard'; editing = null; switcher = false; period = { from: '', to: '' }; }
+  function addCompany() { adding = true; switcher = false; setup = { name: '', country: books?.company.country ?? setup.country, region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' }; }
   let books = $state<Books | null>(null), view = $state<View>('dashboard'), toast = $state(''), loaded = $state(false);
   let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
   let setup = $state({ name: '', country: 'US', region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' });
 
-  onMount(() => { books = loadBooks(); setup.country = initRegion(); loaded = true; });
-  function commit() { if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) flash('Could not save on this device (storage full or blocked). Download a backup.'); }
+  onMount(() => { companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; });
+  function commit() { if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) flash('Could not save on this device (storage full or blocked). Download a backup.'); companies = listCompanies(); }
   let toastTimer: ReturnType<typeof setTimeout>;
   function flash(m: string) { toast = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 3500); }
 
@@ -31,11 +44,12 @@
   const day = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(+m[1], +m[2] - 1, +m[3])) : iso; };
   const custName = (id: string) => books?.contacts.find(c => c.id === id)?.name ?? '—';
   const regionsFor = (country: string): string[] => (country === 'IN' ? IN_STATES.map(s => s.name) : country === 'AU' ? AU_STATES : country === 'US' ? US_STATES.map(s => s.code) : []);
-  const STATUS_LABEL: Record<InvoiceStatus, string> = { draft: 'Draft', void: 'Void', paid: 'Paid', partial: 'Part paid', overdue: 'Overdue', unpaid: 'Unpaid' };
+  const STATUS_LABEL: Record<InvoiceStatus, string> = { draft: 'Draft', void: 'Void', paid: 'Paid', partial: 'Part paid', overdue: 'Overdue', unpaid: 'Unpaid', open: 'Open', accepted: 'Accepted', declined: 'Declined', converted: 'Converted', applied: 'Applied' };
 
   function startCompany(e: Event) {
     e.preventDefault(); if (!setup.name.trim()) return flash('Enter your business name.');
-    books = createCompany(setup); Object.assign(books.company, { line1: setup.line1 || undefined, line2: setup.line2 || undefined, city: setup.city || undefined, postcode: setup.postcode || undefined, phone: setup.phone || undefined }); commit(); flash('Company created.');
+    books = createCompany(setup); Object.assign(books.company, { line1: setup.line1 || undefined, line2: setup.line2 || undefined, city: setup.city || undefined, postcode: setup.postcode || undefined, phone: setup.phone || undefined });
+    commit(); setActiveCompany(books.company.id); adding = false; lastCountry = ''; thumbsKey = ''; view = 'dashboard'; period = { from: '', to: '' }; flash('Company created.');
   }
 
   // ── dashboard ──
@@ -43,15 +57,39 @@
     if (!books) return null;
     const today = isoToday(), fy = financialYear(today, books.company.fyStartMonth);
     let sales = 0, outstanding = 0, overdue = 0; const counts: Record<string, number> = {};
-    for (const inv of books.invoices) { const s = invoiceStatus(inv, books, today, dp); counts[s.status] = (counts[s.status] ?? 0) + 1; if (s.status === 'draft' || s.status === 'void') continue; if (inv.date >= fy.from && inv.date <= fy.to) sales += s.total; outstanding += s.balance; if (s.status === 'overdue') overdue += s.balance; }
-    const received = books.payments.filter(p => p.date >= fy.from && p.date <= fy.to).reduce((a, p) => a + p.amount, 0);
-    const bal = ledgerBalances(books), cash = (bal.get('cash')?.closing ?? 0) + (bal.get('bank')?.closing ?? 0);
-    const recent = [...books.invoices].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-    return { fy, sales, outstanding, overdue, received, cash, counts, recent };
+    let spent = 0;
+    for (const inv of books.invoices) {
+      const s = invoiceStatus(inv, books, today, dp), dt = docType(inv); counts[s.status] = (counts[s.status] ?? 0) + 1; if (!dt.posts || s.status === 'draft' || s.status === 'void') continue;
+      const inYear = inv.date >= fy.from && inv.date <= fy.to, sign = dt.reverses ? -1 : 1;
+      if (dt.side === 'sales') { if (inYear) sales += sign * s.total; if (dt.type === 'invoice') { outstanding += s.balance; if (s.status === 'overdue') overdue += s.balance; } }
+      else if (inYear) spent += sign * s.total;
+    }
+    const received = books.payments.filter(p => p.direction !== 'out' && p.date >= fy.from && p.date <= fy.to).reduce((a, p) => a + p.amount, 0);
+    const bal = ledgerBalances(books), cash = books.ledgers.filter(l => l.group === 'cash-in-hand' || l.group === 'bank-accounts').reduce((a, l) => a + (bal.get(l.id)?.closing ?? 0), 0);
+    const recent = [...books.invoices].filter(i => docType(i).side === 'sales').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), owe = payables(books, today, dp).total;
+    return { fy, sales, outstanding, overdue, received, cash, counts, recent, spent, owe };
   });
 
   // ── invoice editing ──
-  function newInvoice() { if (!books) return; if (!books.contacts.some(c => c.kind === 'customer')) { flash('Add a customer first.'); view = 'customers'; editing = { kind: 'contact', rec: blankContact(books) }; return; } editing = { kind: 'invoice', rec: blankInvoice(books) }; }
+  function newInvoice(kind: DocType = docKind) {
+    if (!books) return; const dt = DOC_TYPES[kind], ck = dt.side === 'sales' ? 'customer' : 'vendor';
+    if (kind !== 'expense' && !books.contacts.some(c => c.kind === ck)) { flash(`Add a ${ck} first.`); view = 'customers'; contactKind = ck; editing = { kind: 'contact', rec: blankContact(books, ck) }; return; }
+    docKind = kind; view = 'invoices'; editing = { kind: 'invoice', rec: blankInvoice(books, kind) };
+  }
+  /** Quote → invoice, proforma → invoice, PO → bill, invoice → credit note, bill → vendor credit. */
+  function convert(src: Invoice, to: DocType) {
+    if (!books) return; const d = convertDoc(books, $state.snapshot(src) as Invoice, to);
+    if (!DOC_TYPES[to].reverses) { const orig = books.invoices.find(i => i.id === src.id); if (orig) { orig.convertedTo = d.id; if (orig.kind === 'quote') orig.response = 'accepted'; } }
+    docKind = to; view = 'invoices'; editing = { kind: 'invoice', rec: d }; flash(`${DOC_TYPES[to].name} made from ${src.number}. Check it and save.`);
+  }
+  function setResponse(inv: Invoice, r: 'accepted' | 'declined') { if (!books) return; const o = books.invoices.find(i => i.id === inv.id); if (o) { o.response = r; commit(); flash(`Quote ${inv.number} marked ${r}.`); } }
+  async function packingSlip(inv: Invoice) {
+    if (!books) return;
+    try { const { renderInvoicePdf } = await import('../lib/accounts/pdf'); const bytes = await renderInvoicePdf($state.snapshot(books) as Books, $state.snapshot(inv) as Invoice, undefined, { packingSlip: true }); await saveFile(`packing-slip-${inv.number}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' })); }
+    catch (e) { flash(e instanceof Error ? e.message : 'The packing slip could not be made.'); }
+  }
+  const cashLedgers = $derived(books ? books.ledgers.filter(l => l.group === 'cash-in-hand' || l.group === 'bank-accounts') : []);
+  const expenseLedgers = $derived(books ? books.ledgers.filter(l => ['purchases', 'direct-expenses', 'indirect-expenses', 'fixed-assets'].includes(l.group)).sort((a, b) => a.name.localeCompare(b.name)) : []);
   function editInvoice(inv: Invoice) { editing = { kind: 'invoice', rec: structuredClone($state.snapshot(inv)) as Invoice }; }
   function pickItem(line: Invoice['lines'][number], id: string) { const it = books?.items.find(i => i.id === id); line.itemId = id || undefined; if (it) { line.desc = it.name; line.rate = it.rate; line.taxRateId = it.taxRateId; } }
   function customerChanged(inv: Invoice) {
@@ -62,11 +100,11 @@
     const cust = books.contacts.find(x => x.id === inv.customerId); if (cust?.paymentTerms != null) { /* keep the chosen due date */ }
   }
   function saveInvoice(status?: Invoice['status']) {
-    if (!books || editing?.kind !== 'invoice') return; const inv = editing.rec;
-    if (!inv.customerId) return flash('Choose a customer.'); if (!inv.lines.length || inv.lines.some(l => !l.desc.trim())) return flash('Every line needs a description.');
+    if (!books || editing?.kind !== 'invoice') return; const inv = editing.rec, dt = docType(inv);
+    if (!inv.customerId && inv.kind !== 'expense') return flash(`Choose the ${dt.side === 'sales' ? 'customer' : 'vendor'}.`); if (!inv.lines.length || inv.lines.some(l => !l.desc.trim())) return flash('Every line needs a description.');
     if (inv.lines.some(l => !(l.qty >= 0) || !Number.isFinite(l.rate))) return flash('Check the quantities and prices.');
     if (status) inv.status = status; inv.updatedAt = new Date().toISOString();
-    upsert(books, 'invoices', inv); commit(); editing = null; flash(inv.status === 'sent' ? `Invoice ${inv.number} saved and posted to the books.` : `Draft ${inv.number} saved.`);
+    upsert(books, 'invoices', inv); commit(); editing = null; flash(inv.status === 'draft' ? `Draft ${inv.number} saved.` : inv.status === 'void' ? `${dt.name} ${inv.number} voided.` : dt.posts ? `${dt.name} ${inv.number} saved and posted to the books.` : `${dt.name} ${inv.number} saved.`);
   }
   async function downloadPdf(inv: Invoice) {
     if (!books) return;
@@ -85,30 +123,37 @@
   const draftIssues = $derived(books && editing?.kind === 'invoice' && editing.rec.customerId ? complianceIssues(books, editing.rec as Invoice) : []);
 
   // ── contacts, items, payments ──
-  function saveContact() { if (!books || editing?.kind !== 'contact') return; const c = editing.rec; if (!c.name.trim()) return flash('Enter a name.'); upsert(books, 'contacts', c); commit(); editing = null; flash('Customer saved.'); }
+  function saveContact() { if (!books || editing?.kind !== 'contact') return; const c = editing.rec; if (!c.name.trim()) return flash('Enter a name.'); upsert(books, 'contacts', c); commit(); editing = null; flash(`${c.kind === 'vendor' ? 'Vendor' : 'Customer'} saved.`); }
   function saveItem() { if (!books || editing?.kind !== 'item') return; const it = editing.rec; if (!it.name.trim()) return flash('Enter a name.'); upsert(books, 'items', it); commit(); editing = null; flash('Item saved.'); }
-  function recordPayment(inv?: Invoice) {
-    if (!books) return; const s = inv ? invoiceStatus(inv, books, undefined, dp) : null;
-    editing = { kind: 'payment', rec: blankPayment(books, inv?.customerId ?? '', s?.balance ?? 0, inv?.id) };
+  function recordPayment(inv?: Invoice, dir: 'in' | 'out' = inv ? (docType(inv).side === 'purchase' ? 'out' : 'in') : payDir) {
+    if (!books) return; const s = inv ? invoiceStatus(inv, books, undefined, dp) : null; payDir = dir;
+    editing = { kind: 'payment', rec: blankPayment(books, inv?.customerId ?? '', s?.balance ?? 0, inv?.id, dir) };
   }
-  const openInvoicesFor = (contactId: string) => (books ? books.invoices.filter(i => i.customerId === contactId).map(i => ({ inv: i, s: invoiceStatus(i, books!, undefined, dp) })).filter(x => x.s.balance > 0 && x.s.status !== 'draft' && x.s.status !== 'void') : []);
-  function autoAllocate(p: Payment) { let left = p.amount; p.allocations = []; for (const { inv, s } of openInvoicesFor(p.contactId).sort((a, b) => a.inv.due.localeCompare(b.inv.due))) { if (left <= 0) break; const a = Math.min(left, s.balance); p.allocations.push({ invoiceId: inv.id, amount: +a.toFixed(dp) }); left -= a; } }
+  const openInvoicesFor = (contactId: string, dir: 'in' | 'out' = 'in') => (books ? books.invoices.filter(i => i.customerId === contactId && (i.kind ?? 'invoice') === (dir === 'out' ? 'bill' : 'invoice')).map(i => ({ inv: i, s: invoiceStatus(i, books!, undefined, dp) })).filter(x => x.s.balance > 0 && x.s.status !== 'draft' && x.s.status !== 'void') : []);
+  function autoAllocate(p: Payment) { let left = p.amount; p.allocations = []; for (const { inv, s } of openInvoicesFor(p.contactId, p.direction ?? 'in').sort((a, b) => a.inv.due.localeCompare(b.inv.due))) { if (left <= 0) break; const a = Math.min(left, s.balance); p.allocations.push({ invoiceId: inv.id, amount: +a.toFixed(dp) }); left -= a; } }
   function savePayment() {
     if (!books || editing?.kind !== 'payment') return; const p = editing.rec;
-    if (!p.contactId) return flash('Choose who paid.'); if (!(p.amount > 0)) return flash('Enter the amount received.');
+    if (!p.contactId) return flash(p.direction === 'out' ? 'Choose the vendor.' : 'Choose who paid.'); if (!(p.amount > 0)) return flash('Enter the amount.');
     const alloc = p.allocations.reduce((a, x) => a + x.amount, 0); if (alloc - p.amount > 0.001) return flash('The amounts applied to invoices are more than the payment.');
     p.allocations = p.allocations.filter(a => a.amount > 0); upsert(books, 'payments', p); commit(); editing = null; flash(`Payment ${p.number} recorded.`);
   }
   function del(key: 'contacts' | 'items' | 'invoices' | 'payments', id: string) { if (!books) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
 
   // ── reports ──
-  type Report = 'receivables' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax';
+  type Report = 'receivables' | 'payables' | 'expenses' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax';
+  async function expenseReportPdf() {
+    if (!books) return;
+    try { const { renderExpenseReportPdf } = await import('../lib/accounts/pdf'); const bytes = await renderExpenseReportPdf($state.snapshot(books) as Books, period.from, period.to); await saveFile(`expense-report-${period.from}-${period.to}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' })); }
+    catch (e) { flash(e instanceof Error ? e.message : 'The report could not be made.'); }
+  }
   let report = $state<Report>('receivables');
   let period = $state({ from: '', to: '' });
   $effect(() => { if (books && !period.from) { const fy = financialYear(isoToday(), books.company.fyStartMonth); period = { from: fy.from, to: fy.to }; } });
   const rep = $derived.by(() => {
     if (!books || view !== 'reports') return null; const b = books;
     if (report === 'receivables') return { kind: 'receivables' as const, r: receivables(b, isoToday(), dp) };
+    if (report === 'payables') return { kind: 'payables' as const, r: payables(b, isoToday(), dp) };
+    if (report === 'expenses') return { kind: 'expenses' as const, r: expenseReport(b, period.from, period.to, dp) };
     if (report === 'trial') return { kind: 'trial' as const, r: trialBalance(b, period.to) };
     if (report === 'daybook') return { kind: 'daybook' as const, r: b.vouchers.filter(v => v.date >= period.from && v.date <= period.to) };
     if (report === 'pl' || report === 'bs') {
@@ -124,8 +169,7 @@
     if (regime === 'in-gst') return { kind: 'gst-in' as const, r1: gstr1(b, period.from, period.to), r3: gstr3b(b, period.from, period.to) };
     if (regime === 'au-gst') return { kind: 'bas' as const, r: bas(b, period.from, period.to) };
     if (regime === 'us-sales') return { kind: 'us' as const, r: salesTaxByState(b, period.from, period.to) };
-    const t = new Map<string, number>(); for (const inv of b.invoices) if (inv.status === 'sent' && inv.date >= period.from && inv.date <= period.to) for (const x of totalsOf(b, inv, dp).taxByRate) t.set(x.name, (t.get(x.name) ?? 0) + x.tax);
-    return { kind: 'vat' as const, rows: [...t] };
+    return { kind: 'vat' as const, r: vatReturn(b, period.from, period.to) };
   });
   const ledgerName = (id: string) => books?.ledgers.find(l => l.id === id)?.name ?? id;
   function csvDownload(name: string, rows: (string | number)[][]) { const q = (v: string | number) => (typeof v === 'number' ? v.toFixed(dp) : `"${String(v).replace(/"/g, '""')}"`); void saveFile(name, new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' })); }
@@ -193,8 +237,8 @@
   const matches = (q: string, ...xs: (string | undefined)[]) => { const v = q.trim().toLowerCase(); return !v || xs.some(x => x?.toLowerCase().includes(v)); };
   const invoiceRows = $derived.by(() => {
     if (!books) return []; const b = books;
-    return [...b.invoices].sort((x, y) => y.date.localeCompare(x.date) || y.number.localeCompare(x.number)).map(inv => ({ inv, s: invoiceStatus(inv, b, undefined, dp) }))
-      .filter(({ inv, s }) => matches(invQuery, inv.number, custName(inv.customerId), inv.reference) && (invFilter === 'all' || (invFilter === 'unpaid' ? ['unpaid', 'partial', 'overdue'].includes(s.status) : s.status === invFilter)));
+    return [...b.invoices].filter(i => (i.kind ?? 'invoice') === docKind).sort((x, y) => y.date.localeCompare(x.date) || y.number.localeCompare(x.number)).map(inv => ({ inv, s: invoiceStatus(inv, b, undefined, dp) }))
+      .filter(({ inv, s }) => matches(invQuery, inv.number, custName(inv.customerId), inv.reference) && (invFilter === 'all' || (invFilter === 'unpaid' ? ['unpaid', 'partial', 'overdue', 'open'].includes(s.status) : s.status === invFilter)));
   });
 
   // ── email: share the PDF where the device can, otherwise download it and open the mail app ──
@@ -251,33 +295,45 @@
 <div class="acc">
   {#if !loaded}
     <div class="center"><span class="spin" aria-label="Loading"></span></div>
-  {:else if !books}
+  {:else if !books || adding}
     <form class="setup card" onsubmit={startCompany}>
-      <h1>Set up Accounts</h1>
+      <h1>{books ? 'Add a company' : 'Set up Accounts'}</h1>
       <p class="muted">Invoices, payments and simple books for your business. Everything stays on this device; download a backup from Company any time.</p>
       <label>Business name<input bind:value={setup.name} autocomplete="organization" required /></label>
       <AddressFields bind:value={setup} taxHint="(optional)" />
       <p class="muted small">Currency {getCountry(setup.country).cur}. {#if setup.country === 'IN'}GST is split into CGST + SGST or IGST by state.{:else if setup.country === 'AU'}10% GST with BAS figures.{:else if setup.country === 'US'}Sales tax by your customers’ states.{:else}{getCountry(setup.country).tax ? `${getCountry(setup.country).tax!.name} ${getCountry(setup.country).tax!.rate}%` : 'No tax by default'}.{/if}</p>
       <button class="primary big" type="submit">Create company</button>
+      {#if books}<button type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
     </form>
   {:else}
-    <nav class="side" aria-label="Accounts">
-      <div class="co">{#if books.company.logo}<img src={books.company.logo} alt="" />{/if}<b>{books.company.name}</b></div>
-      {#each NAV as n}<button class:on={view === n.key} onclick={() => { view = n.key; editing = null; }}>{n.label}</button>{/each}
-      <button class="primary new" onclick={() => { view = 'invoices'; newInvoice(); }}>+ New invoice</button>
+    <nav class="side" class:open={navOpen} aria-label="Accounts">
+      <div class="cosw">
+        <button class="co" aria-expanded={switcher} onclick={() => (switcher = !switcher)}>{#if books.company.logo}<img src={books.company.logo} alt="" />{/if}<b>{books.company.name}</b><span class="chev" aria-hidden="true">▾</span></button>
+        {#if switcher}<div class="comenu" role="menu">
+          {#each companies as c}<button role="menuitem" class:on={c.id === books.company.id} onclick={() => switchCompany(c.id)}>{c.name}<span class="muted small">{getCountry(c.country).name}</span></button>{/each}
+          <button role="menuitem" class="addco" onclick={addCompany}>+ Add company</button>
+        </div>{/if}
+      </div>
+      <button class="menu-toggle" aria-expanded={navOpen} onclick={() => (navOpen = !navOpen)}>Menu ▾</button>
+      <div class="navlist">
+        {#each NAV as g}{#if g.group}<div class="ng">{g.group}</div>{/if}{#each g.items as n}<button class:on={navOn(n)} onclick={() => go(n)}>{n.label}</button>{/each}{/each}
+      </div>
+      <button class="primary new" onclick={() => newInvoice('invoice')}>+ New invoice</button>
     </nav>
 
     <section class="main">
       {#if editing?.kind === 'invoice'}
-        {@const inv = editing.rec}
-        <header class="bar"><h2>{books.invoices.some(i => i.id === inv.id) ? `Invoice ${inv.number}` : 'New invoice'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        {@const inv = editing.rec}{@const dt = docType(inv)}{@const purchase = dt.side === 'purchase'}
+        <header class="bar"><h2>{books.invoices.some(i => i.id === inv.id) ? `${dt.name} ${inv.number}` : `New ${dt.name.toLowerCase()}`}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid3">
-          <label>Customer<select bind:value={inv.customerId} onchange={() => customerChanged(inv)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === 'customer') as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
-          <label>Invoice no.<input bind:value={inv.number} /></label>
-          <label>Reference<input bind:value={inv.reference} placeholder="PO number" /></label>
+          <label>{dt.party}{inv.kind === 'expense' ? ' (optional)' : ''}<select bind:value={inv.customerId} onchange={() => customerChanged(inv)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === (purchase ? 'vendor' : 'customer')) as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
+          <label>{dt.name} no.<input bind:value={inv.number} /></label>
+          <label>Reference<input bind:value={inv.reference} placeholder={purchase ? 'Vendor’s invoice number' : 'PO number'} /></label>
           <label>Date<input type="date" bind:value={inv.date} /></label>
-          <label>Due<input type="date" bind:value={inv.due} /></label>
-          <label>Design<select bind:value={inv.template}><option value={undefined}>Company default</option>{#each TEMPLATES as t}<option value={t.id}>{t.name}</option>{/each}</select></label>
+          {#if dt.paidNow}<label>{dt.side === 'sales' ? 'Paid into' : 'Paid from'}<select bind:value={inv.depositTo}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
+          {:else if dt.reverses}<label>Against {purchase ? 'bill' : 'invoice'}<select bind:value={inv.againstId}><option value={undefined}>Not applied (keep as credit)</option>{#each books.invoices.filter(i => i.customerId === inv.customerId && i.kind === (purchase ? 'bill' : 'invoice') || (!i.kind && !purchase && i.customerId === inv.customerId)) as i}<option value={i.id}>{i.number} · {money(totalsOf(books, i, dp).total)}</option>{/each}</select></label>
+          {:else}<label>{dt.dueLabel}<input type="date" bind:value={inv.due} /></label>{/if}
+          {#if !purchase || inv.kind === 'purchase-order'}<label>Design<select bind:value={inv.template}><option value={undefined}>Company default</option>{#each TEMPLATES as t}<option value={t.id}>{t.name}</option>{/each}</select></label>{/if}
         </div>
         <div class="lines">
           <div class="lh"><span>Item / description</span><span>Qty</span><span>Price</span><span>Disc %</span><span>Tax</span><span class="r">Amount</span><span></span></div>
@@ -286,6 +342,7 @@
               <div class="desc">
                 {#if books.items.length}<select aria-label="Item" value={line.itemId ?? ''} onchange={e => pickItem(line, (e.target as HTMLSelectElement).value)}><option value="">Custom line</option>{#each books.items as it}<option value={it.id}>{it.name}</option>{/each}</select>{/if}
                 <input aria-label="Description" bind:value={line.desc} placeholder="Description" />
+                {#if purchase}<select aria-label="Account" bind:value={line.ledger}>{#each expenseLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select>{/if}
               </div>
               <input aria-label="Quantity" type="number" inputmode="decimal" min="0" step="any" bind:value={line.qty} />
               <input aria-label="Price" type="number" inputmode="decimal" step="any" bind:value={line.rate} />
@@ -295,11 +352,12 @@
               <button class="x" aria-label="Remove line" onclick={() => inv.lines.splice(i, 1)} disabled={inv.lines.length < 2}>×</button>
             </div>
           {/each}
-          <button onclick={() => inv.lines.push({ desc: '', qty: 1, rate: 0, taxRateId: books!.taxRates.find(t => t.rate > 0)?.id })}>+ Add line</button>
+          <button onclick={() => inv.lines.push({ desc: '', qty: 1, rate: 0, taxRateId: books!.taxRates.find(t => t.rate > 0)?.id, ledger: purchase ? 'purchases' : undefined })}>+ Add line</button>
         </div>
         <div class="foot2">
           <div class="grid1">
-            <label>Notes<textarea rows="3" bind:value={inv.notes} placeholder={books.company.notes}></textarea></label>
+            {#if !purchase && (inv.kind ?? 'invoice') !== 'credit-note'}<label>Ship to (optional)<textarea rows="2" bind:value={inv.shipTo} placeholder="Delivery address, if different"></textarea></label>{/if}
+            <label>Notes<textarea rows="3" bind:value={inv.notes} placeholder={purchase ? '' : books.company.notes}></textarea></label>
             <label>Terms<textarea rows="2" bind:value={inv.terms} placeholder={books.company.terms}></textarea></label>
             {#each draftIssues as m}<p class="warn">{m}</p>{/each}
           </div>
@@ -309,22 +367,22 @@
               {#if draftTotals.discount}<dt>Discount</dt><dd>-{money(draftTotals.discount)}</dd>{/if}
               {#each draftTotals.taxByRate.filter(t => t.tax) as t}<dt>{t.name}</dt><dd>{money(t.tax)}</dd>{/each}
               <dt>Shipping</dt><dd><input aria-label="Shipping" type="number" inputmode="decimal" step="any" bind:value={inv.shipping} /></dd>
-              <dt class="g">Total</dt><dd class="g">{money(draftTotals.total)}</dd>
+              <dt class="g">{dt.reverses ? 'Credit total' : 'Total'}</dt><dd class="g">{money(draftTotals.total)}</dd>
             </dl>
           {/if}
         </div>
         <div class="actions">
-          <button class="primary" onclick={() => saveInvoice('sent')}>Save and post</button>
+          <button class="primary" onclick={() => saveInvoice('sent')}>{dt.posts ? 'Save and post' : 'Save'}</button>
           <button onclick={() => saveInvoice('draft')}>Save as draft</button>
           <button onclick={() => openPreview(inv)}>Preview</button>
-          {#if inv.customerId}<button onclick={() => emailInvoice(inv)}>Email</button>{/if}
+          {#if inv.customerId && (!purchase || inv.kind === 'purchase-order')}<button onclick={() => emailInvoice(inv)}>Email</button>{/if}
           <button onclick={() => downloadPdf(inv)}>Download PDF</button>
           {#if books.invoices.some(i => i.id === inv.id)}<button class="danger" onclick={() => saveInvoice('void')}>Void</button><button class="danger" onclick={() => del('invoices', inv.id)}>Delete</button>{/if}
         </div>
 
       {:else if editing?.kind === 'contact'}
         {@const c = editing.rec}{@const af = addressFormat(c.country)}
-        <header class="bar"><h2>{c.name || 'New customer'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        <header class="bar"><h2>{c.name || (c.kind === 'vendor' ? 'New vendor' : 'New customer')}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>Name<input bind:value={c.name} /></label><label>Company<input bind:value={c.company} /></label>
         </div>
@@ -332,10 +390,10 @@
         <AddressFields bind:value={editing.rec} />
         <div class="grid2" style="margin-top:12px">
           <label>Payment terms (days)<input type="number" inputmode="numeric" min="0" bind:value={c.paymentTerms} placeholder={String(books.company.paymentTerms)} /></label>
-          <label>Opening balance (owed to you)<input type="number" inputmode="decimal" step="any" bind:value={c.opening} placeholder="0" /></label>
-          {#if regime === 'us-sales'}<label class="check"><input type="checkbox" bind:checked={c.taxExempt} /> Tax exempt (resale or exemption certificate)</label>{/if}
+          <label>Opening balance ({c.kind === 'vendor' ? 'you owe them' : 'owed to you'})<input type="number" inputmode="decimal" step="any" bind:value={c.opening} placeholder="0" /></label>
+          {#if regime === 'us-sales' && c.kind === 'customer'}<label class="check"><input type="checkbox" bind:checked={c.taxExempt} /> Tax exempt (resale or exemption certificate)</label>{/if}
         </div>
-        <div class="actions"><button class="primary" onclick={saveContact}>Save customer</button>{#if books.contacts.some(x => x.id === c.id)}<button onclick={() => statementPdf(c.id)}>Statement PDF</button><button onclick={() => { const id = c.id; editing = null; view = 'invoices'; invQuery = c.name; void id; }}>Invoices</button><button class="danger" onclick={() => del('contacts', c.id)}>Delete</button>{/if}</div>
+        <div class="actions"><button class="primary" onclick={saveContact}>Save {c.kind === 'vendor' ? 'vendor' : 'customer'}</button>{#if books.contacts.some(x => x.id === c.id)}<button onclick={() => statementPdf(c.id)}>Statement PDF</button><button onclick={() => { editing = null; view = 'invoices'; docKind = c.kind === 'vendor' ? 'bill' : 'invoice'; invQuery = c.name; }}>{c.kind === 'vendor' ? 'Bills' : 'Invoices'}</button><button class="danger" onclick={() => del('contacts', c.id)}>Delete</button>{/if}</div>
 
       {:else if editing?.kind === 'item'}
         {@const it = editing.rec}
@@ -354,22 +412,23 @@
 
       {:else if editing?.kind === 'payment'}
         {@const p = editing.rec}
-        <header class="bar"><h2>Record payment</h2><button onclick={() => (editing = null)}>Cancel</button></header>
+        {@const out = p.direction === 'out'}
+        <header class="bar"><h2>{out ? 'Pay a vendor' : 'Record payment'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
-          <label>Received from<select bind:value={p.contactId} onchange={() => autoAllocate(p)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === 'customer') as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
+          <label>{out ? 'Paid to' : 'Received from'}<select bind:value={p.contactId} onchange={() => autoAllocate(p)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === (out ? 'vendor' : 'customer')) as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
           <label>Amount<input type="number" inputmode="decimal" step="any" min="0" bind:value={p.amount} onchange={() => autoAllocate(p)} /></label>
           <label>Date<input type="date" bind:value={p.date} /></label>
-          <label>Deposit to<select bind:value={p.ledger}><option value="bank">Bank</option><option value="cash">Cash</option></select></label>
+          <label>{out ? 'Paid from' : 'Deposit to'}<select bind:value={p.ledger}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
           <label>Method<select bind:value={p.method}>{#each ['Bank transfer', 'Cash', 'Card', 'Cheque', 'UPI', 'Other'] as m}<option>{m}</option>{/each}</select></label>
           <label>Reference<input bind:value={p.reference} /></label>
         </div>
         {#if p.contactId}
-          <h3>Apply to invoices</h3>
-          {#each openInvoicesFor(p.contactId) as { inv, s }}
+          <h3>Apply to {out ? 'bills' : 'invoices'}</h3>
+          {#each openInvoicesFor(p.contactId, p.direction ?? 'in') as { inv, s }}
             {@const a = p.allocations.find(x => x.invoiceId === inv.id)}
             <div class="alloc"><span>{inv.number} · due {day(inv.due)} · balance {money(s.balance)}</span>
               <input aria-label="Amount for {inv.number}" type="number" inputmode="decimal" step="any" min="0" value={a?.amount ?? 0} onchange={e => { const v = +(e.target as HTMLInputElement).value || 0; if (a) a.amount = v; else p.allocations.push({ invoiceId: inv.id, amount: v }); }} /></div>
-          {:else}<p class="muted">No unpaid invoices. The payment is kept as a credit for this customer.</p>{/each}
+          {:else}<p class="muted">Nothing unpaid. The payment is kept as an advance for this {out ? 'vendor' : 'customer'}.</p>{/each}
         {/if}
         <div class="actions"><button class="primary" onclick={savePayment}>Save payment</button>{#if books.payments.some(x => x.id === p.id)}<button class="danger" onclick={() => del('payments', p.id)}>Delete</button>{/if}</div>
 
@@ -448,39 +507,53 @@
           <div class="kpi"><span>Outstanding</span><b>{money(dash.outstanding)}</b></div>
           <div class="kpi" class:alert={dash.overdue > 0}><span>Overdue</span><b>{money(dash.overdue)}</b></div>
           <div class="kpi"><span>Cash and bank</span><b>{money(dash.cash)}</b></div>
+          <div class="kpi"><span>Spent this year</span><b>{money(dash.spent)}</b></div>
+          <div class="kpi"><span>You owe vendors</span><b>{money(dash.owe)}</b></div>
         </div>
+        <div class="quick">{#each ['quote', 'invoice', 'sales-receipt', 'bill', 'expense'] as k}<button onclick={() => newInvoice(k as DocType)}>+ {DOC_TYPES[k as DocType].name}</button>{/each}<button onclick={() => { view = 'payments'; recordPayment(undefined, 'in'); }}>+ Payment received</button></div>
         <h3>Recent invoices</h3>
         {#if dash.recent.length}
           <table class="list"><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
-            {#each dash.recent as inv}{@const s = invoiceStatus(inv, books, undefined, dp)}<tr onclick={() => editInvoice(inv)}><td>{inv.number}</td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td><span class="pill {s.status}">{STATUS_LABEL[s.status]}</span></td><td class="r">{money(s.total)}</td></tr>{/each}
+            {#each dash.recent as inv}{@const s = invoiceStatus(inv, books, undefined, dp)}<tr onclick={() => { docKind = inv.kind ?? 'invoice'; view = 'invoices'; editInvoice(inv); }}><td>{inv.number}</td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td><span class="pill {s.status}">{STATUS_LABEL[s.status]}</span></td><td class="r">{money(s.total)}</td></tr>{/each}
           </tbody></table>
         {:else}
-          <div class="empty"><p>No invoices yet.</p><button class="primary" onclick={newInvoice}>Create your first invoice</button></div>
+          <div class="empty"><p>No invoices yet.</p><button class="primary" onclick={() => newInvoice("invoice")}>Create your first invoice</button></div>
         {/if}
 
       {:else if view === 'invoices'}
-        <header class="bar"><h2>Invoices</h2><button class="primary" onclick={newInvoice}>+ New invoice</button></header>
-        {#if books.invoices.length}
-          <div class="filters"><input type="search" placeholder="Search number, customer or reference" aria-label="Search invoices" bind:value={invQuery} />
-            {#each [['all', 'All'], ['unpaid', 'Unpaid'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Drafts']] as [k, l]}<button class:on={invFilter === k} onclick={() => (invFilter = k as typeof invFilter)}>{l}</button>{/each}</div>
-          <table class="list"><thead><tr><th>No.</th><th>Customer</th><th>Date</th><th>Due</th><th>Status</th><th class="r">Total</th><th class="r">Balance</th><th></th></tr></thead><tbody>
+        {@const DT = DOC_TYPES[docKind]}{@const purchase = DT.side === 'purchase'}
+        <header class="bar"><h2>{DT.plural}</h2><button class="primary" onclick={() => newInvoice(docKind)}>+ New {DT.name.toLowerCase()}</button></header>
+        {#if books.invoices.some(i => (i.kind ?? 'invoice') === docKind)}
+          <div class="filters"><input type="search" placeholder="Search number, {purchase ? 'vendor' : 'customer'} or reference" aria-label="Search" bind:value={invQuery} />
+            {#each (DT.posts && !DT.paidNow && !DT.reverses ? [['all', 'All'], ['unpaid', 'Unpaid'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Drafts']] : !DT.posts ? [['all', 'All'], ['open', 'Open'], ['accepted', 'Accepted'], ['converted', 'Converted'], ['draft', 'Drafts']] : [['all', 'All'], ['draft', 'Drafts']]) as [k, l]}<button class:on={invFilter === k} onclick={() => (invFilter = k as typeof invFilter)}>{l}</button>{/each}</div>
+          <table class="list"><thead><tr><th>No.</th><th>{purchase ? 'Vendor' : 'Customer'}</th><th>Date</th>{#if !DT.paidNow && !DT.reverses}<th>{DT.dueLabel}</th>{/if}<th>Status</th><th class="r">Total</th>{#if DT.posts && !DT.paidNow && !DT.reverses}<th class="r">Balance</th>{/if}<th></th></tr></thead><tbody>
             {#each invoiceRows as { inv, s }}
-              <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{custName(inv.customerId)}</td><td>{day(inv.date)}</td><td>{day(inv.due)}</td>
-                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{money(s.total)}</td><td class="r">{money(s.balance)}</td>
-                <td class="acts"><button onclick={() => openPreview(inv)}>View</button><button onclick={() => downloadPdf(inv)}>PDF</button><button onclick={() => emailInvoice(inv)}>Email</button><button onclick={() => printInvoice(inv)}>Print</button>{#if s.balance > 0 && inv.status === 'sent'}<button onclick={() => recordPayment(inv)}>Record payment</button>{/if}</td></tr>
-            {:else}<tr><td colspan="8" class="muted">No invoices match.</td></tr>{/each}
+              <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{inv.customerId ? custName(inv.customerId) : '—'}</td><td>{day(inv.date)}</td>{#if !DT.paidNow && !DT.reverses}<td>{day(inv.due)}</td>{/if}
+                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{money(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r">{money(s.balance)}</td>{/if}
+                <td class="acts">
+                  <button onclick={() => openPreview(inv)}>View</button><button onclick={() => downloadPdf(inv)}>PDF</button>
+                  {#if !purchase || docKind === 'purchase-order'}<button onclick={() => emailInvoice(inv)}>Email</button><button onclick={() => printInvoice(inv)}>Print</button>{/if}
+                  {#if docKind === 'quote' && !inv.convertedTo && inv.status === 'sent'}{#if !inv.response}<button onclick={() => setResponse(inv, 'accepted')}>Accepted</button><button onclick={() => setResponse(inv, 'declined')}>Declined</button>{/if}<button onclick={() => convert(inv, 'invoice')}>To invoice</button><button onclick={() => convert(inv, 'proforma')}>To proforma</button>{/if}
+                  {#if docKind === 'proforma' && !inv.convertedTo && inv.status === 'sent'}<button onclick={() => convert(inv, 'invoice')}>To invoice</button>{/if}
+                  {#if docKind === 'purchase-order' && !inv.convertedTo && inv.status === 'sent'}<button onclick={() => convert(inv, 'bill')}>To bill</button>{/if}
+                  {#if docKind === 'invoice' && inv.status === 'sent'}<button onclick={() => packingSlip(inv)}>Packing slip</button><button onclick={() => convert(inv, 'credit-note')}>Credit note</button>{/if}
+                  {#if docKind === 'bill' && inv.status === 'sent'}<button onclick={() => convert(inv, 'vendor-credit')}>Vendor credit</button>{/if}
+                  {#if s.balance > 0 && inv.status === 'sent'}<button onclick={() => recordPayment(inv)}>{purchase ? 'Pay' : 'Record payment'}</button>{/if}
+                </td></tr>
+            {:else}<tr><td colspan="8" class="muted">Nothing matches.</td></tr>{/each}
           </tbody></table>
-        {:else}<div class="empty"><p>No invoices yet.</p><button class="primary" onclick={newInvoice}>Create an invoice</button></div>{/if}
+        {:else}<div class="empty"><p>No {DT.plural.toLowerCase()} yet.</p><button class="primary" onclick={() => newInvoice(docKind)}>Create a {DT.name.toLowerCase()}</button></div>{/if}
 
       {:else if view === 'customers'}
-        <header class="bar"><h2>Customers</h2><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!) })}>+ New customer</button></header>
-        {#if books.contacts.length}
-          {@const r = receivables(books, isoToday(), dp)}
-          <div class="filters"><input type="search" placeholder="Search customers" aria-label="Search customers" bind:value={custQuery} /></div>
-          <table class="list"><thead><tr><th>Name</th><th>Email</th><th>Location</th><th class="r">Owes you</th></tr></thead><tbody>
-            {#each books.contacts.filter(c => matches(custQuery, c.name, c.company, c.email, c.city)) as c}<tr onclick={() => (editing = { kind: 'contact', rec: structuredClone($state.snapshot(c)) as Contact })}><td>{c.name}{#if c.company}<span class="muted"> · {c.company}</span>{/if}</td><td>{c.email ?? ''}</td><td>{[c.city, c.region, c.country !== books.company.country ? getCountry(c.country).name : ''].filter(Boolean).join(', ')}</td><td class="r">{money(r.rows.find(x => x.contact.id === c.id)?.total ?? 0)}</td></tr>{/each}
+        {@const vend = contactKind === 'vendor'}
+        <header class="bar"><h2>{vend ? 'Vendors' : 'Customers'}</h2><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!, contactKind) })}>+ New {vend ? 'vendor' : 'customer'}</button></header>
+        {#if books.contacts.some(c => c.kind === contactKind)}
+          {@const r = vend ? payables(books, isoToday(), dp) : receivables(books, isoToday(), dp)}
+          <div class="filters"><input type="search" placeholder="Search {vend ? 'vendors' : 'customers'}" aria-label="Search contacts" bind:value={custQuery} /></div>
+          <table class="list"><thead><tr><th>Name</th><th>Email</th><th>Location</th><th class="r">{vend ? 'You owe' : 'Owes you'}</th></tr></thead><tbody>
+            {#each books.contacts.filter(c => c.kind === contactKind && matches(custQuery, c.name, c.company, c.email, c.city)) as c}<tr onclick={() => (editing = { kind: 'contact', rec: structuredClone($state.snapshot(c)) as Contact })}><td>{c.name}{#if c.company}<span class="muted"> · {c.company}</span>{/if}</td><td>{c.email ?? ''}</td><td>{[c.city, c.region, c.country !== books.company.country ? getCountry(c.country).name : ''].filter(Boolean).join(', ')}</td><td class="r">{money(r.rows.find(x => x.contact.id === c.id)?.total ?? 0)}</td></tr>{/each}
           </tbody></table>
-        {:else}<div class="empty"><p>No customers yet.</p><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!) })}>Add a customer</button></div>{/if}
+        {:else}<div class="empty"><p>No {vend ? 'vendors' : 'customers'} yet.</p><button class="primary" onclick={() => (editing = { kind: 'contact', rec: blankContact(books!, contactKind) })}>Add a {vend ? 'vendor' : 'customer'}</button></div>{/if}
 
       {:else if view === 'items'}
         <header class="bar"><h2>Items</h2><button class="primary" onclick={() => (editing = { kind: 'item', rec: blankItem(books!) })}>+ New item</button></header>
@@ -491,10 +564,10 @@
         {:else}<div class="empty"><p>Save the products and services you sell to fill invoices faster.</p><button class="primary" onclick={() => (editing = { kind: 'item', rec: blankItem(books!) })}>Add an item</button></div>{/if}
 
       {:else if view === 'payments'}
-        <header class="bar"><h2>Payments received</h2><button class="primary" onclick={() => recordPayment()}>+ Record payment</button></header>
-        {#if books.payments.length}
-          <table class="list"><thead><tr><th>No.</th><th>Date</th><th>From</th><th>Method</th><th>Applied to</th><th class="r">Amount</th></tr></thead><tbody>
-            {#each [...books.payments].sort((a, b) => b.date.localeCompare(a.date)) as p}<tr onclick={() => (editing = { kind: 'payment', rec: structuredClone($state.snapshot(p)) as Payment })}><td>{p.number}</td><td>{day(p.date)}</td><td>{custName(p.contactId)}</td><td>{p.method ?? ''}</td><td>{p.allocations.map(a => books!.invoices.find(i => i.id === a.invoiceId)?.number).filter(Boolean).join(', ') || 'Credit'}</td><td class="r">{money(p.amount)}</td></tr>{/each}
+        <header class="bar"><h2>{payDir === 'out' ? 'Payments made' : 'Payments received'}</h2><button class="primary" onclick={() => recordPayment(undefined, payDir)}>+ {payDir === 'out' ? 'Pay a vendor' : 'Record payment'}</button></header>
+        {#if books.payments.some(p => (p.direction ?? 'in') === payDir)}
+          <table class="list"><thead><tr><th>No.</th><th>Date</th><th>{payDir === 'out' ? 'To' : 'From'}</th><th>Method</th><th>Applied to</th><th class="r">Amount</th></tr></thead><tbody>
+            {#each [...books.payments].filter(p => (p.direction ?? 'in') === payDir).sort((a, b) => b.date.localeCompare(a.date)) as p}<tr onclick={() => (editing = { kind: 'payment', rec: structuredClone($state.snapshot(p)) as Payment })}><td>{p.number}</td><td>{day(p.date)}</td><td>{custName(p.contactId)}</td><td>{p.method ?? ''}</td><td>{p.allocations.map(a => books!.invoices.find(i => i.id === a.invoiceId)?.number).filter(Boolean).join(', ') || 'Credit'}</td><td class="r">{money(p.amount)}</td></tr>{/each}
           </tbody></table>
         {:else}<div class="empty"><p>No payments recorded.</p></div>{/if}
 
@@ -502,10 +575,23 @@
         <header class="bar"><h2>Reports</h2>
           <div class="period"><input type="date" aria-label="From" bind:value={period.from} /><span>to</span><input type="date" aria-label="To" bind:value={period.to} /></div></header>
         <div class="tabs">
-          {#each [['receivables', 'Receivables'], ['pl', 'Profit & Loss'], ['bs', 'Balance Sheet'], ['trial', 'Trial Balance'], ['daybook', 'Day Book'], ['tax', regime === 'in-gst' ? 'GST returns' : regime === 'au-gst' ? 'BAS' : regime === 'us-sales' ? 'Sales tax' : 'Tax summary']] as [k, l]}
+          {#each [['receivables', 'Receivables'], ['payables', 'Payables'], ['expenses', 'Expenses'], ['pl', 'Profit & Loss'], ['bs', 'Balance Sheet'], ['trial', 'Trial Balance'], ['daybook', 'Day Book'], ['tax', regime === 'in-gst' ? 'GST returns' : regime === 'au-gst' ? 'BAS' : regime === 'us-sales' ? 'Sales tax' : 'Tax summary']] as [k, l]}
             <button class:on={report === k} onclick={() => (report = k as Report)}>{l}</button>{/each}
         </div>
-        {#if rep?.kind === 'receivables'}
+        {#if rep?.kind === 'payables'}
+          <table class="list"><thead><tr><th>Vendor</th>{#each AGEING as a}<th class="r">{a.label}</th>{/each}<th class="r">Total</th></tr></thead><tbody>
+            {#each rep.r.rows as row}<tr><td>{row.contact.name}</td>{#each row.buckets as v}<td class="r">{v ? money(v) : '—'}</td>{/each}<td class="r b">{money(row.total)}</td></tr>{:else}<tr><td colspan="7" class="muted">You owe no vendors.</td></tr>{/each}
+          </tbody><tfoot><tr><td>Total</td>{#each rep.r.totals as v}<td class="r">{money(v)}</td>{/each}<td class="r">{money(rep.r.total)}</td></tr></tfoot></table>
+        {:else if rep?.kind === 'expenses'}
+          <div class="twocol">
+            <table class="list"><thead><tr><th>Category</th><th class="r">Total</th></tr></thead><tbody>{#each rep.r.byCategory as [k, v]}<tr><td>{k}</td><td class="r">{money(v)}</td></tr>{:else}<tr><td colspan="2" class="muted">No expenses in this period.</td></tr>{/each}</tbody><tfoot><tr><td>Total</td><td class="r">{money(rep.r.total)}</td></tr></tfoot></table>
+            <div></div>
+          </div>
+          <table class="list"><thead><tr><th>Date</th><th>No.</th><th>Vendor</th><th>Category</th><th>Description</th><th class="r">Net</th><th class="r">Tax</th><th class="r">Total</th></tr></thead><tbody>
+            {#each rep.r.rows as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.vendor}</td><td>{x.category}</td><td>{x.desc}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td><td class="r">{money(x.total)}</td></tr>{/each}
+          </tbody></table>
+          <div class="actions"><button onclick={expenseReportPdf}>Download PDF</button><button onclick={() => csvDownload('expense-report.csv', [['Date', 'No.', 'Vendor', 'Category', 'Description', 'Net', 'Tax', 'Total'], ...rep.r.rows.map(x => [x.date, x.number, x.vendor, x.category, x.desc, x.net, x.tax, x.total])])}>Download CSV</button></div>
+        {:else if rep?.kind === 'receivables'}
           <table class="list"><thead><tr><th>Customer</th>{#each AGEING as a}<th class="r">{a.label}</th>{/each}<th class="r">Total</th></tr></thead><tbody>
             {#each rep.r.rows as row}<tr><td>{row.contact.name}</td>{#each row.buckets as v}<td class="r">{v ? money(v) : '—'}</td>{/each}<td class="r b">{money(row.total)}</td></tr>{/each}
           </tbody><tfoot><tr><td>Total</td>{#each rep.r.totals as v}<td class="r">{money(v)}</td>{/each}<td class="r">{money(rep.r.total)}</td></tr></tfoot></table>
@@ -519,7 +605,7 @@
         {:else if rep?.kind === 'pl'}
           <div class="twocol">
             <table class="list"><thead><tr><th>Income</th><th class="r"></th></tr></thead><tbody>{#each rep.income as x}<tr><td>{x.l.name}</td><td class="r">{money(x.v)}</td></tr>{/each}</tbody></table>
-            <table class="list"><thead><tr><th>Expenses</th><th class="r"></th></tr></thead><tbody>{#each rep.expense as x}<tr><td>{x.l.name}</td><td class="r">{money(x.v)}</td></tr>{:else}<tr><td class="muted">None yet (bills and expenses come next)</td><td></td></tr>{/each}</tbody></table>
+            <table class="list"><thead><tr><th>Expenses</th><th class="r"></th></tr></thead><tbody>{#each rep.expense as x}<tr><td>{x.l.name}</td><td class="r">{money(x.v)}</td></tr>{:else}<tr><td class="muted">No expenses in this period</td><td></td></tr>{/each}</tbody></table>
           </div>
           <p class="big-total">{rep.profit >= 0 ? 'Net profit' : 'Net loss'} <b>{money(Math.abs(rep.profit))}</b></p>
         {:else if rep?.kind === 'bs'}
@@ -537,7 +623,8 @@
             <tr><td>3.1(a) Outward taxable supplies</td><td class="r">{money(rep.r3.outward.taxable)}</td><td class="r">{money(rep.r3.outward.igst)}</td><td class="r">{money(rep.r3.outward.cgst)}</td><td class="r">{money(rep.r3.outward.sgst)}</td></tr>
             <tr><td>3.1(b) Zero rated (exports)</td><td class="r">{money(rep.r3.zeroRated.taxable)}</td><td></td><td></td><td></td></tr>
             <tr><td>3.1(c) Nil rated</td><td class="r">{money(rep.r3.nilRated.taxable)}</td><td></td><td></td><td></td></tr>
-            <tr><td>Tax payable (input credit comes with bills)</td><td></td><td class="r b">{money(rep.r3.payable.igst)}</td><td class="r b">{money(rep.r3.payable.cgst)}</td><td class="r b">{money(rep.r3.payable.sgst)}</td></tr>
+            <tr><td>4 Input tax credit (bills and expenses)</td><td></td><td class="r">{money(rep.r3.itc.igst)}</td><td class="r">{money(rep.r3.itc.cgst)}</td><td class="r">{money(rep.r3.itc.sgst)}</td></tr>
+            <tr><td>Tax payable</td><td></td><td class="r b">{money(rep.r3.payable.igst)}</td><td class="r b">{money(rep.r3.payable.cgst)}</td><td class="r b">{money(rep.r3.payable.sgst)}</td></tr>
           </tbody></table>
           <h3>GSTR-1 · B2B</h3>
           <table class="list"><thead><tr><th>GSTIN</th><th>Customer</th><th>Invoice</th><th>Place of supply</th><th class="r">Taxable</th><th class="r">IGST</th><th class="r">CGST</th><th class="r">SGST</th></tr></thead><tbody>
@@ -555,7 +642,8 @@
             <tr><td>G2 Export sales</td><td class="r">{money(rep.r.g2)}</td><td class="r">{rep.r.whole.g2}</td></tr>
             <tr><td>G3 Other GST-free sales</td><td class="r">{money(rep.r.g3)}</td><td class="r">{rep.r.whole.g3}</td></tr>
             <tr><td>1A GST on sales</td><td class="r">{money(rep.r.a1)}</td><td class="r">{rep.r.whole.a1}</td></tr>
-            <tr><td>1B GST on purchases (comes with bills)</td><td class="r">{money(rep.r.b1)}</td><td class="r">{rep.r.whole.b1}</td></tr>
+            <tr><td>G11 Non-capital purchases</td><td class="r">{money(rep.r.g11)}</td><td class="r">{rep.r.whole.g11}</td></tr>
+            <tr><td>1B GST on purchases</td><td class="r">{money(rep.r.b1)}</td><td class="r">{rep.r.whole.b1}</td></tr>
           </tbody><tfoot><tr><td>GST payable</td><td class="r">{money(rep.r.net)}</td><td></td></tr></tfoot></table>
         {:else if rep?.kind === 'us'}
           <table class="list"><thead><tr><th>State</th><th class="r">Gross sales</th><th class="r">Exempt</th><th class="r">Taxable</th><th class="r">Tax collected</th></tr></thead><tbody>
@@ -563,7 +651,9 @@
           </tbody><tfoot><tr><td>Total</td><td class="r">{money(rep.r.total.gross)}</td><td class="r">{money(rep.r.total.exempt)}</td><td class="r">{money(rep.r.total.taxable)}</td><td class="r">{money(rep.r.total.tax)}</td></tr></tfoot></table>
           <button onclick={() => csvDownload('sales-tax-by-state.csv', [['State', 'Gross', 'Exempt', 'Taxable', 'Tax'], ...rep.r.rows.map(x => [x.state, x.gross, x.exempt, x.taxable, x.tax])])}>Download CSV</button>
         {:else if rep?.kind === 'vat'}
-          <table class="list"><thead><tr><th>Tax</th><th class="r">Collected</th></tr></thead><tbody>{#each rep.rows as [n, v]}<tr><td>{n}</td><td class="r">{money(v)}</td></tr>{:else}<tr><td colspan="2" class="muted">No tax in this period.</td></tr>{/each}</tbody></table>
+          <table class="list"><thead><tr><th>Sales</th><th class="r">Net</th><th class="r">Tax charged</th></tr></thead><tbody>{#each rep.r.sales as x}<tr><td>{x.name}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td></tr>{:else}<tr><td colspan="3" class="muted">No sales in this period.</td></tr>{/each}</tbody></table>
+          <table class="list"><thead><tr><th>Purchases</th><th class="r">Net</th><th class="r">Tax reclaimable</th></tr></thead><tbody>{#each rep.r.purchases as x}<tr><td>{x.name}</td><td class="r">{money(x.net)}</td><td class="r">{money(x.tax)}</td></tr>{:else}<tr><td colspan="3" class="muted">No purchases in this period.</td></tr>{/each}</tbody></table>
+          <p class="big-total">{rep.r.net >= 0 ? 'Tax to pay' : 'Tax to reclaim'} <b>{money(Math.abs(rep.r.net))}</b></p>
         {/if}
 
       {:else if view === 'settings'}
@@ -605,7 +695,7 @@
         <h3>Backup</h3>
         <p class="muted">Your books are saved in this browser only. Download a backup regularly, and restore it on another device.</p>
         <div class="actions"><button onclick={backup}>Download backup</button><label class="btn">Restore backup<input type="file" accept="application/json,.json" onchange={restore} hidden /></label>
-          {#if !confirmReset}<button class="danger" onclick={() => (confirmReset = true)}>Delete company…</button>{:else}<button class="danger" onclick={() => { clearBooks(); books = null; confirmReset = false; }}>Yes, delete all data on this device</button><button onclick={() => (confirmReset = false)}>Keep it</button>{/if}</div>
+          {#if !confirmReset}<button class="danger" onclick={() => (confirmReset = true)}>Delete this company…</button>{:else}<button class="danger" onclick={() => { const id = books!.company.id; deleteCompany(id); companies = listCompanies(); confirmReset = false; if (companies.length) switchCompany(companies[0].id); else books = null; flash('Company deleted from this device.'); }}>Yes, delete {books.company.name} from this device</button><button onclick={() => (confirmReset = false)}>Keep it</button>{/if}</div>
       {/if}
     </section>
   {/if}
@@ -650,8 +740,15 @@
   .danger { color: #d24b4b; }
   .link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font-weight: 600; }
   .x { width: 36px; padding: 0; font-size: 18px; }
-  .side { width: 210px; flex: none; border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 3px; background: var(--surface); }
-  .side .co { display: flex; align-items: center; gap: 8px; padding: 6px 8px 14px; font-size: 15px; } .side .co img { width: 28px; height: 28px; object-fit: contain; }
+  .side { width: 220px; overflow-y: auto; max-height: calc(100vh - 120px); position: sticky; top: 0; flex: none; border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 3px; background: var(--surface); }
+  .cosw { position: relative; margin-bottom: 8px; }
+  .side .co { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; font-size: 14.5px; text-align: left; justify-content: flex-start; border: 1px solid var(--line); background: var(--bg); }
+  .side .co img { width: 26px; height: 26px; object-fit: contain; } .side .co b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chev { color: var(--muted); }
+  .comenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; display: grid; gap: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .comenu button { flex-direction: column; align-items: flex-start; border: 0; gap: 0; } .comenu button.on { color: var(--accent); font-weight: 600; } .comenu .addco { color: var(--accent); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+  .navlist { display: flex; flex-direction: column; gap: 1px; } .ng { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 12px 10px 4px; font-weight: 600; }
+  .menu-toggle { display: none; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .side button { justify-content: flex-start; border: 0; background: none; padding: 9px 10px; }
   .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
   .side .new { margin-top: 12px; justify-content: center; background: var(--accent); }
@@ -718,8 +815,8 @@
   @media (max-width: 860px) { .pv { inset: 0; border-radius: 0; } .pv-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .pv-list { grid-auto-flow: column; grid-auto-columns: 92px; overflow-x: auto; border-left: 0; border-top: 1px solid var(--line); } .pv-page { padding: 10px; } }
   .toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 13.5px; z-index: 50; max-width: calc(100% - 32px); }
   @media (max-width: 860px) {
-    .acc { flex-direction: column; } .side { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
-    .side .co { display: none; } .side button { flex: none; } .side .new { margin: 0 0 0 auto; }
+    .acc { flex-direction: column; } .side { width: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
+    .menu-toggle { display: inline-flex; } .navlist { display: none; } .side.open .navlist { display: flex; } .side .new { margin-top: 8px; }
     .main { padding: 16px; } .grid3, .grid2, .foot2, .twocol { grid-template-columns: 1fr; }
     .lh { display: none; } .line { grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; } .line .desc { grid-column: 1 / -1; }
     input, select, textarea { font-size: 16px; min-height: 44px; } button, .btn { min-height: 44px; }
