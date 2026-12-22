@@ -7,7 +7,8 @@ import { taxParts, inStateCode, inStateLabel, validGstin, validAbn, usState, reg
 const inPeriod = (inv: Invoice, from: string, to: string) => inv.status === 'sent' && inv.date >= from && inv.date <= to;
 /** Every line of every invoice in the period, with its net amount and the taxes on it. */
 function lines(books: Books, from: string, to: string) {
-  const dp = minorDigits(books.company.currency), out = [];
+  const dp = minorDigits(books.company.currency);
+  const out: { inv: Invoice; cust: Books['contacts'][number] | undefined; line: Invoice['lines'][number]; item: Books['items'][number] | undefined; net: number; rate: number; parts: ReturnType<typeof taxParts>; total: number; invShipping: number }[] = [];
   for (const inv of books.invoices.filter(i => inPeriod(i, from, to))) {
     const ctx = taxContext(books, inv), t = invoiceTotals(inv, books.taxRates, dp, ctx), cust = books.contacts.find(c => c.id === inv.customerId);
     inv.lines.forEach((l, i) => {
