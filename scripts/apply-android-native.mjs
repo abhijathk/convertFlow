@@ -3,6 +3,9 @@
 //     the native share sheet and haptic feedback.
 //   - AndroidManifest without the INTERNET permission, unless the app has tools that fetch live data (ONLINE_FLAVORS).
 //   - shareFile: saves or sends files the app makes (invoices, feeds) through the share sheet.
+//   - keepScreenOn: holds the screen on while a tool streams live data.
+//   - USB serial (USB_FLAVORS, hardwareFlow): reads a USB serial adapter through Android's USB host API with the
+//     usb-serial-for-android library and streams the bytes to the bus simulator (src/lib/android-serial.ts).
 // usage: node scripts/apply-android-native.mjs units
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +14,77 @@ const flavor = process.argv[2];
 if (!flavor) { console.error('usage: apply-android-native.mjs <flavor>'); process.exit(1); }
 const id = JSON.parse(readFileSync(join('src-tauri', `tauri.${flavor}.conf.json`), 'utf8')).identifier;
 const main = join('src-tauri', 'gen', 'android', 'app', 'src', 'main');
+const USB_FLAVORS = new Set(['hardware']);
+const usb = USB_FLAVORS.has(flavor);
+// Kotlin for the USB serial bridge. Kept free of string templates so this JS template literal stays plain.
+const usbFields = usb ? `
+  // ── USB serial: read an adapter that is already streaming and hand its bytes to the page ──
+  private var usbPort: UsbSerialPort? = null
+  private var usbIo: SerialInputOutputManager? = null
+  private val usbAction by lazy { packageName + ".USB_PERMISSION" }
+
+  private fun usbEvent(type: String, msg: String) {
+    val q = org.json.JSONObject.quote(msg)
+    web?.post { web?.evaluateJavascript("window.__usbSerialEvent&&window.__usbSerialEvent('" + type + "'," + q + ")", null) }
+  }
+
+  private fun usbOpen(baud: Int, dataBits: Int, stopBits: Int, parity: String) {
+    val manager = getSystemService(android.content.Context.USB_SERVICE) as android.hardware.usb.UsbManager
+    val driver = UsbSerialProber.getDefaultProber().findAllDrivers(manager).firstOrNull()
+    if (driver == null) { usbEvent("error", "No USB serial adapter found. Connect one with a USB OTG cable and try again."); return }
+    if (!manager.hasPermission(driver.device)) {
+      val receiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+          try { unregisterReceiver(this) } catch (_: Exception) {}
+          if (i.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED, false)) usbOpen(baud, dataBits, stopBits, parity)
+          else usbEvent("error", "USB access was not allowed.")
+        }
+      }
+      androidx.core.content.ContextCompat.registerReceiver(this, receiver, android.content.IntentFilter(usbAction), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+      val flags = if (android.os.Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
+      manager.requestPermission(driver.device, android.app.PendingIntent.getBroadcast(this, 0, Intent(usbAction).setPackage(packageName), flags))
+      return
+    }
+    try {
+      val conn = manager.openDevice(driver.device) ?: throw Exception("Could not open the USB adapter.")
+      val port = driver.ports[0]
+      port.open(conn)
+      val stop = if (stopBits == 2) UsbSerialPort.STOPBITS_2 else UsbSerialPort.STOPBITS_1
+      val par = when (parity) { "even" -> UsbSerialPort.PARITY_EVEN; "odd" -> UsbSerialPort.PARITY_ODD; else -> UsbSerialPort.PARITY_NONE }
+      port.setParameters(baud, dataBits, stop, par)
+      usbPort = port
+      val io = SerialInputOutputManager(port, object : SerialInputOutputManager.Listener {
+        override fun onNewData(data: ByteArray) {
+          val b = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)
+          web?.post { web?.evaluateJavascript("window.__usbSerialData&&window.__usbSerialData('" + b + "')", null) }
+        }
+        override fun onRunError(e: Exception) { runOnUiThread { usbEvent("error", "The USB adapter stopped: " + (e.message ?: "disconnected")); usbClose() } }
+      })
+      usbIo = io
+      io.start()
+      usbEvent("open", String.format("%04x:%04x", driver.device.vendorId, driver.device.productId))
+    } catch (e: Exception) { usbClose(); usbEvent("error", e.message ?: "Could not open the USB adapter.") }
+  }
+
+  private fun usbClose() {
+    try { usbIo?.stop() } catch (_: Exception) {}
+    usbIo = null
+    val had = usbPort != null
+    try { usbPort?.close() } catch (_: Exception) {}
+    usbPort = null
+    if (had) usbEvent("closed", "")
+  }
+` : '';
+const usbBridge = usb ? `
+    @JavascriptInterface
+    fun usbSerialAvailable(): Boolean = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)
+
+    @JavascriptInterface
+    fun usbSerialOpen(baud: Int, dataBits: Int, stopBits: Int, parity: String) { runOnUiThread { usbClose(); usbOpen(baud, dataBits, stopBits, parity) } }
+
+    @JavascriptInterface
+    fun usbSerialClose() { runOnUiThread { usbClose() } }
+` : '';
 
 writeFileSync(join(main, 'java', ...id.split('.'), 'MainActivity.kt'), `package ${id}
 
@@ -23,11 +97,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-
+${usb ? 'import com.hoho.android.usbserial.driver.UsbSerialPort\nimport com.hoho.android.usbserial.driver.UsbSerialProber\nimport com.hoho.android.usbserial.util.SerialInputOutputManager\n' : ''}
 class MainActivity : TauriActivity() {
   private var web: WebView? = null
   @Volatile private var insets = "0,0,0,0"
-
+${usbFields}
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -50,7 +124,7 @@ class MainActivity : TauriActivity() {
   // Tauri's Android runtime aborts ("pthread_mutex_lock called on a destroyed mutex") when the process is torn down the normal way,
   // which Google Play would count as a crash. Ending the process directly avoids that shutdown path.
   override fun onDestroy() {
-    android.os.Process.killProcess(android.os.Process.myPid())
+${usb ? '    usbClose()\n' : ''}    android.os.Process.killProcess(android.os.Process.myPid())
     super.onDestroy()
   }
 
@@ -121,6 +195,12 @@ class MainActivity : TauriActivity() {
       }
     }
 
+    // Keeps the screen on while a tool streams live data (the bus simulator's USB receive).
+    @JavascriptInterface
+    fun keepScreenOn(on: Boolean) {
+      runOnUiThread { if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+${usbBridge}
     // A light tick; needs no permission.
     @JavascriptInterface
     fun haptic() {
@@ -134,4 +214,23 @@ class MainActivity : TauriActivity() {
 const ONLINE_FLAVORS = new Set(['business']);
 const mf = join(main, 'AndroidManifest.xml');
 if (!ONLINE_FLAVORS.has(flavor)) writeFileSync(mf, readFileSync(mf, 'utf8').replace(/^\s*<uses-permission android:name="android\.permission\.INTERNET"\s*\/>\s*\n/m, ''));
-console.log(`Android native pieces written for ${id}`);
+
+// USB serial: the phone may act as USB host (not required to install), and the usb-serial-for-android library
+// comes from JitPack. Tauri's generated Gradle files are patched in place; the script says if it cannot.
+if (usb) {
+  let m = readFileSync(mf, 'utf8');
+  if (!m.includes('android.hardware.usb.host')) m = m.replace(/(\s*)<application/, '$1<uses-feature android:name="android.hardware.usb.host" android:required="false" />$1<application');
+  writeFileSync(mf, m);
+  const root = join('src-tauri', 'gen', 'android');
+  const patch = (file, test, from, to, what) => {
+    let t; try { t = readFileSync(file, 'utf8'); } catch { console.warn(`! ${file} not found: add ${what} by hand`); return; }
+    if (t.includes(test)) return;
+    const n = t.replace(from, to);
+    if (n === t) console.warn(`! could not add ${what} to ${file}: add it by hand`); else writeFileSync(file, n);
+  };
+  patch(join(root, 'build.gradle.kts'), 'jitpack.io', /mavenCentral\(\)/, 'mavenCentral()\n        maven { url = uri("https://jitpack.io") }', 'the JitPack repository (maven { url = uri("https://jitpack.io") })');
+  // Projects that declare repositories in settings.gradle get JitPack there too (optional, so no warning).
+  for (const f of ['settings.gradle', 'settings.gradle.kts']) { try { const t = readFileSync(join(root, f), 'utf8'); if (!t.includes('jitpack.io') && /dependencyResolutionManagement\s*\{\s*repositories\s*\{/.test(t)) writeFileSync(join(root, f), t.replace(/dependencyResolutionManagement\s*\{\s*repositories\s*\{/, (x) => x + '\n        maven { url = uri("https://jitpack.io") }')); } catch { /* not there */ } }
+  patch(join(root, 'app', 'build.gradle.kts'), 'usb-serial-for-android', /dependencies\s*\{/, 'dependencies {\n    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")', 'implementation("com.github.mik3y:usb-serial-for-android:3.8.1")');
+}
+console.log(`Android native pieces written for ${id}${usb ? ' (with USB serial)' : ''}`);

@@ -93,6 +93,8 @@ export async function sweep(flavor: string): Promise<SweepReport> {
           if (res) return '';
           throw new Error('waiting');
         }, { timeout: 10000 }).catch(() => 'no result after 10 s');
+        await waitFor(() => { if (container.querySelector('[aria-busy]')) throw new Error('loading'); }, { timeout: 10000 }).catch(() => report.problems.push(`${name} › ${item}: did not finish loading`));
+        await sleep(150);
         check(`${name} › ${item}`);
         for (const [k, sel] of [['headline', '.headline'], ['table', '.content > .card .row, .content > .card table, .content > .card .blockrow'], ['donut', '.donut svg'], ['chart', '.chart svg'], ['schedule', '.sched table'], ['about', '.about'], ['notes', '.note']] as const) if (container.querySelector(sel)) shown[k]++;
         if (ok && /internet connection/i.test(ok)) report.offline.push(`${name} › ${item}`);

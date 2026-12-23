@@ -125,3 +125,39 @@ Bundles: unitsFlow 10.1 MiB, businessFlow 12.6 MiB, chemistryFlow 15.2 MiB.
     online and says so; nothing else in the app uses the internet.
   - Lab (chemistryFlow): **Temperature unit** (Kelvin, °C, °F) for the periodic table's states and its melting and
     boiling points, and **Lab timer sound**.
+
+## hardwareFlow, 23 Dec 2026 (branch feat/hardwareflow-kit)
+
+**Scope:** all 8 tools of the Hardware section, with all 90 of their calculators and simulators. Nothing is left out.
+
+| Tool | Screens | Notes |
+|---|---|---|
+| Digital Logic, Number Systems & Embedded | 24 | text boxes for hex, CRC, logic and Intel HEX screens, prefilled with examples |
+| Circuits, Filters & Sensors | 12 | |
+| Components, Codes & Wiring | 7 | resistor pair finder's five-column table shows as one block per pair |
+| Power, Batteries & Energy | 7 | |
+| RF, Signals & Antennas | 3 | |
+| PC Hardware | 7 | |
+| Hardware Reference Tables | 1 | searchable; the four-column tables show as one block per row |
+| Vehicle & Hardware Bus Simulators | 29 | 9 calculators and decoders, plus the web app's simulator for 20 protocols |
+
+**Adapted for the phone** (none dropped):
+- **USB serial receive** (bus simulator): the web app uses Web Serial, which Android's WebView does not have. The Android
+  app now reads USB serial adapters through Android's USB host API (`scripts/apply-android-native.mjs`, with the
+  usb-serial-for-android library for CDC-ACM, FTDI, CP210x, CH34x and PL2303 adapters) and streams the bytes to the
+  same receive code (`src/lib/android-serial.ts`). Android asks for USB access when Connect USB is tapped. Not built
+  or run here: it needs your Android build and a real adapter on an OTG cable.
+- **Saving a bus trace**: goes through the share sheet instead of a browser download.
+- **UART timing drawing**: too wide to read at phone width, so it shows at a readable size in a box that scrolls
+  sideways, with pinch and −, Fit, + to zoom (`src/components/flavor/HtmlOut.svelte`, used by every app).
+- **Screen on while receiving**: the app can hold the screen on while an adapter streams (a setting).
+
+**Settings:** Appearance, Calculators (Remember my values), USB serial (starting baud rate; keep the screen on while
+an adapter streams), Your data, About.
+
+| Check | Result |
+|---|---|
+| Unit tests | 2,531 of 2,531 pass |
+| Shell sweep with phone check (`FLAVOR=hardware npm run test:flavor`) | 8 tools, 90 screens, 0 problems; every tool has its own icon; every line under a screen is 40 characters or fewer |
+| Other apps after the change | unitsFlow 94, businessFlow 69, chemistryFlow 71 screens: 0 problems |
+| Android build, USB adapter test, phone test, screenshots | yours |

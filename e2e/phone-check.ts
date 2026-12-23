@@ -313,7 +313,7 @@ export function phoneCheck(root: HTMLElement): PhoneFindings {
       const svg = el.closest('svg')!; const vb = svg.getAttribute('viewBox')?.split(/[\s,]+/).map(Number);
       const fsAttr = el.getAttribute('font-size') ?? el.closest('[font-size]')?.getAttribute('font-size');
       const fs = fsAttr ? parseFloat(fsAttr) : 16;
-      let shown = avail(st, svg); const cw = st.computed(svg, 'max-width'); const cwp = cw ? st.len(cw, svg, 16, shown) : null; if (cwp) shown = Math.min(shown, cwp);
+      let shown = avail(st, svg); const cssW = st.computed(svg, 'width'); if (cssW && /^[\d.]+px$/.test(cssW)) shown = parseFloat(cssW); const cw = st.computed(svg, 'max-width'); const cwp = cw && cw !== 'none' ? st.len(cw, svg, 16, avail(st, svg)) : null; if (cwp) shown = Math.min(shown, cwp);
       const wa = svg.getAttribute('width'); if (wa && !st.computed(svg, 'width')) shown = Math.min(shown, parseFloat(wa));
       const scale = vb && vb[2] ? shown / vb[2] : 1; const px = fs * scale;
       if (px < MIN_TEXT && (el.textContent ?? '').trim()) out.text.push(`${describe(el)} drawn at ${px.toFixed(1)} px`);

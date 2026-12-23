@@ -1,6 +1,7 @@
 <script lang="ts">
   import './phone-views.css';
   import PhoneCalc from './PhoneCalc.svelte';
+  import HtmlOut from './HtmlOut.svelte';
   import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
@@ -79,6 +80,14 @@
     beaker: 'M5 3h14M6 3v15a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V3M6 12h12',
     tube: 'M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4',
     hexagon: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z',
+    chip: 'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM10 10h4v4h-4ZM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3',
+    sine: 'M2 12h3c1.5-6 3.5-6 5 0s3.5 6 5 0 2.5-4 4-4M19 12h3',
+    resistor: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4',
+    battery: 'M4 7h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM21 10v4M7 10v4M10 10v4',
+    antenna: 'M12 10v11M9 21h6M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7M5.6 3.6a9 9 0 0 0 0 12.8M18.4 3.6a9 9 0 0 1 0 12.8M12 10a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1Z',
+    monitor: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM9 20h6M12 16v4',
+    pins: 'M6 3h12v18H6ZM6 7H3M6 11H3M6 15H3M18 7h3M18 11h3M18 15h3M10 7h4',
+    bus: 'M3 8h18M3 16h18M7 8v8M12 8v8M17 8v8',
     molecule: 'M8 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM21 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM14.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 8h8M7 10l4 5.8M17 10l-4 5.8',
     play: 'M8 5v14l11-7Z',
     timer: 'M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
@@ -120,6 +129,8 @@
     'periodic-table': 'table', 'formula-directory': 'book', 'stoichiometry-tools': 'flask', 'solutions-lab': 'beaker', 'acids-titration': 'tube',
     'physical-chemistry': 'thermo', 'atoms-ions-complexes': 'atom', 'analysis-spectroscopy': 'spectrum', 'organic-lab': 'hexagon', 'molecule-studio': 'molecule',
     'mechanism-animator': 'play', 'plot-studio': 'trend', 'lab-timer': 'timer', 'lab-notebook': 'note', 'chromatography-lab': 'bands',
+    'digital-embedded': 'chip', 'circuit-design': 'sine', 'components-wiring': 'resistor', 'power-batteries': 'battery', 'rf-signals': 'antenna',
+    'pc-hardware': 'monitor', 'hardware-reference': 'pins', 'bus-protocol-simulators': 'bus',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
   // Interactive tool screens a section app can show. Listed one by one (not customViews.ts) so each app's bundle keeps only its own.
@@ -360,6 +371,11 @@
   function setLiveRates(on: boolean) { liveRates = on; store('liveRates', on); }
   function setTempUnit(u: string) { tempUnit = u; setPref('tempUnit', u); }
   function setTimerSound(on: boolean) { timerSound = on; setPref('timerSound', on); }
+  // hardwareFlow: the bus simulator's USB receive starts at this baud rate and can hold the screen on
+  let serialBaud = $state(getPref('serialBaud', 115200) as number), keepAwake = $state(getPref('keepAwake', true) as boolean);
+  const BAUDS = [9600, 19200, 38400, 57600, 115200, 250000, 500000];
+  function setSerialBaud(b: number) { serialBaud = b; setPref('serialBaud', b); }
+  function setKeepAwake(on: boolean) { keepAwake = on; setPref('keepAwake', on); }
 
   // Day / night: follows the phone until the toggle is used, then remembers the choice.
   let theme = $state<'system' | 'dark' | 'light'>('system'), mq: MediaQueryList | undefined;
@@ -504,6 +520,16 @@
             {/if}
           </div>
         {/if}
+        {#if hasTool('bus-protocol-simulators')}
+          <div class="between sub"><h3>USB serial</h3></div>
+          <div class="card form">
+            <small>Starting baud rate for the bus simulator's USB receive</small>
+            <button class="unit pill" aria-haspopup="dialog" onclick={() => openSheet({ title: 'Starting baud rate', items: BAUDS.map(b => ({ value: String(b), label: b.toLocaleString('en-US') + ' baud' })), current: String(serialBaud), set: v => setSerialBaud(Number(v)) })}><span>{serialBaud.toLocaleString('en-US')} baud</span>{@render ic('chev')}</button>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Keep the screen on</strong><small>While an adapter is streaming, so the trace keeps updating</small></div>
+              <button class="toggle" class:on={keepAwake} aria-pressed={keepAwake} aria-label="Keep the screen on" onclick={() => setKeepAwake(!keepAwake)}></button></div>
+          </div>
+        {/if}
         {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
@@ -616,6 +642,12 @@
         {@const fk = `${(view as { tool: string }).tool}::${(view as { mode: string }).mode}`}
         <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3>
           {#if converters}<span class="circle ghost"></span>{:else}<button class="circle" class:fav={favs.includes(fk)} aria-pressed={favs.includes(fk)} aria-label="Favourite" onclick={() => toggleFav(fk)}>{@render ic('star')}</button>{/if}</div>
+        {#if (view as { tool: string }).tool === 'bus-protocol-simulators' && (view as { mode: string }).mode.startsWith('lab-')}
+          <!-- the web app's bus simulator: edit frames, replay them, or receive from a USB serial adapter -->
+          <div class="card sp custom" data-custom="buslab">
+            {#await import('../toolkit/BusLab.svelte')}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Opening the simulator…</small></div>{:then lab}<lab.default initial={(view as { mode: string }).mode.slice(4)} />{:catch}<div class="formula err" role="alert">The simulator could not load.</div>{/await}
+          </div>
+        {:else}
         {#if mKind === 'text' || mKind === 'two'}
           <div class="card form">
             <small>{inLabel(1)}</small>
@@ -643,9 +675,10 @@
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
-          {#if mOut.html}<div class="card htmlout">{@html mOut.html}</div>{/if}
+          {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
+        {/if}
         {/if}
       {/if}
     </div>

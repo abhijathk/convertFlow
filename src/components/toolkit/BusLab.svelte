@@ -3,9 +3,14 @@
   import {profiles,simulate,receiveBinary} from '../../lib/toolkit/bus-lab';
   import {Framer,monitor,type SerialBrowser,type CaptureMode,type SerialOptions} from '../../lib/toolkit/bus-serial';
   import {shellState} from '../../stores/shellState';
+  import {saveFile} from '../../lib/save-file';
+  import {androidSerial,keepScreenOn} from '../../lib/android-serial';
+  import {getPref} from '../../lib/app-prefs';
   let {initial='can'}:{initial?:string}=$props();
   const groups=[...new Set(profiles.map(p=>p.group))];
-  const serial=typeof navigator==='undefined'?undefined:(navigator as SerialBrowser).serial;
+  // Web Serial in desktop browsers; in the Android app, its USB host bridge stands in for it.
+  const serial=typeof navigator==='undefined'?undefined:((navigator as SerialBrowser).serial??androidSerial());
+  const inApp=typeof window!=='undefined'&&!(navigator as SerialBrowser).serial&&!!serial;
   let key=$state(profiles.find(p=>p.key===initial)?.key??'can');
   const profile=$derived(profiles.find(p=>p.key===key)!);
   let drafts=$state<Record<string,string>>({}), classic=$state(false),interval=$state(500),repeat=$state(false),running=$state(false),pos=$state(0);
@@ -40,9 +45,9 @@
   function save(){
     flush();
     const blob=new Blob([log.slice().reverse().map(row=>JSON.stringify(row)).join('\n')+'\n'],{type:'application/x-ndjson'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bus-trace.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+    void saveFile('bus-trace.jsonl',blob)
   }
-  let baud=$state(115200),bits=$state<7|8>(8),parity=$state<SerialOptions['parity']>('none'),stops=$state<1|2>(1);
+  let baud=$state(getPref('serialBaud',115200)),bits=$state<7|8>(8),parity=$state<SerialOptions['parity']>('none'),stops=$state<1|2>(1);
   let format=$state<CaptureMode>('hex'),size=$state(8),pending=$state(0),status=$state('Disconnected'),error=$state(''),active=$state(false);
   let controller:AbortController|undefined;
   function disconnect(){controller?.abort();pause()}
@@ -55,7 +60,7 @@
     if(format==='slcan'&&!['can','j1939','n2k'].includes(key)){error='Use CAN, J1939 or NMEA 2000 with SLCAN.';return}
     if(format==='nmea'&&key!=='nmea'){error='Choose NMEA 0183 for this output format.';return}
     const job=controller=new AbortController();
-    active=true;status='Choose a port…';
+    active=true;status=inApp?'Asking for USB permission…':'Choose a port…';if(getPref('keepAwake',true))keepScreenOn(true);
     try{
       const framer=new Framer(format,format==='raw'?size:1);
       const port=await serial.requestPort();
@@ -76,7 +81,7 @@
       });
       if(!job.signal.aborted)error='The receive stream ended. Check the adapter and reconnect.';
     }catch(e){if(!job.signal.aborted&&(e as Error).name!=='NotFoundError')error=(e as Error).message}
-    finally{active=false;status='Disconnected';controller=undefined}
+    finally{active=false;status='Disconnected';controller=undefined;keepScreenOn(false)}
   }
 </script>
 <div class="lab">
@@ -105,8 +110,9 @@
   </div>
   <section>
     <div class="bar"><b>USB serial · Receive only</b><span role="status">{status}</span></div>
-    <p>Choose a USB serial adapter already streaming data. CAN needs a compatible bus adapter. No setup commands or simulated frames are sent. Disconnect before changing protocol.</p>
-    {#if !serial}<p class="bad">Web Serial unavailable. Use desktop Chrome or Edge on HTTPS or localhost. Offline simulation is still available.</p>{/if}
+    {#if inApp}<p>Plug a USB serial adapter that is already streaming data into the phone with a USB OTG cable, then tap Connect USB and allow access. CAN needs a compatible bus adapter (for example SLCAN). No setup commands or simulated frames are sent. Disconnect before changing protocol.</p>
+    {:else}<p>Choose a USB serial adapter already streaming data. CAN needs a compatible bus adapter. No setup commands or simulated frames are sent. Disconnect before changing protocol.</p>{/if}
+    {#if !serial}<p class="bad">Web Serial unavailable. Use desktop Chrome or Edge on HTTPS or localhost, or the hardwareFlow Android app with a USB OTG cable. Offline simulation is still available.</p>{/if}
     <fieldset disabled={active}>
       <label>Baud <input type="number" min="1" max="12000000" bind:value={baud}/></label>
       <label>Data bits <select bind:value={bits}><option value={7}>7</option><option value={8}>8</option></select></label>
