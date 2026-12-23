@@ -27,6 +27,9 @@ for (const d of ['flavor', 'app', 'about', 'help', 'privacy', 'releases', 'suppo
 const meta = readFileSync('src/lib/toolkit/meta.generated.ts', 'utf8');
 const groupsOf = (c) => new Set([...meta.matchAll(new RegExp(`"category":"${c}"[^}]*?"group":"([^"]+)"`, 'g'))].map(m => m[1]));
 const need = groupsOf(cat);
+// The app shell itself imports some tool groups directly (UNIT_PARTS from defs/units); those load at startup for
+// every section app, so they are never pruned (removing one leaves the shell unable to start).
+for (const m of readFileSync('src/components/flavor/MobileShell.svelte', 'utf8').matchAll(/from '\.\.\/\.\.\/lib\/toolkit\/defs\/(\w+)'/g)) need.add(m[1]);
 const allGroups = [...readFileSync('src/lib/toolkit/loader.ts', 'utf8').matchAll(/^\s{2}(\w+): \(\) => import/gm)].map(m => m[1]);
 const skip = new RegExp(`^(${allGroups.filter(g => !need.has(g)).join('|')})\\.[\\w-]{8}\\.js$`);
 // Interactive views (ToolView imports them lazily) are only kept for tools the section's groups actually use.
