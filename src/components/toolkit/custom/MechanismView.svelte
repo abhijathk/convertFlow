@@ -7,7 +7,7 @@
   let id = $state(MECHANISMS[0].id), step = $state(0), playing = $state(false), speed = $state(2.5), timer = 0, svgs = $state<string[][]>([]), loading = $state(true), types = $state('');
   const mech = $derived(MECHANISMS.find(m => m.id === id)!), cur = $derived(mech.steps[Math.min(step, mech.steps.length - 1)]), shown = $derived(MECHANISMS.filter(m => !types || m.type === types));
   const kinds = [...new Set(MECHANISMS.map(m => m.type))];
-  $effect(() => { const m = mech; step = 0; void (async () => { loading = true; const OCL = await loadOCL(); svgs = m.steps.map(s => s.smiles.map(smi => { try { const mol = OCL.Molecule.fromSmiles(smi); return mol.toSVG(230, 170, undefined, { autoCrop: true, autoCropMargin: 6 }); } catch { return ''; } })); step = 0; loading = false; })(); });
+  $effect(() => { const m = mech; step = 0; void (async () => { loading = true; const OCL = await loadOCL(); svgs = m.steps.map(s => s.smiles.map(smi => { try { const mol = OCL.Molecule.fromSmiles(smi); return mol.toSVG(230, 170, undefined, { autoCrop: true, autoCropMargin: 6, factorTextSize: 1.4 }); } catch { return ''; } })); step = 0; loading = false; })(); });
   function stop() { playing = false; clearInterval(timer); }
   function play() { if (playing) return stop(); if (step >= mech.steps.length - 1) step = 0; playing = true; timer = window.setInterval(() => { if (step < mech.steps.length - 1) step++; else stop(); }, speed * 1000); }
   const go = (n: number) => { stop(); step = Math.min(mech.steps.length - 1, Math.max(0, n)); };

@@ -1,0 +1,12 @@
+{
+  "productName": "hardwareFlow",
+  "identifier": "live.convertflow.hardware",
+  "build": {
+    "frontendDist": "../dist-flavor/hardware",
+    "beforeBuildCommand": "node scripts/build-flavor.mjs hardware"
+  },
+  "bundle": {
+    "shortDescription": "Electronics, embedded, power, RF and PC hardware calculators, reference tables and bus simulators that work offline.",
+    "longDescription": "hardwareFlow brings electronics and embedded calculators, component codes, power and battery sizing, RF, PC hardware maths, pinout reference tables and vehicle and serial bus simulators to your phone. Everything runs on your device; a USB serial adapter can stream live bus data."
+  }
+}

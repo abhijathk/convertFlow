@@ -1,13 +1,10 @@
 import { ELEMENTS, type Element as El } from './chem-data';
 import { position } from './periodic';
 
-function save(blob: Blob, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
+import { saveFile } from '../save-file';
+
+// Downloads in a browser; in a section app on Android it opens the share sheet.
+function save(blob: Blob, name: string) { void saveFile(name, blob); }
 export function csv(rows: (string | number)[][], name: string) {
   const body = rows.map(row => row.map(v => '"' + String(v).replaceAll('"','""') + '"').join(',')).join('\r\n');
   save(new Blob(['\ufeff', body], {type:'text/csv;charset=utf-8'}), name + '.csv');

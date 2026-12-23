@@ -1,0 +1,12 @@
+{
+  "productName": "chemistryFlow",
+  "identifier": "live.convertflow.chemistry",
+  "build": {
+    "frontendDist": "../dist-flavor/chemistry",
+    "beforeBuildCommand": "node scripts/build-flavor.mjs chemistry"
+  },
+  "bundle": {
+    "shortDescription": "Molar mass, equation balancing, solutions, pH, the periodic table and molecule tools that work offline.",
+    "longDescription": "chemistryFlow brings chemistry calculators, a periodic table, a formula directory, a molecule studio and lab tools to your phone. Everything runs on your device."
+  }
+}

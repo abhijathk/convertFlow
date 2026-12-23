@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { getPref } from '../../../lib/app-prefs';
   let { def }: { def: unknown } = $props();
   void def;
   interface T { id: number; name: string; total: number; left: number; running: boolean; end: number; done: boolean }
   const PRESETS: [string, number][] = [['Centrifuge', 300], ['Incubate (37 °C)', 1800], ['Water bath', 600], ['PCR denature', 30], ['Stain', 900], ['Wash', 300], ['Boil', 120], ['Cool', 600], ['Precipitate', 1200], ['Titrate pause', 60]];
-  let timers = $state<T[]>([]), name = $state('Timer'), mins = $state(5), secs = $state(0), nextId = 1, raf = 0, sound = $state(true), audio: AudioContext | undefined;
+  let timers = $state<T[]>([]), name = $state('Timer'), mins = $state(5), secs = $state(0), nextId = 1, raf = 0, sound = $state(getPref('timerSound', true)), audio: AudioContext | undefined;
   const KEY = 'dataprep:labtimers';
   const fmt = (s: number) => { const t = Math.max(0, Math.ceil(s)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60); return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(t % 60).padStart(2, '0')}`; };
   function save() { try { localStorage.setItem(KEY, JSON.stringify(timers.map(t => ({ ...t, running: false })))); } catch { /* storage unavailable */ } }

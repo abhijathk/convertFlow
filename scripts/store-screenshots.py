@@ -6,7 +6,7 @@ import asyncio, json, os, subprocess, sys, time, urllib.request
 from PIL import Image, ImageDraw
 
 flavor = sys.argv[1] if len(sys.argv) > 1 else 'units'
-PKG = {'units': 'live.convertflow.units', 'business': 'live.convertflow.business'}[flavor]
+PKG = {'units': 'live.convertflow.units', 'business': 'live.convertflow.business', 'chemistry': 'live.convertflow.chemistry', 'hardware': 'live.convertflow.hardware'}[flavor]
 ADB = os.path.expanduser('~/Library/Android/sdk/platform-tools/adb')
 DIR = f'store-assets/{flavor}'; RAW = f'{DIR}/raw'; OUT = f'{DIR}/out'
 os.makedirs(RAW, exist_ok=True); os.makedirs(OUT, exist_ok=True)
@@ -53,6 +53,32 @@ async def main():
         await typein('Amount', '250'); await label('Swap units'); await pause(); shot('5')
         # share card
         await label('Swap units'); await pause(); await label('Share as a card'); await pause(3); shot('6')
+    elif flavor == 'chemistry':
+        # chemistryFlow: frames read "in your pocket", "balance equations", "118 elements", "molecules in 3D",
+        # "solutions and pH", "answer shows its formula"
+        first = lambda: js("(()=>{const b=document.querySelector('.content .card button.list');if(b)b.click();return !!b})()")
+        async def tool(name, row=True):
+            await label('Tools'); await pause(); await click(name); await pause(3)
+            if row: await first(); await pause(2)
+        await label('Home'); await pause(2.5); shot('1')
+        await tool('Stoichiometry, Formulas & Nomenclature', False); await click('Balance an equation'); await pause(2); shot('2')
+        await tool('Periodic Table of the Elements', False); shot('3')
+        await tool('Molecule Studio', False); await pause(4); shot('4')
+        await tool('Solutions, Dilutions & Lab Preparation'); shot('5')
+        await tool('Acids, Bases, Titration & Gravimetry'); shot('6')
+    elif flavor == 'hardware':
+        # hardwareFlow: frames read "in your pocket", "Ohm's law to filter design", "pinouts and codes",
+        # "batteries, power and solar", "CAN and serial bus simulators", "answer shows its formula"
+        first = lambda: js("(()=>{const b=document.querySelector('.content .card button.list');if(b)b.click();return !!b})()")
+        async def tool(name, row=True):
+            await label('Tools'); await pause(); await click(name); await pause(3)
+            if row: await first(); await pause(2)
+        await label('Home'); await pause(2.5); shot('1')
+        await tool('Circuits, Filters & Sensors'); shot('2')
+        await tool('Hardware Reference Tables'); shot('3')
+        await tool('Power, Batteries & Energy'); shot('4')
+        await tool('Vehicle & Hardware Bus Simulators', False); await click('CAN'); await pause(3); shot('5')
+        await tool('Components, Codes & Wiring'); shot('6')
     else:
         # businessFlow: frames read "money maths in a tap", "loans and mortgages", "tax and pay",
         # "margins and break-even", "works offline", "favourites and history"

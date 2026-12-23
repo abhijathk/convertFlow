@@ -1,4 +1,9 @@
 <script lang="ts">
+  import './phone-views.css';
+  import PhoneCalc from './PhoneCalc.svelte';
+  import HtmlOut from './HtmlOut.svelte';
+  import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
+  import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
@@ -68,6 +73,27 @@
     megaphone: 'M3 10v4h3l7 4V6l-7 4ZM6 14l1 5h3l-1-4M17 9a4 4 0 0 1 0 6',
     briefcase: 'M3 8h18v11H3ZM9 8V5h6v3M3 13h18',
     rss: 'M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14',
+    flask: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10',
+    atom: 'M12 12h.01M12 3c4 0 7 4 7 9s-3 9-7 9-7-4-7-9 3-9 7-9ZM4.2 7.5c2-3.5 7-3.5 11.3-1s6.6 7 4.6 10.5-7 3.5-11.3 1-6.6-7-4.6-10.5Z',
+    table: 'M3 4h4v4H3zM17 4h4v4h-4zM3 10h18v10H3zM9 10v10m6-10v10M3 15h18',
+    book: 'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11',
+    beaker: 'M5 3h14M6 3v15a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V3M6 12h12',
+    tube: 'M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4',
+    hexagon: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z',
+    chip: 'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM10 10h4v4h-4ZM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3',
+    sine: 'M2 12h3c1.5-6 3.5-6 5 0s3.5 6 5 0 2.5-4 4-4M19 12h3',
+    resistor: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4',
+    battery: 'M4 7h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM21 10v4M7 10v4M10 10v4',
+    antenna: 'M12 10v11M9 21h6M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7M5.6 3.6a9 9 0 0 0 0 12.8M18.4 3.6a9 9 0 0 1 0 12.8M12 10a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1Z',
+    monitor: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM9 20h6M12 16v4',
+    pins: 'M6 3h12v18H6ZM6 7H3M6 11H3M6 15H3M18 7h3M18 11h3M18 15h3M10 7h4',
+    bus: 'M3 8h18M3 16h18M7 8v8M12 8v8M17 8v8',
+    molecule: 'M8 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM21 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM14.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8 8h8M7 10l4 5.8M17 10l-4 5.8',
+    play: 'M8 5v14l11-7Z',
+    timer: 'M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
+    note: 'M5 3h10l4 4v14H5ZM9 9h6M9 13h6M9 17h4',
+    spectrum: 'M3 20h18M4 20c2-14 3-14 5 0M9 20c2-9 3-9 5 0M14 20c2-12 3-12 5 0',
+    bands: 'M7 3v18M17 3v18M5 7h4M15 10h4M5 14h4M15 16h4',
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
   };
   const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
@@ -92,7 +118,7 @@
   let loaded = $state<Record<string, ToolDef>>({});
   const modeGroups = (id: string) => { const g = new Map<string, { value: string; label: string }[]>(); for (const m of loaded[id]?.modes ?? []) if (!HIDDEN_MODES[id]?.includes(m.value)) g.set(m.group ?? '', [...(g.get(m.group ?? '') ?? []), m]); return [...g]; };
   // Short line under a tool: its group names.
-  const brief = (id: string) => partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? '');
+  const brief = (id: string) => TOOL_BRIEF[id] ?? (partsOf(id)?.map(g => g[0]).join(', ') || modeGroups(id).map(g => g[0]).filter(Boolean).join(', ') || (getMeta(id)?.description.split(/[.;(]/)[0].trim() ?? ''));
   const TOOL_ICON: Record<string, string> = {
     'size-converter': 'shirt', 'convert-length-area-volume': 'ruler', 'convert-mass-density': 'weight', 'convert-temperature-heat': 'thermo',
     'convert-time-speed-angle': 'gauge', 'convert-force-pressure-energy': 'bolt', 'convert-data-prefixes': 'database', 'convert-electricity': 'plug',
@@ -100,11 +126,23 @@
     'home-finance': 'house', 'auto-finance': 'car', 'finance-calculators': 'trend', 'retirement-calculators': 'sprout', 'tax-calculators': 'receipt',
     'debt-calculators': 'card', 'money-tools': 'wallet', 'business-calculators': 'bars', 'ad-metrics': 'megaphone', 'work-pay-calculators': 'briefcase',
     'document-generator': 'file', 'podcast-feed-and-invoice': 'rss',
+    'periodic-table': 'table', 'formula-directory': 'book', 'stoichiometry-tools': 'flask', 'solutions-lab': 'beaker', 'acids-titration': 'tube',
+    'physical-chemistry': 'thermo', 'atoms-ions-complexes': 'atom', 'analysis-spectroscopy': 'spectrum', 'organic-lab': 'hexagon', 'molecule-studio': 'molecule',
+    'mechanism-animator': 'play', 'plot-studio': 'trend', 'lab-timer': 'timer', 'lab-notebook': 'note', 'chromatography-lab': 'bands',
+    'digital-embedded': 'chip', 'circuit-design': 'sine', 'components-wiring': 'resistor', 'power-batteries': 'battery', 'rf-signals': 'antenna',
+    'pc-hardware': 'monitor', 'hardware-reference': 'pins', 'bus-protocol-simulators': 'bus',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
   // Interactive tool screens a section app can show. Listed one by one (not customViews.ts) so each app's bundle keeps only its own.
   const CUSTOM_VIEWS: Record<string, () => Promise<{ default: Component<any> }>> = {
     document: () => import('../toolkit/custom/DocumentView.svelte'),
+    periodictable: () => import('../toolkit/custom/PeriodicTableView.svelte'),
+    formuladirectory: () => import('../toolkit/custom/FormulaDirectory.svelte'),
+    molstudio: () => import('../toolkit/custom/MoleculeStudioView.svelte'),
+    mechanism: () => import('../toolkit/custom/MechanismView.svelte'),
+    plotstudio: () => import('../toolkit/custom/PlotStudioView.svelte'),
+    labtimer: () => import('../toolkit/custom/LabTimerView.svelte'),
+    labnotebook: () => import('../toolkit/custom/LabNotebookView.svelte'),
   };
   const MODE_ICON: Record<string, string> = { shoes: 'shoe', womens: 'shirt', mens: 'shirt', rings: 'ring', paper: 'file' };
   const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);
@@ -220,6 +258,8 @@
 
   function openConv(toolId: string, qid: string) {
     const qty = qtyOf(toolId, qid); if (!qty) return;
+    // the tool's About text lives in its definition, which converters otherwise never load
+    if (!loaded[toolId]) loadToolDef(toolId).then(d => { loaded[toolId] = d; }).catch(() => { /* About is optional */ });
     from = qty.def[0]; to = qty.def[1]; amount = '1';
     recent = [qid, ...recent.filter(x => x !== qid)].slice(0, 12); store('recent', recent);
     if (view.k === 'conv') trail = [...trail.slice(0, -1), { k: 'conv', tool: toolId, qty: qid }]; else go({ k: 'conv', tool: toolId, qty: qid });
@@ -260,6 +300,7 @@
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
     mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? '';
+    if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
   }
@@ -268,6 +309,9 @@
   const fieldLabel = (o: ToolOption) => (mDef?.countryAware ? localise(o.label, getCountry(country)) : o.label);
   $effect(() => {
     const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2; if (!d) return;
+    const v = view as { tool: string; mode: string };
+    if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
+    if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
     let live = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
@@ -317,6 +361,21 @@
   function setHaptics(on: boolean) { haptics = on; store('haptics', on); if (on) bridge()?.haptic?.(); }
   function setTextSize(v: string) { textSize = v; store('text', v); }
   function setPrecision(p: 'auto' | '4' | '6' | '8') { precision = p; store('precision', p); }
+  // Calculator apps: keep the values typed into each calculator; businessFlow: let people switch off live exchange rates;
+  // chemistryFlow: the periodic table's temperature unit and the lab timer's sound.
+  let remember = $state(load('remember', true) as boolean), liveRates = $state(load('liveRates', true) as boolean);
+  let tempUnit = $state(getPref('tempUnit', 'K') as string), timerSound = $state(getPref('timerSound', true) as boolean);
+  const hasOnline = metas.some(m => ONLINE_MODES[m.id]?.length);
+  const hasTool = (id: string) => metas.some(m => m.id === id);
+  function setRemember(on: boolean) { remember = on; store('remember', on); if (!on) for (const k of Object.keys(localStorage)) if (k.startsWith(`${KEY}:vals:`)) localStorage.removeItem(k); }
+  function setLiveRates(on: boolean) { liveRates = on; store('liveRates', on); }
+  function setTempUnit(u: string) { tempUnit = u; setPref('tempUnit', u); }
+  function setTimerSound(on: boolean) { timerSound = on; setPref('timerSound', on); }
+  // hardwareFlow: the bus simulator's USB receive starts at this baud rate and can hold the screen on
+  let serialBaud = $state(getPref('serialBaud', 115200) as number), keepAwake = $state(getPref('keepAwake', true) as boolean);
+  const BAUDS = [9600, 19200, 38400, 57600, 115200, 250000, 500000];
+  function setSerialBaud(b: number) { serialBaud = b; setPref('serialBaud', b); }
+  function setKeepAwake(on: boolean) { keepAwake = on; setPref('keepAwake', on); }
 
   // Day / night: follows the phone until the toggle is used, then remembers the choice.
   let theme = $state<'system' | 'dark' | 'light'>('system'), mq: MediaQueryList | undefined;
@@ -336,7 +395,7 @@
     country = initRegion();
     mq = window.matchMedia('(prefers-color-scheme: light)');
     applyTheme(); mq.addEventListener('change', onSystemTheme);
-    for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => (loaded[m.id] = d)).catch(() => { /* listed again on next open */ });
+    for (const m of metas) if (!partsOf(m.id)) loadToolDef(m.id).then(d => { loaded[m.id] = d; }).catch(() => { /* listed again on next open */ });
     return () => mq?.removeEventListener('change', onSystemTheme);
   });
 </script>
@@ -431,6 +490,46 @@
             <button class="unit pill" aria-haspopup="dialog" onclick={openCountry}><span>{getCountry(country).name}</span>{@render ic('chev')}</button>
           </div>
         {/if}
+        {#if !converters}
+          <div class="between sub"><h3>Calculators</h3></div>
+          <div class="card">
+            <div class="between res"><div><strong>Remember my values</strong><small>Each calculator opens with the numbers you last used</small></div>
+              <button class="toggle" class:on={remember} aria-pressed={remember} aria-label="Remember my values" onclick={() => setRemember(!remember)}></button></div>
+          </div>
+        {/if}
+        {#if hasOnline}
+          <div class="between sub"><h3>Live data</h3></div>
+          <div class="card">
+            <div class="between res"><div><strong>Live exchange rates</strong><small>The currency converter fetches today's rates from the European Central Bank (frankfurter.dev). Nothing else uses the internet.</small></div>
+              <button class="toggle" class:on={liveRates} aria-pressed={liveRates} aria-label="Live exchange rates" onclick={() => setLiveRates(!liveRates)}></button></div>
+          </div>
+        {/if}
+        {#if hasTool('periodic-table') || hasTool('lab-timer')}
+          <div class="between sub"><h3>Lab</h3></div>
+          <div class="card">
+            {#if hasTool('periodic-table')}
+              <strong>Temperature unit</strong><small>For the periodic table's states and melting and boiling points</small>
+              <div class="seg" role="group" aria-label="Temperature unit">
+                {#each [['K', 'Kelvin'], ['°C', '°C'], ['°F', '°F']] as [v, l] (v)}<button class:active={tempUnit === v} aria-pressed={tempUnit === v} onclick={() => setTempUnit(v)}>{l}</button>{/each}
+              </div>
+            {/if}
+            {#if hasTool('lab-timer')}
+              {#if hasTool('periodic-table')}<div class="divider"></div>{/if}
+              <div class="between res"><div><strong>Lab timer sound</strong><small>A tone when each timer finishes</small></div>
+                <button class="toggle" class:on={timerSound} aria-pressed={timerSound} aria-label="Lab timer sound" onclick={() => setTimerSound(!timerSound)}></button></div>
+            {/if}
+          </div>
+        {/if}
+        {#if hasTool('bus-protocol-simulators')}
+          <div class="between sub"><h3>USB serial</h3></div>
+          <div class="card form">
+            <small>Starting baud rate for the bus simulator's USB receive</small>
+            <button class="unit pill" aria-haspopup="dialog" onclick={() => openSheet({ title: 'Starting baud rate', items: BAUDS.map(b => ({ value: String(b), label: b.toLocaleString('en-US') + ' baud' })), current: String(serialBaud), set: v => setSerialBaud(Number(v)) })}><span>{serialBaud.toLocaleString('en-US')} baud</span>{@render ic('chev')}</button>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Keep the screen on</strong><small>While an adapter is streaming, so the trace keeps updating</small></div>
+              <button class="toggle" class:on={keepAwake} aria-pressed={keepAwake} aria-label="Keep the screen on" onclick={() => setKeepAwake(!keepAwake)}></button></div>
+          </div>
+        {/if}
         {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
@@ -477,18 +576,19 @@
         {:else if loaded[view.id]?.custom && CUSTOM_VIEWS[loaded[view.id].custom!] && !loaded[view.id].modes?.length}
           {@const d = loaded[view.id]}
           <div class="card sp custom" data-custom={d.custom}>
-            {#await CUSTOM_VIEWS[d.custom!]()}<small aria-busy="true">Loading…</small>{:then mod}<mod.default def={d} />{:catch}<div class="formula err" role="alert">This tool could not load.</div>{/await}
+            {#await CUSTOM_VIEWS[d.custom!]()}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Opening {d.name}…</small></div>{:then mod}<mod.default def={d} />{:catch}<div class="formula err" role="alert">This tool could not load.</div>{/await}
           </div>
         {:else}
           {#each modeGroups(view.id) as [group, list], gi (group)}
             {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
             <div class="card" class:sp={!group}>
-              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
+              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
             </div>
-          {:else}<small aria-busy="true">Loading…</small>{/each}
+          {:else}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Loading calculators…</small></div>{/each}
         {/if}
 
       {:else if view.k === 'conv' && conv}
+        {@const cab = loaded[(view as { tool: string }).tool]?.aboutByMode?.[conv.id]}
         {@const tid = view.tool}
         <div class="between bar">
           <button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{getMeta(tid)?.name}</h3>
@@ -532,12 +632,22 @@
             <button class="between res unitrow" class:hl={r.key === to} aria-label={`Convert to ${r.label}`} onclick={() => (to = r.key)}><small>{r.label}</small><strong>{r.text}</strong></button>
           {/each}
         </div>
+        {#if cab}
+          <div class="between sub"><h3>About</h3></div>
+          <div class="card about"><strong>{cab.title}</strong>{#each cab.text as p}<p>{p}</p>{/each}</div>
+        {/if}
 
       {:else if view.k === 'mode' && mDef}
         {@const md = mDef.modes?.find(x => x.value === (view as { mode: string }).mode)}
         {@const fk = `${(view as { tool: string }).tool}::${(view as { mode: string }).mode}`}
         <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3>
           {#if converters}<span class="circle ghost"></span>{:else}<button class="circle" class:fav={favs.includes(fk)} aria-pressed={favs.includes(fk)} aria-label="Favourite" onclick={() => toggleFav(fk)}>{@render ic('star')}</button>{/if}</div>
+        {#if (view as { tool: string }).tool === 'bus-protocol-simulators' && (view as { mode: string }).mode.startsWith('lab-')}
+          <!-- the web app's bus simulator: edit frames, replay them, or receive from a USB serial adapter -->
+          <div class="card sp custom" data-custom="buslab">
+            {#await import('../toolkit/BusLab.svelte')}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Opening the simulator…</small></div>{:then lab}<lab.default initial={(view as { mode: string }).mode.slice(4)} />{:catch}<div class="formula err" role="alert">The simulator could not load.</div>{/await}
+          </div>
+        {:else}
         {#if mKind === 'text' || mKind === 'two'}
           <div class="card form">
             <small>{inLabel(1)}</small>
@@ -565,16 +675,10 @@
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
-          {@const rows = mOut.calc?.tables?.[0]?.rows?.map(r => [r.cells[0], r.cells[1]]) ?? mOut.stats ?? []}
-          <div class="card">
-            {#each rows as r, i}{#if i}<div class="divider"></div>{/if}
-              <div class="between res"><small>{r[0]}</small><strong>{r[1]}</strong></div>
-            {:else}<strong class="pre">{mOut.text}</strong>{/each}
-          </div>
-          {#if rows.length && mOut.calc?.headline}<div class="formula">{mOut.calc.headline.label}: {mOut.calc.headline.value}</div>{/if}
-          {#if mOut.html}<div class="card htmlout">{@html mOut.html}</div>{/if}
+          {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
-          {#each mOut.calc?.notes ?? [] as n}<div class="formula">{n}</div>{/each}
+          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
+        {/if}
         {/if}
       {/if}
     </div>
@@ -669,8 +773,8 @@
   .icon svg { width: 23px; height: 23px; }
   .dark .icon { color: var(--ink); }
   .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
-  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 14px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
-  .search input { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
+  .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
@@ -681,7 +785,7 @@
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
   .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
-  .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 36px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
+  .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
   .tool strong { display: block; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; margin: 12px 0 3px; overflow-wrap: anywhere; }
@@ -716,10 +820,12 @@
   .unitrow.hl { background: var(--tint, var(--blue)); }
   .unitrow small { color: var(--ink); }
   .all .divider { margin: 8px 0; }
-  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 650; }
+  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 650; }
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
+  .about strong { margin-bottom: 8px; } .about p { color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; margin: 0 0 10px; } .about p:last-child { margin: 0; }
+  .loadrow { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 120px; }
   .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
   .custom { overflow-x: auto; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveFile } from '../../../lib/save-file';
   import { parseData, fit, bestFit, linearStats, FIT_NAMES, type FitKind, type Fit, type Pt } from '../../../lib/toolkit/fit-core';
   let { def }: { def: unknown } = $props();
   void def;
@@ -7,7 +8,10 @@
   const parsed = $derived.by((): { pts: Pt[]; err: string } => { try { return { pts: parseData(text), err: '' }; } catch (e) { return { pts: [], err: (e as Error).message }; } });
   const res = $derived.by((): { fit?: Fit; err: string } => { if (kind === 'none' || parsed.pts.length < 2) return { err: '' }; try { return { fit: kind === 'best' ? bestFit(parsed.pts) : fit(parsed.pts, kind), err: '' }; } catch (e) { return { err: (e as Error).message }; } });
   const stats = $derived.by(() => { try { return parsed.pts.length > 2 ? linearStats(parsed.pts) : undefined; } catch { return undefined; } });
-  const W = 640, H = 400, M = { l: 62, r: 18, t: 34, b: 52 };
+  // On a phone the drawing is laid out at nearly its shown size, so its labels stay readable.
+  const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+  const W = phone ? 300 : 640, H = phone ? 280 : 400, M = phone ? { l: 52, r: 10, t: 32, b: 48 } : { l: 62, r: 18, t: 34, b: 52 };
+  const FS = phone ? { tick: 13, axis: 14, title: 16, eq: 13 } : { tick: 11, axis: 12, title: 15, eq: 11 };
   const tx = (v: number, on: boolean) => (on ? Math.log10(Math.max(v, 1e-300)) : v);
   const box = $derived.by(() => { const p = parsed.pts.filter(q => (!logx || q.x > 0) && (!logy || q.y > 0)); if (!p.length) return { x0: 0, x1: 1, y0: 0, y1: 1 }; const xs = p.map(q => tx(q.x, logx)), ys = p.map(q => tx(q.y, logy)); let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); if (x0 === x1) { x0 -= 1; x1 += 1; } if (y0 === y1) { y0 -= 1; y1 += 1; } const px = (x1 - x0) * 0.05, py = (y1 - y0) * 0.08; return { x0: x0 - px, x1: x1 + px, y0: y0 - py, y1: y1 + py }; });
   const X = (v: number) => M.l + ((tx(v, logx) - box.x0) / (box.x1 - box.x0)) * (W - M.l - M.r), Y = (v: number) => H - M.b - ((tx(v, logy) - box.y0) / (box.y1 - box.y0)) * (H - M.t - M.b);
@@ -20,7 +24,7 @@
   const g = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '—');
   let svg = $state<SVGSVGElement>();
   function exportSvg() { if (!svg) return ''; return new XMLSerializer().serializeToString(svg); }
-  function download(kind: 'svg' | 'png') { const s = exportSvg(); if (!s) return; const a = document.createElement('a'); if (kind === 'svg') { a.href = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); a.download = 'plot.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; } const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => { if (!b) return; a.href = URL.createObjectURL(b); a.download = 'plot.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); }
+  function download(kind: 'svg' | 'png') { const s = exportSvg(); if (!s) return; if (kind === 'svg') { void saveFile('plot.svg', new Blob([s], { type: 'image/svg+xml' })); return; } const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => { if (b) void saveFile('plot.png', b); }); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); }
   async function loadFile(e: Event) { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) text = await f.text(); }
   async function copy(t: string) { try { await navigator.clipboard.writeText(t); } catch { /* clipboard unavailable */ } }
 </script>
@@ -38,15 +42,15 @@
   {#if parsed.err}<div class="error" role="alert">{parsed.err}</div>{/if}{#if res.err}<div class="error" role="alert">{res.err}</div>{/if}
   <svg bind:this={svg} viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plot of {yl} against {xl}" font-family="sans-serif">
     <rect width={W} height={H} fill="#fff" />
-    {#if title}<text x={W / 2} y="20" text-anchor="middle" font-size="15" font-weight="600" fill="#111">{title}</text>{/if}
-    {#each xt as t}{#if grid}<line x1={px(t.v)} x2={px(t.v)} y1={M.t} y2={H - M.b} stroke="#e6e8ec" />{/if}<line x1={px(t.v)} x2={px(t.v)} y1={H - M.b} y2={H - M.b + 5} stroke="#444" /><text x={px(t.v)} y={H - M.b + 18} text-anchor="middle" font-size="11" fill="#333">{t.label}</text>{/each}
-    {#each yt as t}{#if grid}<line y1={py(t.v)} y2={py(t.v)} x1={M.l} x2={W - M.r} stroke="#e6e8ec" />{/if}<line y1={py(t.v)} y2={py(t.v)} x1={M.l - 5} x2={M.l} stroke="#444" /><text x={M.l - 8} y={py(t.v) + 4} text-anchor="end" font-size="11" fill="#333">{t.label}</text>{/each}
+    {#if title}<text x={W / 2} y="20" text-anchor="middle" font-size={FS.title} font-weight="600" fill="#111">{title}</text>{/if}
+    {#each xt as t}{#if grid}<line x1={px(t.v)} x2={px(t.v)} y1={M.t} y2={H - M.b} stroke="#e6e8ec" />{/if}<line x1={px(t.v)} x2={px(t.v)} y1={H - M.b} y2={H - M.b + 5} stroke="#444" /><text x={px(t.v)} y={H - M.b + 18} text-anchor="middle" font-size={FS.tick} fill="#333">{t.label}</text>{/each}
+    {#each yt as t}{#if grid}<line y1={py(t.v)} y2={py(t.v)} x1={M.l} x2={W - M.r} stroke="#e6e8ec" />{/if}<line y1={py(t.v)} y2={py(t.v)} x1={M.l - 5} x2={M.l} stroke="#444" /><text x={M.l - 8} y={py(t.v) + 4} text-anchor="end" font-size={FS.tick} fill="#333">{t.label}</text>{/each}
     <rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} fill="none" stroke="#444" />
     {#if lines && path}<path d={path} fill="none" stroke="#9aa3b2" stroke-width="1.2" />{/if}
     {#if curve}<path d={curve} fill="none" stroke="#e5484d" stroke-width="2" />{/if}
     {#each parsed.pts as q}{#if (!logx || q.x > 0) && (!logy || q.y > 0)}<circle cx={X(q.x)} cy={Y(q.y)} r="4" fill="#2f6fed" stroke="#fff" stroke-width="1"><title>({q.x}, {q.y})</title></circle>{/if}{/each}
-    <text x={(M.l + W - M.r) / 2} y={H - 10} text-anchor="middle" font-size="12" fill="#111">{xl}</text><text transform="translate(16 {(M.t + H - M.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#111">{yl}</text>
-    {#if res.fit}<text x={W - M.r - 8} y={M.t + 16} text-anchor="end" font-size="11" fill="#e5484d">{res.fit.eq}   R² = {g(res.fit.r2)}</text>{/if}
+    <text x={(M.l + W - M.r) / 2} y={H - 10} text-anchor="middle" font-size={FS.axis} fill="#111">{xl}</text><text transform="translate(16 {(M.t + H - M.b) / 2}) rotate(-90)" text-anchor="middle" font-size={FS.axis} fill="#111">{yl}</text>
+    {#if res.fit}<text x={W - M.r - 8} y={M.t + 16} text-anchor="end" font-size={FS.eq} fill="#e5484d">{res.fit.eq}   R² = {g(res.fit.r2)}</text>{/if}
   </svg>
   <div class="row"><button onclick={() => download('png')}>Download PNG</button><button onclick={() => download('svg')}>Download SVG</button><button onclick={() => copy(res.fit?.eq ?? '')} disabled={!res.fit}>Copy equation</button><span class="dim">{parsed.pts.length} points</span></div>
   {#if res.fit}

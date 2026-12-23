@@ -1,0 +1,205 @@
+<!-- A calculator's full result in a section app: everything the web app's results panel shows
+     (headline, every table with all its columns, the breakdown donut, the chart, the schedule with its
+     tabs, notes, the About text and the copy and download actions), laid out for a phone. -->
+<script lang="ts">
+  import type { ToolOutput } from '../../lib/toolkit/types';
+  import { saveFile } from '../../lib/save-file';
+  let { out, about, name, calcLayout = false, copy }: {
+    out: ToolOutput; about?: { title: string; text: string[] }; name: string; calcLayout?: boolean; copy: (t: string) => void;
+  } = $props();
+
+  const PAL = ['#4f8ef7', '#7fb83a', '#e0556b', '#2bb5c9', '#e0a63b', '#9b7be0'];
+  const calc = $derived(out.calc);
+  // a table with more than three columns reads better as one block per row on a phone
+  const wide = (t: { head?: string[]; rows: { cells: string[] }[] }) => Math.max(t.head?.length ?? 0, ...t.rows.map(r => r.cells.length)) > 3;
+  const cols = (t: { head?: string[]; rows: { cells: string[] }[] }) => Math.max(t.head?.length ?? 0, ...t.rows.map(r => r.cells.length));
+  const showStats = $derived(!!out.stats?.length && (!calc || !calcLayout));
+
+  // donut
+  const total = $derived((calc?.donut?.slices ?? []).reduce((s, x) => s + Math.max(0, x.value), 0));
+  const arcs = $derived.by(() => {
+    let a = -Math.PI / 2;
+    return (calc?.donut?.slices ?? []).map((s, i) => {
+      const f = total ? Math.max(0, s.value) / total : 0, a0 = a, a1 = a + f * Math.PI * 2; a = a1;
+      const R = 54, r = 32, big = a1 - a0 > Math.PI ? 1 : 0, p = (rad: number, ang: number) => `${(60 + rad * Math.cos(ang)).toFixed(2)} ${(60 + rad * Math.sin(ang)).toFixed(2)}`;
+      return { d: f >= 0.9999 ? `M60 ${60 - R}A${R} ${R} 0 1 1 59.9 ${60 - R}L59.9 ${60 - r}A${r} ${r} 0 1 0 60 ${60 - r}Z` : f <= 0 ? '' : `M${p(R, a0)}A${R} ${R} 0 ${big} 1 ${p(R, a1)}L${p(r, a1)}A${r} ${r} 0 ${big} 0 ${p(r, a0)}Z`, color: PAL[i % PAL.length], pct: f * 100, label: s.label, value: s.value };
+    });
+  });
+
+  // line chart, drawn at about its shown size so the labels stay readable; tap or drag to read values
+  const short = (v: number, money: boolean) => { const a = Math.abs(v); const s = a >= 1e9 ? (a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : a.toFixed(a < 10 && a % 1 ? 1 : 0); return (v < 0 ? '-' : '') + (money ? '$' : '') + s.replace('.0', ''); };
+  const full = (v: number, money: boolean) => (v < 0 ? '-' : '') + (money ? '$' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: money ? 2 : 4, minimumFractionDigits: money ? 2 : 0 });
+  const niceMax = (v: number) => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; };
+  const chart = $derived.by(() => {
+    const l = calc?.line; if (!l?.series.length) return null;
+    const xs = l.series.flatMap(s => s.points.map(p => p[0])), ys = l.series.flatMap(s => s.points.map(p => p[1]));
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = niceMax(Math.max(...ys)), y0 = Math.min(0, Math.min(...ys)), W = 300, H = 210, L = 52, B = 28, T = 10, R = 8;
+    const X = (v: number) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), Y = (v: number) => T + (1 - (v - y0) / (y1 - y0 || 1)) * (H - T - B);
+    return { W, H, L, B, T, R, X, Y, x0, x1, yt: [0, 1, 2, 3, 4].map(i => y0 + ((y1 - y0) * i) / 4), xt: [0, 1, 2, 3, 4].map(i => x0 + ((x1 - x0) * i) / 4), paths: l.series.map((s, i) => ({ name: s.name, color: PAL[i % PAL.length], points: s.points, d: s.points.map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('') })) };
+  });
+  let readX = $state<number | null>(null);
+  $effect(() => { void calc; readX = null; });
+  function read(e: PointerEvent) {
+    const c = chart; if (!c) return; const svg = e.currentTarget as SVGSVGElement; const r = svg.getBoundingClientRect(); if (!r.width) return;
+    const ux = ((e.clientX - r.left) / r.width) * c.W, v = c.x0 + ((ux - c.L) / (c.W - c.L - c.R)) * (c.x1 - c.x0);
+    const pts = c.paths[0].points; let best = pts[0]?.[0] ?? null, d = Infinity;
+    for (const p of pts) { const dd = Math.abs(p[0] - v); if (dd < d) { d = dd; best = p[0]; } }
+    readX = best;
+  }
+  const at = (pts: [number, number][], x: number) => pts.find(p => p[0] === x)?.[1];
+
+  // schedule
+  let tab = $state(0);
+  $effect(() => { void calc?.schedule; tab = 0; });
+  const cur = $derived(calc?.schedule ? calc.schedule.tabs[Math.min(tab, calc.schedule.tabs.length - 1)] : null);
+
+  const intro = $derived(about?.text?.[0] ?? '');
+  const slug = $derived(name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'result');
+</script>
+
+{#if intro}<p class="intro">{intro}</p>{/if}
+
+{#if calc?.headline}
+  <div class="card headline"><small>{calc.headline.label}</small><strong>{calc.headline.value}</strong></div>
+{/if}
+
+{#if calc?.tables?.length}
+  {#each calc.tables as t, ti}
+    {#if t.title}<h4 class="sec">{t.title}</h4>{/if}
+    <div class="card">
+      {#if wide(t)}
+        <!-- one block per row, each value under its column name -->
+        {#each t.rows as r, i}
+          {#if i}<div class="divider"></div>{/if}
+          <div class="blockrow" class:strong={r.strong}>
+            <b>{r.cells[0]}</b>
+            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span>{c}</span></div>{/each}
+          </div>
+        {/each}
+      {:else if cols(t) === 3}
+        <table class="t3">
+          {#if t.head}<thead><tr>{#each t.head as h}<th>{h}</th>{/each}</tr></thead>{/if}
+          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
+        </table>
+      {:else}
+        {#if t.head}<div class="row thead"><small>{t.head[0]}</small>{#if t.head[1]}<small>{t.head[1]}</small>{/if}</div><div class="divider"></div>{/if}
+        {#each t.rows as r, i}
+          {#if i}<div class="divider"></div>{/if}
+          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span>{r.cells[1]}</span>{/if}</div>
+        {/each}
+      {/if}
+    </div>
+    {#if ti === 0 && calc.donut && total > 0}{@render donut()}{/if}
+  {/each}
+{/if}
+{#if showStats}
+  <div class="card">
+    {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{v}</span></div>{/each}
+  </div>
+{:else if !calc && out.text}
+  <div class="card"><div class="pre">{out.text}</div></div>
+{/if}
+{#if !calc?.tables?.length && calc?.donut && total > 0}{@render donut()}{/if}
+
+{#snippet donut()}
+  {#if calc?.donut?.title}<h4 class="sec">{calc.donut.title}</h4>{/if}
+  <div class="card donut">
+    <svg viewBox="0 0 120 120" role="img" aria-label={calc?.donut?.title ?? 'Breakdown'}>{#each arcs as a}{#if a.d}<path d={a.d} fill={a.color} />{/if}{/each}</svg>
+    <ul>{#each arcs as a}<li><i style="background:{a.color}"></i><span>{a.label}</span><b>{a.pct.toFixed(a.pct < 10 ? 1 : 0)}%</b></li>{/each}</ul>
+  </div>
+{/snippet}
+
+{#if chart}
+  <h4 class="sec">{calc?.line?.title ?? 'Chart'}</h4>
+  <div class="card chart">
+    <svg viewBox="0 0 {chart.W} {chart.H}" role="img" aria-label={calc?.line?.title ?? 'Chart'} onpointerdown={read} onpointermove={e => e.buttons && read(e)}>
+      {#each chart.yt as y}<line x1={chart.L} x2={chart.W - chart.R} y1={chart.Y(y)} y2={chart.Y(y)} class="grid" /><text x={chart.L - 6} y={chart.Y(y) + 4} text-anchor="end">{short(y, !!calc?.line?.money)}</text>{/each}
+      {#each chart.xt as x, i}<text x={chart.X(x)} y={chart.H - 8} text-anchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}>{+x.toFixed(1)}</text>{/each}
+      {#each chart.paths as p}<path d={p.d} fill="none" stroke={p.color} stroke-width="2.4" stroke-linejoin="round" />{/each}
+      {#if readX !== null}<line x1={chart.X(readX)} x2={chart.X(readX)} y1={chart.T} y2={chart.H - chart.B} class="cursor" />{#each chart.paths as p}{@const v = at(p.points, readX)}{#if v !== undefined}<circle cx={chart.X(readX)} cy={chart.Y(v)} r="4" fill={p.color} />{/if}{/each}{/if}
+    </svg>
+    <ul class="legend">{#each chart.paths as p}<li><i style="background:{p.color}"></i>{p.name}</li>{/each}{#if calc?.line?.xLabel}<li class="x">{calc.line.xLabel}</li>{/if}</ul>
+    {#if readX !== null}
+      <div class="readout"><small>{calc?.line?.xLabel ?? 'x'} {+readX.toFixed(2)}</small>{#each chart.paths as p}{@const v = at(p.points, readX)}{#if v !== undefined}<div class="row"><span class="ser"><i style="background:{p.color}"></i>{p.name}</span><span>{full(v, !!calc?.line?.money)}</span></div>{/if}{/each}</div>
+    {:else}<small class="hint">Tap the chart to read its values.</small>{/if}
+  </div>
+{/if}
+
+{#if calc?.schedule && cur}
+  <h4 class="sec">{calc.schedule.title}</h4>
+  <div class="card sched">
+    {#if calc.schedule.tabs.length > 1}<div class="tabs" role="tablist">{#each calc.schedule.tabs as t, i}<button role="tab" aria-selected={tab === i} class:on={tab === i} onclick={() => (tab = i)}>{t.label}</button>{/each}</div>{/if}
+    <div class="tbl" data-table-scroll><table><thead><tr>{#each cur.head as h}<th>{h}</th>{/each}</tr></thead><tbody>{#each cur.rows as r}<tr>{#each r as c}<td>{c}</td>{/each}</tr>{/each}</tbody></table></div>
+    <small class="hint">{cur.rows.length} rows. Scroll the table sideways and down to see all of it.</small>
+  </div>
+{/if}
+
+{#each calc?.notes ?? [] as n}<p class="note">{n}</p>{/each}
+
+{#if calc && out.text}
+  <div class="acts">
+    <button class="act" onclick={() => copy(out.text)}>Copy results</button>
+    <button class="act" onclick={() => void saveFile(`${slug}.txt`, new Blob([out.text], { type: 'text/plain;charset=utf-8' }))}>Save or share as text</button>
+  </div>
+{:else if !calc && out.text && (showStats || out.html)}
+  <div class="acts"><button class="act" onclick={() => copy(out.text)}>Copy result</button></div>
+{/if}
+
+{#if about && about.text.length > 1}
+  <div class="card about"><h4>About the {about.title.toLowerCase()}</h4>{#each about.text.slice(1) as p}<p>{p}</p>{/each}</div>
+{/if}
+
+<style>
+  .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; min-width: 0; }
+  .divider { height: 1px; background: var(--line); margin: 10px 0; }
+  small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.45; }
+  .intro { margin: 14px 2px 2px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.5; }
+  .sec { margin: 18px 4px 9px; font-size: calc(13px * var(--ts, 1)); font-weight: 650; color: var(--muted); letter-spacing: .02em; }
+  .headline { background: var(--tint, var(--card)); margin-top: 16px; }
+  .headline strong { display: block; font-size: calc(26px * var(--ts, 1)); font-weight: 700; letter-spacing: -.6px; margin-top: 2px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .row small { flex: 1; min-width: 0; font-size: calc(13px * var(--ts, 1)); }
+  .row span { text-align: right; font-weight: 600; font-size: calc(14px * var(--ts, 1)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 62%; }
+  .row.strong small, .blockrow.strong b { color: var(--ink); font-weight: 700; }
+  .row.strong { background: color-mix(in srgb, var(--accent) 10%, transparent); margin: -4px -8px; padding: 4px 8px; border-radius: 10px; }
+  .row.thead small { text-transform: uppercase; letter-spacing: .05em; font-weight: 650; font-size: calc(12px * var(--ts, 1)); }
+  .blockrow b { display: block; font-size: calc(14px * var(--ts, 1)); margin-bottom: 4px; overflow-wrap: anywhere; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 2px 0; }
+  .kv small { flex: none; max-width: 45%; }
+  .kv span { text-align: right; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; }
+  .t3 th, .t3 td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; overflow-wrap: anywhere; }
+  .t3 thead th { font-size: calc(12px * var(--ts, 1)); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
+  .t3 tbody th { text-align: left; font-weight: 500; color: var(--muted); }
+  .t3 tr.strong th, .t3 tr.strong td { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .t3 thead th:first-child { text-align: left; }
+  .donut { display: flex; gap: 16px; align-items: center; }
+  .donut svg { width: 116px; height: 116px; flex: none; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .donut ul { display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1; font-size: calc(13px * var(--ts, 1)); }
+  .donut li { display: flex; align-items: center; gap: 8px; } .donut li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .donut li b { font-variant-numeric: tabular-nums; }
+  i { width: 11px; height: 11px; border-radius: 3px; flex: none; display: inline-block; }
+  .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  .chart text { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; } .chart .cursor { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: calc(13px * var(--ts, 1)); color: var(--ink); }
+  .legend li { display: flex; align-items: center; gap: 7px; } .legend .x { margin-left: auto; color: var(--muted); }
+  .readout { margin-top: 10px; display: grid; gap: 4px; background: var(--tint, var(--bg)); padding: 10px 12px; border-radius: 14px; }
+  .ser { display: flex; align-items: center; gap: 7px; font-weight: 500 !important; text-align: left !important; max-width: none !important; }
+  .hint { display: block; margin-top: 8px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tabs button { min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--bg); color: var(--muted); font-size: calc(13px * var(--ts, 1)); font-weight: 600; }
+  .tabs button.on { background: var(--tint, var(--bg)); color: var(--ink); }
+  .tbl { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+  .tbl table { width: max-content; min-width: 100%; }
+  .tbl th { position: sticky; top: 0; background: var(--card); font-size: calc(12px * var(--ts, 1)); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; text-align: right; z-index: 1; }
+  .tbl td { padding: 7px 10px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  .tbl th:first-child { z-index: 2; }
+  .note { margin: 12px 4px; color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; text-align: center; }
+  .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; font-size: calc(14px * var(--ts, 1)); }
+  .acts { display: flex; gap: 10px; margin: 6px 0 12px; }
+  .act { flex: 1; min-height: 46px; border-radius: 23px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: var(--shadow); padding: 0 12px; }
+  .about h4 { margin: 0 0 8px; font-size: calc(15px * var(--ts, 1)); }
+  .about p { margin: 0 0 10px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; } .about p:last-child { margin: 0; }
+</style>

@@ -1,6 +1,7 @@
 ---
 import PageLoader from '../components/PageLoader.astro';
 import MobileShell from '../components/flavor/MobileShell.svelte';
+import { FLAVOR_NAME } from '../lib/flavor';
 import '../styles/globals.css';
 import '../styles/aqua.css';
 ---
@@ -12,7 +13,7 @@ import '../styles/aqua.css';
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#0e1116" />
-  <title>convertFlow section app</title>
+  <title>{FLAVOR_NAME}</title>
   <script is:inline>
     (function () {
       try {

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pinchZoom } from '../../../lib/pinch';
+  import { saveFile } from '../../../lib/save-file';
   import { onDestroy, onMount, tick } from 'svelte';
   import type { ToolDef } from '../../../lib/toolkit/types';
   import DOMPurify from 'dompurify';
@@ -27,13 +29,15 @@
   function draw() { drawMolecule(cv, st, rotX, rotY, zoom, style, labels); }
   function frame() { if (spin && !drag && tab === 'view') { rotY += 0.008; draw(); } raf = requestAnimationFrame(frame); }
   $effect(() => { if (tab === 'view' && cv) { void style; void labels; if (!st && !loading3d) void build3D(); else draw(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } else cancelAnimationFrame(raf); });
-  const down = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); };
-  const move = (e: PointerEvent) => { if (!drag) return; rotY += (e.clientX - drag.x) * 0.01; rotX += (e.clientY - drag.y) * 0.01; drag = { x: e.clientX, y: e.clientY }; draw(); };
-  const up = () => (drag = undefined);
+  const pinch = pinchZoom(() => zoom, z => { zoom = z; draw(); });
+  const down = (e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); if (pinch.down(e)) { drag = undefined; return; } drag = { x: e.clientX, y: e.clientY }; };
+  const move = (e: PointerEvent) => { if (pinch.move(e)) return; if (!drag) return; rotY += (e.clientX - drag.x) * 0.01; rotX += (e.clientY - drag.y) * 0.01; drag = { x: e.clientX, y: e.clientY }; draw(); };
+  const up = (e: PointerEvent) => { if (!pinch.up(e)) drag = undefined; };
+  const zoomBy = (f: number) => { zoom = Math.min(5, Math.max(0.3, zoom * f)); draw(); };
   const wheel = (e: WheelEvent) => { e.preventDefault(); zoom = Math.min(5, Math.max(0.3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); };
-  function download(name: string, data: string, type = 'text/plain') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([data], { type })); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); }
+  function download(name: string, data: string, type = 'text/plain') { void saveFile(name, new Blob([data], { type })); }
   async function copy(t: string, what: string) { try { await navigator.clipboard.writeText(t); flash = `${what} copied`; } catch { flash = 'Copy failed'; } setTimeout(() => (flash = ''), 1800); }
-  function savePng() { cv?.toBlob(b => { if (b) { const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'molecule-3d.png'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); } }); }
+  function savePng() { cv?.toBlob(b => { if (b) void saveFile('molecule-3d.png', b); }); }
   function sdf3d() { if (!st) return; const n = st.atoms.length, m = st.bonds.length, pad = (v: string, k: number) => v.padStart(k); let s = `molecule\n  convertFlow 3D\n\n${pad(String(n), 3)}${pad(String(m), 3)}  0  0  0  0  0  0  0  0999 V2000\n`; for (const p of st.atoms) s += `${p.x.toFixed(4).padStart(10)}${p.y.toFixed(4).padStart(10)}${p.z.toFixed(4).padStart(10)} ${p.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0\n`; for (const [i, j, o] of st.bonds) s += `${pad(String(i + 1), 3)}${pad(String(j + 1), 3)}${pad(String(o), 3)}  0\n`; download('molecule-3d.mol', s + 'M  END\n'); }
   const tabs: [Tab, string][] = [['draw', 'Draw & properties'], ['view', '3D viewer'], ['stereo', 'Stereochemistry'], ['predict', 'Predictions'], ['batch', 'Batch list']];
   let batchText = $state('CC(=O)Oc1ccccc1C(=O)O aspirin\nCC(=O)Nc1ccc(O)cc1 paracetamol\nCn1cnc2c1c(=O)n(C)c(=O)n2C caffeine\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\nC[C@H](N)C(=O)O L-alanine'), batchRows = $state<string[][]>([]), batchBad = $state<string[]>([]), batchBusy = $state(false);
@@ -64,9 +68,10 @@
   {#if tab === 'view'}
     <div class="view">
       <div class="row"><label class="chk">Style <select bind:value={style}><option value="ball">Ball and stick</option><option value="stick">Sticks</option><option value="space">Space filling</option><option value="wire">Wireframe</option></select></label><label class="chk"><input type="checkbox" bind:checked={labels} /> Labels</label><label class="chk"><input type="checkbox" bind:checked={spin} /> Auto-rotate</label><button onclick={() => { seed++; st = undefined; void build3D(); }}>New conformer</button><button onclick={savePng}>Save PNG</button><button onclick={sdf3d} disabled={!st}>Save 3D .mol</button></div>
-      <canvas bind:this={cv} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel} aria-label="3D molecule: drag to rotate, scroll to zoom"></canvas>
+      <canvas bind:this={cv} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel} aria-label="3D molecule: drag to rotate, pinch or scroll to zoom"></canvas>
       {#if loading3d}<p class="dim">Generating a 3D geometry…</p>{/if}{#if err3d}<div class="error">{err3d}</div>{/if}
-      <p class="dim">Drag to rotate, scroll to zoom. Geometry comes from a conformer search (hydrogens added); colours follow the CPK convention.</p>
+      <div class="row"><button aria-label="Zoom out" onclick={() => zoomBy(0.8)}>−</button><button aria-label="Zoom in" onclick={() => zoomBy(1.25)}>+</button></div>
+      <p class="dim">Drag to rotate; pinch, scroll or use − and + to zoom. Geometry comes from a conformer search (hydrogens added); colours follow the CPK convention.</p>
     </div>
   {/if}
   {#if tab === 'stereo'}

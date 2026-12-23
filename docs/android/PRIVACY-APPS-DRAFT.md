@@ -18,6 +18,10 @@ frankfurter.dev (European Central Bank data). The request carries no personal da
 that service sees your device's IP address. Invoices, feeds and every other result stay on your phone
 unless you choose to share them.
 
+**USB devices (hardwareFlow):** when you tap Connect USB in a bus simulator, Android asks whether hardwareFlow may
+use the USB serial adapter you plugged in. The app only reads the data the adapter is already sending, sends nothing
+to it, and keeps what it reads in memory on your phone until you save or share a trace or leave the screen.
+
 **What stays on your phone:** your settings (theme, text size, region), favourites, history and any
 results you save. They are kept in the app's own storage on your device and are removed when you clear
 them in Settings → Your data, clear the app's storage, or uninstall the app.

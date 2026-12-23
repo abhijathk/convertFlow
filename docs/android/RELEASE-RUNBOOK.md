@@ -25,6 +25,13 @@ every tool, every mode or converter with its default values, search, favourites,
 light and dark. Fail on any console error or on a screen that shows an error. This is the same sweep
 as `scripts/qa-android.py`, run against the bundle instead of a phone.
 
+Two commands do this today:
+- `FLAVOR=<flavor> npm run test:flavor` runs every screen in jsdom and fails on an error, a missing result or the
+  phone readability rules (`e2e/phone-check.ts`: no text under 12 px, nothing wider than a 360 px screen unless it
+  zooms to fit, buttons and fields at least 40 px tall).
+- `node scripts/phone-check.mjs <flavor>` runs the same readability rules in real Chromium at 360 × 780 (needs
+  Playwright on your Mac). jsdom works from the CSS; this one measures real layout, so it has the last word.
+
 ## 3. Build the Android app
 ```bash
 npx tauri android init --config src-tauri/tauri.<flavor>.conf.json       # once per flavor; src-tauri/gen is not committed

@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [svelte({ hot: false })],
   resolve: { conditions: ['browser'] },
   define: { 'import.meta.env.PUBLIC_APP_CATEGORY': JSON.stringify(process.env.FLAVOR || 'units') },
-  test: { globals: true, environment: 'jsdom', include: ['e2e/**/*.test.ts'], testTimeout: 900000 },
+  test: { css: true, globals: true, environment: 'jsdom', include: ['e2e/**/*.test.ts'], testTimeout: 900000 },
 });
