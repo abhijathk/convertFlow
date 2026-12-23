@@ -317,6 +317,8 @@
   });
   type Entry = { id: string; m: (typeof metas)[number]; name: string; sub: string; icon: string; open: () => void };
   const entryOf = (id: string): Entry | null => {
+    // a whole tool (full-screen tools such as the Periodic Table have no modes to save)
+    if (id.startsWith('tool:')) { const m = metas.find(x => x.id === id.slice(5)); return m ? { id, m, name: m.name, sub: CATEGORY_LABELS[m.category] ?? '', icon: iconOf(m.id), open: () => openTool(m.id) } : null; }
     if (id.includes('::')) {
       const [t, md] = id.split('::'); const m = metas.find(x => x.id === t); const label = loaded[t]?.modes?.find(x => x.value === md)?.label;
       return m && label && !HIDDEN_MODES[t]?.includes(md) ? { id, m, name: label, sub: m.name, icon: modeIcon(t, md), open: () => openMode(t, md) } : null;
@@ -539,7 +541,7 @@
 
       {:else if view.k === 'tool'}
         {@const m = getMeta(view.id)}
-        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{m?.name}</h3><span class="circle ghost"></span></div>
+        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{m?.name}</h3>{#if m && !partsOf(view.id)}<button class="circle" class:fav={favs.includes(`tool:${m.id}`)} aria-pressed={favs.includes(`tool:${m.id}`)} aria-label="Favourite" onclick={() => toggleFav(`tool:${m.id}`)}>{@render ic('star')}</button>{:else}<span class="circle ghost"></span>{/if}</div>
         {#if partsOf(view.id)}
           {#each partsOf(view.id) ?? [] as [group, list], gi (group)}
             <div class="between sub"><h3>{group}</h3></div>
