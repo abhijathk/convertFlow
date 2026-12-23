@@ -280,6 +280,8 @@ html[data-a11y-motion="reduce"] *::after {
     min-height: 44px;
     min-width: 44px;
   }
+  /* on/off switches keep their shape (the 44px rule would turn them into squares); their label row is the target */
+  button[role="switch"] { min-height: 0; min-width: 0; }
 
   /* Editor: file tabs scroll horizontally */
   .file-tabs {

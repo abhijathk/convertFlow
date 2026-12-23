@@ -919,7 +919,7 @@
           <table class="list"><thead><tr><th>No.</th><th>{purchase ? 'Vendor' : 'Customer'}</th><th>Date</th>{#if !DT.paidNow && !DT.reverses}<th>{DT.dueLabel}</th>{/if}<th>Status</th><th class="r">Total</th>{#if DT.posts && !DT.paidNow && !DT.reverses}<th class="r">Balance</th>{/if}<th></th></tr></thead><tbody>
             {#each invoiceRows as { inv, s }}{@const live = inv.status === 'sent'}{@const open = live && !inv.convertedTo}
               <tr><td><button class="link" onclick={() => editInvoice(inv)}>{inv.number}</button></td><td>{inv.customerId ? custName(inv.customerId) : '—'}</td><td>{day(inv.date)}</td>{#if !DT.paidNow && !DT.reverses}<td>{day(inv.due)}</td>{/if}
-                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r">{dm(inv)(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r">{dm(inv)(s.balance)}</td>{/if}
+                <td><span class="pill {s.status}">{STATUS_LABEL[s.status]}{s.daysOverdue ? ` · ${s.daysOverdue}d` : ''}</span></td><td class="r" data-label="Total">{dm(inv)(s.total)}</td>{#if DT.posts && !DT.paidNow && !DT.reverses}<td class="r" data-label="Due">{dm(inv)(s.balance)}</td>{/if}
                 <td class="acts"><div class="ibs">
                   {@render act('eye', 'View', () => openPreview(inv))}{@render act('download', 'Download PDF', () => downloadPdf(inv))}
                   {#if !purchase || docKind === 'purchase-order'}{@render act('mail', 'Email', () => emailInvoice(inv))}{@render act('print', 'Print', () => printInvoice(inv))}{/if}
@@ -1175,6 +1175,22 @@
   .dname { flex: 1; min-width: 0; display: grid; gap: 2px; } .dname b { font-weight: 600; } .dname .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .drow .use { min-height: 30px; padding: 2px 12px; font-size: 12px; } .drow .tick { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--accent); min-width: 64px; justify-content: flex-end; }
   @media (max-width: 860px) { .dlist { grid-template-columns: 1fr; } }
+  /* Phones: lists with row actions become cards (number and status on top, details, then the actions);
+     accounting reports keep their columns and scroll sideways inside their own box. */
+  @media (max-width: 760px) {
+    table.list:has(td.acts) thead { display: none; }
+    table.list:has(td.acts), table.list:has(td.acts) tbody { display: block; border: 0; background: none; }
+    table.list:has(td.acts) tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    table.list:has(td.acts) td { border: 0 !important; padding: 0 !important; white-space: normal; }
+    table.list:has(td.acts) td:first-child { font-weight: 600; flex: 1 0 auto; }
+    table.list:has(td.acts) td.r { margin-left: auto; font-weight: 600; }
+    table.list:has(td.acts) td.acts { flex: 1 0 100%; width: auto; text-align: left; margin-top: 6px; padding-top: 8px !important; border-top: 1px solid var(--line) !important; }
+    table.list:has(td.acts) td.acts .ibs { flex-wrap: wrap; justify-content: flex-start; } table.list:has(td.acts) .ib.ghost { display: none; }
+    table.list:has(td.acts) td.acts .ib { width: 40px; height: 40px; }
+    table.list:has(td.acts) td[data-label]::before { content: attr(data-label) ' '; color: var(--muted); font-weight: 400; font-size: 11.5px; }
+    table.list:not(:has(td.acts)) { display: block; overflow-x: auto; }
+    .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .filters input { min-width: 180px; flex: 1 0 180px; } .filters button { flex: none; }
+  }
   /* ── icon actions with tooltips ── */
   .ibs { display: inline-flex; gap: 2px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
   .ib { position: relative; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 9px; color: var(--ink-dim, var(--muted)); flex: none; }

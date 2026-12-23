@@ -206,5 +206,17 @@
   .card small, .recent small { color: var(--muted); font-size: 12px; } .card b { font-size: 13px; margin-top: 8px; }
   .thumb { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 42px; height: 52px; padding: 8px 6px; box-sizing: border-box; background: #f4f4f0; border-radius: 3px; border-top: 4px solid var(--accent); } .thumb i { height: 3px; background: #9aa; border-radius: 2px; } .thumb.blank { align-items: center; border-top: 0; color: var(--accent); font-size: 20px; }
   .recent { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 980px; text-align: left; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--ink); font: inherit; cursor: pointer; } .recent:hover { border-color: var(--accent); } .recent span { display: flex; flex-direction: column; gap: 3px; }
+  /* Phones: the File menu becomes a scrollable row above the page, and the page uses the full width */
+  @media (max-width: 760px) {
+    .file { flex-direction: column; }
+    .side { width: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .side::-webkit-scrollbar { display: none; }
+    .side .brand, .side .lab, .side .grow { display: none; }
+    .side button, .side .nv { width: auto; flex: none; white-space: nowrap; min-height: 40px; padding: 0 12px; }
+    .side .back { margin-bottom: 0; }
+    .pg { padding: 22px 16px 40px; } h1 { font-size: 26px; }
+    .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    dl { grid-template-columns: 1fr; gap: 2px 0; } dd { margin-bottom: 8px; }
+  }
   dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; font-size: 14px; } dt { color: var(--muted); } dd { margin: 0; } .msg { color: var(--accent); margin-top: 16px; }
 </style>

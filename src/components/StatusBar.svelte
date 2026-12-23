@@ -121,6 +121,14 @@
     align-items: center;
     gap: 6px;
   }
+  /* Phones: one line; the left side shortens with an ellipsis and the shortcut hints are hidden */
+  @media (max-width: 700px) {
+    .statusbar { padding: 0 10px; gap: 8px; white-space: nowrap; overflow: hidden; }
+    .left { min-width: 0; flex: 1; overflow: hidden; }
+    .left > * { overflow: hidden; text-overflow: ellipsis; }
+    .right { flex: none; }
+    .statusbar :global(kbd), .statusbar :global(.kbd), .statusbar :global(.hint) { display: none; }
+  }
   .sep { color: var(--muted); }
   .dim { color: var(--ink-dim); }
   .accent { color: var(--accent); }

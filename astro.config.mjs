@@ -19,6 +19,8 @@ export default defineConfig({
   // Section apps (scripts/build-flavor.mjs) build into their own folder.
   outDir: process.env.APP_OUT_DIR || './dist',
   vite: {
+    // A worktree sharing node_modules keeps its own pre-bundle cache, so two dev servers never invalidate each other's deps.
+    ...(process.env.CF_DEV_FS_ALLOW ? { cacheDir: 'node_modules.vite-worktree' } : {}),
     plugins: [
       tailwindcss(),
     ],

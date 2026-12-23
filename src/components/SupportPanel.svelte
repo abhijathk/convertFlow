@@ -8,6 +8,8 @@
 
   // The support bar is hidden entirely from Settings → Appearance → "Show
   // support panel"; the in-bar control only collapses it to one line.
+  /** Hide the bar (Settings → Appearance → Show the sponsor bar turns it back on). */
+  function hideBar() { appSettings.update(s => ({ ...s, showSupportPanel: false })); }
   function toggleCompact() {
     appSettings.update(s => ({ ...s, supportPanelCompact: !s.supportPanelCompact }));
   }
@@ -139,6 +141,7 @@
     </div>
     {/if}
     <button class="support-min" onclick={toggleCompact} title={compact ? 'Expand support panel' : 'Collapse to one line'} aria-label={compact ? 'Expand support panel' : 'Collapse support panel to one line'} aria-expanded={!compact}>{compact ? '+' : '−'}</button>
+    <button class="support-min" onclick={hideBar} title="Hide this bar (turn it back on in Settings → Appearance)" aria-label="Hide the sponsor bar">×</button>
   </aside>
 {/if}
 
@@ -422,6 +425,10 @@
     .retro-banner { display: none; }
   }
   @media (max-width: 700px) {
+    /* phones: always one slim line; the sponsor link shortens with an ellipsis */
+    .support-panel.compact { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+    .support-panel.compact .compact-title, .support-panel.compact .compact-dot { display: none; }
+    .support-panel.compact .compact-sponsor { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .support-panel { flex-wrap: wrap; }
     .support-divider { display: none; }
     .support-section.ad-slot { display: none; }

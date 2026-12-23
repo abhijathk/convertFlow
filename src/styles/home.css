@@ -335,3 +335,15 @@ html[data-theme="light"] .home .home-icon-background { opacity: .14; }
 .home .flow pre { margin: 0; font: 9.5px/1.75 var(--font-family-mono); padding: 7px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink-dim); overflow: hidden; white-space: pre; }
 .home .flow .fin span { color: var(--accent); } .home .flow .fout b { color: var(--accent); font-weight: 500; } .home .flow .fout em { color: var(--cf-success); font-style: normal; }
 .home .flow .farrow { display: grid; place-items: center; color: var(--accent); } .home .flow .farrow svg { width: 16px; height: 16px; }
+
+/* Phones: the app links sit on one line that scrolls sideways (no crowded wrapping), workspace cards are one per row */
+@media (max-width: 680px) {
+  .home .tabstrip { flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; scrollbar-width: none; gap: 4px !important; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; mask-image: linear-gradient(90deg, #000 90%, transparent); }
+  .home .tabstrip::-webkit-scrollbar { display: none; }
+  .home .tabstrip a { flex: none; white-space: nowrap; font-size: 13px !important; padding: 9px 12px !important; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; }
+  .home .tabstrip .on { display: inline-flex !important; }
+}
+@media (max-width: 560px) {
+  .home .ws { grid-template-columns: 1fr !important; }
+  .home .brand { min-height: 40px; display: inline-flex; align-items: center; }
+}

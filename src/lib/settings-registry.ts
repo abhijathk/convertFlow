@@ -96,8 +96,8 @@ export const DEFS: Def[] = [
   {id:'diagnostics',section:'about',control:'custom',label:'Download diagnostics',keywords:'report version browser'},
 
   // ── Appearance ──
-  toggle('showSupportPanel', 'appearance', 'showSupportPanel', 'Show support panel', { i18n: 'set.showSupport', keywords: 'ad sponsor card' }),
-  toggle('supportPanelCompact', 'appearance', 'supportPanelCompact', 'Compact support bar', { keywords: 'ad sponsor single line' }),
+  toggle('showSupportPanel', 'appearance', 'showSupportPanel', 'Show the sponsor bar', { hint: 'The “Free, no signup, no tracking” bar with a sponsor link at the bottom of the app.', keywords: 'ad sponsor card support panel retro-box footer banner' }),
+  toggle('supportPanelCompact', 'appearance', 'supportPanelCompact', 'Sponsor bar on one line', { keywords: 'ad sponsor single line compact support bar' }),
 
   // ── Language ──
   { id: 'locale', section: 'language', control: 'select', key: 'locale', i18n: 'lang.ui', label: 'Interface language', keywords: 'locale english español français 中文 العربية हिन्दी' },
