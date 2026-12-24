@@ -93,6 +93,19 @@ it('sends pairing credentials only to the configured helper without redirects or
 });
 it('applies explicit restrictions to embedded content and forms',()=>{
   const text=readFileSync('public/_headers','utf8');
-  for(const item of ["frame-ancestors 'self'","base-uri 'none'","object-src 'none'","form-action 'self'","Referrer-Policy: no-referrer"])
+  for(const item of ["Cross-Origin-Resource-Policy: same-origin","frame-src 'self';","frame-ancestors 'self'","base-uri 'none'","object-src 'none'","form-action 'self'","Referrer-Policy: no-referrer"])
     expect(text).toContain(item);
+});
+it('sends transport and isolation headers and a strict policy on static pages',()=>{
+  const text=readFileSync('public/_headers','utf8');
+  for(const item of ['Strict-Transport-Security: max-age=63072000','Cross-Origin-Opener-Policy: same-origin-allow-popups','X-Content-Type-Options: nosniff'])
+    expect(text).toContain(item);
+  expect(text).not.toContain('unpkg.com');
+  for(const page of ['about','privacy','help','releases','compare','support']) {
+    const block=new RegExp(`^/${page}\\n  ! Content-Security-Policy\\n  Content-Security-Policy: (.+)$`,'m').exec(text);
+    expect(block,page).not.toBeNull();
+    const csp=block![1];
+    expect(csp).not.toMatch(/unsafe-eval|blob:|cdn\.jsdelivr|cdnjs/);
+    expect(csp).toContain("object-src 'none'");
+  }
 });
