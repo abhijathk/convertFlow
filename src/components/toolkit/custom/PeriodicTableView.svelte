@@ -101,7 +101,24 @@
   // Phone layout: symbol-only cells you can pinch (or tap − / +) to zoom, from the whole table to large tiles.
   let phone = $state(false), cell = $state(44), scroller = $state<HTMLElement>(), justPinched = false;
   const CELL_MAX = 72;
-  onMount(() => { const mq = matchMedia('(max-width: 600px)'); const on = () => (phone = mq.matches); on(); mq.addEventListener?.('change', on); return () => mq.removeEventListener?.('change', on); });
+  // A phone turned sideways is still a phone (wide but short), so it keeps the zoomable phone table.
+  onMount(() => { const mq = matchMedia('(max-width: 600px), (max-height: 500px) and (pointer: coarse)'); const on = () => (phone = mq.matches); on(); mq.addEventListener?.('change', on); return () => mq.removeEventListener?.('change', on); })
+  // Landscape shows the whole table across the width: turning the phone (or the Rotate button) fits all 18 groups.
+  let landscape = $state(false), forced = $state(false);
+  const bridge = () => (window as unknown as { AndroidBars?: { setOrientation?: (m: string) => void } }).AndroidBars;
+  const canRotate = () => !!bridge()?.setOrientation || typeof (screen.orientation as ScreenOrientation & { lock?: unknown })?.lock === 'function';
+  onMount(() => {
+    const mq = matchMedia('(orientation: landscape)');
+    const on = async () => { landscape = mq.matches; if (!phone) return; await tick(); await new Promise(r => requestAnimationFrame(r)); cell = Math.max(12, Math.min(CELL_MAX, fitCell())); if (scroller) scroller.scrollLeft = 0; };
+    landscape = mq.matches; if (landscape) void on(); mq.addEventListener?.('change', on);
+    return () => { mq.removeEventListener?.('change', on); if (forced) setLandscape(false); };
+  });
+  async function setLandscape(on: boolean) {
+    forced = on;
+    const b = bridge(); if (b?.setOrientation) { b.setOrientation(on ? 'landscape' : 'auto'); return; }
+    try { if (on) { await document.documentElement.requestFullscreen?.(); await (screen.orientation as ScreenOrientation & { lock: (o: string) => Promise<void> }).lock('landscape'); } else { (screen.orientation as ScreenOrientation & { unlock?: () => void }).unlock?.(); if (document.fullscreenElement) await document.exitFullscreen(); } }
+    catch { forced = false; }
+  };
   const fitCell = () => Math.max(12, Math.floor(((scroller?.clientWidth || 320) - 26 - 17 * 2) / 18));
   async function zoomTo(n: number, cx = (scroller?.clientWidth ?? 0) / 2) {
     const old = cell, next = Math.round(Math.min(CELL_MAX, Math.max(fitCell(), n)));
@@ -350,6 +367,8 @@
       <button aria-label="Zoom out" onclick={() => zoomTo(cell - 10)} disabled={cell <= fitCell()}>−</button>
       <button onclick={() => zoomTo(cell <= fitCell() ? 44 : fitCell())}>{cell <= fitCell() ? 'Normal size' : 'Whole table'}</button>
       <button aria-label="Zoom in" onclick={() => zoomTo(cell + 10)} disabled={cell >= CELL_MAX}>+</button>
+      {#if canRotate()}<button class="rot" aria-pressed={forced || landscape} onclick={() => setLandscape(!(forced || landscape))} title={forced || landscape ? 'Back to portrait' : 'Turn sideways to see the whole table'}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M19 4a6 6 0 0 1 2 5l-1.5-1.5M21 9l-1.5-1"/></svg>{forced || landscape ? 'Portrait' : 'Rotate'}</button>{/if}
     </div>
     <div class="picked" style="--c:{bg(sel)}">
       <div class="pk"><small>{sel.z}</small><b>{sel.sym}</b></div>
@@ -637,6 +656,10 @@
   .ptv.phone .flbl { position: sticky; left: 0; z-index: 4; justify-content: flex-start; padding: 0 6px; background: var(--card, var(--bg)); }
   .zoombar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .zoombar span { margin-right: auto; }
+  .zoombar .rot { display: inline-flex; align-items: center; gap: 6px; }
+  .zoombar .rot[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  /* sideways phone: the table gets the room; the hint text goes */
+  @media (orientation: landscape) and (max-height: 500px) { .zoombar span { display: none; } .zoombar { justify-content: flex-end; } }
   .zoombar button { min-height: 44px; min-width: 44px; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
   .zoombar button:disabled { opacity: .4; }
   .picked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

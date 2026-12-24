@@ -1,6 +1,6 @@
 // Writes the section app's native Android pieces into the generated project (src-tauri/gen is not committed):
 //   - MainActivity with an `AndroidBars` bridge the web UI calls: system-bar icon colour, real safe-area insets,
-//     the native share sheet and haptic feedback.
+//     the native share sheet, haptic feedback and screen orientation (e.g. the periodic table in landscape).
 //   - AndroidManifest without the INTERNET permission, unless the app has tools that fetch live data (ONLINE_FLAVORS).
 //   - shareFile: saves or sends files the app makes (invoices, feeds) through the share sheet.
 // usage: node scripts/apply-android-native.mjs units
@@ -15,6 +15,7 @@ const main = join('src-tauri', 'gen', 'android', 'app', 'src', 'main');
 writeFileSync(join(main, 'java', ...id.split('.'), 'MainActivity.kt'), `package ${id}
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
@@ -125,6 +126,15 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun haptic() {
       runOnUiThread { window.decorView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+    }
+
+    // "landscape" turns the screen sideways (either way, following the sensor); anything else gives control back
+    // to the phone's own rotation setting. Used by wide views such as the periodic table.
+    @JavascriptInterface
+    fun setOrientation(mode: String) {
+      runOnUiThread {
+        requestedOrientation = if (mode == "landscape") ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
     }
   }
 }
