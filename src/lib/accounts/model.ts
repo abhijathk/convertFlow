@@ -18,7 +18,9 @@ export interface Company {
   invoicePrefix: string; nextInvoiceNo: number; paymentTerms: number;
   notes: string; terms: string; createdAt: string;
   /** entries on or before this date cannot be added, changed or deleted */ lockedUntil?: string;
+  /** how customers can pay: printed on invoices (a UPI QR when the company bills in INR and has a UPI ID) */ pay?: PayDetails;
 }
+export interface PayDetails { upiId?: string; bankName?: string; accountName?: string; accountNo?: string; /** IFSC, BSB, routing number or sort code */ bankCode?: string; swift?: string; iban?: string; note?: string }
 
 // ── chart of accounts (Tally-style groups) ─────────────────────────────────────────────────────────────────────────
 export type Nature = 'asset' | 'liability' | 'income' | 'expense' | 'equity';
@@ -107,15 +109,21 @@ export interface Invoice {
   /** sales: ship-to address (packing slip and invoice) */ shipTo?: string;
   /** a foreign currency document: its currency and how many units of the company's currency one unit is worth */ currency?: string; rate?: number;
   /** dates payment reminders were sent */ reminders?: string[];
+  /** India: tax collected at source, as a percentage of the invoice value including tax (added to the total) */ tcsRate?: number;
+  /** receipts, scans and supporting files (see attachments.ts) */ attachments?: Attachment[];
 }
+export interface Attachment { id: Id; name: string; mime: string; size: number; /** base64, no data: prefix */ data: string; addedAt: string }
 export interface PaymentAllocation { invoiceId: Id; amount: number }
 export interface Payment { id: Id; number: string; date: string; contactId: Id; amount: number; ledger: Id; method?: string; reference?: string; notes?: string; allocations: PaymentAllocation[]; createdAt: string; /** 'out' pays a vendor */ direction?: 'in' | 'out';
-  /** foreign currency payment: units of the company's currency per unit on the payment date */ currency?: string; rate?: number }
+  /** foreign currency payment: units of the company's currency per unit on the payment date */ currency?: string; rate?: number;
+  /** India: tax deducted at source. Received: the customer kept it back (a credit against your income tax). Made: you kept it back from the vendor and owe it to the government. Settles invoices on top of `amount`. */ tds?: number; tdsSection?: string }
 
 // ── vouchers: the double-entry record ───────────────────────────────────────────────────────────────────────────────
 export type VoucherType = 'sales' | 'receipt' | 'payment' | 'purchase' | 'journal' | 'contra' | 'credit-note' | 'debit-note';
 export interface VoucherLine { ledger: Id; debit: number; credit: number }
-export interface Voucher { id: Id; type: VoucherType; number: string; date: string; lines: VoucherLine[]; narration?: string; source?: { kind: 'invoice' | 'payment'; id: Id } }
+export interface Voucher { id: Id; type: VoucherType; number: string; date: string; lines: VoucherLine[]; narration?: string; source?: { kind: 'invoice' | 'payment'; id: Id };
+  /** the year-end entry that moves profit into retained earnings; reports for the year itself ignore it */ closing?: boolean;
+  /** what made a system journal (depreciation, asset sale) so it can be rebuilt */ ref?: string }
 
 export interface Books {
   company: Company; ledgers: Ledger[]; taxRates: TaxRate[]; contacts: Contact[]; items: Item[];
@@ -123,7 +131,11 @@ export interface Books {
   adjustments?: StockAdjustment[];
   recurring?: Recurring[];
   /** bank reconciliation: "voucherId|ledgerId" → the date the entry appeared on the bank statement */ cleared?: Record<string, string>;
+  /** fixed asset register (see extras.ts) */ assets?: FixedAsset[];
+  /** financial years that have been closed, oldest first */ closedYears?: ClosedYear[];
 }
+export interface ClosedYear { to: string; profit: number; at: string; /** the period lock before this close, restored on reopening */ prevLock?: string }
+export interface FixedAsset { id: Id; name: string; /** the ledger that holds its cost */ ledger: Id; cost: number; purchaseDate: string; salvage?: number; method: 'slm' | 'wdv'; /** yearly rate, % of cost (straight line) or of the written-down value */ ratePct: number; disposedOn?: string; proceeds?: number; proceedsLedger?: Id; notes?: string }
 
 // ── money ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function minorDigits(cur: string): number { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } }
@@ -131,10 +143,10 @@ export const roundTo = (x: number, dp = 2) => { const f = 10 ** dp; return Math.
 export const fmtMoney = (n: number, cur: string, loc = 'en-US') => { try { return new Intl.NumberFormat(loc, { style: 'currency', currency: cur }).format(n); } catch { return `${cur} ${n.toFixed(2)}`; } };
 
 // ── invoice maths ──────────────────────────────────────────────────────────────────────────────────────────────────
-export interface InvoiceTotals { lines: { net: number; tax: number }[]; subtotal: number; discount: number; taxByRate: { id: string; name: string; rate: number; tax: number; ledger: string; kind: string }[]; tax: number; shipping: number; total: number }
+export interface InvoiceTotals { lines: { net: number; tax: number }[]; subtotal: number; discount: number; taxByRate: { id: string; name: string; rate: number; tax: number; ledger: string; kind: string }[]; tax: number; shipping: number; /** tax collected at source (India), already inside the total */ tcs: number; total: number }
 /** Each line is rounded to the currency's minor unit, then summed, so the printed figures always add up. Taxes follow
  *  the company's country rules when a context is given (see tax.ts), otherwise one rate per line. */
-export function invoiceTotals(inv: Pick<Invoice, 'lines' | 'shipping'>, taxRates: TaxRate[], dp = 2, ctx: TaxContext = { regime: 'vat', companyCountry: '' }): InvoiceTotals {
+export function invoiceTotals(inv: Pick<Invoice, 'lines' | 'shipping'> & { tcsRate?: number }, taxRates: TaxRate[], dp = 2, ctx: TaxContext = { regime: 'vat', companyCountry: '' }): InvoiceTotals {
   const r = (x: number) => roundTo(x, dp), byKey = new Map<string, InvoiceTotals['taxByRate'][number]>();
   let subtotal = 0, discount = 0;
   const lines = inv.lines.map(l => {
@@ -145,7 +157,8 @@ export function invoiceTotals(inv: Pick<Invoice, 'lines' | 'shipping'>, taxRates
     return { net, tax: r(parts.reduce((a, p) => a + p.amount, 0)) };
   });
   const taxByRate = [...byKey.values()], tax = r(taxByRate.reduce((a, t) => a + t.tax, 0)), shipping = r(inv.shipping ?? 0);
-  return { lines, subtotal, discount, taxByRate, tax, shipping, total: r(subtotal - discount + tax + shipping) };
+  const value = r(subtotal - discount + tax + shipping), tcs = inv.tcsRate && inv.tcsRate > 0 ? r(value * inv.tcsRate / 100) : 0;
+  return { lines, subtotal, discount, taxByRate, tax, shipping, tcs, total: r(value + tcs) };
 }
 /** The tax rules for one invoice: the company's country and state, and the customer's. */
 export function taxContext(books: Pick<Books, 'company' | 'contacts' | 'items'>, inv: Pick<Invoice, 'customerId'>): TaxContext {
@@ -219,12 +232,14 @@ export function postInvoice(books: Books, inv: Invoice, dp = 2): Voucher | null 
     inv.lines.forEach((l, i) => add(books.items.find(x => x.id === l.itemId)?.incomeLedger ?? 'sales', t.lines[i].net));
     if (t.shipping) add('sales', t.shipping);
     for (const tx of t.taxByRate) if (tx.tax) add(taxLedger(books, tx.ledger).id, tx.tax);
+    if (t.tcs) add(taxLedger(books, 'TCS payable').id, t.tcs);
     lines.push({ ledger: party, debit: t.total, credit: 0 }); for (const [ledger, v] of acc) if (v) lines.push({ ledger, debit: 0, credit: v });
   } else {
     const us = regimeOf(books.company.country) === 'us-sales';
     inv.lines.forEach((l, i) => { const led = l.ledger || books.items.find(x => x.id === l.itemId)?.expenseLedger || 'purchases'; add(led, t.lines[i].net + (us ? t.lines[i].tax : 0)); });
     if (t.shipping) add('purchases', t.shipping);
     if (!us) for (const tx of t.taxByRate) if (tx.tax) add(taxLedger(books, inputLedger(tx.ledger), 'asset').id, tx.tax);
+    if (t.tcs) add(taxLedger(books, 'TCS receivable', 'asset').id, t.tcs); // a vendor collected tax at source from us
     for (const [ledger, v] of acc) if (v) lines.push({ ledger, debit: v, credit: 0 }); lines.push({ ledger: party, debit: 0, credit: t.total });
   }
   if (dt.reverses) for (const l of lines) [l.debit, l.credit] = [l.credit, l.debit];
@@ -237,12 +252,14 @@ export function postInvoice(books: Books, inv: Invoice, dp = 2): Voucher | null 
 export function postPayment(books: Books, p: Payment, dp = 2): Voucher | null {
   const c = books.contacts.find(x => x.id === p.contactId); if (!c || !(p.amount > 0)) return null;
   const out = p.direction === 'out', pr = fxRate(books, p), cash = roundTo(p.amount * pr, dp), party = contactLedger(books, c).id;
+  // tax deducted at source settles the invoice but is not cash: received, it is a credit with the tax office; made, it is owed to them
+  const tds = roundTo(Math.max(0, p.tds ?? 0) * pr, dp);
   // the customer or vendor is settled at each invoice's own rate; any difference is an exchange gain or loss
   let settled = 0, alloc = 0;
   for (const a of p.allocations) { const inv = books.invoices.find(i => i.id === a.invoiceId); settled += a.amount * (inv ? fxRate(books, inv) : pr); alloc += a.amount; }
-  settled = roundTo(settled + (p.amount - alloc) * pr, dp); const diff = roundTo(cash - settled, dp), lines: VoucherLine[] = [];
-  if (out) { lines.push({ ledger: party, debit: settled, credit: 0 }, { ledger: p.ledger, debit: 0, credit: cash }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: diff, credit: 0 } : { ledger: fxLedger(books), debit: 0, credit: -diff }); }
-  else { lines.push({ ledger: p.ledger, debit: cash, credit: 0 }, { ledger: party, debit: 0, credit: settled }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: 0, credit: diff } : { ledger: fxLedger(books), debit: -diff, credit: 0 }); }
+  settled = roundTo(settled + (p.amount + (p.tds ?? 0) - alloc) * pr, dp); const diff = roundTo(cash + tds - settled, dp), lines: VoucherLine[] = [];
+  if (out) { lines.push({ ledger: party, debit: settled, credit: 0 }, { ledger: p.ledger, debit: 0, credit: cash }); if (tds) lines.push({ ledger: taxLedger(books, 'TDS payable').id, debit: 0, credit: tds }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: diff, credit: 0 } : { ledger: fxLedger(books), debit: 0, credit: -diff }); }
+  else { lines.push({ ledger: p.ledger, debit: cash, credit: 0 }, { ledger: party, debit: 0, credit: settled }); if (tds) lines.push({ ledger: taxLedger(books, 'TDS receivable', 'asset').id, debit: tds, credit: 0 }); if (diff) lines.push(diff > 0 ? { ledger: fxLedger(books), debit: 0, credit: diff } : { ledger: fxLedger(books), debit: -diff, credit: 0 }); }
   return balance({ id: `v-${p.id}`, type: out ? 'payment' : 'receipt', number: p.number, date: p.date, lines, narration: `Payment ${p.number} ${out ? 'to' : 'from'} ${c.name}`, source: { kind: 'payment', id: p.id } }, dp);
 }
 /** Exchange gains (credit) and losses (debit) on foreign currency payments. */
@@ -266,10 +283,11 @@ export function repost(books: Books, dp = minorDigits(books.company.currency)): 
 
 // ── reports ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Debit-positive balance of every ledger up to a date (opening balances are debit-positive for assets and expenses). */
-export function ledgerBalances(books: Books, to = '9999-12-31', from = '0000-01-01'): Map<Id, { opening: number; debit: number; credit: number; closing: number }> {
+/** `skipClosing` leaves out the year-end entries, so a closed year's income and expenses still show in its own reports. */
+export function ledgerBalances(books: Books, to = '9999-12-31', from = '0000-01-01', skipClosing = false): Map<Id, { opening: number; debit: number; credit: number; closing: number }> {
   const out = new Map<Id, { opening: number; debit: number; credit: number; closing: number }>();
   for (const l of books.ledgers) { const n = natureOf(l.group), sign = n === 'asset' || n === 'expense' ? 1 : -1; out.set(l.id, { opening: roundTo(sign * l.opening), debit: 0, credit: 0, closing: 0 }); }
-  for (const v of books.vouchers) for (const ln of v.lines) {
+  for (const v of books.vouchers) if (!(skipClosing && v.closing)) for (const ln of v.lines) {
     const e = out.get(ln.ledger) ?? { opening: 0, debit: 0, credit: 0, closing: 0 }; out.set(ln.ledger, e);
     if (v.date < from) e.opening = roundTo(e.opening + ln.debit - ln.credit); else if (v.date <= to) { e.debit = roundTo(e.debit + ln.debit); e.credit = roundTo(e.credit + ln.credit); }
   }
@@ -295,7 +313,7 @@ export function receivables(books: Books, today = isoToday(), dp = 2) {
       buckets[b] = roundTo(buckets[b] + v, dp); total = roundTo(total + v, dp);
     }
     // payments not yet allocated to an invoice reduce what the customer owes
-    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction !== 'out').reduce((a, p) => a + (p.amount - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction !== 'out').reduce((a, p) => a + (p.amount + (p.tds ?? 0) - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
     return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
   }).filter(r => r.total !== 0 || r.credit !== 0);
   return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
@@ -309,7 +327,7 @@ export function payables(books: Books, today = isoToday(), dp = 2) {
       const s = invoiceStatus(bill, books, today, dp); if (s.balance <= 0) continue;
       const b = AGEING.findIndex(a => Math.max(0, daysBetween(bill.due, today)) <= a.max), v = s.balance * fxRate(books, bill); buckets[b] = roundTo(buckets[b] + v, dp); total = roundTo(total + v, dp);
     }
-    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction === 'out').reduce((a, p) => a + (p.amount - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
+    const unallocated = roundTo(books.payments.filter(p => p.contactId === c.id && p.direction === 'out').reduce((a, p) => a + (p.amount + (p.tds ?? 0) - p.allocations.reduce((b, x) => b + x.amount, 0)) * fxRate(books, p), 0), dp);
     return { contact: c, buckets, total: roundTo(total - unallocated, dp), credit: unallocated };
   }).filter(r => r.total !== 0 || r.credit !== 0);
   return { rows, totals: AGEING.map((_, i) => roundTo(rows.reduce((a, r) => a + r.buckets[i], 0), dp)), total: roundTo(rows.reduce((a, r) => a + r.total, 0), dp) };
@@ -464,7 +482,7 @@ export const openingStockValue = (books: Books) => roundTo(books.items.filter(i 
 
 /** Profit and loss for a period in Tally's trading form: income − expenses − opening stock + closing stock. */
 export function profitAndLoss(books: Books, from: string, to: string) {
-  const bal = ledgerBalances(books, to, from), pick = (n: Nature) => books.ledgers.filter(l => natureOf(l.group) === n).map(l => ({ l, v: (n === 'income' ? -1 : 1) * (bal.get(l.id)?.closing ?? 0) - (n === 'income' ? -1 : 1) * (bal.get(l.id)?.opening ?? 0) })).filter(x => Math.abs(x.v) >= 0.005);
+  const bal = ledgerBalances(books, to, from, true), pick = (n: Nature) => books.ledgers.filter(l => natureOf(l.group) === n).map(l => ({ l, v: (n === 'income' ? -1 : 1) * (bal.get(l.id)?.closing ?? 0) - (n === 'income' ? -1 : 1) * (bal.get(l.id)?.opening ?? 0) })).filter(x => Math.abs(x.v) >= 0.005);
   const income = pick('income'), expense = pick('expense'), openStock = stockValue(books, addDays(from, -1)), closeStock = stockValue(books, to);
   const profit = roundTo(income.reduce((a, x) => a + x.v, 0) - expense.reduce((a, x) => a + x.v, 0) - openStock + closeStock);
   return { income, expense, openStock, closeStock, profit };

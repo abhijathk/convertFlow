@@ -5,6 +5,7 @@ import { partyLines } from '../toolkit/address-format';
 import { getCountry } from '../toolkit/countries';
 import { totalsOf, invoiceStatus, fmtMoney, minorDigits, docType, expenseReport, type Books, type Invoice } from './model';
 import { invoiceTitle, taxIdName, inStateLabel, regimeOf } from './tax';
+import { paymentBlock, qrPng } from './pay';
 
 const WIN_ANSI = /^[\x09\x0a\x0d\x20-\x7e\xa0-\xff‘’“”–—…€ŠšŽžŒœŸƒˆ˜•†‡‰‹›™]*$/u;
 const dateFmt = (iso: string, loc: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); if (!m) return iso; try { return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(+m[1], +m[2] - 1, +m[3])); } catch { return iso; } };
@@ -29,6 +30,7 @@ export function invoiceContent(books: Books, inv: Invoice, opts: { packingSlip?:
   if (t.discount) rows.push({ label: 'Discount', value: '-' + money(t.discount) });
   for (const x of t.taxByRate) if (x.tax) rows.push({ label: x.name, value: money(x.tax) });
   if (t.shipping) rows.push({ label: 'Shipping', value: money(t.shipping) });
+  if (t.tcs) rows.push({ label: `TCS @ ${inv.tcsRate}%`, value: money(t.tcs) });
   rows.push({ label: dt.reverses ? 'Credit total' : dt.paidNow ? 'Total paid' : 'Total', value: money(t.total), grand: true });
   if (st.paid && !dt.paidNow && dt.posts && !dt.reverses) { rows.push({ label: 'Paid', value: '-' + money(st.paid) }); rows.push({ label: 'Balance due', value: money(st.balance), grand: true }); }
   const qty = (q: number) => new Intl.NumberFormat(loc, { maximumFractionDigits: 3 }).format(q);
@@ -40,14 +42,16 @@ export function invoiceContent(books: Books, inv: Invoice, opts: { packingSlip?:
     contact: [co.email, co.phone, co.taxId ? `${idName} ${co.taxId}` : ''].filter((x): x is string => !!x), taxIdLine: co.taxId ? `${idName}: ${co.taxId}` : undefined,
     columns: { extra: hsnCol && !slip ? 'HSN/SAC' : slip ? 'Packed' : undefined, qty: 'Qty', rates: !slip },
     items: inv.lines.map((l, i) => ({ desc: l.desc + (l.discountPct ? ` (less ${l.discountPct}%)` : ''), extra: hsnCol ? books.items.find(x => x.id === l.itemId)?.hsn ?? '' : undefined, qty: qty(l.qty), price: money(l.rate), amount: money(t.lines[i].net) })),
+    payment: slip ? undefined : paymentBlock(books, inv) ?? undefined,
     totals: slip ? [] : rows, amountDue: slip ? undefined : money(st.paid && !dt.paidNow ? st.balance : t.total), notes: inv.notes ?? co.notes ?? '', terms: inv.terms ?? co.terms ?? '',
     logo: co.logo && /^data:image\/(png|jpeg);base64,/.test(co.logo) ? { bytes: dataUrlBytes(co.logo), png: co.logo.startsWith('data:image/png') } : undefined,
   };
 }
 
 export async function renderInvoicePdf(books: Books, inv: Invoice, fonts?: { regular: Uint8Array; bold: Uint8Array }, opts: { packingSlip?: boolean } = {}): Promise<Uint8Array> {
-  const c = invoiceContent(books, inv, opts), doc = await PDFDocument.create(); doc.setTitle(`${c.title} ${c.number}`); doc.setCreator('convertFlow Accounts');
-  const texts = [c.title, c.number, c.date, c.due ?? '', c.reference ?? '', ...c.from, ...c.to, ...c.contact, ...c.items.flatMap(i => [i.desc, i.extra ?? '', i.qty, i.price ?? '', i.amount ?? '']), ...c.totals.flatMap(r => [r.label, r.value]), c.notes, c.terms];
+  const c = invoiceContent(books, inv, opts); if (c.payment?.upi) { const upi = c.payment.upi; c.payment = { ...c.payment, qr: await qrPng(upi) }; }
+  const doc = await PDFDocument.create(); doc.setTitle(`${c.title} ${c.number}`); doc.setCreator('convertFlow Accounts');
+  const texts = [c.title, c.number, c.date, c.due ?? '', c.reference ?? '', ...c.from, ...c.to, ...c.contact, ...c.items.flatMap(i => [i.desc, i.extra ?? '', i.qty, i.price ?? '', i.amount ?? '']), ...c.totals.flatMap(r => [r.label, r.value]), c.notes, c.terms, ...(c.payment?.lines ?? []), c.payment?.title ?? ''];
   const unicode = !texts.every(x => WIN_ANSI.test(x));
   let f: { regular: Uint8Array; bold: Uint8Array } | undefined;
   if (unicode) { f = fonts ?? await loadFonts(); const fontkit = (await import('@pdf-lib/fontkit')).default; doc.registerFontkit(fontkit); }
@@ -138,5 +142,33 @@ export async function renderExpenseReportPdf(books: Books, from: string, to: str
   let f: { regular: Uint8Array; bold: Uint8Array } | undefined;
   if (unicode) { f = await loadFonts(); const fontkit = (await import('@pdf-lib/fontkit')).default; doc.registerFontkit(fontkit); }
   await drawTemplate(doc, templateOf(co.template), c, { unicode, regular: f?.regular, bold: f?.bold, clean: unicode ? (x: string) => x : winAnsi }, PAGE_SIZES.A4 as [number, number]);
+  return doc.save();
+}
+
+/** A summary certificate of tax deducted from one vendor in a period, from the books. The official Form 16A comes from the
+ *  tax portal (TRACES) once the deductions are deposited and reported; this is a record to give the vendor in the meantime. */
+export async function renderTdsCertificatePdf(books: Books, contactId: string, from: string, to: string, fonts?: { regular: Uint8Array; bold: Uint8Array }): Promise<Uint8Array> {
+  const { tdsCertificateRows, panOf } = await import('./tds'), { rgb, StandardFonts } = await import('../toolkit/pdf-core');
+  const co = books.company, v = books.contacts.find(c => c.id === contactId); if (!v) throw new Error('Choose a vendor.');
+  const rows = tdsCertificateRows(books, contactId, from, to); if (!rows.length) throw new Error('No tax was deducted from this vendor in the period.');
+  const loc = getCountry(co.country).loc || co.locale, money = (n: number) => fmtMoney(n, co.currency, loc);
+  const doc = await PDFDocument.create(); doc.setTitle(`TDS certificate ${v.name}`); doc.setCreator('convertFlow Accounts');
+  const unicode = ![co.name, v.name, ...rows.map(r => r.number)].every(x => WIN_ANSI.test(x));
+  let reg, bold, clean: (s: string) => string = winAnsi;
+  if (unicode) { const f = fonts ?? await loadFonts(); const fontkit = (await import('@pdf-lib/fontkit')).default; doc.registerFontkit(fontkit); reg = await doc.embedFont(f.regular, { subset: true }); bold = await doc.embedFont(f.bold, { subset: true }); clean = x => x; }
+  else { reg = await doc.embedFont(StandardFonts.Helvetica); bold = await doc.embedFont(StandardFonts.HelveticaBold); }
+  const [W, H] = PAGE_SIZES.A4 as [number, number], M = 46, ink = rgb(0.11, 0.12, 0.14), mute = rgb(0.45, 0.47, 0.5), rule = rgb(0.88, 0.89, 0.9), band = rgb(0.96, 0.96, 0.97);
+  let page = doc.addPage([W, H]), y = H - M;
+  const t = (s: string, x: number, yy: number, size = 9, f = reg, c = ink, r = false) => { const s2 = clean(s); page.drawText(s2, { x: r ? x - f.widthOfTextAtSize(s2, size) : x, y: yy, size, font: f, color: c }); };
+  t('TDS CERTIFICATE (SUMMARY)', M, y - 14, 16, bold); t(`${dateFmt(from, loc)} – ${dateFmt(to, loc)}`, M, y - 30, 9, reg, mute); y -= 62;
+  const party = (label: string, name: string, pan: string, x: number) => { t(label, x, y, 7.5, bold, mute); t(name, x, y - 14, 11, bold); t(`PAN: ${pan || 'not recorded'}`, x, y - 28, 9); };
+  party('DEDUCTOR (PAID BY)', co.name, panOf(co.taxId), M); party('DEDUCTEE (PAID TO)', v.name, panOf(v.taxId), W / 2 + 10); y -= 60;
+  const c = { date: M + 6, no: M + 90, sec: M + 190, gross: W - M - 120, tds: W - M - 6 };
+  const head = () => { page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 20, color: band }); t('DATE', c.date, y, 7.5, bold, mute); t('PAYMENT', c.no, y, 7.5, bold, mute); t('SECTION', c.sec, y, 7.5, bold, mute); t('PAID (GROSS)', c.gross, y, 7.5, bold, mute, true); t('TDS DEDUCTED', c.tds, y, 7.5, bold, mute, true); y -= 24; };
+  head();
+  for (const r of rows) { if (y < M + 90) { page = doc.addPage([W, H]); y = H - M; head(); } t(dateFmt(r.date, loc), c.date, y); t(r.number, c.no, y); t(r.section || '—', c.sec, y); t(money(r.gross), c.gross, y, 9, reg, ink, true); t(money(r.tds), c.tds, y, 9, reg, ink, true); page.drawLine({ start: { x: M, y: y - 7 }, end: { x: W - M, y: y - 7 }, thickness: 0.5, color: rule }); y -= 21; }
+  const gross = rows.reduce((a, r) => a + r.gross, 0), tds = rows.reduce((a, r) => a + r.tds, 0);
+  t('Total', c.sec, y, 9, bold); t(money(gross), c.gross, y, 9, bold, ink, true); t(money(tds), c.tds, y, 9, bold, ink, true); y -= 36;
+  for (const line of ['This is a summary prepared from the deductor’s books. It is not Form 16A.', 'The official certificate is issued from the tax portal (TRACES) after the tax is deposited and the quarterly return is filed.']) { t(line, M, y, 8.5, reg, mute); y -= 12; }
   return doc.save();
 }

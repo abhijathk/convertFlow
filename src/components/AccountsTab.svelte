@@ -10,7 +10,14 @@
   import { totalsOf, invoiceStatus, receivables, trialBalance, ledgerBalances, groupOf, natureOf, financialYear, isoToday, fmtMoney, minorDigits, AGEING, GROUPS, VOUCHER_TYPES, DOC_TYPES, fxRate, runRecurring, addPeriod, overdueInvoices, reminderText, searchBooks, isLocked, docCurrency, type Recurring, profitAndLoss, balanceSheet, stockSummary, stockAt, stockMoves, negativeCash, reconciliation, parseStatementCsv, autoMatch, cashBankLedgers, type StatementLine, docType, convertDoc, payables, expenseReport, type DocType, nextVoucherNumber, validateVoucher, ledgerStatement, openingDifference, ledgerInUse, groupTotals, isCashOrBank, newId, repost, type Books, type Invoice, type Contact, type Item, type Payment, type InvoiceStatus, type Ledger, type Voucher } from '../lib/accounts/model';
   import { regimeOf, IN_STATES, AU_STATES, US_STATES, usRateFor, taxIdName, validGstin, validAbn, validEin } from '../lib/accounts/tax';
   import { gstr1, gstr3b, bas, salesTaxByState, complianceIssues, vatReturn } from '../lib/accounts/tax-reports';
-  import { loadBooks, saveBooks, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, listCompanies, setActiveCompany, deleteCompany, type CompanyEntry } from '../lib/accounts/store';
+  import * as V from "../lib/accounts/vault";
+  import type { FixedAsset, Attachment, PayDetails } from '../lib/accounts/model';
+  import { closeYear, reopenYear, closeYearIssues, nextYearToClose } from '../lib/accounts/year-end';
+  import { assetRegister, postDepreciation, disposeAsset, reverseDisposal } from '../lib/accounts/assets';
+  import { tdsTcsReport, TDS_SECTIONS, TCS_RATES } from '../lib/accounts/tds';
+  import { makeAttachment, attachmentBlob, ATTACH_MAX_COUNT } from '../lib/accounts/attachments';
+  import { bankCodeInfo, payProblems } from '../lib/accounts/pay';
+  import { migrateLegacy, activeCompanyId, createCompany, blankContact, blankItem, blankInvoice, blankPayment, upsert, remove, exportBackup, importBackup, setActiveCompany, type CompanyEntry } from '../lib/accounts/store';
 
   type View = 'dashboard' | 'invoices' | 'customers' | 'items' | 'payments' | 'vouchers' | 'ledgers' | 'reports' | 'settings' | 'stock' | 'banking' | 'reminders' | 'recurring';
   // the menu, grouped like Zoho: sales, purchases, then the accountant's tools
@@ -120,7 +127,93 @@
 
   // ── companies ──
   let companies = $state<CompanyEntry[]>([]), adding = $state(false), switcher = $state(false);
-  function switchCompany(id: string) { setActiveCompany(id); books = loadBooks(id); makeDue(); lastCountry = ''; thumbsKey = ''; view = 'dashboard'; editing = null; switcher = false; period = { from: '', to: '' }; }
+  let current = $state.raw<V.Entry>(), previous: V.Payload | undefined, secret: V.Secret | undefined;
+  let history = $state.raw<V.Change[]>([]), lockedEntry = $state.raw<V.Entry>();
+  let pending = $state(0), failed = $state(''), busy = $state(false), password = $state(''), repeat = $state('');
+  let queue = Promise.resolve();
+  const message = (err: unknown) => err instanceof Error ? err.message : 'Device storage unavailable.';
+  function warnExit(e: BeforeUnloadEvent) {
+    if (pending || failed || busy) { e.preventDefault(); e.returnValue = true; }
+  }
+  async function initialize() {
+    try {
+      await migrateLegacy();
+      companies = await V.directory();
+      const id = companies.find(c => c.id === preferred)?.id ?? companies[0]?.id;
+      if (id) await switchCompany(id,true);
+    } catch (err) { failed = message(err); }
+    finally { loaded = true; }
+  }
+  let preferred: string | null = null;
+  async function switchCompany(id: string, initial = false) {
+    if (busy || pending || failed) return;
+    if (!lockedEntry) password = repeat = "";
+    busy = true;
+    try {
+      const entry = (await V.directory()).find(x => x.id === id);
+      if (!entry) throw Error('Company unavailable. Reload Accounts.');
+      const key = entry.salt && password ? await V.derive(password,entry.salt) : undefined;
+      const data = entry.salt && !key ? undefined : await V.read(entry,key);
+      secret = key; current = entry; previous = data; history = data?.audit ?? [];
+      lockedEntry = data ? undefined : entry;
+      books = data ? structuredClone(data.books) : null;
+      setActiveCompany(id); lastCountry = ''; thumbsKey = ''; editing = null; switcher = false;
+      stmt = []; stmtBalance = null; reconLedger = null; adjust = null; recur = null;
+      globalOpen = false; globalQ = ''; thumbs = {}; encryptedFile = undefined;
+      navOpen = false; adding = false; preview = null; period = { from:'',to:'' };
+      if (!initial) view = 'dashboard';
+      if (books) makeDue();
+    } catch (err) { flash(message(err)); }
+    finally { busy = false; password = repeat = ''; }
+  }
+  function persist(snapshot: Books, action = 'Saved', key = secret) {
+    pending++;
+    queue = queue.then(async () => {
+      if (failed) return;
+      const saved = await V.write(current,previous,snapshot,action,key);
+      current = saved.entry; previous = saved.payload; history = previous.audit; secret = key;
+      setActiveCompany(current.id);
+      companies = await V.directory();
+    }).catch(err => {
+      failed = message(err); toast = '';
+    }).finally(() => { pending--; });
+    return queue;
+  }
+  async function protect() {
+    if (!books || pending || failed || busy) return;
+    if (password.length < 12 || password !== repeat) return flash('Use matching passwords of at least 12 characters.');
+    if (!await confirmAction('Protect these books?', 'Older unencrypted recovery copies will be removed. There is no password reset. Keep your password safe.', 'Protect',false)) return;
+    busy = true;
+    try {
+      const key = await V.derive(password);
+      await persist($state.snapshot(books) as Books,'Password enabled',key);
+    } catch (err) { flash(message(err)); }
+    finally { busy = false; password = repeat = ''; }
+  }
+  async function recover(index: number) {
+    if (!current || failed || busy || pending) return;
+    if (!await confirmAction('Recover this version?', 'The current books will remain in recovery history.', 'Recover',false)) return;
+    busy = true;
+    try {
+      const data = await V.read(current,secret,index);
+      await persist(data.books,'Recovered '+current.versions[index].at);
+      if (!failed) { books = structuredClone(data.books); flash('Version recovered.'); }
+    } catch (err) { flash(message(err)); }
+    finally { busy = false; }
+  }
+  async function eraseCurrent() {
+    if (!current || busy || pending || failed) return;
+    busy = true;
+    try {
+      await V.erase(current);
+      books = null; current = previous = secret = undefined; history = [];
+      companies = await V.directory();
+      busy = false;
+      if (companies.length) await switchCompany(companies[0].id);
+      flash('Company deleted from this device.');
+    } catch (err) { flash(message(err)); }
+    finally { busy = false; }
+  }
   function addCompany() { adding = true; switcher = false; setup = { name: '', country: books?.company.country ?? setup.country, region: '', taxId: '', email: '', phone: '', line1: '', line2: '', city: '', postcode: '' }; }
   let books = $state<Books | null>(null), view = $state<View>('dashboard'), toast = $state(''), loaded = $state(false);
   let editing = $state<{ kind: 'invoice'; rec: Invoice } | { kind: 'contact'; rec: Contact } | { kind: 'item'; rec: Item } | { kind: 'payment'; rec: Payment } | { kind: 'voucher'; rec: Voucher } | { kind: 'ledger'; rec: Ledger } | null>(null);
@@ -129,14 +222,14 @@
   onMount(() => {
     // Settings → Accounts: which page to open on
     const start = $appSettings.acctStart; if (start === 'invoice') { view = 'invoices'; docKind = 'invoice'; } else if (start === 'last') { const last = loadPref<{ view?: View; doc?: DocType } | null>('cf-accounts:last-page', null); if (last?.view) { view = last.view; if (last.doc) docKind = last.doc; } }
-    try { if (matchMedia('(max-width: 860px)').matches) rail = false; } catch { /* old browser */ } companies = listCompanies(); books = loadBooks(); setup.country = initRegion(); loaded = true; makeDue(); });
+    try { if (matchMedia('(max-width: 860px)').matches) rail = false; } catch { /* old browser */ } setup.country = initRegion(); preferred = activeCompanyId(); void initialize(); });
   /** Recurring documents due since the app was last opened are made when it opens (or the company is switched). */
   function makeDue() {
     // run on a plain copy: documents are cloned, and the live (reactive) books cannot be
     if (!books || !$appSettings.acctRecurring) return; const copy = $state.snapshot(books) as Books, made = runRecurring(copy); if (made.length) { books = copy; commit(); flash(`${made.length} recurring ${made.length === 1 ? 'document was' : 'documents were'} created: ${made.map(d => d.number).join(', ')}.`); }
   }
   function commit() {
-    if (!books) return; books = { ...books }; if (!saveBooks($state.snapshot(books) as Books)) return flash('Could not save on this device (storage full or blocked). Download a backup.'); companies = listCompanies();
+    if (!books) return; books = { ...books }; void persist($state.snapshot(books) as Books);
     // like Tally: warn (but allow) when cash would go below zero or stock runs out
     setTimeout(() => {
       if (!books || !$appSettings.acctWarnings) return; const neg = negativeCash(books)[0];
@@ -145,7 +238,10 @@
     }, 3600);
   }
   let toastTimer: ReturnType<typeof setTimeout>;
-  function flash(m: string) { toast = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 3500); }
+  function flash(m: string) {
+    if (failed) return;
+    if (pending) { void queue.then(() => { if (!failed && !pending) flash(m); }); return; }
+    toast = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 3500); }
 
   const cur = $derived(books?.company.currency ?? 'USD'), loc = $derived(books ? getCountry(books.company.country).loc || books.company.locale : 'en-US');
   const dp = $derived(minorDigits(cur)), regime = $derived(books ? regimeOf(books.company.country) : 'vat');
@@ -158,9 +254,11 @@
 
   function startCompany(e: Event) {
     e.preventDefault(); if (!setup.name.trim()) return flash('Enter your business name.');
+    if (busy || pending || failed) return;
+    current = previous = secret = undefined; history = []; password = repeat = '';
     books = createCompany(setup); Object.assign(books.company, { line1: setup.line1 || undefined, line2: setup.line2 || undefined, city: setup.city || undefined, postcode: setup.postcode || undefined, phone: setup.phone || undefined });
     books.company.template = $appSettings.acctDesign || 'minimal'; books.company.paymentTerms = Number($appSettings.acctTerms) || 14;
-    commit(); setActiveCompany(books.company.id); adding = false; lastCountry = ''; thumbsKey = ''; view = 'dashboard'; period = { from: '', to: '' }; flash('Company created.');
+    commit(); adding = false; lastCountry = ''; thumbsKey = ''; view = 'dashboard'; period = { from: '', to: '' }; flash('Company created.');
   }
 
   // ── dashboard ──
@@ -250,6 +348,7 @@
     if (inv.lines.some(l => !(l.qty >= 0) || !Number.isFinite(l.rate))) return flash('Check the quantities and prices.');
     if (locked(inv.date) || (books.invoices.some(i => i.id === inv.id) && locked(books.invoices.find(i => i.id === inv.id)!.date))) return;
     if (inv.currency === books.company.currency) { inv.currency = undefined; inv.rate = undefined; } else if (inv.currency && !(inv.rate! > 0)) return flash(`Enter the exchange rate for ${inv.currency}.`);
+    if (!(inv.tcsRate! > 0) || regime !== 'in-gst') inv.tcsRate = undefined; else if (inv.tcsRate! > 100) return flash('TCS cannot be more than 100%.');
     if (status) inv.status = status; inv.updatedAt = new Date().toISOString();
     upsert(books, 'invoices', inv); commit(); editing = null; flash(inv.status === 'draft' ? `Draft ${inv.number} saved.` : inv.status === 'void' ? `${dt.name} ${inv.number} voided.` : dt.posts ? `${dt.name} ${inv.number} saved and posted to the books.` : `${dt.name} ${inv.number} saved.`);
   }
@@ -277,11 +376,12 @@
     editing = { kind: 'payment', rec: blankPayment(books, inv?.customerId ?? '', s?.balance ?? 0, inv?.id, dir) };
   }
   const openInvoicesFor = (contactId: string, dir: 'in' | 'out' = 'in') => (books ? books.invoices.filter(i => i.customerId === contactId && (i.kind ?? 'invoice') === (dir === 'out' ? 'bill' : 'invoice')).map(i => ({ inv: i, s: invoiceStatus(i, books!, undefined, dp) })).filter(x => x.s.balance > 0 && x.s.status !== 'draft' && x.s.status !== 'void') : []);
-  function autoAllocate(p: Payment) { let left = p.amount; p.allocations = []; for (const { inv, s } of openInvoicesFor(p.contactId, p.direction ?? 'in').sort((a, b) => a.inv.due.localeCompare(b.inv.due))) { if (left <= 0) break; const a = Math.min(left, s.balance); p.allocations.push({ invoiceId: inv.id, amount: +a.toFixed(dp) }); left -= a; } }
+  function autoAllocate(p: Payment) { let left = p.amount + (p.tds ?? 0); p.allocations = []; for (const { inv, s } of openInvoicesFor(p.contactId, p.direction ?? 'in').sort((a, b) => a.inv.due.localeCompare(b.inv.due))) { if (left <= 0) break; const a = Math.min(left, s.balance); p.allocations.push({ invoiceId: inv.id, amount: +a.toFixed(dp) }); left -= a; } }
   function savePayment() {
     if (!books || editing?.kind !== 'payment') return; const p = editing.rec;
     if (!p.contactId) return flash(p.direction === 'out' ? 'Choose the vendor.' : 'Choose who paid.'); if (!(p.amount > 0)) return flash('Enter the amount.');
-    const alloc = p.allocations.reduce((a, x) => a + x.amount, 0); if (alloc - p.amount > 0.001) return flash('The amounts applied to invoices are more than the payment.');
+    if (p.tds !== undefined && !(p.tds > 0)) { p.tds = undefined; p.tdsSection = undefined; } else if (p.tds && regime !== 'in-gst') p.tds = p.tdsSection = undefined;
+    const alloc = p.allocations.reduce((a, x) => a + x.amount, 0); if (alloc - (p.amount + (p.tds ?? 0)) > 0.001) return flash(`The amounts applied to invoices are more than the payment${p.tds ? ' plus tax deducted' : ''}.`);
     if (locked(p.date)) return; if (p.currency === books.company.currency) { p.currency = undefined; p.rate = undefined; } else if (p.currency && !(p.rate! > 0)) return flash(`Enter the exchange rate for ${p.currency}.`);
     p.allocations = p.allocations.filter(a => a.amount > 0); upsert(books, 'payments', p); commit(); editing = null; flash(`Payment ${p.number} recorded.`);
   }
@@ -293,7 +393,7 @@
     if (!(await confirmAction(`Delete ${name}?`, key === 'invoices' && what?.status === 'sent' ? 'Its entries are removed from the books. To keep a record instead, void it. This cannot be undone.' : 'This cannot be undone.'))) return; const d = key === 'invoices' ? books.invoices.find(i => i.id === id)?.date : key === 'payments' ? books.payments.find(p => p.id === id)?.date : undefined; if (d && locked(d)) return; const err = remove(books, key, id); if (err) return flash(err); commit(); editing = null; flash('Deleted.'); }
 
   // ── reports ──
-  type Report = 'receivables' | 'payables' | 'expenses' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax' | 'stock';
+  type Report = 'receivables' | 'payables' | 'expenses' | 'trial' | 'pl' | 'bs' | 'daybook' | 'tax' | 'stock' | 'assets' | 'tds' | 'audit';
   async function expenseReportPdf() {
     if (!books) return;
     try { const { renderExpenseReportPdf } = await import('../lib/accounts/pdf'); const bytes = await renderExpenseReportPdf($state.snapshot(books) as Books, period.from, period.to); await saveFile(`expense-report-${period.from}-${period.to}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' })); }
@@ -312,6 +412,9 @@
     if (report === 'pl') return { kind: 'pl' as const, ...profitAndLoss(b, period.from, period.to) };
     if (report === 'bs') return { kind: 'bs' as const, ...balanceSheet(b, period.to) };
     if (report === 'stock') return { kind: 'stock' as const, r: stockSummary(b, period.from, period.to) };
+    if (report === 'assets') return { kind: 'assets' as const, r: assetRegister(b, period.to || isoToday()) };
+    if (report === 'tds') return { kind: 'tds' as const, r: tdsTcsReport(b, period.from, period.to) };
+    if (report === 'audit') return { kind: 'audit' as const };
     if (regime === 'in-gst') return { kind: 'gst-in' as const, r1: gstr1(b, period.from, period.to), r3: gstr3b(b, period.from, period.to) };
     if (regime === 'au-gst') return { kind: 'bas' as const, r: bas(b, period.from, period.to) };
     if (regime === 'us-sales') return { kind: 'us' as const, r: salesTaxByState(b, period.from, period.to) };
@@ -340,7 +443,86 @@
     ];
     await saveFile(`${b.company.name.replace(/\W+/g, '-').toLowerCase()}-${period.from}-to-${period.to}.xlsx`, await xlsxBlob(sheets)); flash('Workbook downloaded.');
   }
-  function csvDownload(name: string, rows: (string | number)[][]) { const q = (v: string | number) => (typeof v === 'number' ? v.toFixed(dp) : `"${String(v).replace(/"/g, '""')}"`); void saveFile(name, new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' })); }
+  // a leading ' stops a spreadsheet running text such as =HYPERLINK() as a formula
+  function csvDownload(name: string, rows: (string | number)[][]) { const q = (v: string | number) => (typeof v === 'number' ? v.toFixed(dp) : `"${(/^[=+\-@\t\r]/.test(String(v)) ? "'" : '') + String(v).replace(/"/g, '""')}"`); void saveFile(name, new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' })); }
+
+  // ── attachments on bills and expenses ──
+  async function addAttachments(e: Event) {
+    const input = e.target as HTMLInputElement, files = [...(input.files ?? [])]; input.value = ''; if (!books || editing?.kind !== 'invoice') return; const inv = editing.rec;
+    for (const f of files) { try { inv.attachments = [...(inv.attachments ?? []), await makeAttachment(f, inv.attachments?.length ?? 0)]; } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be attached.'); break; } }
+  }
+  const val = (e: Event) => (e.target as HTMLInputElement).value;
+  const attachSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const downloadAttachment = (a: Attachment) => void saveFile(a.name, attachmentBlob(a));
+  function removeAttachment(inv: Invoice, id: string) { inv.attachments = (inv.attachments ?? []).filter(x => x.id !== id); if (!inv.attachments.length) inv.attachments = undefined; }
+
+  // ── how customers pay ──
+  function setPay(key: keyof PayDetails, value: string) {
+    if (!books) return; const v = value.trim(), pay: PayDetails = { ...(books.company.pay ?? {}) };
+    if (v) pay[key] = key === 'swift' || (key === 'bankCode' && books.company.country === 'IN') ? v.toUpperCase() : v; else delete pay[key];
+    books.company.pay = Object.keys(pay).length ? pay : undefined; commit();
+  }
+
+  // ── closing a financial year ──
+  const yearToClose = $derived(books ? nextYearToClose(books) : null);
+  const closePreview = $derived(books && yearToClose ? { to: yearToClose, issues: closeYearIssues(books, yearToClose), fy: financialYear(yearToClose, books.company.fyStartMonth) } : null);
+  async function closeBooksYear() {
+    if (!books || !closePreview || busy || pending || failed) return; const { to, issues, fy } = closePreview;
+    if (!await confirmAction(`Close ${fy.label}?`, `${issues.length ? issues.join(' ') + ' ' : ''}The year’s profit or loss moves to retained earnings, the income and expense ledgers start the new year at zero, and entries up to ${day(to)} are locked. You can reopen the latest closed year.`, 'Close year', false)) return;
+    const copy = $state.snapshot(books) as Books, r = closeYear(copy, to); if (!r.ok) return flash(r.error);
+    books = copy; commit(); flash(`${fy.label} closed. ${r.profit >= 0 ? 'Profit' : 'Loss'} of ${money(Math.abs(r.profit))} carried to retained earnings.`);
+  }
+  async function reopenLastYear() {
+    const last = books?.closedYears?.at(-1); if (!books || !last || busy || pending || failed) return;
+    if (!await confirmAction(`Reopen the year to ${day(last.to)}?`, 'The closing entry is removed and the lock goes back to what it was. Do this only to correct entries in that year; close it again afterwards.', 'Reopen', false)) return;
+    const copy = $state.snapshot(books) as Books, err = reopenYear(copy, last.to); if (err) return flash(err); books = copy; commit(); flash('Year reopened.');
+  }
+
+  // ── fixed assets ──
+  let assetForm = $state<(FixedAsset & { newLedger?: boolean }) | null>(null), disposeForm = $state<{ id: string; date: string; proceeds: number; ledger: string } | null>(null);
+  const assetLedgers = $derived(books ? books.ledgers.filter(l => l.group === 'fixed-assets' && l.system !== 'accum-dep') : []);
+  const lastYearEnd = $derived(books ? dayBefore(financialYear(isoToday(), books.company.fyStartMonth).from) : isoToday());
+  function dayBefore(iso: string) { const t = new Date(Date.parse(iso + 'T00:00:00Z') - 864e5); return t.toISOString().slice(0, 10); }
+  function newAsset() { if (books) assetForm = { id: newId(), name: '', ledger: assetLedgers[0]?.id ?? '', newLedger: !assetLedgers.length, cost: 0, purchaseDate: isoToday(), salvage: 0, method: 'slm', ratePct: 15 }; }
+  function saveAsset() {
+    if (!books || !assetForm) return; const { newLedger, ...a } = assetForm;
+    if (!a.name.trim()) return flash('Enter a name for the asset.'); if (!(a.cost > 0)) return flash('Enter what the asset cost.'); if (!(a.ratePct > 0 && a.ratePct <= 100)) return flash('The depreciation rate is between 0 and 100%.');
+    if (!(a.salvage! >= 0) || a.salvage! >= a.cost) return flash('The salvage value must be less than the cost.'); if (!a.purchaseDate) return flash('Choose the purchase date.');
+    const copy = $state.snapshot(books) as Books;
+    if (newLedger || !a.ledger) { a.ledger = newId(); copy.ledgers.push({ id: a.ledger, name: a.name.trim(), group: 'fixed-assets', opening: 0 }); }
+    a.name = a.name.trim(); a.salvage = a.salvage || undefined; copy.assets = [...(copy.assets ?? []).filter(x => x.id !== a.id), a]; books = copy; commit(); assetForm = null; flash('Asset saved. Post its cost with a bill or a journal if you have not.');
+  }
+  function runDepreciation() {
+    if (!books) return; const copy = $state.snapshot(books) as Books, r = postDepreciation(copy, lastYearEnd);
+    books = copy; commit(); flash(r.skipped.length ? `${r.posted} posted. Not posted: ${r.skipped[0]}${r.skipped.length > 1 ? ` and ${r.skipped.length - 1} more` : ''}.` : r.posted ? `Depreciation up to ${day(lastYearEnd)} posted (${r.posted}).` : `Depreciation is already posted up to ${day(lastYearEnd)}.`);
+  }
+  function saveDisposal() {
+    if (!books || !disposeForm) return; const copy = $state.snapshot(books) as Books, err = disposeAsset(copy, disposeForm.id, disposeForm.date, +disposeForm.proceeds || 0, disposeForm.ledger); if (err) return flash(err);
+    books = copy; commit(); disposeForm = null; flash('Disposal recorded.');
+  }
+  async function undoDisposal(id: string) {
+    if (!books || !await confirmAction('Undo this disposal?', 'The sale entry is removed and the asset goes back on the register.', 'Undo', false)) return;
+    const copy = $state.snapshot(books) as Books, err = reverseDisposal(copy, id); if (err) return flash(err); books = copy; commit();
+  }
+
+  // ── audit trail ──
+  let auditQuery = $state(''), auditCheck = $state<{ ok: boolean; text: string } | null>(null);
+  const auditRows = $derived.by(() => { const q = auditQuery.trim().toLowerCase(); return [...history].reverse().filter(c => !q || `${c.action} ${c.details.join(' ')} ${c.at}`.toLowerCase().includes(q)); });
+  async function verifyHistory() {
+    const r = await V.verifyAudit(history);
+    auditCheck = r.ok ? { ok: true, text: r.linked ? `Intact: ${r.linked} linked ${r.linked === 1 ? 'entry' : 'entries'} check out${r.unlinked ? `; ${r.unlinked} older ${r.unlinked === 1 ? 'entry was' : 'entries were'} saved before linking and cannot be checked` : ''}.` : 'No linked entries yet. New saves are linked from now on.' }
+      : { ok: false, text: `The history does not match: entry ${r.firstBad! + 1} was changed, removed or reordered after it was saved.` };
+  }
+  const auditCsv = () => csvDownload(`${books!.company.name.replace(/\W+/g, '-').toLowerCase()}-audit-trail.csv`, [['When', 'Action', 'Change'], ...[...history].flatMap(c => (c.details.length ? c.details : ['']).map(d => [c.at, c.action, d]))]);
+
+  // ── TDS / TCS ──
+  const tdsCsv = (r: ReturnType<typeof tdsTcsReport>) => csvDownload('tds-tcs.csv', [['Type', 'Date', 'No.', 'Party', 'PAN', 'Section / rate', 'Gross or value', 'Tax'],
+    ...r.deducted.map(x => ['TDS deducted by you', x.date, x.number, x.party, x.pan, x.section, x.gross, x.tds]), ...r.suffered.map(x => ['TDS deducted from you', x.date, x.number, x.party, x.pan, x.section, x.gross, x.tds]),
+    ...r.collected.map(x => ['TCS collected', x.date, x.number, x.party, x.pan, `${x.rate}%`, x.value, x.tcs]), ...r.paid.map(x => ['TCS paid to vendors', x.date, x.number, x.party, x.pan, `${x.rate}%`, x.value, x.tcs])]);
+  async function tdsCertificate(contactId: string) {
+    if (!books) return; try { const { renderTdsCertificatePdf } = await import('../lib/accounts/pdf'); const bytes = await renderTdsCertificatePdf($state.snapshot(books) as Books, contactId, period.from, period.to); await saveFile(`tds-certificate-${custName(contactId).replace(/\W+/g, '-').toLowerCase()}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' })); }
+    catch (e) { flash(e instanceof Error ? e.message : 'The certificate could not be made.'); }
+  }
 
   // ── company settings ──
   async function pickLogo(e: Event) {
@@ -353,9 +535,50 @@
     } catch { flash('That image could not be read.'); } finally { URL.revokeObjectURL(url); }
   }
   const taxIdOk = (country: string, id?: string) => !id || (country === 'IN' ? validGstin(id) : country === 'AU' ? validAbn(id) : country === 'US' ? validEin(id) : true);
-  function backup() { if (books) void saveFile(`accounts-${books.company.name.replace(/\W+/g, '-').toLowerCase()}-${isoToday()}.json`, exportBackup($state.snapshot(books) as Books)); }
-  async function restore(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; (e.target as HTMLInputElement).value = '';
-    if (!(await confirmAction('Restore this backup?', `The company in ${f.name} replaces the copy on this device with the same name. Other companies are not touched.`, 'Restore', false))) return; try { books = importBackup(await f.text()); commit(); flash('Backup restored.'); } catch (err) { flash(err instanceof Error ? err.message : 'That file could not be read.'); } }
+  async function backup() {
+    if (!books) return;
+    try {
+      const raw = exportBackup($state.snapshot(books) as Books);
+      const blob = secret ? new Blob([JSON.stringify(await V.seal(JSON.parse(await raw.text()),secret))],{type:'application/json'}) : raw;
+      await saveFile('accounts-'+isoToday()+(secret ? '.encrypted' : '')+'.json',blob);
+    } catch (err) { flash(message(err)); }
+  }
+  let encryptedFile = $state.raw<Awaited<ReturnType<typeof V.seal>>>();
+  async function restore(e: Event) {
+    const input = e.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
+    if (!file || pending || busy || failed) return;
+    if (file.size > 192*1024*1024) return flash('Backup exceeds 192 MiB.');
+    try {
+      const text = await file.text(), raw = JSON.parse(text);
+      if (raw?.format === 'cf-accounts-aes-gcm-v1') { password = repeat = ''; encryptedFile = raw; return; }
+      await replaceBooks(importBackup(text));
+    } catch (err) { flash(message(err)); }
+  }
+  async function unlockBackup() {
+    if (!encryptedFile || busy) return;
+    busy = true;
+    try {
+      const key = await V.derive(password,encryptedFile.salt);
+      const restored = importBackup(JSON.stringify(await V.unseal(encryptedFile,key)));
+      encryptedFile = undefined; busy = false;
+      await replaceBooks(restored,key);
+    } catch (err) { flash(message(err)); }
+    finally { password = ''; busy = false; }
+  }
+  async function replaceBooks(data: Books,key?: V.Secret) {
+    if (busy || failed || pending) return;
+    const match = data.company.id === current?.id;
+    if (!match && companies.some(c => c.id === data.company.id)) return flash('Open that company before restoring its backup.');
+    if (match && !secret && key && !await confirmAction('Enable encryption?', 'Restoring this encrypted backup will remove earlier plaintext recovery versions. Use the backup password to unlock these books.', 'Continue',false)) return;
+    if (!await confirmAction('Restore '+data.company.name+'?',match && !secret && key ? 'Replace matching company ID and encrypt these books?' : match ? 'This replaces '+current!.name+' (matching company ID). The previous version stays available.' : 'This creates a separate company. Existing companies are unchanged.', 'Restore',false)) return;
+    busy = true;
+    try {
+      if (!match) { current = undefined; previous = undefined; secret = key; }
+      books = structuredClone(data); lastCountry = data.company.country;
+      await persist(data,'Restored backup',secret ?? key);
+      if (!failed) { adding = false; view = 'dashboard'; editing = null; flash('Backup restored.'); }
+    } finally { busy = false; }
+  }
   // Floating confirmation for anything that deletes, voids or replaces data (no inline confirm buttons).
   let ask = $state<{ title: string; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void } | null>(null);
   function confirmAction(title: string, message: string, ok = 'Delete', danger = true): Promise<boolean> {
@@ -386,7 +609,7 @@
     if (!books || thumbsBusy) return; const snap = $state.snapshot(books) as Books;
     const key = JSON.stringify([snap.company, snap.taxRates, snap.invoices.length]); if (key === thumbsKey && Object.keys(thumbs).length === TEMPLATES.length) return;
     thumbsBusy = true; thumbsKey = key; thumbs = {};
-    try { const P = await import('../lib/accounts/pdf'); const { books: b, inv } = P.sampleInvoice(snap); for (const t of TEMPLATES) thumbs[t.id] = await P.previewImage(b, inv, t.id, 0.5); }
+    try { const P = await import('../lib/accounts/pdf'); const { books: b, inv } = P.sampleInvoice(snap); for (const t of TEMPLATES) { const img = await P.previewImage(b, inv, t.id, 0.5); if (key !== thumbsKey) break; thumbs[t.id] = img; } }
     catch (e) { flash(e instanceof Error ? e.message : 'Previews could not be made.'); thumbsKey = ''; } finally { thumbsBusy = false; }
   }
   // thumbnails are made only when a preview is opened (they fill the design strip in the preview window)
@@ -406,6 +629,7 @@
     flash(`${TEMPLATES.find(t => t.id === id)?.name} design selected.`); preview = null;
   }
   function onKey(e: KeyboardEvent) {
+    if (busy) { e.preventDefault(); return; }
     if (ask) { if (e.key === 'Escape') { e.preventDefault(); answer(false); } return; }
     if (e.key !== 'Escape') return;
     // Esc closes the innermost thing: preview, menus, then the editor (unless typing in a field)
@@ -520,10 +744,21 @@
   const ledgerOptions = $derived(books ? [...books.ledgers].sort((a, b) => a.name.localeCompare(b.name)) : []);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onbeforeunload={warnExit} />
 <div class="acc" class:compact={$appSettings.acctCompact}>
+  {#if busy}<div class="saving" role="status">Working…</div>{/if}
   {#if !loaded}
     <div class="center"><span class="spin" aria-label="Loading"></span></div>
+  {:else if lockedEntry}
+    <form class="setup card" onsubmit={e => {e.preventDefault(); if (lockedEntry) void switchCompany(lockedEntry.id);}}>
+      <h1>Unlock {lockedEntry.name}</h1>
+      <label>Password<input type="password" required bind:value={password} autocomplete="current-password" /></label>
+      <button class="primary" disabled={busy}>Unlock</button>
+      {#each companies.filter(c => c.id !== lockedEntry?.id) as company}
+        <button type="button" onclick={() => {password = ''; void switchCompany(company.id)}}>Open {company.name}</button>
+      {/each}
+      <button type="button" onclick={() => {lockedEntry = undefined; current = undefined; password = ''; addCompany()}}>Add company</button>
+    </form>
   {:else if !books || adding}
     <form class="setup card" onsubmit={startCompany}>
       <h1>{books ? 'Add a company' : 'Set up Accounts'}</h1>
@@ -532,6 +767,9 @@
       <AddressFields bind:value={setup} taxHint="(optional)" />
       <p class="muted small">Currency {getCountry(setup.country).cur}. {#if setup.country === 'IN'}GST is split into CGST + SGST or IGST by state.{:else if setup.country === 'AU'}10% GST with BAS figures.{:else if setup.country === 'US'}Sales tax by your customers’ states.{:else}{getCountry(setup.country).tax ? `${getCountry(setup.country).tax!.name} ${getCountry(setup.country).tax!.rate}%` : 'No tax by default'}.{/if}</p>
       <button class="primary big" type="submit">Create company</button>
+      {#if !books}<label class="btn">Restore backup<input type="file" accept=".json" onchange={restore} hidden /></label>
+        {#each companies as company}<button type="button" onclick={() => switchCompany(company.id)}>Open {company.name}</button>{/each}
+      {/if}
       {#if books}<button type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
     </form>
   {:else}
@@ -585,7 +823,7 @@
 
       <div class="navfoot">
         <button class="item" class:on={view === 'settings'} aria-label={rail ? 'Company settings' : undefined} use:railLabel={'Company settings'} onclick={() => go({ label: 'Company', view: 'settings', icon: 'company' })}>{@render icon('company')}{#if !rail}<span class="lbl">Company settings</span>{/if}</button>
-        {#if !rail}<div class="saved"><span class="dotok"></span><span>Saved on this device</span><button class="link" onclick={backup}>Backup</button></div>{/if}
+        {#if !rail}<div class="saved"><span class="dotok"></span><span>{failed ? 'Unsaved' : pending ? 'Saving…' : 'Saved on this device'}</span><button class="link" onclick={backup}>Backup</button></div>{/if}
         <button class="railbtn" aria-label={rail ? 'Expand menu' : 'Collapse menu'} use:railLabel={'Expand menu'} onclick={toggleRail}>{@render icon('rail', 16)}{#if !rail}<span>Collapse</span>{/if}</button>
       </div>
     </nav>
@@ -642,10 +880,18 @@
               {#if draftTotals.discount}<dt>Discount</dt><dd>-{dm(inv)(draftTotals.discount)}</dd>{/if}
               {#each draftTotals.taxByRate.filter(t => t.tax) as t}<dt>{t.name}</dt><dd>{money(t.tax)}</dd>{/each}
               <dt>Shipping</dt><dd><input aria-label="Shipping" type="number" inputmode="decimal" step="any" bind:value={inv.shipping} /></dd>
+              {#if regime === 'in-gst' && dt.posts && !dt.reverses}<dt>TCS %</dt><dd><input aria-label="TCS percent" list="tcs-rates" type="number" inputmode="decimal" step="any" min="0" max="100" bind:value={inv.tcsRate} placeholder="0" /><datalist id="tcs-rates">{#each TCS_RATES as r}<option value={r.rate}>{r.label}</option>{/each}</datalist></dd>{/if}
+              {#if draftTotals.tcs}<dt>TCS @ {inv.tcsRate}%</dt><dd>{dm(inv)(draftTotals.tcs)}</dd>{/if}
               <dt class="g">{dt.reverses ? 'Credit total' : 'Total'}</dt><dd class="g">{dm(inv)(draftTotals.total)}</dd>
             </dl>
           {/if}
         </div>
+        {#if purchase}
+          <div class="card adj"><h3 style="margin-top:0">Attachments</h3>
+            {#each inv.attachments ?? [] as a (a.id)}<div class="alloc"><span>{a.name} · {attachSize(a.size)}</span><span class="acts"><button onclick={() => downloadAttachment(a)}>Download</button><button class="x" aria-label="Remove {a.name}" onclick={() => removeAttachment(inv, a.id)}>×</button></span></div>{/each}
+            {#if (inv.attachments?.length ?? 0) < ATTACH_MAX_COUNT}<label class="btn">Add a receipt or file<input type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" onchange={addAttachments} hidden /></label>{/if}
+            <p class="muted small">PDF or image, up to 3 MB each and {ATTACH_MAX_COUNT} per document. Kept inside your books and encrypted with them when a password is set. Save the {dt.name.toLowerCase()} to keep them.</p></div>
+        {/if}
         {#if recur}
           <div class="card adj"><h3 style="margin-top:0">Repeat this {dt.name.toLowerCase()}</h3><div class="grid3">
             <label>Every<select bind:value={recur.every}><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
@@ -715,7 +961,11 @@
         <header class="bar"><h2>{out ? 'Pay a vendor' : 'Record payment'}</h2><button onclick={() => (editing = null)}>Cancel</button></header>
         <div class="grid2">
           <label>{out ? 'Paid to' : 'Received from'}<select bind:value={p.contactId} onchange={() => autoAllocate(p)}><option value="">Choose…</option>{#each books.contacts.filter(c => c.kind === (out ? 'vendor' : 'customer')) as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
-          <label>Amount<input type="number" inputmode="decimal" step="any" min="0" bind:value={p.amount} onchange={() => autoAllocate(p)} /></label>
+          <label>{regime === 'in-gst' ? (out ? 'Amount paid (cash or bank)' : 'Amount received (cash or bank)') : 'Amount'}<input type="number" inputmode="decimal" step="any" min="0" bind:value={p.amount} onchange={() => autoAllocate(p)} /></label>
+          {#if regime === 'in-gst'}
+            <label>{out ? 'TDS you deducted' : 'TDS the customer deducted'}<input type="number" inputmode="decimal" step="any" min="0" bind:value={p.tds} onchange={() => autoAllocate(p)} placeholder="0" /></label>
+            {#if p.tds}<label>TDS section<select bind:value={p.tdsSection}><option value={undefined}>Choose…</option>{#each TDS_SECTIONS as t}<option value={t.code}>{t.code} · {t.name}{t.rate ? ` · ${t.rate}%` : ''}</option>{/each}</select></label>{/if}
+          {/if}
           <label>Date<input type="date" bind:value={p.date} /></label>
           <label>{out ? 'Paid from' : 'Deposit to'}<select bind:value={p.ledger}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
           <label>Method<select bind:value={p.method}>{#each ['Bank transfer', 'Cash', 'Card', 'Cheque', 'UPI', 'Other'] as m}<option>{m}</option>{/each}</select></label>
@@ -725,6 +975,7 @@
         </div>
         {#if p.contactId}
           <h3>Apply to {out ? 'bills' : 'invoices'}</h3>
+          {#if p.tds}<p class="muted small">The {money(p.amount + p.tds)} applied below is the {money(p.amount)} {out ? 'paid' : 'received'} plus {money(p.tds)} tax deducted. {out ? 'The tax deducted is owed to the government until you deposit it.' : 'The tax deducted is a credit you claim in your own return.'}</p>{/if}
           {#each openInvoicesFor(p.contactId, p.direction ?? 'in') as { inv, s }}
             {@const a = p.allocations.find(x => x.invoiceId === inv.id)}
             <div class="alloc"><span>{inv.number} · due {day(inv.due)} · balance {dm(inv)(s.balance)}</span>
@@ -965,10 +1216,76 @@
         <header class="bar"><h2>Reports</h2>
           <div class="period"><input type="date" aria-label="From" bind:value={period.from} /><span>to</span><input type="date" aria-label="To" bind:value={period.to} /><button onclick={exportAll}>Export all to Excel</button></div></header>
         <div class="tabs">
-          {#each [['receivables', 'Receivables'], ['payables', 'Payables'], ['expenses', 'Expenses'], ['pl', 'Profit & Loss'], ['stock', 'Stock summary'], ['bs', 'Balance Sheet'], ['trial', 'Trial Balance'], ['daybook', 'Day Book'], ['tax', regime === 'in-gst' ? 'GST returns' : regime === 'au-gst' ? 'BAS' : regime === 'us-sales' ? 'Sales tax' : 'Tax summary']] as [k, l]}
+          {#each [['receivables', 'Receivables'], ['payables', 'Payables'], ['expenses', 'Expenses'], ['pl', 'Profit & Loss'], ['stock', 'Stock summary'], ['bs', 'Balance Sheet'], ['trial', 'Trial Balance'], ['daybook', 'Day Book'], ['assets', 'Fixed assets'], ...(regime === 'in-gst' ? [['tds', 'TDS / TCS']] : []), ['audit', 'Audit trail'], ['tax', regime === 'in-gst' ? 'GST returns' : regime === 'au-gst' ? 'BAS' : regime === 'us-sales' ? 'Sales tax' : 'Tax summary']] as [k, l]}
             <button class:on={report === k} onclick={() => (report = k as Report)}>{l}</button>{/each}
         </div>
-        {#if rep?.kind === 'payables'}
+        {#if rep?.kind === 'assets'}
+          {@const reg = rep.r}
+          <div class="actions"><button class="primary" onclick={newAsset}>+ Add asset</button><button onclick={runDepreciation}>Post depreciation to {day(lastYearEnd)}</button></div>
+          <p class="muted small">Depreciation is worked out per financial year (pro-rata by days in the first and last year) and posted at each year end. Post an asset’s cost the usual way, with a bill or a journal to its asset account. Post depreciation before you close the year.</p>
+          {#if assetForm}
+            <div class="card adj"><h3 style="margin-top:0">{books.assets?.some(a => a.id === assetForm!.id) ? 'Edit asset' : 'New asset'}</h3><div class="grid3">
+              <label>Name<input bind:value={assetForm.name} /></label>
+              <label>Purchase date<input type="date" bind:value={assetForm.purchaseDate} /></label>
+              <label>Cost<input type="number" inputmode="decimal" step="any" min="0" bind:value={assetForm.cost} /></label>
+              <label>Method<select bind:value={assetForm.method}><option value="slm">Straight line</option><option value="wdv">Written-down value</option></select></label>
+              <label>Rate per year (%)<input type="number" inputmode="decimal" step="any" min="0" max="100" bind:value={assetForm.ratePct} /></label>
+              <label>Salvage value<input type="number" inputmode="decimal" step="any" min="0" bind:value={assetForm.salvage} /></label>
+              <label>Asset account<select bind:value={assetForm.ledger} disabled={assetForm.newLedger}>{#each assetLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
+              <label class="check" style="align-self:end"><input type="checkbox" bind:checked={assetForm.newLedger} /> Create an account for this asset</label>
+            </div><div class="actions"><button class="primary" onclick={saveAsset}>Save asset</button><button onclick={() => (assetForm = null)}>Cancel</button></div></div>
+          {/if}
+          {#if disposeForm}
+            <div class="card adj"><h3 style="margin-top:0">Sell or scrap {books.assets?.find(a => a.id === disposeForm!.id)?.name}</h3><div class="grid3">
+              <label>Date<input type="date" bind:value={disposeForm.date} /></label>
+              <label>Amount received (0 if scrapped)<input type="number" inputmode="decimal" step="any" min="0" bind:value={disposeForm.proceeds} /></label>
+              <label>Received into<select bind:value={disposeForm.ledger}>{#each cashLedgers as l}<option value={l.id}>{l.name}</option>{/each}</select></label>
+            </div><div class="actions"><button class="primary" onclick={saveDisposal}>Record disposal</button><button onclick={() => (disposeForm = null)}>Cancel</button></div></div>
+          {/if}
+          <table class="list"><thead><tr><th>Asset</th><th>Bought</th><th class="r">Cost</th><th>Depreciation</th><th class="r">Depreciation to date</th><th class="r">Written-down value</th><th></th></tr></thead><tbody>
+            {#each rep.r.rows as row}<tr><td>{row.asset.name}{#if row.asset.disposedOn}<span class="muted small"> · disposed {day(row.asset.disposedOn)}</span>{/if}</td><td>{day(row.asset.purchaseDate)}</td><td class="r">{money(row.asset.cost)}</td><td>{row.asset.method === 'slm' ? 'Straight line' : 'Written-down'} {row.asset.ratePct}%</td><td class="r">{money(row.accumulated)}</td><td class="r b">{money(row.wdv)}</td>
+              <td class="acts"><button onclick={() => (assetForm = { ...structuredClone($state.snapshot(row.asset)) })}>Edit</button>{#if row.asset.disposedOn}<button onclick={() => undoDisposal(row.asset.id)}>Undo disposal</button>{:else}<button onclick={() => (disposeForm = { id: row.asset.id, date: isoToday(), proceeds: 0, ledger: cashLedgers[0]?.id ?? 'bank' })}>Sell or scrap</button>{/if}
+                <button class="x" aria-label="Remove {row.asset.name}" onclick={async () => { if (books!.vouchers.some(v => v.id.startsWith(`dep-${row.asset.id}-`) || v.id === `disp-${row.asset.id}`)) return flash('This asset has depreciation or a disposal posted. Undo those first.'); if (await confirmAction(`Remove ${row.asset.name}?`, 'It is taken off the register. Its cost stays in the ledger.', 'Remove')) { books!.assets = books!.assets!.filter(a => a.id !== row.asset.id); commit(); } }}>×</button></td></tr>
+            {:else}<tr><td colspan="7" class="muted">No assets yet. Add equipment, vehicles or furniture to track depreciation.</td></tr>{/each}
+          </tbody><tfoot><tr><td colspan="2">Total</td><td class="r">{money(rep.r.cost)}</td><td></td><td class="r">{money(rep.r.accumulated)}</td><td class="r">{money(rep.r.wdv)}</td><td></td></tr></tfoot></table>
+          {#each rep.r.rows.filter(r => r.schedule.length) as row}
+            <details><summary>{row.asset.name}: year by year</summary>
+              <table class="list"><thead><tr><th>Year</th><th>Period</th><th class="r">Opening value</th><th class="r">Depreciation</th><th class="r">Closing value</th></tr></thead><tbody>{#each row.schedule as r}<tr><td>{r.fy}</td><td>{day(r.from)} to {day(r.to)}</td><td class="r">{money(r.opening)}</td><td class="r">{money(r.depreciation)}</td><td class="r">{money(r.closing)}</td></tr>{/each}</tbody></table></details>
+          {/each}
+        {:else if rep?.kind === 'tds'}
+          {@const r = rep.r}
+          <p class="muted small">Tax deducted at source (TDS) and collected at source (TCS) in this period, laid out for the quarterly returns (26Q, 27EQ). Rates and sections are for guidance; confirm them for your case. This report summarises your books; file returns and get official certificates from the tax portal.</p>
+          {#if r.missingPan}<p class="warn">{r.missingPan} {r.missingPan === 1 ? 'entry has' : 'entries have'} no PAN. Add the PAN or GSTIN to the customer or vendor.</p>{/if}
+          <div class="twocol"><table class="list"><thead><tr><th>Summary</th><th class="r">Amount</th></tr></thead><tbody>
+            <tr><td>TDS you deducted from vendors</td><td class="r">{money(r.totals.deducted)}</td></tr><tr><td>Still to deposit (TDS payable)</td><td class="r b">{money(r.payable.tds)}</td></tr>
+            <tr><td>TDS customers deducted from you</td><td class="r">{money(r.totals.suffered)}</td></tr><tr><td>Credit with the tax office (TDS receivable)</td><td class="r b">{money(r.receivable.tds)}</td></tr>
+            <tr><td>TCS you collected</td><td class="r">{money(r.totals.collected)}</td></tr><tr><td>Still to deposit (TCS payable)</td><td class="r b">{money(r.payable.tcs)}</td></tr>
+            <tr><td>TCS vendors collected from you</td><td class="r">{money(r.totals.paid)}</td></tr></tbody></table><div></div></div>
+          <h3>TDS you deducted</h3>
+          <table class="list"><thead><tr><th>Date</th><th>Payment</th><th>Vendor</th><th>PAN</th><th>Section</th><th class="r">Paid (gross)</th><th class="r">TDS</th><th></th></tr></thead><tbody>
+            {#each r.deducted as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.party}</td><td>{x.pan || '—'}</td><td>{x.section || '—'}</td><td class="r">{money(x.gross)}</td><td class="r">{money(x.tds)}</td><td><button onclick={() => tdsCertificate(books!.payments.find(p => p.id === x.id)!.contactId)}>Certificate</button></td></tr>{:else}<tr><td colspan="8" class="muted">No TDS deducted in this period.</td></tr>{/each}
+          </tbody></table>
+          {#if r.bySection.length}<table class="list"><thead><tr><th>Section</th><th class="r">Payments</th><th class="r">Paid (gross)</th><th class="r">TDS</th></tr></thead><tbody>{#each r.bySection as x}<tr><td>{x.section}</td><td class="r">{x.count}</td><td class="r">{money(x.gross)}</td><td class="r">{money(x.tds)}</td></tr>{/each}</tbody></table>{/if}
+          <h3>TDS deducted from you</h3>
+          <table class="list"><thead><tr><th>Date</th><th>Receipt</th><th>Customer</th><th>PAN</th><th>Section</th><th class="r">Gross</th><th class="r">TDS</th></tr></thead><tbody>
+            {#each r.suffered as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.party}</td><td>{x.pan || '—'}</td><td>{x.section || '—'}</td><td class="r">{money(x.gross)}</td><td class="r">{money(x.tds)}</td></tr>{:else}<tr><td colspan="7" class="muted">None in this period.</td></tr>{/each}
+          </tbody></table>
+          <h3>TCS collected on sales</h3>
+          <table class="list"><thead><tr><th>Date</th><th>Invoice</th><th>Buyer</th><th>PAN</th><th class="r">Rate</th><th class="r">Sale value</th><th class="r">TCS</th></tr></thead><tbody>
+            {#each r.collected as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.party}</td><td>{x.pan || '—'}</td><td class="r">{x.rate}%</td><td class="r">{money(x.value)}</td><td class="r">{money(x.tcs)}</td></tr>{:else}<tr><td colspan="7" class="muted">None in this period. Add a TCS % when you create an invoice.</td></tr>{/each}
+          </tbody></table>
+          {#if r.paid.length}<h3>TCS vendors collected from you</h3><table class="list"><thead><tr><th>Date</th><th>Bill</th><th>Vendor</th><th>PAN</th><th class="r">Rate</th><th class="r">Value</th><th class="r">TCS</th></tr></thead><tbody>{#each r.paid as x}<tr><td>{day(x.date)}</td><td>{x.number}</td><td>{x.party}</td><td>{x.pan || '—'}</td><td class="r">{x.rate}%</td><td class="r">{money(x.value)}</td><td class="r">{money(x.tcs)}</td></tr>{/each}</tbody></table>{/if}
+          <p class="muted small">To record a deposit to the government, make a Payment voucher that debits the “TDS payable” or “TCS payable” ledger and credits your bank.</p>
+          <div class="actions"><button onclick={() => tdsCsv(r)}>Download CSV</button></div>
+        {:else if rep?.kind === 'audit'}
+          <p class="muted small">Every save is recorded on this device with the time and what changed: documents, payments, vouchers, ledgers, assets and settings. Entries are linked to each other, so a change to an old entry can be detected. It records changes made in this browser; it does not identify who made them.</p>
+          <div class="actions"><input type="search" aria-label="Search the history" placeholder="Search changes…" bind:value={auditQuery} /><button onclick={verifyHistory}>Verify history</button><button onclick={auditCsv}>Download CSV</button></div>
+          {#if auditCheck}<p class={auditCheck.ok ? 'muted' : 'warn'} role="status">{auditCheck.text}</p>{/if}
+          <table class="list"><thead><tr><th>When</th><th>Action</th><th>Change</th></tr></thead><tbody>
+            {#each auditRows.slice(0, 400) as c}<tr><td>{new Date(c.at).toLocaleString(loc)}</td><td>{c.action}</td><td>{#each c.details as d}{d}<br />{:else}<span class="muted">—</span>{/each}</td></tr>{:else}<tr><td colspan="3" class="muted">No changes recorded yet.</td></tr>{/each}
+          </tbody></table>
+          {#if auditRows.length > 400}<p class="muted small">Showing the latest 400 of {auditRows.length}. Download the CSV for all of them.</p>{/if}
+        {:else if rep?.kind === 'payables'}
           <table class="list"><thead><tr><th>Vendor</th>{#each AGEING as a}<th class="r">{a.label}</th>{/each}<th class="r">Total</th></tr></thead><tbody>
             {#each rep.r.rows as row}<tr><td>{row.contact.name}</td>{#each row.buckets as v}<td class="r">{v ? money(v) : '—'}</td>{/each}<td class="r b">{money(row.total)}</td></tr>{:else}<tr><td colspan="7" class="muted">You owe no vendors.</td></tr>{/each}
           </tbody><tfoot><tr><td>Total</td>{#each rep.r.totals as v}<td class="r">{money(v)}</td>{/each}<td class="r">{money(rep.r.total)}</td></tr></tfoot></table>
@@ -1081,6 +1398,31 @@
         <h3>Close the books</h3>
         <div class="grid2"><label>Lock entries up to (and including)<input type="date" bind:value={co.lockedUntil} onchange={() => { if (!co.lockedUntil) co.lockedUntil = undefined; commit(); flash(co.lockedUntil ? `Entries up to ${day(co.lockedUntil)} are locked.` : 'The books are unlocked.'); }} /></label>
           <p class="muted small" style="align-self:end">After filing a tax return or closing the year, lock that period so nothing in it can be added, changed or deleted by mistake.</p></div>
+        <h3>Close the financial year</h3>
+        {#if closePreview}
+          <p>{closePreview.fy.label} (to {day(closePreview.to)}) has ended and is not closed yet.</p>
+          {#each closePreview.issues as m}<p class="warn">{m}</p>{/each}
+          <button class="primary" disabled={busy || !!pending || !!failed} onclick={closeBooksYear}>Close {closePreview.fy.label}</button>
+        {:else}<p class="muted">No finished year is waiting to be closed.</p>{/if}
+        {#if co.closedYears?.length}
+          <table class="list"><thead><tr><th>Closed year (to)</th><th class="r">Profit carried forward</th><th></th></tr></thead><tbody>
+            {#each [...co.closedYears].reverse() as y, i}<tr><td>{day(y.to)}</td><td class="r">{money(y.profit)}</td><td>{#if i === 0}<button onclick={reopenLastYear}>Reopen</button>{/if}</td></tr>{/each}
+          </tbody></table>
+        {/if}
+        <p class="muted small">Closing moves the year’s profit or loss into retained earnings, so income and expense ledgers start the next year at zero and the balance sheet carries the result forward. Reports for the closed year still show its own figures. Post depreciation and send or delete drafts first.</p>
+        <h3>How customers pay</h3>
+        <p class="muted small">Printed on invoices and proforma invoices that still have a balance.{#if co.country === 'IN'} With a UPI ID and an invoice in rupees, a QR code fills in the amount and invoice number.{/if}</p>
+        <div class="grid2">
+          {#if co.country === 'IN'}<label>UPI ID<input autocomplete="off" placeholder="name@bank" value={co.pay?.upiId ?? ''} onchange={e => setPay('upiId', val(e))} /></label>{/if}
+          <label>Account name<input autocomplete="off" value={co.pay?.accountName ?? ''} onchange={e => setPay('accountName', val(e))} /></label>
+          <label>Bank<input autocomplete="off" value={co.pay?.bankName ?? ''} onchange={e => setPay('bankName', val(e))} /></label>
+          <label>Account number<input autocomplete="off" inputmode="numeric" value={co.pay?.accountNo ?? ''} onchange={e => setPay('accountNo', val(e))} /></label>
+          <label>{bankCodeInfo(co.country).label}<input autocomplete="off" value={co.pay?.bankCode ?? ''} onchange={e => setPay('bankCode', val(e))} /></label>
+          <label>IBAN (international)<input autocomplete="off" value={co.pay?.iban ?? ''} onchange={e => setPay('iban', val(e))} /></label>
+          <label>SWIFT / BIC<input autocomplete="off" value={co.pay?.swift ?? ''} onchange={e => setPay('swift', val(e))} /></label>
+          <label>Extra note<input autocomplete="off" placeholder="e.g. Please quote the invoice number" value={co.pay?.note ?? ''} onchange={e => setPay('note', val(e))} /></label>
+        </div>
+        {#each payProblems(co.country, co.pay ?? {}) as m}<p class="warn">{m}</p>{/each}
         <h3>Invoice design</h3>
         <p class="muted small">Choose the design for new documents. Use the eye to preview it with your logo and details.</p>
         <div class="dlist">{#each TEMPLATES as t}
@@ -1094,10 +1436,33 @@
           {#each co && books.taxRates as t, i}<tr><td><input aria-label="Tax name" bind:value={t.name} onchange={commit} /></td><td class="r"><input aria-label="Rate" type="number" inputmode="decimal" step="any" min="0" bind:value={t.rate} onchange={commit} /></td>{#if regime === 'us-sales'}<td>{t.jurisdiction ?? ''}</td>{/if}<td><button class="x" aria-label="Remove rate" onclick={async () => { if (books!.invoices.some(inv => inv.lines.some(l => l.taxRateId === t.id))) return flash('This rate is used on invoices.'); if (await confirmAction(`Remove ${t.name}?`, 'Items using it will have no tax until you choose another rate.', 'Remove')) { books!.taxRates.splice(i, 1); commit(); } }}>×</button></td></tr>{/each}
         </tbody></table>
         <button onclick={() => { books!.taxRates.push({ id: crypto.randomUUID(), name: `${co.taxName} `, rate: 0 }); commit(); }}>+ Add tax rate</button>
+        <h3>Password protection</h3>
+        {#if current?.salt}
+          <p>Books, history and downloaded backups are encrypted. Company names and version dates remain visible.</p>
+          <button disabled={busy || !!pending || !!failed} onclick={() => {password = ''; if (current) void switchCompany(current.id)}}>Lock company</button>
+        {:else}
+          <p>Set a password to encrypt this company and future backups. Existing downloaded files are unchanged.</p>
+          <form onsubmit={e => {e.preventDefault(); void protect()}}>
+            <div class="grid2"><label>New password<input required type="password" minlength="12" autocomplete="new-password" bind:value={password} /></label>
+            <label>Repeat password<input required type="password" minlength="12" autocomplete="new-password" bind:value={repeat} /></label></div>
+            <button disabled={busy || !!pending || !!failed}>Enable protection</button>
+          </form>
+        {/if}
+        <h3>Automatic recovery</h3>
+        <p>Up to five earlier saves are stored on this device. Clearing browser data removes them.</p>
+        {#each current?.versions.slice(1) ?? [] as version,i}
+          <button disabled={busy || !!pending || !!failed} onclick={() => recover(i+1)}>Recover {new Date(version.at).toLocaleString()} · {i+1}</button>
+        {:else}<p>No previous versions yet.</p>{/each}
+        <details><summary>Change history ({history.length})</summary>
+          <div class="audit">{#each [...history].reverse() as change}
+            <p><strong>{new Date(change.at).toLocaleString()} · {change.action}</strong>
+            {#each change.details as detail}<br />{detail}{/each}</p>
+          {/each}</div>
+        </details>
         <h3>Backup</h3>
         <p class="muted">Your books are saved in this browser only. Download a backup regularly, and restore it on another device.</p>
         <div class="actions"><button onclick={backup}>Download backup</button><label class="btn">Restore backup<input type="file" accept="application/json,.json" onchange={restore} hidden /></label>
-          <button class="danger" onclick={async () => { if (!(await confirmAction(`Delete ${books!.company.name}?`, 'All its invoices, contacts, ledgers and settings are removed from this device. Download a backup first if you may need them. This cannot be undone.', 'Delete company'))) return; const id = books!.company.id; deleteCompany(id); companies = listCompanies(); if (companies.length) switchCompany(companies[0].id); else books = null; flash('Company deleted from this device.'); }}>Delete this company…</button></div>
+          <button class="danger" onclick={async () => { if (!(await confirmAction(`Delete ${books!.company.name}?`, 'All recovery versions, history, invoices, contacts, ledgers and settings are removed from this device. Download a backup first if you may need them. This cannot be undone.', 'Delete company'))) return; await eraseCurrent(); }}>Delete this company…</button></div>
       {/if}
     </section>
   {/if}
@@ -1116,6 +1481,20 @@
       </div>
     </div>
   {/if}
+  {#if encryptedFile}
+    <div class="pv-back"></div>
+    <form class="ask" onsubmit={e => {e.preventDefault(); void unlockBackup()}}>
+      <label>Backup password<input type="password" autocomplete="current-password" required bind:value={password} /></label>
+      <button type="button" onclick={() => {encryptedFile = undefined; password = ''}}>Cancel</button>
+      <button disabled={busy}>Unlock backup</button>
+    </form>
+  {/if}
+  {#if failed}
+    <div class="save-error" role="alert">Changes not saved. {failed}
+      {#if books}<button onclick={backup}>Download edits</button>{/if}
+      <button onclick={() => location.reload()}>Reload saved data</button>
+    </div>
+  {/if}
   {#if ask}
     <div class="pv-back" role="presentation" onclick={() => answer(false)}></div>
     <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby="ask-m">
@@ -1127,7 +1506,16 @@
 </div>
 
 <style>
-  .acc { --line: var(--border); display: flex; min-height: calc(100vh - 120px); color: var(--ink); background: var(--bg); font-size: 13px; line-height: 1.5; position: relative; }
+  .saving { position:fixed; inset:0; display:grid; place-items:center; z-index:99; background:color-mix(in srgb,var(--bg) 75%,transparent); }
+  .acc .ask { max-height:calc(100dvh - 24px); overflow:auto; }
+  .acc .toast { z-index:100; pointer-events:none; }
+  .acc .setup { flex:none; }
+  .audit { max-height: 40dvh; overflow:auto; overflow-wrap:anywhere; }
+  .save-error { position:fixed; z-index:9999; inset:auto 8px 12px; padding:12px; background:var(--surface); color:var(--ink); border:2px solid var(--accent); }
+  .acc summary { cursor:pointer; padding:12px 0; }
+  @media(max-width:760px) { .acc input[type=password] {font-size:16px; min-width:0; width:100%} }
+
+  .acc { --line: var(--border); display: flex; min-height: 0; flex: 1; overflow: auto; color: var(--ink); background: var(--bg); font-size: 13px; line-height: 1.5; position: relative; }
   .center { flex: 1; display: grid; place-items: center; }
   .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: sp .8s linear infinite; }
   @keyframes sp { to { transform: rotate(360deg); } }
@@ -1209,7 +1597,7 @@
   .pill { white-space: nowrap; }
   .list td, .list th { vertical-align: middle; }
   /* ── left panel ── */
-  .anav { --navw: 248px; width: var(--navw); flex: none; position: sticky; top: 0; align-self: flex-start; height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 10px; box-sizing: border-box;
+  .anav { --navw: 248px; width: var(--navw); flex: none; position: sticky; top: 0; align-self: flex-start; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 10px; box-sizing: border-box;
     background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface) 40%); border-right: 1px solid var(--line); transition: width .18s ease; z-index: 5; }
   .anav.rail { --navw: 76px; padding: 14px 0 10px; align-items: center; }
   .rail .cosw, .rail .createw, .rail .navfoot { display: flex; flex-direction: column; align-items: center; }
@@ -1336,13 +1724,13 @@
   .toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 50; max-width: calc(100% - 32px); }
   @media (max-width: 860px) {
     .acc { flex-direction: column; }
-    .mtop { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 6; }
+    .mtop { flex:none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 6; }
     .mtop b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mbtn { width: 44px; height: 44px; padding: 0; border-radius: 10px; }
     .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 49; }
     .anav, .anav.rail { --navw: min(300px, 86vw); position: fixed; left: 0; top: 0; bottom: 0; height: auto; z-index: 50; transform: translateX(-105%); transition: transform .2s ease; align-items: stretch; padding: 14px 12px; box-shadow: 0 0 40px rgba(0,0,0,.35); }
     .anav.open { transform: none; } .railbtn { display: none !important; }
     .anav .item { min-height: 44px; font-size: 14px; } .rail .item { width: 100%; justify-content: flex-start; padding: 7px 9px !important; }
-    .main { padding: 16px; } .grid3, .grid2, .foot2, .twocol { grid-template-columns: 1fr; }
+    .main { padding: 16px; min-height:0; overflow-y:auto; } .grid3, .grid2, .foot2, .twocol { grid-template-columns: 1fr; }
     .lh { display: none; } .line { grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; } .line .desc { grid-column: 1 / -1; }
     input, select, textarea { font-size: 16px; min-height: 44px; } button, .btn { min-height: 44px; }
   }

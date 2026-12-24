@@ -2,42 +2,85 @@
 import { getCountry } from '../toolkit/countries';
 import { newBooks, newId, repost, isoToday, addDays, nextNumber, nextDocNumber, DOC_TYPES, type Books, type Company, type Contact, type Invoice, type Item, type Payment, type DocType } from './model';
 import { defaultTaxRates } from './tax';
+import { attachmentsValid } from './attachments';
 
-// Each company's books are saved under their own key; an index lists them and remembers the one in use.
-const OLD_KEY = 'cf-accounts:v1', INDEX = 'cf-accounts:companies', ACTIVE = 'cf-accounts:active', bookKey = (id: string) => `cf-accounts:co:${id}`;
+// Only the selected ID remains in localStorage after migration.
+const ACTIVE = 'cf-accounts:active';
 export interface CompanyEntry { id: string; name: string; country: string; logo?: string }
-const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const set = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-const del = (k: string) => { try { localStorage.removeItem(k); } catch { /* storage unavailable */ } };
+export function activeCompanyId() {
+  try { return localStorage.getItem(ACTIVE); } catch { return null; }
+}
+export function setActiveCompany(id: string) {
+  try { localStorage.setItem(ACTIVE,id); } catch { /* optional preference */ }
+}
 
-/** The companies saved on this device (moving a single-company save from the first version into the list). */
-export function listCompanies(): CompanyEntry[] {
-  const old = get(OLD_KEY);
-  if (old) { try { const b = JSON.parse(old) as Books; if (b?.company?.name && saveBooks(b)) { set(ACTIVE, b.company.id); del(OLD_KEY); } } catch { del(OLD_KEY); } }
-  try { const v = JSON.parse(get(INDEX) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+// Scan the actual keys too: a failed legacy index write could orphan a company.
+export async function migrateLegacy() {
+  const vault = await import('./vault');
+  const keys = Object.keys(localStorage).filter(k => k === 'cf-accounts:v1' || k.startsWith('cf-accounts:co:'));
+  for (const key of keys) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    const old = JSON.parse(raw) as Books;
+    if (!old?.company?.id || !old.company.name || !Array.isArray(old.invoices) || !Array.isArray(old.ledgers)) {
+      throw Error('Unreadable legacy books. The original copy has been kept.');
+    }
+    const existing = (await vault.directory()).find(x => x.id === old.company.id);
+    if (!existing) await vault.write(undefined,undefined,old,'Migrated from browser storage');
+    else if (existing.salt || JSON.stringify((await vault.read(existing)).books) !== JSON.stringify(old)) {
+      throw Error('Conflicting legacy copy for '+old.company.name+'. Both copies have been kept.');
+    }
+    if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
+  }
+  localStorage.removeItem('cf-accounts:companies');
 }
-export const activeCompanyId = () => get(ACTIVE) ?? listCompanies()[0]?.id ?? null;
-export function setActiveCompany(id: string) { set(ACTIVE, id); }
-export function loadBooks(id = activeCompanyId()): Books | null {
-  if (!id) return null;
-  try { const raw = get(bookKey(id)); if (!raw) return null; const b = JSON.parse(raw) as Books; return b?.company?.name ? b : null; } catch { return null; }
-}
-/** Returns false when the browser refused to save (storage full or blocked). */
-export function saveBooks(b: Books): boolean {
-  if (!set(bookKey(b.company.id), JSON.stringify(b))) return false;
-  const list = listCompaniesRaw().filter(c => c.id !== b.company.id); list.push({ id: b.company.id, name: b.company.name, country: b.company.country, logo: b.company.logo });
-  list.sort((x, y) => x.name.localeCompare(y.name)); return set(INDEX, JSON.stringify(list));
-}
-const listCompaniesRaw = (): CompanyEntry[] => { try { const v = JSON.parse(get(INDEX) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
-/** Delete one company's books from this device. */
-export function deleteCompany(id: string) { del(bookKey(id)); set(INDEX, JSON.stringify(listCompaniesRaw().filter(c => c.id !== id))); if (get(ACTIVE) === id) del(ACTIVE); }
-export function clearBooks() { for (const c of listCompaniesRaw()) del(bookKey(c.id)); del(INDEX); del(ACTIVE); del(OLD_KEY); }
 
 export function exportBackup(b: Books): Blob { return new Blob([JSON.stringify({ app: 'convertflow-accounts', version: 1, savedAt: new Date().toISOString(), books: b }, null, 2)], { type: 'application/json' }); }
 export function importBackup(text: string): Books {
-  const j = JSON.parse(text), b = (j?.books ?? j) as Books;
-  if (!b?.company?.name || !Array.isArray(b.ledgers) || !Array.isArray(b.invoices)) throw new Error('This file is not an Accounts backup.');
-  repost(b); return b;
+  function invalid(): never { throw Error('Invalid or unsupported Accounts backup.'); }
+  if (text.length > 128 * 1024 * 1024) invalid();
+  const j = JSON.parse(text, (key,value) => {
+    if (['__proto__','constructor','prototype'].includes(key) || typeof value === 'number' && !Number.isFinite(value)) invalid();
+    return value;
+  });
+  if (j?.books && (j.app !== 'convertflow-accounts' || j.version !== 1)) invalid();
+  const b = (j?.books ?? j) as Books;
+  const str = (x: unknown) => typeof x === 'string' && x.trim().length > 0;
+  const date = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x).toISOString().startsWith(x);
+  const c = b?.company;
+  if (!str(c?.name) || !str(c.id) || !/^[\w-]{1,128}$/.test(c.id) || !/^[A-Z]{3}$/.test(c.currency) || !str(c.country) || !str(c.locale)) invalid();
+  for (const rows of [b.ledgers,b.contacts,b.items,b.taxRates,b.invoices,b.payments,b.vouchers,b.adjustments ?? [],b.recurring ?? [],b.assets ?? []]) {
+    const ids = new Set<string>();
+    if (!Array.isArray(rows)) invalid();
+    for (const r of rows) {
+      if (!str(r?.id) || ids.has(r.id)) invalid();
+      ids.add(r.id);
+    }
+  }
+  if (!b.ledgers.length || b.ledgers.some(l => !str(l.name) || !str(l.group) || !Number.isFinite(l.opening))) invalid();
+  if ([...b.contacts,...b.items,...b.taxRates].some(r => !str(r.name)) || [...b.items,...b.taxRates].some(r => !Number.isFinite(r.rate))) invalid();
+  for (const d of [...b.invoices,...b.vouchers,...b.payments]) if (!date(d.date) || !str(d.number)) invalid();
+  for (const inv of b.invoices) {
+    if (!date(inv.due) || !Object.hasOwn(DOC_TYPES,inv.kind ?? 'invoice') || !['draft','sent','void'].includes(inv.status) ||
+        !Array.isArray(inv.lines) || inv.lines.some(l => !Number.isFinite(l.qty) || !Number.isFinite(l.rate) || typeof l.desc !== 'string')) invalid();
+  }
+  for (const p of b.payments) if (!Number.isFinite(p.amount) || !Array.isArray(p.allocations) || p.allocations.some(a => !Number.isFinite(a.amount) || !str(a.invoiceId))) invalid();
+  for (const v of b.vouchers) if (!Array.isArray(v.lines) || v.lines.some(l => !Number.isFinite(l.debit) || !Number.isFinite(l.credit) || !str(l.ledger))) invalid();
+  for (const r of b.recurring ?? []) if (!date(r.next) || !['week','month','quarter','year'].includes(r.every)) invalid();
+  for (const a of b.adjustments ?? []) if (!date(a.date) || !Number.isFinite(a.qty)) invalid();
+  const num = (x: unknown, lo = 0, hi = Infinity) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
+  for (const inv of b.invoices) if (!attachmentsValid(inv.attachments) || (inv.tcsRate !== undefined && !num(inv.tcsRate,0,100))) invalid();
+  for (const p of b.payments) if ((p.tds !== undefined && !num(p.tds)) || (p.tdsSection !== undefined && (typeof p.tdsSection !== 'string' || p.tdsSection.length > 20))) invalid();
+  for (const v of b.vouchers) if ((v.closing !== undefined && typeof v.closing !== 'boolean') || (v.ref !== undefined && (typeof v.ref !== 'string' || v.ref.length > 40))) invalid();
+  for (const a of b.assets ?? []) if (!str(a.name) || !str(a.ledger) || !num(a.cost) || !date(a.purchaseDate) || !['slm','wdv'].includes(a.method) || !num(a.ratePct,0,100) || (a.salvage !== undefined && !num(a.salvage)) ||
+      (a.disposedOn !== undefined && !date(a.disposedOn)) || (a.proceeds !== undefined && !num(a.proceeds))) invalid();
+  if (b.closedYears !== undefined && (!Array.isArray(b.closedYears) || b.closedYears.some(y => !date(y?.to) || !num(Math.abs(y.profit)) || (y.prevLock !== undefined && !date(y.prevLock))))) invalid();
+  if (c.pay !== undefined) {
+    const keys = ['upiId','bankName','accountName','accountNo','bankCode','swift','iban','note'];
+    if (!c.pay || typeof c.pay !== 'object' || Object.entries(c.pay).some(([k,v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 300)) invalid();
+  }
+  repost(b);
+  return b;
 }
 
 /** A new company with its country's currency, tax and financial year. */

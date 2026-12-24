@@ -49,6 +49,7 @@ export interface DocContent {
   totals: { label: string; value: string; grand?: boolean }[];
   amountDue?: string;
   notes: string; terms: string;
+  /** how to pay: bank details and an optional QR code (PNG bytes) */ payment?: { title: string; lines: string[]; upi?: string; qr?: Uint8Array };
   logo?: { bytes: Uint8Array; png: boolean };
 }
 
@@ -219,6 +220,16 @@ export async function drawTemplate(doc: PDFDocument, id: TemplateId, c: DocConte
       const fc = th.grand === 'filled' ? white : ink, vc = th.grand === 'filled' ? white : id === 'classic' || id === 'amountdue' || id === 'elegant' ? accent : ink;
       text(r.label, amountR - 110, y, { size: 11, font: bold, color: fc, align: 'r' }); text(r.value, amountR, y, { size: id === 'minimal' ? 13 : 11, font: bold, color: vc, align: 'r' }); y -= 30;
     }
+  }
+
+  // ── how to pay ──
+  if (c.payment) {
+    const pay = c.payment, qr = pay.qr ? await doc.embedPng(pay.qr) : null, qs = qr ? 84 : 0, h = Math.max(qs, 14 + pay.lines.length * 11.5);
+    y -= 10; if (y - h < M + 40) continued();
+    cap(pay.title, X0, y); let ty = y - 14;
+    for (const l of pay.lines) for (const part of wrap(l, X1 - X0 - qs - 16, 8.5)) { text(part, X0, ty, { size: 8.5 }); ty -= 11.5; }
+    if (qr) { page.drawImage(qr, { x: X1 - qs, y: y - qs + 6, width: qs, height: qs }); text('Scan to pay', X1 - qs / 2, y - qs - 4, { size: 7, color: mute, align: 'c' }); }
+    y -= h + 16;
   }
 
   // ── notes and terms ──
