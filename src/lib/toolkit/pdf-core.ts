@@ -137,7 +137,7 @@ export async function extractText(f: Blob, onPage?: (n: number, total: number) =
     if (line) rows.push(line);
     pages.push(rows.join('\n').replace(/[ \t]+/g, ' ').trim()); onPage?.(i, doc.numPages);
   }
-  await doc.destroy();
+  await doc.loadingTask.destroy();
   return pages;
 }
 
@@ -170,7 +170,7 @@ export async function extractItems(f: Blob): Promise<import('./pdf-convert').Tex
     const tc = await (await doc.getPage(i)).getTextContent();
     pages.push((tc.items as { str: string; transform: number[]; width: number; height: number }[]).filter(t => typeof t.str === 'string').map(t => ({ str: t.str, x: t.transform[4], y: t.transform[5], w: t.width, size: Math.abs(t.transform[3]) || t.height || 10 })));
   }
-  await doc.destroy(); return pages;
+  await doc.loadingTask.destroy(); return pages;
 }
 /** Render selected pages (1-based) to canvases at `scale` (1 = 72 dpi). */
 export async function renderPages(f: Blob, pick: (total: number) => number[], scale: number, each: (canvas: HTMLCanvasElement, page: number, total: number) => Promise<void>): Promise<number> {
@@ -180,7 +180,7 @@ export async function renderPages(f: Blob, pick: (total: number) => number[], sc
     const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
     await page.render({ canvasContext: cv.getContext('2d')!, viewport: vp, background: 'rgb(255,255,255)' } as never).promise; await each(cv, p, doc.numPages); page.cleanup(); n++;
   }
-  await doc.destroy(); return n;
+  await doc.loadingTask.destroy(); return n;
 }
 /** Images embedded in the PDF (decoded to canvases), de-duplicated by object id. */
 export async function embeddedImages(f: Blob, minSize: number, each: (canvas: HTMLCanvasElement, page: number, index: number) => Promise<void>): Promise<number> {
@@ -200,5 +200,5 @@ export async function embeddedImages(f: Blob, minSize: number, each: (canvas: HT
     }
     page.cleanup();
   }
-  await doc.destroy(); return n;
+  await doc.loadingTask.destroy(); return n;
 }

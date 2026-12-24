@@ -91,7 +91,7 @@
           await page.render({ canvasContext: x, viewport: vp }).promise; x.fillStyle = '#000'; for (const r of reds.filter(r => r.page === pg)) x.fillRect(r.x * 2.5, r.y * 2.5, r.w * 2.5, r.h * 2.5);
           const b: Blob = await new Promise(res => c.toBlob(bb => res(bb!), 'image/png')); imgs.set(pg, { png: new Uint8Array(await b.arrayBuffer()) });
         }
-        await doc.destroy(); out = await replaceWithImages(new Blob([out as BlobPart]), imgs);
+        await doc.loadingTask.destroy(); out = await replaceWithImages(new Blob([out as BlobPart]), imgs);
       }
       save(outName(def.id.replace('pdf-', '')), out);
     } catch (e) { err = (e as Error).message; } finally { busy = false; }
