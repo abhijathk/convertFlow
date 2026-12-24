@@ -1,6 +1,6 @@
 [package]
 name = "convertflow"
-version = "1.0.2"
+version = "1.1.0"
 description = "convertFlow — LLM dataset prep + RAG document chunker"
 authors = ["convertFlow"]
 edition = "2021"

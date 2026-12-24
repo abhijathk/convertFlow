@@ -5,7 +5,7 @@ import DocLayout from '../layouts/DocLayout.astro';
 <DocLayout
   title="Release notes — convertFlow"
   description="What changed in each version of convertFlow — features, fixes, and model updates, newest first."
-  publishDate="2026-12-22"
+  publishDate="2026-12-24"
   readMinutes={4}
   breadcrumb={[
     { label: 'convertFlow', href: '/' },
@@ -13,6 +13,7 @@ import DocLayout from '../layouts/DocLayout.astro';
     { label: 'releases' },
   ]}
   toc={[
+    { id: 'v1-1-0', label: 'v1.1.0 — Accounts' },
     { id: 'v1-0-2', label: 'v1.0.2 — Labs and settings' },
     { id: 'v1-0-1', label: 'v1.0.1 — The Downloader' },
     { id: 'v1-0-0', label: 'v1.0.0 — The toolkit' },
@@ -24,6 +25,19 @@ import DocLayout from '../layouts/DocLayout.astro';
 >
 
 <p>Every release of convertFlow, newest first. The app is 100% in-browser — updates ship the moment they land at <a href="/">convertflow.live</a>; the desktop build follows on the.</p>
+
+<h2 id="v1-1-0">v1.1.0 — Accounts <span class="rel-date">· December 24, 2026</span></h2>
+<p><strong>Accounts</strong> replaces the old Invoice &amp; Document Generator with invoicing and double-entry books that stay on your device.</p>
+<ul>
+  <li>Quotes, invoices, bills, expenses, credit notes, payments, ledgers, vouchers and reports, with India GST, Australian BAS and US sales tax.</li>
+  <li>Close a financial year: profit moves to retained earnings and the year is locked. You can reopen the latest year.</li>
+  <li>India TDS and TCS, with a report laid out for the quarterly returns and a summary certificate.</li>
+  <li>Bank details on invoices, plus a UPI QR code for invoices in rupees.</li>
+  <li>Fixed assets with straight-line and written-down depreciation, and sale or scrapping.</li>
+  <li>Attach receipts to bills and expenses.</li>
+  <li>An audit trail of every change that can be checked for tampering. Books can be password-protected and encrypted.</li>
+  <li>Security: stricter headers, a strict policy on the help and about pages, and a PDF engine update that fixes a flaw triggered by opening a malicious PDF.</li>
+</ul>
 
 <h2 id="v1-0-2">v1.0.2 — Labs and settings <span class="rel-date">· December 22, 2026</span></h2>
 <ul>
