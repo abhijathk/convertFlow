@@ -90,7 +90,7 @@ A Flow app should look designed for its job, not like a template. So:
 - One **Professional mode** switch in Settings › Advanced, **off by default**. With it off, every tool screen looks and
   calculates exactly as before (checked by `e2e/pro-mode.test.ts`).
 - Under the switch: significant figures (Auto, 3, 4, 6, 8), scientific notation for very large and very small results,
-  show sources, the app's own extras, and its reference data with the date it was last checked.
+  show sources, a Batch conversion switch in converter apps (off by default), the app's own extras, and its reference data with the date it was last checked.
 - On a tool screen: the source and check date under the result; a **How this was worked out** card with the formula and
   steps built from the real numbers (tools add `calc.working`; others list the inputs used); a small copy icon in that
   card copies the result, its units, the working and the source. No CSV or PDF export.
