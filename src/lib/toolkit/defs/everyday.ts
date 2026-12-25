@@ -7,6 +7,9 @@ import { combine, member, type Member } from '../combine';
 import { N, out, calcFor, textFor, sig } from './calc-ui';
 import { parseDate, parseTime } from '../dateio';
 import * as E from '../everyday-core';
+import { formatMoney } from '../countries';
+// money in the stock tools: the chosen country's currency, always with cents
+const cash = (v: number, d = 2) => (Number.isFinite(v) ? formatMoney(v, d) : '—');
 
 const U = 'utilities' as const, calc = calcFor(U), calcUnits = calcFor('units'), textTool = textFor('text');
 const about = (title: string, ...text: string[]) => ({ title, text: text.filter(Boolean) });
@@ -488,17 +491,17 @@ export const healthAbout = {
 // Money
 const stock = calc([num('shares', 'Number of shares', 100, 0), num('buy', 'Buy price per share', 50, 0), num('sell', 'Sell price per share', 62, 0), num('fees', 'Total commissions and fees', 10, 0), num('div', 'Dividends received', 0, 0)], o => {
   const sh = N(o.shares), cost = sh * N(o.buy) + N(o.fees) / 2, proceeds = sh * N(o.sell) - N(o.fees) / 2, p = proceeds - cost + N(o.div);
-  return out([['Profit / loss', f(p, 2)], ['Return', `${f((p / cost) * 100, 2)}%`], ['Total cost', f(cost, 2)], ['Proceeds', f(proceeds, 2)], ['Break-even sell price', f((cost - N(o.div) + N(o.fees) / 2) / sh, 4)]], 'Fees are split evenly between the purchase and the sale. Taxes are not included.', { donut: { title: 'Where the money went', slices: [{ label: 'Cost', value: cost }, { label: p >= 0 ? 'Profit' : 'Loss', value: Math.abs(p) }, { label: 'Fees', value: N(o.fees) }] } });
+  return out([['Profit / loss', cash(p)], ['Return', `${f((p / cost) * 100, 2)}%`], ['Total cost', cash(cost)], ['Proceeds', cash(proceeds)], ['Break-even sell price', cash((cost - N(o.div) + N(o.fees) / 2) / sh)]], 'Fees are split evenly between the purchase and the sale. Taxes are not included.', { donut: { title: 'Where the money went', slices: [{ label: 'Cost', value: cost }, { label: p >= 0 ? 'Profit' : 'Loss', value: Math.abs(p) }, { label: 'Fees', value: N(o.fees) }] } });
 });
 const costBasis = calc([txt('rows', 'One purchase per line: shares, price (negative shares = sale)', '10, 150\n5, 162.5\n8, 141.2'), num('fees', 'Total fees (added to cost)', 0, 0), num('now', 'Current price (0 = skip)', 155, 0)], o => {
   let sh = 0, cost = 0; const lots: { label: string; value: number }[] = []; for (const l of String(o.rows).split('\n').map(x => x.trim()).filter(Boolean)) { const [a, b] = l.split(/[,;\s]+/).map(Number); if (!Number.isFinite(a) || !Number.isFinite(b)) throw new ToolError(`Could not read “${l}”. Use: 10, 150`); if (a < 0) { if (-a > sh) throw new ToolError('You sold more shares than you held.'); cost *= (sh + a) / sh; sh += a; } else { sh += a; cost += a * b; lots.push({ label: `${a} @ ${b}`, value: a * b }); } }
   cost += N(o.fees); if (!sh) throw new ToolError('No shares are held.'); const avg = cost / sh, now = N(o.now);
-  return out([['Average cost per share', f(avg, 4)], ['Shares held', f(sh, 4)], ['Total cost basis', f(cost, 2)], ...(now > 0 ? [['Market value', f(now * sh, 2)] as [string, string], ['Unrealised gain', `${f(now * sh - cost, 2)} (${f(((now - avg) / avg) * 100, 2)}%)`] as [string, string]] : [])], 'Average-cost method: sales reduce the cost basis in proportion and do not change the average.', { donut: { title: 'Money invested by purchase', slices: lots } });
+  return out([['Average cost per share', cash(avg)], ['Shares held', f(sh, 4)], ['Total cost basis', cash(cost)], ...(now > 0 ? [['Market value', cash(now * sh)] as [string, string], ['Unrealised gain', `${cash(now * sh - cost)} (${f(((now - avg) / avg) * 100, 2)}%)`] as [string, string]] : [])], 'Average-cost method: sales reduce the cost basis in proportion and do not change the average.', { donut: { title: 'Money invested by purchase', slices: lots } });
 });
 const counter = calc([txt('rows', 'Denomination × count, one per line', '100 x 3\n50 x 2\n20 x 7\n5 x 4\n1 x 12\n0.25 x 9\n0.10 x 5')], o => {
   let total = 0, pieces = 0; const rows: [string, string][] = [], slices: { label: string; value: number }[] = [];
   for (const l of String(o.rows).split('\n').map(x => x.trim()).filter(Boolean)) { const m = l.match(/^([\d.]+)\s*[x×*,:\s]\s*(\d+)$/i); if (!m) throw new ToolError(`Could not read “${l}”. Use: 20 x 7`); const v = +m[1] * +m[2]; total += v; pieces += +m[2]; rows.push([`${m[1]} × ${m[2]}`, f(v, 2)]); slices.push({ label: m[1], value: v }); }
-  return out([['Total', f(total, 2)], ['Notes and coins', String(pieces)], ...rows], 'Works for any currency: enter the face value of each note or coin and how many you have.', { donut: { title: 'Value by denomination', slices } });
+  return out([['Total', total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })], ['Notes and coins', String(pieces)], ...rows], 'Works for any currency: enter the face value of each note or coin and how many you have.', { donut: { title: 'Value by denomination', slices } });
 });
 export const moneyExtras: Member[] = [member('stock', 'Stock profit & loss', stock), member('basis', 'Average cost basis', costBasis), member('counter', 'Cash counter (notes & coins)', counter)];
 export const moneyAbout = { stock: about('Stock profit calculator', 'Profit or loss, return and break-even price for a share trade, including fees and dividends.', 'Enter the total of all commissions; half is counted on the purchase and half on the sale.'), basis: about('Average cost basis', 'Average price paid across several purchases (and sales) of the same stock.', 'Enter a sale as negative shares. Many tax systems allow the average-cost method for funds; check your local rules for shares.'), counter: about('Cash counter', 'Count a till or cash drawer from the number of each note and coin.', 'Write each line as value × count, for example 20 x 7 or 0.25 x 9.') };
