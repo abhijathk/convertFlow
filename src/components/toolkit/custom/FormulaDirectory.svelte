@@ -1,9 +1,6 @@
 <script lang="ts">
   import { pro } from '../../../lib/pro/state.svelte';
-  import CAS from '../../../lib/pro/cas.json';
-  import GHS from '../../../lib/pro/ghs.json';
-  type Hz = { p: string[]; s: string; h: string[] };
-  const hazOf = (cid: number) => (GHS.compounds as Record<string, Hz>)[String(cid)];
+  import { hazardOf, hazardHead, hazardSource, statement, casOf, casCheck } from '../../../lib/pro/ghs';
   import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
@@ -151,7 +148,7 @@
         {/if}
         {#if record}
           <details><summary>Names and identifiers</summary>
-            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd>{#if pro.on}<dt>CAS number</dt><dd data-pro="cas">{(CAS.compounds as Record<string, string>)[String(record.CID)] ?? 'Not in the app yet'}</dd>{#if hazOf(record.CID)}{@const hz = hazOf(record.CID)}<dt>GHS hazard</dt><dd data-pro="ghs"><b>{hz.s || 'No signal word'}</b>{#if hz.p.length} · {hz.p.join(', ')}{/if}<br />{#each hz.h as x}<span class="hz">{x}</span>{/each}<small class="hzsrc">{GHS.source}, {GHS.fetched}</small></dd>{/if}{/if}</dl>
+            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd>{#if pro.on}<dt>CAS number</dt><dd data-pro="cas">{casOf('compounds', record.CID) ?? 'Not in the app yet'}<small class="hzsrc">Checked: {casCheck('compounds', record.CID)}</small></dd>{@const hz = hazardOf('compounds', record.CID)}<dt>GHS hazard</dt><dd data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<span class="hz">{statement(x)}</span>{/each}<small class="hzsrc">{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd>{/if}</dl>
           </details>
           <details><summary>Computed properties</summary>
             <dl><dt>Exact mass</dt><dd>{record.ExactMass} Da</dd><dt>Net charge</dt><dd>{record.Charge}</dd>

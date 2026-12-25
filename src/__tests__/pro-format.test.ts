@@ -98,7 +98,7 @@ describe('CAS numbers', () => {
   it('every element and compound number in the app is well formed and unique', () => {
     const el = Object.values(CAS.elements), comp = Object.values(CAS.compounds);
     expect(el).toHaveLength(118); for (const c of [...el, ...comp]) expect(casValid(c), c).toBe(true);
-    expect(new Set(el).size).toBe(118); expect(new Set(comp).size).toBe(comp.length);
+    expect(new Set(el).size).toBe(118); expect(new Set(comp).size).toBe(comp.length); expect(comp).toHaveLength(121);
     expect((CAS.elements as Record<string, string>)['6']).toBe('7440-44-0'); expect((CAS.compounds as Record<string, string>)['962']).toBe('7732-18-5');
   });
 });
@@ -158,5 +158,35 @@ describe('more Professional details', () => {
     expect(sourceFor('tax-calculators', 'income', 'AU')).toMatch(/^ATO/); expect(sourceFor('tax-calculators', 'income', 'GB')).toMatch(/^HMRC/);
     expect(sourceFor('tax-calculators', 'income', 'IN')).toMatch(/FY 2026–27/); expect(sourceFor('tax-calculators', 'income', 'DE')).toBe('The tax bands you enter');
     expect(sourceFor('tax-calculators', 'estate', 'AU')).toMatch(/estate/);
+  });
+});
+
+import { hazardOf, hazardHead, hazardSource, statement, casOf, casCheck } from '../lib/pro/ghs';
+describe('hazard labels and CAS checks (PubChem: EU CLP Annex VI and ECHA C&L, CAS Common Chemistry)', () => {
+  it('uses the EU harmonised label where there is one', () => {
+    const e = hazardOf('compounds', 702)!; // ethanol
+    expect(e.k).toBe('h'); expect(hazardHead(e)).toBe('Danger · Flammable'); expect(e.h.map(statement)).toEqual(['H225: Highly Flammable liquid and vapor']);
+    expect(hazardSource(e)).toMatch(/^EU harmonised classification \(CLP Annex VI\)\. Via PubChem, 25 Dec 2026$/);
+    const m = hazardOf('compounds', 887)!; expect(m.h.map(x => x.slice(0, 4))).toEqual(expect.arrayContaining(['H225', 'H301', 'H311', 'H331', 'H370']));
+  });
+  it('does not show a pictogram when most companies report a substance as not classified', () => {
+    const nacl = hazardOf('compounds', 5234)!; expect(nacl.p).toEqual([]); expect(hazardHead(nacl)).toMatch(/^Not classified by most companies \(1,840 of 2,063 reports\)$/);
+    const water = hazardOf('compounds', 962)!; expect(water.p).toEqual([]); expect(hazardHead(water)).toMatch(/^Not classified/);
+  });
+  it('never takes the label of a product made with the substance, or of another substance', () => {
+    const nacl = hazardOf('compounds', 5234)!; expect(nacl.k).toBe('n'); expect(nacl.h.join(' ')).not.toMatch(/H412/);
+    const ph = hazardOf('compounds', 1017)!; expect(ph.h.join(' ')).not.toMatch(/H360/); // phthalic acid, not its esters
+  });
+  it('says when an EU entry covers a form or every strength', () => {
+    expect(hazardSource(hazardOf('compounds', 1118)!)).toMatch(/limits depend on concentration/); // sulfuric acid
+    expect(hazardSource(hazardOf('elements', 12)!)).toMatch(/for magnesium powder \(pyrophoric\)/);
+    expect(statement('H360D ***: May damage the unborn child [Danger Reproductive toxicity]')).toBe('H360D: May damage the unborn child');
+  });
+  it('checks every CAS number against CAS Common Chemistry or other official sources', () => {
+    let ccc = 0; for (let z = 1; z <= 118; z++) { expect(casValid(casOf('elements', z)!), String(z)).toBe(true); if (casCheck('elements', z) === 'CAS Common Chemistry') ccc++; }
+    expect(ccc).toBe(118);
+    expect(casOf('elements', 117)).toBe('54101-14-3'); // tennessine: the number CAS Common Chemistry lists
+    expect(casOf('compounds', 6321)).toBe('74-61-3'); expect(casCheck('compounds', 24470)).toMatch(/agreed/); // DMPS added; silver nitrate agreed
+    expect(casCheck('compounds', 10340)).toBe('not checked against CAS'); // sodium carbonate: sources disagree
   });
 });
