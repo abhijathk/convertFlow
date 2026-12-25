@@ -85,6 +85,24 @@ A Flow app should look designed for its job, not like a template. So:
 - Results never show NaN, Infinity, undefined or null.
 - Card interest is added daily (APR ÷ 365), as card companies do.
 
+### Professional mode
+
+- One **Professional mode** switch in Settings › Advanced, **off by default**. With it off, every tool screen looks and
+  calculates exactly as before (checked by `e2e/pro-mode.test.ts`).
+- Under the switch: significant figures (Auto, 3, 4, 6, 8), scientific notation for very large and very small results,
+  show sources, the app's own extras, and its reference data with the date it was last checked.
+- On a tool screen: the source and check date under the result; a **How this was worked out** card with the formula and
+  steps built from the real numbers (tools add `calc.working`; others list the inputs used); a small copy icon in that
+  card copies the result, its units, the working and the source. No CSV or PDF export.
+- Options marked `proOnly` (tax year, part tolerances) only show while the mode is on; their defaults apply otherwise.
+- Every tool needs a line in `src/lib/pro/sources.ts`, and the app needs `APP_DATA` and `APP_EXTRAS` entries. Update
+  `CHECKED` at each yearly data check.
+- Uncertainty follows GUM: standard uncertainties combine in quadrature, shown to two significant figures with the value
+  to the same decimal place. IUPAC atomic weights A(U) and intervals are read as uniform distributions (IUPAC 2018).
+- Extras so far: unitsFlow batch conversion and custom units; businessFlow tax year picker, side-by-side scenarios and a
+  general-information note; chemistryFlow atomic and molar mass uncertainty, isotopes and CAS numbers; hardwareFlow
+  tolerance ranges on LED, divider, RC and 555 results.
+
 ## Checks that run for every app
 
 `npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:
@@ -100,9 +118,11 @@ A Flow app should look designed for its job, not like a template. So:
 | App keypad opens, types and closes | `e2e/keypad.test.ts` |
 | Hand-checked reference results | `e2e/reference-values.test.ts` |
 | Result layout (tables, money, steps) | `e2e/phone-calc.test.ts` |
+| Professional mode: off changes nothing; on adds sources, working, copy and extras | `e2e/pro-mode.test.ts` |
 
 `npm test` also covers, across all tools of every section: box rules (`field-rules.test.ts`), keys for each box
-(`keyboard.test.ts`) and the device-local greeting (`greeting.test.ts`).
+(`keyboard.test.ts`), the device-local greeting (`greeting.test.ts`) and Professional mode accuracy
+(`pro-format.test.ts`, `pro-tools.test.ts`).
 
 ## Visual tests
 

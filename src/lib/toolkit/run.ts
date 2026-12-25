@@ -63,6 +63,9 @@ export async function runTool(def: ToolDef, input: string, opts: ToolOpts, input
   if (bad) throw new ToolError(bad);
   if (opts.country) setRegion(String(opts.country));
   const r = await def.run(input, opts, input2);
-  return typeof r === 'string' ? { text: r } : r;
+  const res = typeof r === 'string' ? { text: r } : r;
+  // "How this was worked out" belongs to Professional mode; with it off the result is exactly what it always was
+  if (!opts.__pro && res.calc?.working) { const { working: _w, ...calc } = res.calc; return { ...res, calc }; }
+  return res;
 }
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pro } from '../../../lib/pro/state.svelte';
+  import CAS from '../../../lib/pro/cas.json';
   import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
@@ -146,7 +148,7 @@
         {/if}
         {#if record}
           <details><summary>Names and identifiers</summary>
-            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd></dl>
+            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd>{#if pro.on}<dt>CAS number</dt><dd data-pro="cas">{(CAS.compounds as Record<string, string>)[String(record.CID)] ?? 'Not in the app yet'}</dd>{/if}</dl>
           </details>
           <details><summary>Computed properties</summary>
             <dl><dt>Exact mass</dt><dd>{record.ExactMass} Da</dd><dt>Net charge</dt><dd>{record.Charge}</dd>

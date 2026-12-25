@@ -25,7 +25,10 @@
   const banner = (dark: boolean) => BANNERS[`../../assets/flavor/${FLAVOR}/hero${dark ? '-dark' : ''}.png`];
   import { UNIT_PARTS } from '../../lib/toolkit/defs/units';
   import { makeCard } from './share-card';
-  import { convert, fmtNum, unitLabel, type Quantity } from '../../lib/toolkit/units-core';
+  import { convert, fmtNum, unitLabel, toBase, type Quantity, type Unit } from '../../lib/toolkit/units-core';
+  import { pro } from '../../lib/pro/state.svelte';
+  import { PRO_DEFAULTS, proNumber, type ProSettings, type Sig } from '../../lib/pro/format';
+  import { sourceFor, checkedText, APP_DATA, APP_EXTRAS } from '../../lib/pro/sources';
 
   // Icon paths are the kit's own.
   const P: Record<string, string> = {
@@ -212,6 +215,31 @@
     };
   }
   function setKeypad(on: boolean) { useKeypad = on; store('keypad', on); }
+  // Professional mode (Settings › Advanced): off by default; tool screens look as they always do until it is on
+  function setPro<K extends keyof ProSettings>(k: K, v: ProSettings[K]) { pro[k] = v; store('pro', { ...pro }); }
+  // custom units (unitsFlow, Professional mode): "1 <name> = <factor> <unit>" in one converter
+  type Custom = { name: string; factor: number; ref: string };
+  let customUnits = $state<Record<string, Custom[]>>({});
+  const withCustom = (q: Quantity | undefined): Quantity | undefined => {
+    if (!q || !pro.on || !customUnits[q.id]?.length) return q;
+    const extra: Unit[] = [];
+    for (const c of customUnits[q.id]) { const r = q.units.find(u => u[0] === c.ref); if (r && typeof r[2] === 'number') extra.push([c.name, `${c.name} (yours)`, c.factor * toBase(r, 1)]); }
+    return { ...q, units: [...q.units, ...extra] };
+  };
+  let cuName = $state(''), cuFactor = $state(''), cuRef = $state(''), cuErr = $state(''), batch = $state('');
+  function addCustom() {
+    if (!conv) return; const name = cuName.trim(), f = Number(cuFactor.replace(/,/g, ''));
+    if (!name) { cuErr = 'Give the unit a name.'; return; }
+    if (conv.units.some(u => u[0].toLowerCase() === name.toLowerCase())) { cuErr = 'That name is already a unit here.'; return; }
+    if (!(f > 0) || !Number.isFinite(f)) { cuErr = 'Enter how many of the other unit make one of yours, above zero.'; return; }
+    const ref = cuRef || conv.units.find(u => typeof u[2] === 'number')?.[0] || '';
+    customUnits = { ...customUnits, [conv.id]: [...(customUnits[conv.id] ?? []), { name, factor: f, ref }] }; store('customUnits', customUnits);
+    cuName = ''; cuFactor = ''; cuErr = ''; notify(`Added ${name}`);
+  }
+  function removeCustom(qid: string, name: string) {
+    customUnits = { ...customUnits, [qid]: (customUnits[qid] ?? []).filter(c => c.name !== name) }; store('customUnits', customUnits);
+    if (from === name) from = conv?.def[0] ?? from; if (to === name) to = conv?.def[1] ?? to;
+  }
   // a "see the result" button while the result is below the screen
   $effect(() => {
     const el = resEl, root = scroller; if (!el || !root || typeof IntersectionObserver === 'undefined') { resBelow = false; return; }
@@ -362,6 +390,7 @@
   // Result precision (a setting): Auto keeps up to 10 significant digits.
   let precision = $state<'auto' | '4' | '6' | '8'>('auto');
   const fmt = (v: number) => {
+    if (pro.on && (pro.sig !== 'auto' || pro.sci) && Number.isFinite(v)) return proNumber(v, pro);
     if (precision === 'auto' || !Number.isFinite(v) || v === 0) return fmtNum(v);
     const a = Math.abs(v); if (a >= 1e15 || a < 1e-6) return fmtNum(v);
     return Number(v.toPrecision(Number(precision))).toLocaleString('en-US', { maximumSignificantDigits: Number(precision), useGrouping: a >= 1e4 });
@@ -369,7 +398,7 @@
 
   // ── converter ──
   let amount = $state('1'), from = $state(''), to = $state('');
-  const conv = $derived(view.k === 'conv' ? qtyOf(view.tool, view.qty) : undefined);
+  const conv = $derived(view.k === 'conv' ? withCustom(qtyOf(view.tool, view.qty)) : undefined);
   // a minus key only where a value can be below zero: temperatures and temperature changes (an oven is never below zero)
   const convKb = $derived<Keyboard>({ pad: 'decimal', mode: 'decimal', sign: conv?.id === 'temperature' || conv?.id === 'temperature-interval', caps: 'off', extra: [] });
   const result = $derived.by(() => {
@@ -391,6 +420,21 @@
     return conv.units.map(u => { let t = '—'; if (ok) { try { const r = convert(conv, v, from, u[0]); if (Number.isFinite(r)) t = fmt(r); } catch { /* unit stays blank */ } } return { key: u[0], label: unitLabel(u), text: t }; });
   });
   const summary = $derived(`${amount || 0} ${from} → ${(result.text ?? '—')} ${to}`);
+  // batch conversion (Professional mode): one value per line, or separated by commas or spaces
+  const batchRows = $derived.by(() => {
+    if (!conv || !pro.on) return [];
+    return batch.split(/[\n;]+|,(?=\s)|\s{2,}|\t/).map(x => x.trim()).filter(Boolean).slice(0, 200).map(x => {
+      const v = readNum(x); if (v === '' || !Number.isFinite(v)) return { in: x, out: 'Not a number' };
+      const bad = conv.check?.(v, from); if (bad) return { in: x, out: bad };
+      try { const r = convert(conv, v, from, to); return { in: x, out: Number.isFinite(r) ? fmt(r) : '—' }; } catch { return { in: x, out: '—' }; }
+    });
+  });
+  const convWorking = $derived.by(() => {
+    if (!conv) return '';
+    const f = conv.units.find(u => u[0] === from), t = conv.units.find(u => u[0] === to); if (!f || !t) return '';
+    if (typeof f[2] === 'number' && typeof t[2] === 'number') return `value in ${to} = value in ${from} × ${fmt(f[2] / t[2])}`;
+    return `${from} → ${to} uses an exact conversion formula, not a single factor (for example an offset scale such as temperature)`;
+  });
 
   function openConv(toolId: string, qid: string) {
     const qty = qtyOf(toolId, qid); if (!qty) return;
@@ -430,7 +474,7 @@
   const mFields = $derived.by((): ToolOption[] => {
     if (!mDef || view.k !== 'mode') return [];
     const pre = view.mode + '.';
-    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
+    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.proOnly || pro.on) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
   });
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
@@ -455,6 +499,7 @@
     const over = rangeProblem(mFields, o, fieldLabel);
     if (over) { mOut = null; mErr = over; return; }
     let live = true;
+    if (pro.on) o.__pro = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
   });
@@ -535,6 +580,8 @@
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
     useKeypad = load('keypad', true) !== false;
+    { const p = load('pro', {}) as Partial<ProSettings>; Object.assign(pro, PRO_DEFAULTS, { on: p.on === true, sci: p.sci === true, sources: p.sources !== false, sig: (['auto', '3', '4', '6', '8'] as Sig[]).includes(p.sig as Sig) ? p.sig : 'auto' }); }
+    { const c = load('customUnits', {}); customUnits = c && typeof c === 'object' ? c as Record<string, Custom[]> : {}; }
     haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
     (window as unknown as { __setInsets?: (v: string) => void }).__setInsets = applyInsets; applyInsets();
     const ts = load('text', 'medium'); textSize = SIZES.some(x => x[0] === ts) ? ts : 'medium';
@@ -678,7 +725,7 @@
             {/if}
           </div>
         {/if}
-        {#if converters}
+        {#if converters && !pro.on}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
           <strong>Precision</strong><small>Significant digits in a conversion. Auto shows up to 10 and drops trailing zeros.</small>
@@ -694,6 +741,34 @@
             <div class="between res"><div><strong>{label}</strong><small>{n} {n === 1 ? 'item' : 'items'}</small></div>
               <button class="link" disabled={!n} onclick={() => ask(`Clear ${String(label).toLowerCase()}?`, 'This removes them from this phone and cannot be undone.', fn as () => void)}>Clear</button></div>
           {/each}
+        </div>
+        <div class="between sub"><h3>Advanced</h3></div>
+        <div class="card adv" data-pro="settings">
+          <div class="between res"><div><strong>Professional mode</strong><small>Adds sources, working and precision to tool screens</small></div>
+            <button class="toggle" class:on={pro.on} aria-pressed={pro.on} aria-label="Professional mode" onclick={() => setPro('on', !pro.on)}></button></div>
+          {#if pro.on}
+            <div class="divider"></div>
+            <strong>Significant figures</strong><small>For results; Auto keeps the app's usual rounding</small>
+            <div class="seg" role="group" aria-label="Significant figures">
+              {#each ['auto', '3', '4', '6', '8'] as v (v)}<button class:active={pro.sig === v} aria-pressed={pro.sig === v} onclick={() => setPro('sig', v as Sig)}>{v === 'auto' ? 'Auto' : v}</button>{/each}
+            </div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Scientific notation</strong><small>Very large and very small results as 1.23 × 10⁻⁴</small></div>
+              <button class="toggle" class:on={pro.sci} aria-pressed={pro.sci} aria-label="Scientific notation" onclick={() => setPro('sci', !pro.sci)}></button></div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Show sources</strong><small>Where each result's numbers come from, with the date they were checked</small></div>
+              <button class="toggle" class:on={pro.sources} aria-pressed={pro.sources} aria-label="Show sources" onclick={() => setPro('sources', !pro.sources)}></button></div>
+            {#if FLAVOR && APP_EXTRAS[FLAVOR]?.length}
+              <div class="divider"></div>
+              <div class="extras"><strong>Also in {FLAVOR_NAME}</strong>
+                <ul>{#each APP_EXTRAS[FLAVOR] ?? [] as x (x)}<li>{x}</li>{/each}</ul></div>
+            {/if}
+            {#if FLAVOR && APP_DATA[FLAVOR]?.length}
+              <div class="divider"></div>
+              <strong>Reference data</strong><small>Last checked {checkedText()}</small>
+              <ul class="datalist">{#each APP_DATA[FLAVOR] ?? [] as x (x)}<li>{x}</li>{/each}</ul>
+            {/if}
+          {/if}
         </div>
         <div class="between sub"><h3>About</h3></div>
         <div class="card">
@@ -760,6 +835,37 @@
           <button class="unit" aria-label="To unit" aria-haspopup="dialog" onclick={() => openPicker('to')}><span>{labelOf(to)}</span>{@render ic('chev')}</button>
         </div>
         {#if result.err !== undefined}<div class="formula err" role="alert">{result.err}</div>{:else}<div class="formula">{formula}</div>{/if}
+        {#if pro.on}
+          {#if pro.sources}<p class="srcline">{sourceFor(tid, conv.id)} · checked {checkedText()}</p>{/if}
+          <div class="card working" data-pro="working">
+            <div class="whead"><strong>How this was worked out</strong>
+              <button class="cpy" aria-label="Copy the result and how it was worked out" onclick={() => copyText(`${summary}\n${convWorking}${pro.sources ? `\nSource: ${sourceFor(tid, conv.id)} (checked ${checkedText()})` : ''}`)}>{@render ic('copy')}</button></div>
+            <code>{convWorking}</code>
+            {#if result.text}<small>{amount || 0} {from} = <b>{result.text}</b> {to}</small>{/if}
+          </div>
+          <div class="between sub"><h3>Batch conversion</h3>{#if batch}<button class="link" onclick={() => (batch = '')}>Clear</button>{/if}</div>
+          <div class="card batch" data-pro="batch">
+            <small>Paste values in {from}, one to a line, to convert them all to {to}</small>
+            <textarea rows="4" aria-label="Values to convert" placeholder={'1\n2.5\n10'} bind:value={batch}></textarea>
+            {#if batchRows.length}
+              <div class="between thead"><small>{from}</small><small>{to}</small></div>
+              {#each batchRows as r, i (i)}<div class="divider"></div><div class="between res"><small>{r.in}</small><strong>{r.out}</strong></div>{/each}
+              <button class="btn" onclick={() => copyText(batchRows.map(r => `${r.in} ${from}\t${r.out} ${to}`).join('\n'))}>{@render ic('copy')} Copy all</button>
+            {/if}
+          </div>
+          <div class="between sub"><h3>Your units</h3></div>
+          <div class="card form custom" data-pro="custom">
+            {#each customUnits[conv.id] ?? [] as c (c.name)}
+              <div class="between res"><div><strong>{c.name}</strong><small>1 {c.name} = {fmt(c.factor)} {c.ref}</small></div><button class="link" onclick={() => removeCustom(conv.id, c.name)}>Remove</button></div><div class="divider"></div>
+            {/each}
+            <small>Add a unit of your own to this converter</small>
+            <input class="entry" type="text" autocomplete="off" aria-label="Unit name" placeholder="Name, such as stride" bind:value={cuName} />
+            <div class="cu"><span>1 = </span><input class="entry" type="text" inputmode="decimal" autocomplete="off" aria-label="How many of the other unit" placeholder="0.75" bind:value={cuFactor} />
+              <select class="entry" aria-label="Other unit" bind:value={cuRef}>{#each conv.units.filter(u => typeof u[2] === 'number' && !(customUnits[conv.id] ?? []).some(c => c.name === u[0])) as u (u[0])}<option value={u[0]}>{u[0]}</option>{/each}</select></div>
+            {#if cuErr}<small class="err" role="alert">{cuErr}</small>{/if}
+            <button class="btn" onclick={addCustom}>Add unit</button>
+          </div>
+        {/if}
         <div class="actionrow">
           <button class="btn" onclick={saveConversion}>{@render ic('bookmark')} Save conversion</button>
           <button class="circle" aria-label="Share as a card" onclick={openCard}>{@render ic('share')}</button>
@@ -821,7 +927,8 @@
           <!-- marks where the result starts, for the "see the result" button -->
           <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<div class="card htmlout">{@html mOut.html}</div>{/if}
-          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
+          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
+            pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           {#if resBelow && !kp}
             {@const head = mOut.calc?.headline ? `${mOut.calc.headline.label}: ${mOut.calc.headline.value}` : mOut.stats?.[0] ? `${mOut.stats[0][0]}: ${mOut.stats[0][1]}` : 'See the result'}
@@ -1033,6 +1140,19 @@
 
   /* ── forms: a clear focus ring, the keypad, and the jump to the result ── */
   .shell.dark { color-scheme: dark; }
+  /* Professional mode */
+  .adv .extras { background: var(--tint); border-radius: 16px; padding: 12px 14px; }
+  .adv ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.55; }
+  .srcline { margin: 4px 6px 12px; color: var(--muted); font-size: calc(11.5px * var(--ts, 1)); }
+  .working .whead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .cpy { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--key-accent, var(--accent)); background: var(--tint); }
+  .cpy :global(svg) { width: 16px; height: 16px; }
+  .working code { display: block; background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: calc(13px * var(--ts, 1)); margin-bottom: 8px; overflow-wrap: anywhere; }
+  .batch textarea { width: 100%; box-sizing: border-box; margin: 8px 0 10px; min-height: 96px; border-radius: 18px; padding: 12px 14px; border: 1.5px solid var(--line, rgba(127,127,127,.25)); background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
+  .batch .btn { margin-top: 10px; }
+  .custom .cu { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0; }
+  .custom .cu span { color: var(--muted); } .custom .err { color: var(--key-del, #c62828); }
+  .custom > .entry { margin-top: 8px; }
   /* keypad keys: in light mode the accent is deepened a little so key text stays easy to read on every app's colours */
   .shell { --key-accent: color-mix(in srgb, var(--accent) 80%, #000); --key-del: #c62828; } .shell.dark { --key-accent: var(--accent); --key-del: #ff7a7a; }
   /* the − and + buttons next to boxes take the app's accent */

@@ -5,9 +5,30 @@
   import type { ToolOutput } from '../../lib/toolkit/types';
   import { saveFile } from '../../lib/save-file';
   import { formatMoney, currencySymbol } from '../../lib/toolkit/countries';
-  let { out, about, name, calcLayout = false, copy }: {
+  import { proValue, type ProSettings } from '../../lib/pro/format';
+  import { checkedText } from '../../lib/pro/sources';
+  let { out, about, name, calcLayout = false, copy, pro, proInfo }: {
     out: ToolOutput; about?: { title: string; text: string[] }; name: string; calcLayout?: boolean; copy: (t: string) => void;
+    /** Professional mode settings, given only while the mode is on. */
+    pro?: ProSettings;
+    proInfo?: { source: string; inputs: [string, string][]; scenarios?: boolean; advice?: boolean };
   } = $props();
+  // Professional mode reshapes numbers (significant figures, scientific notation); off, values show as the tool gives them
+  const pv = (v: string) => (pro ? proValue(v, pro) : v);
+  const workingText = $derived.by(() => {
+    if (!pro) return '';
+    const w = calc?.working, lines = [name, calc?.headline ? `${calc.headline.label}: ${pv(calc.headline.value)}` : ''];
+    if (w?.formula) lines.push('', w.formula); if (w?.steps?.length) lines.push(...w.steps.map((x, i) => `${i + 1}. ${x}`));
+    if (!w && proInfo?.inputs.length) lines.push('', 'Inputs used', ...proInfo.inputs.map(([k, v]) => `${k}: ${v}`));
+    if (pro.sources && proInfo?.source) lines.push('', `Source: ${proInfo.source} (checked ${checkedText()})`);
+    return lines.filter((x, i) => x !== '' || i > 0).join('\n');
+  });
+  // side-by-side scenarios: keep one result as A, then change the values and compare
+  type Snap = { head?: string; rows: [string, string][] };
+  const snap = (): Snap => ({ head: calc?.headline ? pv(calc.headline.value) : undefined, rows: (calc?.tables?.[0]?.rows ?? []).filter(r => r.cells.length > 1).slice(0, 8).map(r => [r.cells[0], pv(r.cells[1])] as [string, string]).concat(!calc ? (out.stats ?? []).slice(0, 8).map(([k, v]) => [k, pv(v)] as [string, string]) : []) });
+  let kept = $state<Snap | null>(null);
+  $effect(() => { void name; kept = null; });
+  const now = $derived(pro && proInfo?.scenarios && kept ? snap() : null);
 
   const PAL = ['#4f8ef7', '#7fb83a', '#e0556b', '#2bb5c9', '#e0a63b', '#9b7be0'];
   const calc = $derived(out.calc);
@@ -84,7 +105,9 @@
 {#if intro}<p class="intro">{intro}</p>{/if}
 
 {#if calc?.headline}
-  <div class="card headline"><small>{calc.headline.label}</small><strong>{calc.headline.value}</strong></div>
+  <div class="card headline"><small>{calc.headline.label}</small><strong>{pv(calc.headline.value)}</strong>
+    {#if pro?.sources && proInfo?.source}<span class="src">{proInfo.source} · checked {checkedText()}</span>{/if}
+  </div>
 {/if}
 
 {#if calc?.tables?.length}
@@ -118,7 +141,7 @@
 {/if}
 {#if showStats}
   <div class="card">
-    {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{v}</span></div>{/each}
+    {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{pv(v)}</span></div>{/each}
   </div>
 {:else if !calc && out.text}
   {#each blocks as b}
@@ -133,7 +156,39 @@
 {/if}
 {#if !calc?.tables?.length && calc?.donut && total > 0}{@render donut()}{/if}
 
-{#snippet val(v: string)}{#each steps(v) ?? [v] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
+{#snippet val(v: string)}{#each steps(v) ?? [pv(v)] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
+
+{#if pro && (calc || showStats)}
+  {#if !calc?.headline && pro.sources && proInfo?.source}<p class="srcline">{proInfo.source} · checked {checkedText()}</p>{/if}
+  <div class="card working" data-pro="working">
+    <div class="whead"><b>How this was worked out</b>
+      <button class="cpy" aria-label="Copy the result and how it was worked out" onclick={() => copy(workingText)}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></svg></button></div>
+    {#if calc?.working}
+      {#if calc.working.formula}<code>{calc.working.formula}</code>{/if}
+      <ol>{#each calc.working.steps as st}<li>{st}</li>{/each}</ol>
+    {:else}
+      <small class="wsub">Inputs used</small>
+      <ul class="inputs">{#each proInfo?.inputs ?? [] as [k, v]}<li><span>{k}</span><b>{v}</b></li>{/each}</ul>
+      {#if calc?.headline}<small class="wsub">Result</small><p class="wres">{calc.headline.label}: <b>{pv(calc.headline.value)}</b></p>{/if}
+    {/if}
+  </div>
+  {#if proInfo?.scenarios}
+    <div class="card scen" data-pro="scenarios">
+      <div class="whead"><b>Compare scenarios</b>{#if kept}<button class="link" onclick={() => (kept = null)}>Clear</button>{/if}</div>
+      {#if !kept}
+        <small>Keep this result as scenario A, then change the values to compare it side by side.</small>
+        <button class="act keep" onclick={() => (kept = snap())}>Keep as scenario A</button>
+      {:else if now}
+        <table class="cmp"><thead><tr><th></th><th>A</th><th>Now</th></tr></thead><tbody>
+          {#if kept.head !== undefined}<tr class="strong"><th scope="row">{calc?.headline?.label ?? 'Result'}</th><td>{kept.head}</td><td>{now.head}</td></tr>{/if}
+          {#each kept.rows as [k, v], i}<tr><th scope="row">{k}</th><td>{v}</td><td>{now.rows.find(r => r[0] === k)?.[1] ?? '—'}</td></tr>{/each}
+        </tbody></table>
+        <button class="act keep" onclick={() => (kept = snap())}>Keep the new result as A</button>
+      {/if}
+    </div>
+  {/if}
+  {#if proInfo?.advice}<p class="note advice" data-pro="advice">General information only, not financial advice. Rules change and your situation matters, so check with a licensed adviser or the tax office before you decide.</p>{/if}
+{/if}
 
 {#snippet donut()}
   {#if calc?.donut?.title}<h4 class="sec">{calc.donut.title}</h4>{/if}
@@ -242,4 +297,22 @@
   .act { flex: 1; min-height: 46px; border-radius: 23px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: var(--shadow); padding: 0 12px; }
   .about h4 { margin: 0 0 8px; font-size: calc(15px * var(--ts, 1)); }
   .about p { margin: 0 0 10px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; } .about p:last-child { margin: 0; }
+  /* Professional mode */
+  .headline .src, .srcline { display: block; margin-top: 6px; font-size: calc(11.5px * var(--ts, 1)); opacity: .85; }
+  .srcline { margin: 0 4px 10px; color: var(--muted); }
+  .whead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .cpy { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--key-accent, var(--accent)); background: var(--tint); border: 0; }
+  .cpy svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .working code { display: block; background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: calc(13px * var(--ts, 1)); margin-bottom: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .working ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; }
+  .wsub { display: block; margin: 6px 0 4px; color: var(--muted); }
+  .inputs { list-style: none; margin: 0; padding: 0; font-size: calc(13px * var(--ts, 1)); }
+  .inputs li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .inputs li span { color: var(--muted); } .inputs li b { text-align: right; overflow-wrap: anywhere; }
+  .wres { margin: 0; font-size: calc(13px * var(--ts, 1)); }
+  .scen small { display: block; color: var(--muted); } .scen .keep { width: 100%; margin-top: 10px; }
+  .cmp { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ts, 1)); } .cmp th, .cmp td { padding: 6px 4px; text-align: right; font-variant-numeric: tabular-nums; }
+  .cmp th[scope=row] { text-align: left; font-weight: 500; color: var(--muted); overflow-wrap: break-word; } .cmp thead th { font-size: calc(11px * var(--ts, 1)); color: var(--muted); }
+  .cmp tr.strong td { font-weight: 700; }
+  .scen .link { background: none; border: 0; color: var(--key-accent, var(--accent)); font-weight: 600; font-size: calc(13px * var(--ts, 1)); }
+  .advice { font-size: calc(12px * var(--ts, 1)); }
 </style>
