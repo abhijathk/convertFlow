@@ -34,6 +34,19 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
 - **Dark mode drawings:** charts, plots, molecules, mechanisms and timing diagrams use light lines on dark panels.
 - **Text alignment:** money and numbers stay on one line in tables; only row names wrap. Labels end without a colon.
 
+### No generic look
+A Flow app should look designed for its job, not like a template. So:
+- **One colour family per app:** icon chips use the app's own tint with its accent icon; no rotating rainbow of
+  pastel chips. Tools are told apart by their icons, which are all different.
+- **No decoration without a job:** no arrow badges on cards that are already tappable, no frosted-glass blur behind
+  sheets, no gradients, glows, sparkles or emoji in the interface.
+- **Plain lists inside a tool:** the screens of a tool are a text list under its group headings, without the tool's
+  icon repeated on every line.
+- **Real words:** labels and empty states say what to do ("Tap the star at the top of a tool to keep it here"),
+  never filler such as "Welcome back" or vague marketing lines.
+- **Colour means something:** the accent marks what you can act on, red only means delete, and results use the
+  app's tint.
+
 ### Home page
 - A greeting (20 px, with no app name above it) that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
   Good afternoon (12:00 to 16:59), Good evening (17:00 to 4:59). It refreshes every minute and when the app comes back
