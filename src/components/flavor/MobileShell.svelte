@@ -853,7 +853,9 @@
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
   .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
-  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 58%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
+  /* the counts stay in the left half, clear of the picture: each count keeps its words together and wraps as a whole */
+  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 54%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
+  .hero .stats span { white-space: nowrap; }
   .hero .stats b { font-size: calc(15px * var(--ts, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
   .hero .btn { position: relative; }
   .resume { padding: 12px 16px; }
