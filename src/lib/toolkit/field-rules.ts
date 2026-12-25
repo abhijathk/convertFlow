@@ -23,7 +23,7 @@ const SKIP_MODE = /^(number-systems|hex-tools|digital-design--seg)/;
 const HEX = /^\s*(0x)?[0-9a-f]+\s*$/i, RCODE = /^\s*(\d+([.,]\d+)?\s*[RrKkMmGg]?\d*|[RrKkMm]\d+)\s*(Ω|ohms?)?\s*$/;
 
 // a number with an optional SI prefix or unit after it: 0.5, 2.4k, 4k7, 10 nF, 1e-6, 3,3
-const NUM = /^\s*([+\-−]?)\s*(\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*e[+\-]?\d+)?\s*([a-zA-Zµμ°Ω%/·²³⁻¹]*\d*)\s*$/;
+const NUM = /^\s*([+\-−]?)\s*(\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*e[+\-]?\d+)?\s*(?:[pnuµμmkKMG]?(?:F|H|Hz|Ω|ohms?|V|A|W|s|g|L|l|mol|atm|Pa|bar|°C|K|%)?|[kKMGRrmuµμnp]\d+)\s*$/;
 const plain = (l: string) => l.replace(/\s*\((?:blank|optional)[^)]*\)/i, '').trim();
 
 /** The first problem with the boxes of the open screen, as a sentence, or '' when they are fine. */
