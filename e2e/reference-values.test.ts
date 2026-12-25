@@ -97,6 +97,15 @@ describe(`${flavor}Flow reference values`, () => {
       expect(len && convert(len, 1, 'mi', 'km')).toBeCloseTo(1.609344, 10);
       expect(tmp && convert(tmp, 100, 'C', 'F')).toBeCloseTo(212, 10);
       expect(tmp && convert(tmp, 0, 'K', 'C')).toBeCloseTo(-273.15, 10);
+      // exact or NIST SP 811 factors
+      const q = (id: string) => all.find(x => x.id === id)!;
+      const cases: [string, string, string, number][] = [
+        ['mass', 'lb', 'kg', 0.45359237], ['mass', 'oz', 'g', 28.349523125], ['volume', 'gal', 'L', 3.785411784],
+        ['area', 'ft²', 'm²', 0.09290304], ['area', 'ac', 'm²', 4046.8564224], ['length', 'nmi', 'm', 1852],
+        ['speed', 'mph', 'km/h', 1.609344], ['pressure', 'psi', 'kPa', 6.894757293], ['pressure', 'atm', 'Pa', 101325],
+        ['energy', 'kWh', 'MJ', 3.6], ['energy', 'cal', 'J', 4.184], ['energy', 'BTU', 'J', 1055.05585262], ['power', 'hp', 'W', 745.69987158],
+      ];
+      for (const [id, a, b, f] of cases) expect(convert(q(id), 1, a, b), `${a} → ${b}`).toBeCloseTo(f, 6);
     });
     return;
   }
