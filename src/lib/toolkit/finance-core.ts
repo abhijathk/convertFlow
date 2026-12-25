@@ -124,10 +124,14 @@ const done = (gross: number, taxable: number, br: { tax: number; marginal: numbe
 
 /** Australia, resident individual, 2026–27: 15% from 1 July 2026 (14% from 2027), plus the 2% Medicare levy. */
 export const AU_BRACKETS: [number, number][] = [[18200, 0], [45000, 0.15], [135000, 0.3], [190000, 0.37], [Infinity, 0.45]];
-export const AU_MEDICARE_MIN = 36509;
+// Medicare levy for singles: none up to the lower threshold, 10c per dollar above it up to the upper threshold, then 2%.
+// ATO 2025–26 thresholds, the latest it has published (ato.gov.au, Medicare levy reduction for low-income earners).
+export const AU_MEDICARE_LOW = 28011, AU_MEDICARE_HIGH = 35013;
+export const auMedicare = (taxable: number) => (taxable <= AU_MEDICARE_LOW ? 0 : taxable <= AU_MEDICARE_HIGH ? (taxable - AU_MEDICARE_LOW) * 0.1 : taxable * 0.02);
 export function taxAU(income: number, deductions = 0, medicare = true): TaxResult {
-  const taxable = Math.max(0, income - deductions), br = bracketTax(taxable, AU_BRACKETS), med = medicare && taxable >= AU_MEDICARE_MIN ? taxable * 0.02 : 0;
-  return done(income, taxable, br, br.tax, med ? [{ label: 'Medicare levy (2%)', amount: med }] : [], br.marginal + (med ? 0.02 : 0), ['Resident rates for 2026–27. The Medicare levy low-income reduction and surcharge, HELP repayments and offsets are not included.']);
+  const taxable = Math.max(0, income - deductions), br = bracketTax(taxable, AU_BRACKETS), med = medicare ? auMedicare(taxable) : 0;
+  const shading = medicare && taxable > AU_MEDICARE_LOW && taxable <= AU_MEDICARE_HIGH;
+  return done(income, taxable, br, br.tax, med ? [{ label: shading ? 'Medicare levy (reduced)' : 'Medicare levy (2%)', amount: med }] : [], br.marginal + (med ? (shading ? 0.1 : 0.02) : 0), ['Resident rates for 2026–27. The Medicare levy uses the 2025–26 low-income thresholds for singles; the surcharge, HELP repayments and offsets are not included.']);
 }
 /** United Kingdom (England, Wales, Northern Ireland), 2026–27: allowance £12,570, tapered above £100,000; employee National Insurance 8% / 2%. */
 export function taxUK(gross: number, pensionPct = 0, ni = true): TaxResult {

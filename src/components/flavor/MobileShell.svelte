@@ -370,8 +370,8 @@
   // ── converter ──
   let amount = $state('1'), from = $state(''), to = $state('');
   const conv = $derived(view.k === 'conv' ? qtyOf(view.tool, view.qty) : undefined);
-  // a minus key only where a value can be below zero (temperatures)
-  const convKb = $derived<Keyboard>({ pad: 'decimal', mode: 'decimal', sign: /temp/i.test(`${conv?.id ?? ''} ${conv?.name ?? ''}`), caps: 'off', extra: [] });
+  // a minus key only where a value can be below zero: temperatures and temperature changes (an oven is never below zero)
+  const convKb = $derived<Keyboard>({ pad: 'decimal', mode: 'decimal', sign: conv?.id === 'temperature' || conv?.id === 'temperature-interval', caps: 'off', extra: [] });
   const result = $derived.by(() => {
     if (!conv) return { text: '0' };
     if (amount.trim() === '') return { text: '0' };
