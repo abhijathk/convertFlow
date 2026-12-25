@@ -42,6 +42,7 @@ describe(`${flavor}Flow Professional mode`, () => {
     await fireEvent.click(tab('Settings')); await settle();
     expect(settingsSwitch()?.getAttribute('aria-pressed')).toBe('false');
     expect(container.querySelector('button[aria-label="Significant figures"], [aria-label="Significant figures"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Batch conversion"]')).toBeNull();
     await openTool();
     const offText = content().textContent;
     expect(container.querySelector('[data-pro]')).toBeNull();
@@ -51,6 +52,7 @@ describe(`${flavor}Flow Professional mode`, () => {
     await fireEvent.click(settingsSwitch()!); await settle();
     expect(settingsSwitch()?.getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelector('[aria-label="Significant figures"]')).toBeTruthy();
+    expect(!!container.querySelector('button[aria-label="Batch conversion"]')).toBe(flavor === 'units');
     expect(content().textContent).toContain(`Last checked ${checkedText()}`);
     expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith(':pro'))!)!).on).toBe(true);
     await fireEvent.click(tab('Tools')); await settle(10);
@@ -64,6 +66,12 @@ describe(`${flavor}Flow Professional mode`, () => {
     expect(c).toContain(head!); expect(c).toContain(`checked ${checkedText()}`);
 
     if (flavor === 'units') {
+      // batch conversion has its own switch under Professional mode, off until turned on
+      expect(container.querySelector('[data-pro="batch"]')).toBeNull();
+      await fireEvent.click(tab('Settings')); await settle();
+      const bt = container.querySelector<HTMLButtonElement>('button[aria-label="Batch conversion"]')!;
+      expect(bt.getAttribute('aria-pressed')).toBe('false'); await fireEvent.click(bt); await settle();
+      await fireEvent.click(tab('Tools')); await settle(10);
       // batch conversion: every line converted, a bad line explained
       const ta = container.querySelector<HTMLTextAreaElement>('[data-pro="batch"] textarea')!; ta.value = '1\n2.5\nabc'; await fireEvent.input(ta); await settle();
       const out = [...container.querySelectorAll('[data-pro="batch"] .res strong')].map(x => x.textContent);

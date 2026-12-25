@@ -2,8 +2,8 @@
 // Plain functions so they can be unit tested; the switch itself lives in ./state.svelte.ts.
 
 export type Sig = 'auto' | '3' | '4' | '6' | '8';
-export interface ProSettings { on: boolean; sig: Sig; sci: boolean; sources: boolean }
-export const PRO_DEFAULTS: ProSettings = { on: false, sig: 'auto', sci: false, sources: true };
+export interface ProSettings { on: boolean; sig: Sig; sci: boolean; sources: boolean; /** unitsFlow: the batch conversion box under each converter */ batch: boolean }
+export const PRO_DEFAULTS: ProSettings = { on: false, sig: 'auto', sci: false, sources: true, batch: false };
 
 const SUP: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 const sup = (n: number) => String(n).split('').map(c => SUP[c] ?? c).join('');

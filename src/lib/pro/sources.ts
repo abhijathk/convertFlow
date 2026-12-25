@@ -76,7 +76,7 @@ export const APP_DATA: Partial<Record<ToolCategory, string[]>> = {
 
 /** Each app's extras in Professional mode, listed under the switch. */
 export const APP_EXTRAS: Partial<Record<ToolCategory, string[]>> = {
-  units: ['Batch conversion: paste a list of values and convert them all', 'Custom units: add your own unit to any converter'],
+  units: ['Batch conversion: turn it on above to convert a list of values at once', 'Custom units: add your own unit to any converter'],
   business: ['Tax year picker on the income tax calculator', 'Side-by-side scenarios: keep one result and compare', 'A reminder that results are general information'],
   chemistry: ['Uncertainty (±) on atomic masses and molar masses', 'Isotope abundances (as percentages) on each element', 'CAS numbers for elements and compounds'],
   hardware: ['Tolerance ranges on resistor, divider and timing results'],

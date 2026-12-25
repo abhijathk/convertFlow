@@ -572,7 +572,7 @@
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
     useKeypad = load('keypad', true) !== false;
-    { const p = load('pro', {}) as Partial<ProSettings>; Object.assign(pro, PRO_DEFAULTS, { on: p.on === true, sci: p.sci === true, sources: p.sources !== false, sig: (['auto', '3', '4', '6', '8'] as Sig[]).includes(p.sig as Sig) ? p.sig : 'auto' }); }
+    { const p = load('pro', {}) as Partial<ProSettings>; Object.assign(pro, PRO_DEFAULTS, { on: p.on === true, sci: p.sci === true, sources: p.sources !== false, batch: p.batch === true, sig: (['auto', '3', '4', '6', '8'] as Sig[]).includes(p.sig as Sig) ? p.sig : 'auto' }); }
     { const c = load('customUnits', {}); customUnits = c && typeof c === 'object' ? c as Record<string, Custom[]> : {}; }
     haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
     (window as unknown as { __setInsets?: (v: string) => void }).__setInsets = applyInsets; applyInsets();
@@ -750,6 +750,11 @@
             <div class="divider"></div>
             <div class="between res"><div><strong>Show sources</strong><small>Where each result's numbers come from, with the date they were checked</small></div>
               <button class="toggle" class:on={pro.sources} aria-pressed={pro.sources} aria-label="Show sources" onclick={() => setPro('sources', !pro.sources)}></button></div>
+            {#if converters}
+              <div class="divider"></div>
+              <div class="between res"><div><strong>Batch conversion</strong><small>A box under each converter to convert a list of values at once</small></div>
+                <button class="toggle" class:on={pro.batch} aria-pressed={pro.batch} aria-label="Batch conversion" onclick={() => setPro('batch', !pro.batch)}></button></div>
+            {/if}
             {#if FLAVOR && APP_EXTRAS[FLAVOR]?.length}
               <div class="divider"></div>
               <div class="extras"><strong>Also in {FLAVOR_NAME}</strong>
@@ -835,6 +840,7 @@
             <code>{convWorking}</code>
             {#if result.text}<small>{amount || 0} {from} = <b>{result.text}</b> {to}</small>{/if}
           </div>
+          {#if pro.batch}
           <div class="between sub"><h3>Batch conversion</h3>{#if batch}<button class="link" onclick={() => (batch = '')}>Clear</button>{/if}</div>
           <div class="card batch" data-pro="batch">
             <small>Paste values in {from}, one to a line, to convert them all to {to}</small>
@@ -845,6 +851,7 @@
               <button class="btn" onclick={() => copyText(batchRows.map(r => `${r.in} ${from}\t${r.out} ${to}`).join('\n'))}>{@render ic('copy')} Copy all</button>
             {/if}
           </div>
+          {/if}
           <div class="between sub"><h3>Your units</h3></div>
           <div class="card form custom" data-pro="custom">
             {#each customUnits[conv.id] ?? [] as c (c.name)}
