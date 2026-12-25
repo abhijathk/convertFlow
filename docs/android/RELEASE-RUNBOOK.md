@@ -31,6 +31,15 @@ Two commands do this today:
   zooms to fit, buttons and fields at least 40 px tall).
 - `node scripts/phone-check.mjs <flavor>` runs the same readability rules in real Chromium at 360 × 780 (needs
   Playwright on your Mac). jsdom works from the CSS; this one measures real layout, so it has the last word.
+- `npm run test:flavors` runs every e2e check for every branded app (list in `docs/flow-app-standards.md`).
+- Screenshots for a visual check, from the built bundle (needs Playwright, or `CHROME_PATH` set to a Chrome):
+  - `node scripts/visual/shots.mjs <flavor> dist-flavor/<flavor> shots/<flavor> full` takes Home at 360 × 800 and
+    412 × 915, the tab pages and every tool's first screen, in light and dark (`THEMES=dark` for one theme), and
+    flags anything past the screen edge or cut off.
+  - `node scripts/visual/target.mjs <flavor> dist-flavor/<flavor> shots dark "Tool name|Screen name|file"` takes one
+    screen at full length, for charts and drawings.
+  - `TZ_ID=Australia/Brisbane AT=2026-12-25T18:00+10:00 node scripts/visual/home.mjs <flavor> dist-flavor/<flavor> home.png light 360 800` takes
+    Home in a chosen time zone, to check the greeting.
 
 ## 3. Build the Android app
 ```bash
