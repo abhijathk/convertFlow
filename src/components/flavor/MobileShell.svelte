@@ -198,6 +198,14 @@
   async function copyText(t: string) { try { await navigator.clipboard.writeText(t); buzz(); notify('Copied · ' + t); } catch { notify('Copy is not available here'); } }
 
   function go(v: View) {
+    // Every tool opens in the Tools tab, wherever it was opened from (Home, Saved, History), so its back arrow
+    // always leads to All tools, and the bottom menu shows Tools while a tool is open.
+    if (tab !== 'tools' && (v.k === 'tool' || v.k === 'conv' || v.k === 'mode')) {
+      const id = v.k === 'tool' ? v.id : v.tool;
+      switchTab('tools', true);
+      trail = v.k === 'tool' ? [{ k: 'tools' }, v] : [{ k: 'tools' }, { k: 'tool', id }, v];
+      return;
+    }
     trail = [...trail.slice(0, -1), { ...view, y: scroller?.scrollTop ?? 0 }, v];
     scroller?.scrollTo({ top: 0 });
   }
@@ -225,10 +233,11 @@
     trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 });
   }
 
-  // Back (the app's arrow, and Android's Back gesture or button, which walks the page's history) closes what is on top:
-  // a sheet or dialog, then the open screen, then a tab other than Home. The shell keeps one extra history entry while
-  // there is something to go back from and does the going back itself, so Back always matches what is on screen.
-  // On Home with nothing open there is no extra entry, so Android's Back leaves the app as before.
+  // Back (the app's arrow on tool screens, and Android's Back gesture or button, which walks the page's history) closes
+  // what is on top: a sheet or dialog, then the open screen. The shell keeps one extra history entry while there is
+  // something to go back from and does the going back itself, so Back always matches what is on screen.
+  // A tab's top screen (Home, Tools, Saved, History, Settings) has no back arrow: people move between tabs with the
+  // bottom menu. There is no extra entry there either, so Android's Back sends the app to the background as before.
   function stepBack(): boolean {
     if (card) { URL.revokeObjectURL(card.url); card = null; return true; }
     if (sheet) { sheet = null; return true; }
@@ -238,11 +247,10 @@
       trail = rest; tick().then(() => scroller?.scrollTo({ top: y }));
       return true;
     }
-    if (tab !== 'home') { switchTab('home'); return true; }
     return false;
   }
   let guarded = false, skipPop = false;
-  const canBack = () => !!(card || sheet || confirmBox || trail.length > 1 || tab !== 'home');
+  const canBack = () => !!(card || sheet || confirmBox || trail.length > 1);
   function syncHistory() {
     const need = canBack();
     try {
