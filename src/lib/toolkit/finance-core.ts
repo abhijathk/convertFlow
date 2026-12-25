@@ -36,7 +36,11 @@ export function solveTvm(t: Partial<Tvm>, v: TvmVar, due = false): number {
   if (v === 'pmt') { if (T.rate === 0) return -(T.pv + T.fv) / T.n; const g = Math.pow(1 + T.rate, T.n); return -(T.fv + T.pv * g) / ((1 + (due ? T.rate : 0)) * ((g - 1) / T.rate)); }
   if (v === 'n') { if (T.rate === 0) return -(T.pv + T.fv) / T.pmt; const pm = T.pmt * (1 + (due ? T.rate : 0)), a = pm - T.fv * T.rate, b = pm + T.pv * T.rate; if (b === 0 || a / b <= 0) return NaN; return Math.log(a / b) / Math.log(1 + T.rate); }
   // rate: bisection on f(rate) = fvOf - fv
-  let lo = -0.99, hi = 10; const f = (r: number) => fvOf({ ...T, rate: r }, due) - T.fv; let flo = f(lo), fhi = f(hi); if (!Number.isFinite(flo) || !Number.isFinite(fhi) || flo * fhi > 0) { lo = 1e-9; flo = f(lo); if (flo * fhi > 0) return NaN; }
+  // over many periods (n = 600 months) a high rate overflows (1 + r)^n to Infinity, and Infinity × 0 deposits gives NaN,
+  // which stalled the search at its top end (a 12,000% answer); start from the highest rate that still gives a number
+  let lo = -0.99, hi = 10; const f = (r: number) => fvOf({ ...T, rate: r }, due) - T.fv;
+  while (!Number.isFinite(f(hi)) && hi > 1e-6) hi /= 2;
+  let flo = f(lo), fhi = f(hi); if (!Number.isFinite(flo) || !Number.isFinite(fhi) || flo * fhi > 0) { lo = 1e-9; flo = f(lo); if (flo * fhi > 0) return NaN; }
   for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2, fm = f(mid); if (Math.abs(fm) < 1e-9) return mid; if (flo * fm < 0) { hi = mid; } else { lo = mid; flo = fm; } } return (lo + hi) / 2;
 }
 export const npv = (rate: number, flows: number[]) => flows.reduce((s, c, i) => s + c / Math.pow(1 + rate, i), 0);

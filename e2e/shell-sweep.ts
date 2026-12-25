@@ -42,7 +42,17 @@ export async function sweep(flavor: string): Promise<SweepReport> {
     const phone: PhoneReport = { text: new Map(), wide: new Map(), tap: new Map(), notes: new Map() };
     const shown: Record<string, number> = { headline: 0, table: 0, donut: 0, chart: 0, schedule: 0, about: 0, notes: 0 };
     const report: SweepReport = { tools: 0, screens: 0, problems: [], consoleErrors, offline: [], phone, shown };
-    const check = (where: string) => { const f = phoneCheck(container); for (const k of ['text', 'wide', 'tap', 'notes'] as const) for (const line of f[k]) { const l = phone[k].get(line) ?? []; if (!l.includes(where)) l.push(where); phone[k].set(line, l); } };
+    // text a person should never see: broken numbers, raw values, labels with a stray colon
+    const textCheck = (where: string) => {
+      const vis = [...container.querySelectorAll<HTMLElement>('.content *')].filter(e => !e.closest('svg, textarea, input, script, style, .ptext, pre, code') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()));
+      for (const e of vis) {
+        const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('');
+        const bad = /\bNaN\b(?!₃)|\bundefined\b|Infinity|\[object |\bnull\b/.exec(t);
+        if (bad) report.problems.push(`${where}: shows "${bad[0]}" in "${t.trim().slice(0, 60)}"`);
+        if (e.matches('.row > small, .kv > small') && /:\s*$/.test(t)) report.problems.push(`${where}: label ends with a colon: "${t.trim()}"`);
+      }
+    };
+    const check = (where: string) => { textCheck(where); const f = phoneCheck(container); for (const k of ['text', 'wide', 'tap', 'notes'] as const) for (const line of f[k]) { const l = phone[k].get(line) ?? []; if (!l.includes(where)) l.push(where); phone[k].set(line, l); } };
     await tick(); check('Home');
     const tools = async () => { await fireEvent.click(btn(container, 'Tools')!); await tick(); };
     await tools();
