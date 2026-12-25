@@ -37,6 +37,16 @@ describe.runIf(flavor === 'business')('calculator form', () => {
     await fireEvent.input(field('Home price'), { target: { value: '400000' } }); await settle();
     expect(container.querySelector('.formula.err')).toBeNull();
 
+    // a decimal comma, typed the way phones in many countries do
+    await fireEvent.input(field('Loan term (years)'), { target: { value: '30' } }); await settle();
+    await fireEvent.input(field('Interest rate (%)'), { target: { value: '6,5' } }); await settle();
+    expect(container.querySelector('.formula.err')).toBeNull();
+    expect(field('Interest rate (%)').value).toBe('6,5');
+    expect(container.textContent).toContain('$2,022.62');
+    await fireEvent.input(field('Interest rate (%)'), { target: { value: 'six' } }); await settle();
+    expect(container.querySelector('.formula.err')?.textContent?.trim()).toBe('Enter a value for Interest rate (%).');
+    await fireEvent.input(field('Interest rate (%)'), { target: { value: '6.5' } }); await settle();
+
     // the switch's label shows once, beside the switch
     const label = 'Include taxes & costs in the results';
     const times = [...container.querySelectorAll('.card.form *')].filter(e => e.childNodes.length === 1 && e.textContent?.trim() === label).length;

@@ -72,6 +72,7 @@ const prep = calc([sel('kind', 'Concentration type', [['M', 'Molarity (mol/L)'],
 });
 const dil = calc([txt('c1', 'Stock concentration C₁ (blank = unknown)', '12'), txt('v1', 'Stock volume V₁ (blank = unknown)', ''), txt('c2', 'Final concentration C₂', '1'), txt('v2', 'Final volume V₂', '500')], o => {
   const r = wrap(() => C.dilution(opt(o.c1), opt(o.v1), opt(o.c2), opt(o.v2))); const solvent = r.v2 - r.v1;
+  if (r.c2 > r.c1 + 1e-12 || r.v1 > r.v2 + 1e-12) throw new ToolError('Dilution can only lower the concentration: C₂ must be below C₁, and V₂ at least V₁.');
   return out([['Stock volume V₁', g(r.v1)], ['Stock concentration C₁', g(r.c1)], ['Final concentration C₂', g(r.c2)], ['Final volume V₂', g(r.v2)], ['Solvent to add', g(solvent)], ['Dilution factor', `${g(r.c1 / r.c2)}×`]], `C₁V₁ = C₂V₂. Use any consistent units. Measure ${g(r.v1)} of stock, then add solvent to reach ${g(r.v2)} total.`, { donut: { title: 'Final volume', slices: [{ label: 'Stock', value: r.v1 }, { label: 'Solvent', value: Math.max(0, solvent) }] } });
 });
 const serial = calc([num('c0', 'Starting concentration', 1, 0), num('factor', 'Dilution factor per step', 10, 1.01), num('steps', 'Number of steps', 6, 1, 20), num('final', 'Volume of each tube (mL)', 10, 0.01), txt('unit', 'Unit', 'M')], o => {
