@@ -1,4 +1,4 @@
-// The Home page of a section app: app name and greeting with no app icon in the corner, the hero with the app's
+// The Home page of a section app: a greeting with no app name above it and no app icon in the corner, the hero with the app's
 // counts, Popular tools, and a "Pick up where you left off" row for the tool left open in Tools.
 // Run: FLAVOR=units npx vitest run -c vitest.e2e.config.ts e2e/home.test.ts
 import { describe, it, expect } from 'vitest';
@@ -23,7 +23,9 @@ describe(`${flavor}Flow Home`, () => {
     // no app icon in any page's top right corner
     for (const t of ['Home', 'Tools', 'Saved', 'History', 'Settings']) { await fireEvent.click(tab(t)); await settle(); expect(container.querySelector('.content .applogo, .content .endcap img'), t).toBeNull(); }
     await fireEvent.click(tab('Home')); await settle();
-    expect(container.querySelector('.hello .appname')?.textContent).toBe(FLAVOR_NAME);
+    // no app name in the header: the greeting opens the page, and it follows the phone's clock
+    expect(container.querySelector('.hello .appname')).toBeNull();
+    expect(container.querySelector('.hello h2')?.textContent).toMatch(/^Good (morning|afternoon|evening)$/);
     const stats = [...container.querySelectorAll('.hero .stats span')].map(s => s.textContent?.trim());
     expect(stats.length).toBe(2);
     for (const s of stats) expect(s).toMatch(/^[\d,]+ [a-z]+$/);
