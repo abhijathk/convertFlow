@@ -71,4 +71,6 @@
   .tbl { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .pred { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .pred label { flex-direction: row; align-items: center; gap: 6px; } .pred input { width: 110px; }
   .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
   @media (max-width: 760px) { .ctl { grid-template-columns: 1fr; } }
+  /* Dark theme: drawings keep their white "paper" (and export that way) but show inverted, light lines on a dark panel, with hues turned back so element and series colours stay recognisable. */
+  :global(:root:not([data-theme="light"])) svg { filter: invert(.9) hue-rotate(180deg); border-color: transparent; }
 </style>

@@ -186,4 +186,6 @@
   table{width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;margin:10px 0}
   td:first-child,th:first-child{text-align:left}
   @container(max-width:680px){.workspace{grid-template-columns:1fr}.list{max-height:145px}section{padding:10px}.list button{padding:6px 10px}}
+  /* Dark theme: drawings keep their white "paper" (and export that way) but show inverted, light lines on a dark panel, with hues turned back so element and series colours stay recognisable. */
+  :global(:root:not([data-theme="light"])) img { filter: invert(.9) hue-rotate(180deg); border-color: transparent; }
 </style>

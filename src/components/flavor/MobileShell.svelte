@@ -214,14 +214,24 @@
   // after a visit to Home or Settings. Tapping the tab you are on goes back to its top screen.
   type Parked = { trail: Step[]; y: number; conv?: { amount: string; from: string; to: string }; mode?: { o: ToolOpts; i: string; i2: string } };
   const parked: Partial<Record<Tab, Parked>> = {};
+  // Home offers the tool left open in Tools, so it is one tap away
+  let resume = $state<{ tool: string; name: string; sub: string } | null>(null);
+  function resumeOf(v: View): { tool: string; name: string; sub: string } | null {
+    if (v.k === 'tool') { const m = getMeta(v.id); return m ? { tool: v.id, name: m.name, sub: brief(v.id) } : null; }
+    if (v.k === 'conv') { const x = qtyOf(v.tool, v.qty); return x ? { tool: v.tool, name: x.name, sub: getMeta(v.tool)?.name ?? '' } : null; }
+    if (v.k === 'mode') { const md = loaded[v.tool]?.modes?.find(x => x.value === v.mode); return { tool: v.tool, name: md?.label ?? getMeta(v.tool)?.name ?? '', sub: getMeta(v.tool)?.name ?? '' }; }
+    return null;
+  }
   function switchTab(t: Tab, fresh = false) {
     parked[tab] = {
       trail: [...trail], y: scroller?.scrollTop ?? 0,
       conv: view.k === 'conv' ? { amount, from, to } : undefined,
       mode: view.k === 'mode' ? { o: $state.snapshot(mOpts) as ToolOpts, i: mInput, i2: mInput2 } : undefined,
     };
+    if (tab === 'tools') resume = trail.length > 1 ? resumeOf(view) : null;
     const p = fresh ? undefined : parked[t];
     if (fresh) delete parked[t];
+    if (t === 'tools') resume = null;
     if (p?.conv) ({ amount, from, to } = p.conv);
     if (p?.mode) { mOpts = { ...p.mode.o }; mInput = p.mode.i; mInput2 = p.mode.i2; mOut = null; mErr = ''; }
     trail = p ? [...p.trail] : [{ k: t }];
@@ -395,6 +405,12 @@
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
   const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
+  // the hero's two counts, as Settings › About shows them (converters and units, or tools and calculators)
+  const heroStats = $derived.by((): [string, string][] => {
+    const [a, b] = BRAND.countLabel.split(' · ').map(x => x.toLowerCase());
+    const n1 = converters ? converters : metas.length, n2 = converters ? unitTotal : calcTotal;
+    return [[n1.toLocaleString('en-US'), a], ...(n2 ? [[n2.toLocaleString('en-US'), b] as [string, string]] : [])];
+  });
   const calcTotal = $derived(metas.reduce((n, m) => n + (loaded[m.id]?.modes ?? []).filter(x => !HIDDEN_MODES[m.id]?.includes(x.value)).length, 0));
   // Country / region for money and tax tools (currency, tax names); follows the phone until changed in Settings.
   let country = $state('US');
@@ -451,7 +467,7 @@
 </script>
 
 {#snippet ic(k: string)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[k]} /></svg>{/snippet}
-{#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}{#if logo}<img class="applogo" src={logo} alt={FLAVOR_NAME} width="38" height="38" />{/if}</div>{/snippet}
+{#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}</div>{/snippet}
 {#snippet themeBtn()}<button class="circle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onclick={() => setTheme(dark ? 'light' : 'dark')}>{@render ic(dark ? 'sun' : 'moon')}</button>{/snippet}
 {#snippet row(i: number, icon: string, title: string, sub: string, onclick: () => void, end: string = 'chev')}
   <button class="list" {onclick}><div class="icon {tint(i)}">{@render ic(icon)}</div><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic(end)}</button>
@@ -463,7 +479,7 @@
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><h2>{greeting}</h2>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><small class="appname">{FLAVOR_NAME}</small><h2>{greeting}</h2></div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -476,10 +492,15 @@
           <div class="hero">
             <div class="bg lt" style:background-image={banner(false) ? `url(${banner(false)})` : undefined}></div>
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
-            <small>{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</small>
+            <span class="badge">{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</span>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
+            <div class="stats">{#each heroStats as [n, l] (l)}<span><b>{n}</b> {l}</span>{/each}</div>
             <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
+          {#if resume}
+            <div class="between sub"><h3>Pick up where you left off</h3></div>
+            <div class="card resume">{@render row(0, iconOf(resume.tool), resume.name, resume.sub, () => switchTab('tools'), 'arrow')}</div>
+          {/if}
           <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => switchTab('tools', true)}>See all</button></div>
           <div class="toolgrid">
             {#each metas.slice(0, 6) as m, i (m.id)}
@@ -573,7 +594,7 @@
         {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
-          <strong>Precision</strong><small>Significant digits shown in a result</small>
+          <strong>Precision</strong><small>Significant digits in a conversion. Auto shows up to 10 and drops trailing zeros.</small>
           <div class="seg" role="group" aria-label="Precision">
             {#each [['auto', 'Auto'], ['4', '4'], ['6', '6'], ['8', '8']] as [v, l] (v)}<button class:active={precision === v} aria-pressed={precision === v} onclick={() => setPrecision(v as 'auto' | '4' | '6' | '8')}>{l}</button>{/each}
           </div>
@@ -801,7 +822,7 @@
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
-  .applogo { width: 38px; height: 38px; border-radius: 12px; display: block; }
+  .hello { min-width: 0; } .hello .appname { display: block; color: var(--accent); font-weight: 650; letter-spacing: .01em; margin-bottom: 2px; }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
@@ -813,18 +834,21 @@
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
-  .hero small { font-weight: 500; color: var(--ink); }
-  .hero small, .hero .btn { position: relative; }
+  .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
+  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 58%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
+  .hero .stats b { font-size: calc(15px * var(--ts, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hero .btn { position: relative; }
+  .resume { padding: 12px 16px; }
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
   .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
   .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
-  .toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .tool strong { display: block; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; margin: 12px 0 3px; overflow-wrap: anywhere; }
-  .tool small { font-size: calc(11px * var(--ts, 1)); display: block; overflow-wrap: anywhere; }
+  .tool strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
+  .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
   .arr svg { width: 16px; height: 16px; }
   .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; }
