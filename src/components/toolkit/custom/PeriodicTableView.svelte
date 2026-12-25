@@ -2,6 +2,9 @@
   import { pro } from '../../../lib/pro/state.svelte';
   import { plusMinus, abundancePct } from '../../../lib/pro/format';
   import CAS from '../../../lib/pro/cas.json';
+  import GHS from '../../../lib/pro/ghs.json';
+  type Hz = { p: string[]; s: string; h: string[] };
+  const hazEl = (z: number) => (GHS.elements as Record<string, Hz>)[String(z)];
   import { onMount, tick } from 'svelte';
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
   import { groups, modes as MODES, massNumber, particles, kelvin, temperature, position as pos, phaseAt, quantity, searchElement, sublimation, type Mode, type Unit } from '../../../lib/toolkit/periodic';
@@ -476,7 +479,7 @@
         <h4>Atomic properties</h4>
         <dl>
           <dt>Standard atomic weight</dt><dd>{wt(d?.weight, sel.mass)}</dd>
-          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}</dd>{/if}
+          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}</dd>{#if hazEl(sel.z)}{@const hz = hazEl(sel.z)}<dt>GHS hazard (element)</dt><dd data-pro="ghs">{hz.s || 'No signal word'}{#if hz.p.length} · {hz.p.join(', ')}{/if}{#each hz.h as x}<br />{x}{/each}<br /><small>{GHS.source}, {GHS.fetched}</small></dd>{/if}{/if}
           <dt>Electronegativity</dt><dd>{d?.enPauling ? `${d.enPauling} (Pauling)` : '—'}{d?.enAllen ? ` · ${d.enAllen.replace(' (Allen Scale)', '')} (Allen)` : ''}</dd>
           <dt>First ionisation energy</dt><dd>{d?.ie1 ?? '—'}</dd>
           <dt>Electron affinity</dt><dd>{d?.ea ?? '—'}</dd>

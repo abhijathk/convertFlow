@@ -1,6 +1,9 @@
 <script lang="ts">
   import { pro } from '../../../lib/pro/state.svelte';
   import CAS from '../../../lib/pro/cas.json';
+  import GHS from '../../../lib/pro/ghs.json';
+  type Hz = { p: string[]; s: string; h: string[] };
+  const hazOf = (cid: number) => (GHS.compounds as Record<string, Hz>)[String(cid)];
   import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
@@ -148,7 +151,7 @@
         {/if}
         {#if record}
           <details><summary>Names and identifiers</summary>
-            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd>{#if pro.on}<dt>CAS number</dt><dd data-pro="cas">{(CAS.compounds as Record<string, string>)[String(record.CID)] ?? 'Not in the app yet'}</dd>{/if}</dl>
+            <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd>{#if pro.on}<dt>CAS number</dt><dd data-pro="cas">{(CAS.compounds as Record<string, string>)[String(record.CID)] ?? 'Not in the app yet'}</dd>{#if hazOf(record.CID)}{@const hz = hazOf(record.CID)}<dt>GHS hazard</dt><dd data-pro="ghs"><b>{hz.s || 'No signal word'}</b>{#if hz.p.length} · {hz.p.join(', ')}{/if}<br />{#each hz.h as x}<span class="hz">{x}</span>{/each}<small class="hzsrc">{GHS.source}, {GHS.fetched}</small></dd>{/if}{/if}</dl>
           </details>
           <details><summary>Computed properties</summary>
             <dl><dt>Exact mass</dt><dd>{record.ExactMass} Da</dd><dt>Net charge</dt><dd>{record.Charge}</dd>
@@ -190,4 +193,5 @@
   @container(max-width:680px){.workspace{grid-template-columns:1fr}.list{max-height:145px}section{padding:10px}.list button{padding:6px 10px}}
   /* Dark theme: drawings keep their white "paper" (and export that way) but show inverted, light lines on a dark panel, with hues turned back so element and series colours stay recognisable. */
   :global(:root:not([data-theme="light"])) img { filter: invert(.9) hue-rotate(180deg); border-color: transparent; }
+  .hz { display: block; font-size: 12px; line-height: 1.45; } .hzsrc { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
 </style>
