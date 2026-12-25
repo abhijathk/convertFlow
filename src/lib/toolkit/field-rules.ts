@@ -36,6 +36,8 @@ export function fieldProblem(def: ToolDef, opts: ToolOpts): string {
     if (!v) continue;
     if (/\(hex\)/i.test(label)) { if (!HEX.test(v)) return `Enter hex digits (0–9, A–F) for ${plain(label)}.`; continue; }
     if (/4\.7k, 2M2/.test(label)) { if (!RCODE.test(v)) return 'Enter a resistance such as 470, 4.7k, 4k7 or 2M2.'; continue; }
+    // ring and shoe sizes can be letters (UK and Australian ring sizes run A to Z½); the tool checks them itself
+    if (/^size$/i.test(label.trim())) continue;
     // a box that starts with a plain number takes a number (not boxes for hex, patterns or characters)
     // (optional boxes that start blank count when their label names a measurement, like a divider's load resistance)
     const measure = NON_NEGATIVE.some(r => r.test(label)) || KELVIN.test(label) || CELSIUS.test(label), d = String(o.default ?? '');

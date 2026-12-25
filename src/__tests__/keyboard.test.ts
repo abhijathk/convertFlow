@@ -1,6 +1,6 @@
 // Every box in every tool (all present and future Flow apps share these definitions) asks for the right keys.
 import { describe, it, expect } from 'vitest';
-import { keyboardFor } from '../lib/toolkit/field-rules';
+import { keyboardFor, fieldProblem } from '../lib/toolkit/field-rules';
 import { ALL_TOOLS } from '../lib/toolkit/registry';
 import type { ToolOption } from '../lib/toolkit/types';
 
@@ -25,6 +25,10 @@ describe('keys for each box', () => {
     expect(k({ label: 'Capacitance (F)', default: '10n' }).extra).toContain('n');
     expect(k({ label: 'Resistance (e.g. 470, 4.7k, 2M2)', default: '4k7' }).extra).toContain('R');
     expect(k({ label: 'Client name', default: '' })).toMatchObject({ pad: null, caps: 'sentences' });
+  });
+  it('a letter ring size is accepted', () => {
+    const def = { id: 'x', name: 'x', options: [{ key: 'rings.v', type: 'text', label: 'Size', default: '7' }] } as never;
+    expect(fieldProblem(def, { mode: 'rings', 'rings.v': 'N½' })).toBe('');
   });
   it('boxes that can hold letters keep the phone keyboard', () => {
     expect(k({ label: 'Size', default: '7' }).pad).toBeNull(); // UK and Australian ring sizes are letters

@@ -26,9 +26,9 @@ describe(`${flavor}Flow Home`, () => {
     // no app name in the header: the greeting opens the page, and it follows the phone's clock
     expect(container.querySelector('.hello .appname')).toBeNull();
     expect(container.querySelector('.hello h2')?.textContent).toMatch(/^Good (morning|afternoon|evening)$/);
-    const stats = [...container.querySelectorAll('.hero .stats span')].map(s => s.textContent?.trim());
-    expect(stats.length).toBe(2);
-    for (const s of stats) expect(s).toMatch(/^[\d,]+ [a-z]+$/);
+    // the banner shows the tagline only: no tool or calculator counts
+    expect(container.querySelector('.hero .stats')).toBeNull();
+    expect(container.querySelector('.hero b')).toBeNull();
     expect(container.querySelectorAll('.toolgrid .tool').length).toBeGreaterThan(0);
     expect(container.querySelector('.resume')).toBeNull();
 

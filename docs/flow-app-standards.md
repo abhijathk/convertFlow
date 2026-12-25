@@ -51,7 +51,7 @@ A Flow app should look designed for its job, not like a template. So:
 - A greeting (20 px, with no app name above it) that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
   Good afternoon (12:00 to 16:59), Good evening (17:00 to 4:59). It refreshes every minute and when the app comes back
   to the front (`src/lib/greeting.ts`).
-- A hero with the section badge, a one-line pitch and two counts (tools, calculators or units), with no button.
+- A hero with the section badge and a one-line pitch only: **no counts** of tools, calculators or units, and no button.
 - The hero graphic has a **transparent background**, so it sits on the page's own colour in light and dark
   (brand kits draw it without a fill; `scripts/hero-transparent.py` clears an existing one).
 - Popular tools in equal-height cards, each with a strip of the app's soft tint across the top (about a third of

@@ -492,12 +492,6 @@
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
   const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
-  // the hero's two counts, as Settings › About shows them (converters and units, or tools and calculators)
-  const heroStats = $derived.by((): [string, string][] => {
-    const [a, b] = BRAND.countLabel.split(' · ').map(x => x.toLowerCase());
-    const n1 = converters ? converters : metas.length, n2 = converters ? unitTotal : calcTotal;
-    return [[n1.toLocaleString('en-US'), a], ...(n2 ? [[n2.toLocaleString('en-US'), b] as [string, string]] : [])];
-  });
   const calcTotal = $derived(metas.reduce((n, m) => n + (loaded[m.id]?.modes ?? []).filter(x => !HIDDEN_MODES[m.id]?.includes(x.value)).length, 0));
   // Country / region for money and tax tools (currency, tax names); follows the phone until changed in Settings.
   let country = $state('US');
@@ -586,7 +580,6 @@
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
             <span class="badge">{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</span>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
-            <div class="stats">{#each heroStats as [n, l] (l)}<span><b>{n}</b> {l}</span>{/each}</div>
           </div>
           {#if resume}
             <div class="between sub"><h3>Pick up where you left off</h3></div>
@@ -941,9 +934,6 @@
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
   .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
   /* the counts stay in the left half, clear of the picture: each count keeps its words together and wraps as a whole */
-  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 54%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
-  .hero .stats span { white-space: nowrap; }
-  .hero .stats b { font-size: calc(15px * var(--ts, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
   .hero .btn { position: relative; }
   .resume { padding: 12px 16px; }
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
