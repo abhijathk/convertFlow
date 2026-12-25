@@ -14,7 +14,7 @@ const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>
 const title = (b: Element) => b.querySelector('strong')?.textContent?.trim() ?? '';
 
 // jsdom lacks these browser APIs; the phone's WebView has them.
-function polyfill() {
+export function polyfill() {
   // answer media queries as a 360 px wide phone would, so views that check the width pick their phone layout
   window.matchMedia = ((q: string) => ({ matches: evalMedia(q.replace(/^\s*\(?\s*/, m => m).trim()), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: PHONE.width });

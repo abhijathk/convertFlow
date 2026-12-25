@@ -4,7 +4,7 @@
   import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
@@ -95,6 +95,8 @@
     | { k: 'tool'; id: string }
     | { k: 'conv'; tool: string; qty: string }
     | { k: 'mode'; tool: string; mode: string };
+  // y: how far the screen was scrolled when the person went one screen deeper, so Back returns to the same place
+  type Step = View & { y?: number };
   type Tab = 'home' | 'tools' | 'saved' | 'history' | 'settings';
   const NAV: { id: Tab; label: string; icon: string }[] = [
     { id: 'home', label: 'Home', icon: 'home' }, { id: 'tools', label: 'Tools', icon: 'grid' },
@@ -137,7 +139,8 @@
   const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);
   const count = (q: Quantity) => `${q.units.length} units`;
 
-  let trail = $state<View[]>([{ k: 'home' }]);
+  // The screens open in the current bottom-nav tab; the first is always the tab itself.
+  let trail = $state<Step[]>([{ k: 'home' }]);
   const view = $derived(trail[trail.length - 1]);
   const tab = $derived<Tab>(['home', 'tools', 'saved', 'history', 'settings'].includes(view.k) ? (view.k as Tab) : trail.find(v => ['home', 'tools', 'saved', 'history', 'settings'].includes(v.k))?.k as Tab ?? 'home');
   let q = $state('');
@@ -177,10 +180,9 @@
     try {
       const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(amount)), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
       card = { url: URL.createObjectURL(blob), blob, text: summary };
-      try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ }
     } catch { shareText(summary); }
   }
-  function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; if (window.history.state?.sheet) window.history.back(); }
+  function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; }
   async function sendCard() {
     if (!card) return;
     const { blob, text } = card, b = bridge();
@@ -196,13 +198,64 @@
   async function copyText(t: string) { try { await navigator.clipboard.writeText(t); buzz(); notify('Copied · ' + t); } catch { notify('Copy is not available here'); } }
 
   function go(v: View) {
-    trail = [...trail, v];
-    try { window.history.pushState({ cf: trail.length - 1 }, ''); } catch { /* ignore */ }
+    trail = [...trail.slice(0, -1), { ...view, y: scroller?.scrollTop ?? 0 }, v];
     scroller?.scrollTo({ top: 0 });
   }
-  const back = () => { if (trail.length > 1) window.history.back(); };
-  const onPop = () => { sheet = null; if (card) { URL.revokeObjectURL(card.url); card = null; } trail = trail.slice(0, (window.history.state?.cf ?? 0) + 1); scroller?.scrollTo({ top: 0 }); };
-  function pickTab(t: Tab) { trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 }); }
+
+  // Each bottom-nav tab keeps its own screens: a tool left open in Tools is still open, with its values,
+  // after a visit to Home or Settings. Tapping the tab you are on goes back to its top screen.
+  type Parked = { trail: Step[]; y: number; conv?: { amount: string; from: string; to: string }; mode?: { o: ToolOpts; i: string; i2: string } };
+  const parked: Partial<Record<Tab, Parked>> = {};
+  function switchTab(t: Tab, fresh = false) {
+    parked[tab] = {
+      trail: [...trail], y: scroller?.scrollTop ?? 0,
+      conv: view.k === 'conv' ? { amount, from, to } : undefined,
+      mode: view.k === 'mode' ? { o: $state.snapshot(mOpts) as ToolOpts, i: mInput, i2: mInput2 } : undefined,
+    };
+    const p = fresh ? undefined : parked[t];
+    if (fresh) delete parked[t];
+    if (p?.conv) ({ amount, from, to } = p.conv);
+    if (p?.mode) { mOpts = { ...p.mode.o }; mInput = p.mode.i; mInput2 = p.mode.i2; mOut = null; mErr = ''; }
+    trail = p ? [...p.trail] : [{ k: t }];
+    q = '';
+    const y = p?.y ?? 0; tick().then(() => scroller?.scrollTo({ top: y }));
+  }
+  function pickTab(t: Tab) {
+    if (t !== tab) { switchTab(t); return; }
+    trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 });
+  }
+
+  // Back (the app's arrow, and Android's Back gesture or button, which walks the page's history) closes what is on top:
+  // a sheet or dialog, then the open screen, then a tab other than Home. The shell keeps one extra history entry while
+  // there is something to go back from and does the going back itself, so Back always matches what is on screen.
+  // On Home with nothing open there is no extra entry, so Android's Back leaves the app as before.
+  function stepBack(): boolean {
+    if (card) { URL.revokeObjectURL(card.url); card = null; return true; }
+    if (sheet) { sheet = null; return true; }
+    if (confirmBox) { confirmBox = null; return true; }
+    if (trail.length > 1) {
+      const rest = trail.slice(0, -1), y = rest[rest.length - 1].y ?? 0;
+      trail = rest; tick().then(() => scroller?.scrollTo({ top: y }));
+      return true;
+    }
+    if (tab !== 'home') { switchTab('home'); return true; }
+    return false;
+  }
+  let guarded = false, skipPop = false;
+  const canBack = () => !!(card || sheet || confirmBox || trail.length > 1 || tab !== 'home');
+  function syncHistory() {
+    const need = canBack();
+    try {
+      if (need && !guarded) { window.history.pushState({ cfBack: 1 }, ''); guarded = true; }
+      else if (!need && guarded) { guarded = false; skipPop = true; window.history.back(); }
+    } catch { /* history unavailable */ }
+  }
+  const back = () => { stepBack(); };
+  const onPop = () => {
+    if (skipPop) { skipPop = false; return; }
+    guarded = false;
+    if (!stepBack()) syncHistory();
+  };
 
   // Round-number steppers (the kit's − / + buttons) replace the browser's spinner.
   const tidy = (n: number) => String(Number(n.toFixed(10)));
@@ -259,10 +312,10 @@
   type Sheet = { title: string; items: { value: string; label: string; sub?: string }[]; current: string; set: (v: string) => void };
   let sheet = $state<Sheet | null>(null), pq = $state('');
   const pickList = $derived.by(() => { const s = pq.trim().toLowerCase(); return (sheet?.items ?? []).filter(i => !s || (i.label + ' ' + (i.sub ?? '')).toLowerCase().includes(s)); });
-  function openSheet(c: Sheet) { sheet = c; pq = ''; try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ } }
+  function openSheet(c: Sheet) { sheet = c; pq = ''; }
   const openPicker = (w: 'from' | 'to') => conv && openSheet({ title: w === 'from' ? 'From' : 'To', items: conv.units.map(u => ({ value: u[0], label: u[1], sub: u[0] })), current: w === 'from' ? from : to, set: v => (w === 'from' ? (from = v) : (to = v)) });
-  function pick(v: string) { sheet?.set(v); sheet = null; if (window.history.state?.sheet) window.history.back(); }
-  const closePicker = () => { sheet = null; if (window.history.state?.sheet) window.history.back(); };
+  function pick(v: string) { sheet?.set(v); sheet = null; }
+  const closePicker = () => { sheet = null; };
   const labelOf = (key: string) => { const u = conv?.units.find(x => x[0] === key); return u ? unitLabel(u) : key; };
   function saveConversion() {
     if (!conv || result.text === undefined) return;
@@ -339,6 +392,8 @@
   const openCountry = () => openSheet({ title: 'Country / region', items: COUNTRY_CHOICES.map(c => ({ value: c.value, label: c.label, sub: c.value })), current: country, set: setCountry });
   let confirmBox = $state<{ title: string; text: string; ok: () => void } | null>(null);
   const ask = (title: string, text: string, ok: () => void) => (confirmBox = { title, text, ok });
+  // whenever what Back would close changes, add or drop the extra history entry (see stepBack)
+  $effect(() => { canBack(); untrack(syncHistory); });
   const clearSaved = () => { saved = []; store('saved', saved); notify('Saved conversions cleared'); };
   const clearFavs = () => { favs = []; store('favs', favs); notify('Favourites cleared'); };
   const clearHistory = () => { recent = []; store('recent', recent); notify('History cleared'); };
@@ -414,7 +469,7 @@
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
             <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
-          <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => pickTab('tools')}>See all</button></div>
+          <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => switchTab('tools', true)}>See all</button></div>
           <div class="toolgrid">
             {#each metas.slice(0, 6) as m, i (m.id)}
               <button class="tool" onclick={() => openTool(m.id)}>
@@ -424,7 +479,7 @@
             {/each}
           </div>
           {#if recentRows.length}
-            <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => pickTab('history')}>History</button></div>
+            <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => switchTab('history', true)}>History</button></div>
             <div class="card">
               {#each recentRows.slice(0, 3) as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i + 2, r.icon, r.name, r.m.name, r.open)}{/each}
             </div>
