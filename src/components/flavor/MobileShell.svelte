@@ -99,8 +99,8 @@
     bands: 'M7 3v18M17 3v18M5 7h4M15 10h4M5 14h4M15 16h4',
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
   };
-  const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
-  const tint = (i: number) => TINTS[i % TINTS.length];
+  // every icon chip takes the app's own tint and accent; tools tell apart by their icons, not by a rotating rainbow
+  const tint = (_i: number) => 'brand';
 
   type View =
     | { k: 'home' | 'tools' | 'saved' | 'history' | 'settings' }
@@ -573,6 +573,10 @@
 {#snippet ic(k: string)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[k]} /></svg>{/snippet}
 {#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}</div>{/snippet}
 {#snippet themeBtn()}<button class="circle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onclick={() => setTheme(dark ? 'light' : 'dark')}>{@render ic(dark ? 'sun' : 'moon')}</button>{/snippet}
+<!-- screens inside a tool: a plain list under its headings; repeating the tool's icon on every line only adds noise -->
+{#snippet plainRow(title: string, sub: string, onclick: () => void)}
+  <button class="list plain" {onclick}><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic('chev')}</button>
+{/snippet}
 {#snippet row(i: number, icon: string, title: string, sub: string, onclick: () => void, end: string = 'chev')}
   <button class="list" {onclick}><div class="icon {tint(i)}">{@render ic(icon)}</div><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic(end)}</button>
 {/snippet}
@@ -608,7 +612,7 @@
           <div class="toolgrid">
             {#each metas.slice(0, 6) as m, i (m.id)}
               <button class="tool" onclick={() => openTool(m.id)}>
-                <div class="icon {tint(i)}">{@render ic(iconOf(m.id))}</div><span class="arr">{@render ic('up')}</span>
+                <div class="icon {tint(i)}">{@render ic(iconOf(m.id))}</div>
                 <strong>{m.name}</strong><small>{brief(m.id)}</small>
               </button>
             {/each}
@@ -633,8 +637,8 @@
           {#if list.length}
             <div class="card sp">{#each list as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, r.icon, r.name, r.sub, r.open)}{/each}</div>
           {:else}
-            <div style="text-align:center;padding:15px"><div class="icon blue" style="margin:0 auto 15px">{@render ic(view.k === 'saved' ? 'bookmark' : 'clock')}</div>
-              <strong>{view.k === 'saved' ? 'No saved tools yet' : 'No history yet'}</strong></div>
+            <div class="card empty"><strong>{view.k === 'saved' ? 'Nothing saved yet' : 'Nothing here yet'}</strong>
+              <small>{view.k === 'saved' ? 'Tap the star at the top of a tool to keep it here.' : 'Tools you open show up here, newest first.'}</small></div>
           {/if}
         {/each}
 
@@ -747,7 +751,7 @@
           {#each partsOf(view.id) ?? [] as [group, list], gi (group)}
             <div class="between sub"><h3>{group}</h3></div>
             <div class="card">
-              {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, iconOf(view.id), x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
+              {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render plainRow(x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
             </div>
           {/each}
         {:else if loaded[view.id]?.custom && CUSTOM_VIEWS[loaded[view.id].custom!] && !loaded[view.id].modes?.length}
@@ -759,7 +763,7 @@
           {#each modeGroups(view.id) as [group, list], gi (group)}
             {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
             <div class="card" class:sp={!group}>
-              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
+              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render plainRow(md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
             </div>
           {:else}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Loading calculators…</small></div>{/each}
         {/if}
@@ -959,6 +963,9 @@
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
   .icon svg { width: 23px; height: 23px; }
   .dark .icon { color: var(--ink); }
+  .list.plain { min-height: 52px; } .list.plain > div { padding-left: 2px; }
+  .empty strong { display: block; margin-bottom: 4px; } .empty small { color: var(--muted); line-height: 1.5; }
+  .icon.brand { background: var(--tint); color: var(--key-accent, var(--accent)); }
   .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
   .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 24px; color: var(--muted); margin: 19px 0; }
   .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
@@ -1054,7 +1061,7 @@
   .nav button { color: var(--muted); padding: 11px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--ts, 1)); font-weight: 600; }
   .nav button.active { background: var(--primary); color: var(--on); }
   .nav svg { width: 20px; height: 20px; }
-  .overlay { position: fixed; inset: 0; background: #18212b55; z-index: 10; display: flex; align-items: flex-end; backdrop-filter: blur(4px); }
+  .overlay { position: fixed; inset: 0; background: #18212b55; z-index: 10; display: flex; align-items: flex-end; }
   .sheet { background: var(--bg); width: 100%; max-height: 82%; border-radius: 28px 28px 0 0; padding: 18px 18px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); display: flex; flex-direction: column; color: var(--ink); }
   .cardimg { display: block; width: auto; max-width: 100%; max-height: 58vh; margin: 14px auto 16px; border-radius: 22px; box-shadow: var(--shadow); border: 1px solid var(--line); object-fit: contain; }
   .sheet .sheetsearch { margin: 14px 0; }
