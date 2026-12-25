@@ -38,8 +38,8 @@ export const SOURCES: Record<string, string | Record<string, string>> = {
   'business-calculators': FORMULA, 'ad-metrics': FORMULA, 'work-pay-calculators': FORMULA,
   'document-generator': 'Your own details; nothing is looked up', 'podcast-feed-and-invoice': 'Your own details; nothing is looked up',
   // chemistryFlow
-  'periodic-table': 'IUPAC standard atomic weights (2021); NIST ASD ionisation energies; CRC Handbook melting and boiling points',
-  'formula-directory': 'Formulas and molar masses: PubChem; CAS numbers: PubChem-derived data, check digit verified',
+  'periodic-table': 'IUPAC standard atomic weights (2021); NIST ASD ionisation energies; CRC Handbook melting and boiling points; CAS numbers: CAS Common Chemistry',
+  'formula-directory': 'Formulas and molar masses: PubChem; CAS numbers: CAS Common Chemistry; hazard labels: EU CLP Annex VI or ECHA C&L notifications, via PubChem',
   'stoichiometry-tools': 'IUPAC standard atomic weights (2021)',
   'solutions-lab': 'IUPAC standard atomic weights (2021); standard dilution formulas',
   'acids-titration': 'pKa values: CRC Handbook of Chemistry and Physics',
@@ -70,7 +70,7 @@ export function sourceFor(tool: string, mode?: string, country?: string): string
 export const APP_DATA: Partial<Record<ToolCategory, string[]>> = {
   units: ['Unit factors: NIST SP 811 and the SI Brochure (BIPM, 9th ed.)', 'Sizes: ISO 8653 (rings) and ISO 216 (paper)'],
   business: ['US federal tax 2025–2027: IRS', 'Australia 2025–26 and 2026–27: ATO', 'UK 2026–27: HMRC', 'India FY 2026–27: Income-tax Act', 'Social Security 2026: SSA'],
-  chemistry: ['Atomic weights: IUPAC 2021', 'Ionisation energies: NIST ASD', 'Melting, boiling and Ksp: CRC Handbook', 'Constants: CODATA 2022', 'CAS numbers: PubChem-derived data'],
+  chemistry: ['Atomic weights: IUPAC 2021', 'Ionisation energies: NIST ASD', 'Melting, boiling and Ksp: CRC Handbook', 'Constants: CODATA 2022', 'CAS numbers: CAS Common Chemistry, via PubChem', 'Hazard labels: EU CLP Annex VI or ECHA C&L notifications, via PubChem'],
   hardware: ['E-series: IEC 60063', 'Wire gauge: ASTM B258', 'CRC catalogue: CRC RevEng', 'USB Type-C: USB-IF'],
 };
 
@@ -78,6 +78,6 @@ export const APP_DATA: Partial<Record<ToolCategory, string[]>> = {
 export const APP_EXTRAS: Partial<Record<ToolCategory, string[]>> = {
   units: ['Batch conversion: turn it on above to convert a list of values at once', 'Custom units: add your own unit to any converter'],
   business: ['Tax year picker on the income tax calculator', 'Side-by-side scenarios: keep one result and compare', 'A reminder that results are general information'],
-  chemistry: ['Uncertainty (±) on atomic masses and molar masses', 'Isotope abundances (as percentages) on each element', 'CAS numbers for elements and compounds'],
+  chemistry: ['Uncertainty (±) on atomic masses and molar masses', 'Isotope abundances (as percentages) on each element', 'CAS numbers for elements and compounds, checked against CAS Common Chemistry', 'GHS hazard labels from the EU harmonised list or ECHA notifications'],
   hardware: ['Tolerance ranges on resistor, divider and timing results'],
 };

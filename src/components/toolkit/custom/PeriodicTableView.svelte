@@ -2,9 +2,7 @@
   import { pro } from '../../../lib/pro/state.svelte';
   import { plusMinus, abundancePct } from '../../../lib/pro/format';
   import CAS from '../../../lib/pro/cas.json';
-  import GHS from '../../../lib/pro/ghs.json';
-  type Hz = { p: string[]; s: string; h: string[] };
-  const hazEl = (z: number) => (GHS.elements as Record<string, Hz>)[String(z)];
+  import { hazardOf, hazardHead, hazardSource, statement, casCheck } from '../../../lib/pro/ghs';
   import { onMount, tick } from 'svelte';
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
   import { groups, modes as MODES, massNumber, particles, kelvin, temperature, position as pos, phaseAt, quantity, searchElement, sublimation, type Mode, type Unit } from '../../../lib/toolkit/periodic';
@@ -370,7 +368,7 @@
         <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
         {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{inUnit(sublimation[sel.z])}</b></div>
         {:else}<div class="prow">Melting <b>{inUnit(prop(sel, 'mp'))}</b> · Boiling <b>{inUnit(prop(sel, 'bp'))}</b></div>{/if}
-        {#if pro.on}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? pctOf(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
+        {#if pro.on}{@const hzs = hazardOf('elements', sel.z)}{#if hzs}<div class="prow" data-pro="hazard">Hazard <b>{hazardHead(hzs)}</b></div>{/if}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? pctOf(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
         {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
         {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
       </div>
@@ -479,7 +477,7 @@
         <h4>Atomic properties</h4>
         <dl>
           <dt>Standard atomic weight</dt><dd>{wt(d?.weight, sel.mass)}</dd>
-          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}</dd>{#if hazEl(sel.z)}{@const hz = hazEl(sel.z)}<dt>GHS hazard (element)</dt><dd data-pro="ghs">{hz.s || 'No signal word'}{#if hz.p.length} · {hz.p.join(', ')}{/if}{#each hz.h as x}<br />{x}{/each}<br /><small>{GHS.source}, {GHS.fetched}</small></dd>{/if}{/if}
+          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}<br /><small>Checked: {casCheck('elements', sel.z)}</small></dd>{@const hz = hazardOf('elements', sel.z)}<dt class="wide">GHS hazard (the element)</dt><dd class="wide" data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<br />{statement(x)}{/each}<br /><small>{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd>{/if}
           <dt>Electronegativity</dt><dd>{d?.enPauling ? `${d.enPauling} (Pauling)` : '—'}{d?.enAllen ? ` · ${d.enAllen.replace(' (Allen Scale)', '')} (Allen)` : ''}</dd>
           <dt>First ionisation energy</dt><dd>{d?.ie1 ?? '—'}</dd>
           <dt>Electron affinity</dt><dd>{d?.ea ?? '—'}</dd>
@@ -722,4 +720,5 @@
   .src { margin: 16px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.6; } .loading, .err { font-size: 13px; color: var(--muted); } .err { color: var(--err); }
   @media (max-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } .dhead { grid-template-columns: auto 1fr; } .dnav { grid-column: 1 / -1; } .big { width: 96px; } .big b { font-size: 36px; } .dtitle h3 { font-size: 22px; } }
+  dt.wide, dd.wide { grid-column: 1 / -1; text-align: left; } dd.wide { margin-top: -2px; line-height: 1.5; }
 </style>
