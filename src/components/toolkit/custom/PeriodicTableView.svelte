@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { pro } from '../../../lib/pro/state.svelte';
+  import { plusMinus } from '../../../lib/pro/format';
+  import CAS from '../../../lib/pro/cas.json';
   import { onMount, tick } from 'svelte';
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
   import { groups, modes as MODES, massNumber, particles, kelvin, temperature, position as pos, phaseAt, quantity, searchElement, sublimation, type Mode, type Unit } from '../../../lib/toolkit/periodic';
@@ -131,6 +134,9 @@
   const panels: Panel[] = ['Filters','Compare','Trends','Timeline','Practice','Export','Saved'];
   let panel = $state<Panel | null>(null);
   let section = $state('');
+  // Professional mode: atomic weights with their IUPAC uncertainty or interval, CAS numbers and the natural isotopes
+  const wt = (w: string | undefined, fallback: number | string) => { if (!w) return String(fallback); if (!pro.on) return w; if (/^\[\d+\]$/.test(w.trim())) return `${w} (mass number; no standard atomic weight)`; const t = plusMinus(w); return /^\[/.test(w.trim()) ? `${t} (IUPAC interval)` : t; };
+  const casOf = (z: number) => (CAS.elements as Record<string, string>)[String(z)] ?? '—';
   const profile = ['Properties','3D atom & orbitals','Isotopes & ions','Photos & lab links','History & uses'];
   let saved = $state<number[]>([]), savingError = $state(false);
   const savedKey='dataprep:periodic-bookmarks';
@@ -355,10 +361,11 @@
       <div class="pk"><small>{sel.z}</small><b>{sel.sym}</b></div>
       <div class="pinfo">
         <div class="pname">{sel.name} <em>{sel.category}</em></div>
-        <div class="prow">Mass <b>{d?.weight ?? sel.mass}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
+        <div class="prow">Mass <b>{wt(d?.weight, sel.mass)}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
         <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
         {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{inUnit(sublimation[sel.z])}</b></div>
         {:else}<div class="prow">Melting <b>{inUnit(prop(sel, 'mp'))}</b> · Boiling <b>{inUnit(prop(sel, 'bp'))}</b></div>{/if}
+        {#if pro.on}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? plusMinus(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
         {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
         {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
       </div>
@@ -466,7 +473,8 @@
       <article class="card">
         <h4>Atomic properties</h4>
         <dl>
-          <dt>Standard atomic weight</dt><dd>{d?.weight ?? sel.mass}</dd>
+          <dt>Standard atomic weight</dt><dd>{wt(d?.weight, sel.mass)}</dd>
+          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}</dd>{/if}
           <dt>Electronegativity</dt><dd>{d?.enPauling ? `${d.enPauling} (Pauling)` : '—'}{d?.enAllen ? ` · ${d.enAllen.replace(' (Allen Scale)', '')} (Allen)` : ''}</dd>
           <dt>First ionisation energy</dt><dd>{d?.ie1 ?? '—'}</dd>
           <dt>Electron affinity</dt><dd>{d?.ea ?? '—'}</dd>
@@ -514,7 +522,7 @@
         <h4>Isotopes</h4>
         {#if d?.natural?.length}
           <table><caption>Naturally occurring (IUPAC)</caption><thead><tr><th>Isotope</th><th>Mass (u)</th><th>Abundance</th></tr></thead>
-            <tbody>{#each d.natural as n}<tr><td>{n.iso}</td><td>{n.mass || '—'}</td><td><span class="ab"><i style="width:{Math.min(100, abundance(n.abundance) * 100)}%"></i></span>{n.abundance || '—'}</td></tr>{/each}</tbody></table>
+            <tbody>{#each d.natural as n}<tr><td>{n.iso}</td><td>{n.mass ? (pro.on ? plusMinus(n.mass) : n.mass) : '—'}</td><td><span class="ab"><i style="width:{Math.min(100, abundance(n.abundance) * 100)}%"></i></span>{n.abundance ? (pro.on ? plusMinus(n.abundance) : n.abundance) : '—'}</td></tr>{/each}</tbody></table>
         {:else}<p class="none">No stable or naturally abundant isotopes — {sel.name} is radioactive{predicted(sel) ? ' and synthetic' : ''}.</p>{/if}
         {#if d?.longest?.length}
           <table><caption>Longest-lived nuclides (IAEA){d.nuclideCount ? ` · ${d.nuclideCount} known` : ''}</caption><thead><tr><th>Nuclide</th><th>Half-life</th><th>Decay</th></tr></thead>

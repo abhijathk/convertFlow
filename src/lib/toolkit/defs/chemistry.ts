@@ -3,6 +3,8 @@ import { sel, num, txt, ToolError } from '../define';
 import type { ToolDef } from '../types';
 import { combine, member } from '../combine';
 import * as C from '../chem-core';
+import { molarMassU, withU, atomicWeight } from '../../pro/molar';
+import { sciText } from '../../pro/format';
 import * as E from '../chem-core2';
 import { BY_SYMBOL, ELEMENTS } from '../chem-data';
 import { N, out, calcFor, textFor, sig, fmt } from './calc-ui';
@@ -16,10 +18,24 @@ const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean);
 const mw = (f: string) => wrap(() => C.molarMass(f).mass);
 
 // ── Molar mass & formulas ───────────────────────────────────────────────
-const molar = textTool('Chemical formulas (one per line)', 'H2O\nC6H12O6\nCuSO4·5H2O\nCa(OH)2', [], s => {
+const molar = textTool('Chemical formulas (one per line)', 'H2O\nC6H12O6\nCuSO4·5H2O\nCa(OH)2', [], (s, o) => {
   const fs = lines(s); if (!fs.length) throw new ToolError('Enter a formula such as H2O or Ca(OH)2.');
-  if (fs.length === 1) { const m = wrap(() => C.molarMass(fs[0])); return out([['Molar mass', `${g(m.mass, 6)} g/mol`], ['Formula (Hill order)', C.hillFormula(m.atoms) + (m.charge ? ` (${m.charge > 0 ? '+' : ''}${m.charge})` : '')], ['Atoms', String([...m.atoms.values()].reduce((a, b) => a + b, 0))], ['Elements', m.rows.map(r => r.sym).join(', ')]], 'M = Σ nᵢ × Aᵢ — add each element’s atomic weight times its number of atoms.', { tables: [{ title: 'Mass contribution', head: ['Element', 'Count', 'Atomic weight', 'Mass', '%'], rows: m.rows.map(r => ({ cells: [`${r.name} (${r.sym})`, String(r.count), g(r.mass, 5), g(r.total, 5), `${r.percent.toFixed(2)}%`] })) }], donut: { title: 'Mass by element', slices: m.rows.map(r => ({ label: r.sym, value: r.total })) }, headline: { label: 'Molar mass', value: `${g(m.mass, 6)} g/mol` } }); }
+  if (fs.length === 1) { const m0 = wrap(() => C.molarMass(fs[0]));
+    // Professional mode: the full IUPAC standard atomic weights (interval elements at their midpoint) with the molar mass's
+    // uncertainty, so the headline, the table, the ± row and the working all use the same numbers
+    const mu = o?.__pro ? molarMassU(m0.atoms) : null;
+    const m = mu ? (() => { const rows = m0.rows.map(r => { const A = atomicWeight(r.sym)!.value; return { ...r, mass: A, total: A * r.count, percent: 0 }; }); rows.forEach(r => (r.percent = (r.total / mu.M) * 100)); return { ...m0, mass: mu.M, rows }; })() : m0;
+    const shown = mu && !mu.noStandard.length ? withU(mu.M, mu.u).split(' ± ')[0] : g(m.mass, 6);
+    const small = (x: number) => (x < 1e-3 ? sciText(x, 2) : x.toPrecision(2));
+    const proRows: [string, string][] = mu ? [[mu.noStandard.length ? 'Uncertainty' : 'Molar mass ± u (k = 1)', mu.noStandard.length ? `None: ${mu.noStandard.join(', ')} has no standard atomic weight, only the mass number of its longest-lived isotope` : `${withU(mu.M, mu.u)} g/mol`]] : [];
+    const W = mu ? { working: { formula: 'M = Σ nᵢ × Aᵢ;  u(M) = √Σ (nᵢ × u(Aᵢ))²', steps: [...m.rows.map(r => { const w = atomicWeight(r.sym)!; return `${r.sym}: ${r.count} × ${w.value} = ${+r.total.toPrecision(10)}${w.u ? `  (u(A) = ${small(w.half)} ÷ √3${w.kind === 'interval' ? ', from the IUPAC interval' : ''})` : ''}`; }), `M = ${shown} g/mol`, ...(mu.noStandard.length ? [] : [`u(M) = ${small(mu.u)} g/mol`])] } } : {};
+    return out([['Molar mass', `${shown} g/mol`], ...proRows, ['Formula (Hill order)', C.hillFormula(m.atoms) + (m.charge ? ` (${m.charge > 0 ? '+' : ''}${m.charge})` : '')], ['Atoms', String([...m.atoms.values()].reduce((a, b) => a + b, 0))], ['Elements', m.rows.map(r => r.sym).join(', ')]], 'M = Σ nᵢ × Aᵢ — add each element’s atomic weight times its number of atoms.', { ...W, tables: [...(proRows.length ? [{ rows: proRows.map(([k, v]) => ({ cells: [k, v] })) }] : []), { title: 'Mass contribution', head: ['Element', 'Count', 'Atomic weight', 'Mass', '%'], rows: m.rows.map(r => ({ cells: [`${r.name} (${r.sym})`, String(r.count), g(r.mass, 5), g(r.total, 5), `${r.percent.toFixed(2)}%`] })) }], donut: { title: 'Mass by element', slices: m.rows.map(r => ({ label: r.sym, value: r.total })) }, headline: { label: 'Molar mass', value: `${g(m.mass, 6)} g/mol` } }); }
   const rows = fs.map(f => { const m = wrap(() => C.molarMass(f)); return { f, m }; });
+  if (o?.__pro) {
+    // Professional mode: each molar mass from the full IUPAC standard atomic weights, with its uncertainty
+    const pr = rows.map(r => { const u = molarMassU(r.m.atoms); return { f: r.f, u, text: u.noStandard.length ? `${g(u.M, 6)} (no standard weight for ${u.noStandard.join(', ')})` : withU(u.M, u.u), comp: [...r.m.atoms].map(([sym, n]) => `${sym} ${((n * atomicWeight(sym)!.value / u.M) * 100).toFixed(1)}%`).join(' · ') }; });
+    return { text: pr.map(r => `${r.f.padEnd(24)} ${r.text} g/mol`).join('\n'), stats: [['Compounds', String(rows.length)]], calc: { headline: { label: `${rows.length} compounds`, value: '' }, tables: [{ head: ['Formula', 'Molar mass ± u (k = 1), g/mol', 'Composition'], rows: pr.map(r => ({ cells: [r.f, r.text, r.comp] })) }], working: { formula: 'M = Σ nᵢ × Aᵢ;  u(M) = √Σ (nᵢ × u(Aᵢ))²', steps: pr.map(r => `${r.f}: M = ${r.text} g/mol`) } } };
+  }
   return { text: rows.map(r => `${r.f.padEnd(24)} ${g(r.m.mass, 6)} g/mol`).join('\n'), stats: [['Compounds', String(rows.length)]], calc: { headline: { label: `${rows.length} compounds`, value: '' }, tables: [{ head: ['Formula', 'Molar mass (g/mol)', 'Composition'], rows: rows.map(r => ({ cells: [r.f, g(r.m.mass, 6), r.m.rows.map(x => `${x.sym} ${x.percent.toFixed(1)}%`).join(' · ')] })) }] } };
 });
 const moles = calc([txt('formula', 'Formula', 'NaCl'), sel('dir', 'Convert', [['g', 'Grams → moles, molecules'], ['mol', 'Moles → grams, molecules'], ['n', 'Molecules → moles, grams']], 'g'), num('value', 'Amount', 10, 0)], o => {

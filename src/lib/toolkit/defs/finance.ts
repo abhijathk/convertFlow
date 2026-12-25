@@ -241,11 +241,12 @@ const countryOut = (scope: string, gross: number, t: F.TaxResult, mainLabel: str
 };
 /** Income tax for the selected country: built-in rules where verified, otherwise the bands the user enters. */
 function computeTax(o: O, annual: number, pre: number, payroll: boolean): { res: F.TaxResult; mainLabel: string; scope: string } {
-  const cc = region().code;
-  if (cc === 'US') { const r = F.taxUS(annual, { pretax: pre, status: String(o.status), itemized: N(o.itemized), credits: N(o.credits), statePct: N(o.state) }); const fica = payroll ? F.ficaTax(annual) : null; const res = fica ? { ...r, extra: [...r.extra, { label: 'Social Security + Medicare', amount: fica.total }], total: r.total + fica.total, net: r.net - fica.total } : r; return { res, mainLabel: 'Federal income tax', scope: `United States ${F.TAX_YEAR}` }; }
-  if (cc === 'AU') return { res: F.taxAU(annual - pre, N(o.au_ded), !!o.au_med), mainLabel: 'Income tax', scope: 'Australia 2026–27' };
-  if (cc === 'GB') return { res: F.taxUK(annual, (pre / (annual || 1)) * 100, !!o.uk_ni), mainLabel: 'Income tax', scope: 'United Kingdom 2026–27' };
-  if (cc === 'IN') return { res: F.taxIN(annual, { regime: o.in_regime === 'old' ? 'old' : 'new', age: o.in_age as 'under60', salaried: !!o.in_sal, deductions: N(o.in_ded) + (o.in_regime === 'old' ? pre : 0) }), mainLabel: 'Income tax', scope: `India FY 2026–27 (${o.in_regime === 'old' ? 'old' : 'new'} regime)` };
+  const cc = region().code, year = Number(o.year ?? F.TAX_YEAR) || F.TAX_YEAR, fy = `${year}–${String(year + 1).slice(2)}`;
+  if (year !== F.TAX_YEAR && cc !== 'US' && !(cc === 'AU' && year === 2025) && !((cc === 'GB' || cc === 'IN') && year === 2025)) throw new ToolError(`${region().name} hasn't published its ${fy} rates yet. Pick ${F.TAX_YEAR}–${String(F.TAX_YEAR + 1).slice(2)} or an earlier year.`);
+  if (cc === 'US') { const r = F.taxUS(annual, { year, pretax: pre, status: String(o.status), itemized: N(o.itemized), credits: N(o.credits), statePct: N(o.state) }); const fica = payroll ? F.ficaTax(annual) : null; const res = fica ? { ...r, extra: [...r.extra, { label: 'Social Security + Medicare', amount: fica.total }], total: r.total + fica.total, net: r.net - fica.total } : r; return { res, mainLabel: 'Federal income tax', scope: `United States ${year}` }; }
+  if (cc === 'AU') return { res: F.taxAU(annual - pre, N(o.au_ded), !!o.au_med, year), mainLabel: 'Income tax', scope: `Australia ${fy}` };
+  if (cc === 'GB') return { res: F.taxUK(annual, (pre / (annual || 1)) * 100, !!o.uk_ni), mainLabel: 'Income tax', scope: `United Kingdom ${fy}` };
+  if (cc === 'IN') return { res: F.taxIN(annual, { regime: o.in_regime === 'old' ? 'old' : 'new', age: o.in_age as 'under60', salaried: !!o.in_sal, deductions: N(o.in_ded) + (o.in_regime === 'old' ? pre : 0) }), mainLabel: 'Income tax', scope: `India FY ${fy} (${o.in_regime === 'old' ? 'old' : 'new'} regime)` };
   let bands: [number, number][]; try { bands = F.parseBands(String(o.bands)); } catch (e) { throw new ToolError((e as Error).message); }
   return { res: F.taxCustom(annual, { bands, allowance: N(o.allowance), socialPct: N(o.social), pretax: pre }), mainLabel: 'Income tax', scope: `${region().name} (your bands)` };
 }
@@ -258,6 +259,8 @@ const taxOpts = (): NonNullable<ToolDef['options']> => [
 
 const incomeTax = calc('x', 'x', [
   num('income', 'Gross income ({cur} per year)', 95000, 0), num('pretax', 'Pre-tax deductions ({cur}: pension, 401k, HSA…)', 6000, 0),
+  // Professional mode: pick the tax year (US calendar years; elsewhere the year that starts then)
+  { ...sel('year', 'Tax year', [['2025', '2025 (2025–26 outside the US)'], ['2026', '2026 (2026–27 outside the US)'], ['2027', '2027 (US only so far)']]), default: String(F.TAX_YEAR), proOnly: true, showIf: { key: 'country', is: BUILT_IN } },
   ...taxOpts(),
   { ...txt('bands', 'Your country’s tax bands (upper limit:rate%, …)', '12000:0, 50000:20, 150000:30, :40'), showIf: { key: 'country', is: OTHER } }, { ...num('allowance', 'Tax-free allowance ({cur})', 0, 0), showIf: { key: 'country', is: OTHER } }, { ...num('social', 'Social security / pension contributions (% of income)', 0, 0, 60, 0.1), showIf: { key: 'country', is: OTHER } },
 ], o => {

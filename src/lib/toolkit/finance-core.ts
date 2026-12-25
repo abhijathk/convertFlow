@@ -83,6 +83,22 @@ export const FED: Record<string, { label: string; std: number; brackets: [number
   joint: { label: 'Married filing jointly', std: 32200, brackets: [[24800, 0.1], [100800, 0.12], [211400, 0.22], [403550, 0.24], [512450, 0.32], [768700, 0.35], [Infinity, 0.37]] },
   separate: { label: 'Married filing separately', std: 16100, brackets: [[12400, 0.1], [50400, 0.12], [105700, 0.22], [201775, 0.24], [256225, 0.32], [384350, 0.35], [Infinity, 0.37]] },
 };
+type Fed = Record<string, { label: string; std: number; brackets: [number, number][] }>;
+/** Federal brackets by tax year: IRS Rev. Proc. 2024-40 with the 2025 standard deduction from the One, Big, Beautiful Bill;
+ *  2026 from Rev. Proc. 2025-32; 2027 from Rev. Proc. 2026-35 (irs.gov). */
+export const FED_YEARS: Record<number, Fed> = {
+  2025: {
+    single: { label: 'Single', std: 15750, brackets: [[11925, 0.1], [48475, 0.12], [103350, 0.22], [197300, 0.24], [250525, 0.32], [626350, 0.35], [Infinity, 0.37]] },
+    joint: { label: 'Married filing jointly', std: 31500, brackets: [[23850, 0.1], [96950, 0.12], [206700, 0.22], [394600, 0.24], [501050, 0.32], [751600, 0.35], [Infinity, 0.37]] },
+    separate: { label: 'Married filing separately', std: 15750, brackets: [[11925, 0.1], [48475, 0.12], [103350, 0.22], [197300, 0.24], [250525, 0.32], [375800, 0.35], [Infinity, 0.37]] },
+  },
+  2026: FED,
+  2027: {
+    single: { label: 'Single', std: 16600, brackets: [[12800, 0.1], [52025, 0.12], [109125, 0.22], [208325, 0.24], [264550, 0.32], [661375, 0.35], [Infinity, 0.37]] },
+    joint: { label: 'Married filing jointly', std: 33200, brackets: [[25600, 0.1], [104050, 0.12], [218250, 0.22], [416650, 0.24], [529100, 0.32], [793650, 0.35], [Infinity, 0.37]] },
+    separate: { label: 'Married filing separately', std: 16600, brackets: [[12800, 0.1], [52025, 0.12], [109125, 0.22], [208325, 0.24], [264550, 0.32], [396825, 0.35], [Infinity, 0.37]] },
+  },
+};
 export const ESTATE_EXCLUSION = 15_000_000, ESTATE_RATE = 0.4;
 export const SS_WAGE_BASE = 184_500; // 2026
 export function ficaTax(wages: number) { const ss = Math.min(wages, SS_WAGE_BASE) * 0.062, med = wages * 0.0145 + Math.max(0, wages - 200000) * 0.009; return { ss, med, total: ss + med }; }
@@ -124,14 +140,16 @@ const done = (gross: number, taxable: number, br: { tax: number; marginal: numbe
 
 /** Australia, resident individual, 2026–27: 15% from 1 July 2026 (14% from 2027), plus the 2% Medicare levy. */
 export const AU_BRACKETS: [number, number][] = [[18200, 0], [45000, 0.15], [135000, 0.3], [190000, 0.37], [Infinity, 0.45]];
+/** Resident rates by income year (ATO, Tax rates – Australian residents): 2025 = 2025–26, 2026 = 2026–27. */
+export const AU_YEARS: Record<number, [number, number][]> = { 2025: [[18200, 0], [45000, 0.16], [135000, 0.3], [190000, 0.37], [Infinity, 0.45]], 2026: AU_BRACKETS };
 // Medicare levy for singles: none up to the lower threshold, 10c per dollar above it up to the upper threshold, then 2%.
 // ATO 2025–26 thresholds, the latest it has published (ato.gov.au, Medicare levy reduction for low-income earners).
 export const AU_MEDICARE_LOW = 28011, AU_MEDICARE_HIGH = 35013;
 export const auMedicare = (taxable: number) => (taxable <= AU_MEDICARE_LOW ? 0 : taxable <= AU_MEDICARE_HIGH ? (taxable - AU_MEDICARE_LOW) * 0.1 : taxable * 0.02);
-export function taxAU(income: number, deductions = 0, medicare = true): TaxResult {
-  const taxable = Math.max(0, income - deductions), br = bracketTax(taxable, AU_BRACKETS), med = medicare ? auMedicare(taxable) : 0;
+export function taxAU(income: number, deductions = 0, medicare = true, year = 2026): TaxResult {
+  const taxable = Math.max(0, income - deductions), br = bracketTax(taxable, AU_YEARS[year] ?? AU_BRACKETS), med = medicare ? auMedicare(taxable) : 0;
   const shading = medicare && taxable > AU_MEDICARE_LOW && taxable <= AU_MEDICARE_HIGH;
-  return done(income, taxable, br, br.tax, med ? [{ label: shading ? 'Medicare levy (reduced)' : 'Medicare levy (2%)', amount: med }] : [], br.marginal + (med ? (shading ? 0.1 : 0.02) : 0), ['Resident rates for 2026–27. The Medicare levy uses the 2025–26 low-income thresholds for singles; the surcharge, HELP repayments and offsets are not included.']);
+  return done(income, taxable, br, br.tax, med ? [{ label: shading ? 'Medicare levy (reduced)' : 'Medicare levy (2%)', amount: med }] : [], br.marginal + (med ? (shading ? 0.1 : 0.02) : 0), [year === 2025 ? 'Resident rates for 2025–26, with the 2025–26 Medicare levy low-income thresholds for singles; the surcharge, HELP repayments and offsets are not included.' : 'Resident rates for 2026–27. The Medicare levy uses the 2025–26 low-income thresholds for singles; the surcharge, HELP repayments and offsets are not included.']);
 }
 /** United Kingdom (England, Wales, Northern Ireland), 2026–27: allowance £12,570, tapered above £100,000; employee National Insurance 8% / 2%. */
 export function taxUK(gross: number, pensionPct = 0, ni = true): TaxResult {
@@ -160,9 +178,9 @@ export function taxIN(gross: number, o: { regime: 'new' | 'old'; age?: 'under60'
 }
 
 /** United States federal income tax (plus an optional flat state rate) as a TaxResult. */
-export function taxUS(income: number, o: { pretax?: number; status?: string; itemized?: number; credits?: number; statePct?: number } = {}): TaxResult & { deduction: number; itemised: boolean } {
-  const f = FED[o.status ?? 'single'] ?? FED.single, ded = Math.max(f.std, o.itemized ?? 0), taxable = Math.max(0, income - (o.pretax ?? 0) - ded), br = bracketTax(taxable, f.brackets), fed = Math.max(0, br.tax - (o.credits ?? 0)), st = (Math.max(0, income - (o.pretax ?? 0)) * (o.statePct ?? 0)) / 100;
-  const r = done(income, taxable, br, fed, st ? [{ label: 'State & local income tax', amount: st }] : [], br.marginal + (o.statePct ?? 0) / 100, [`${TAX_YEAR} US federal brackets and ${(o.itemized ?? 0) > f.std ? 'itemised' : 'standard'} deduction of $${ded.toLocaleString('en-US')}. Ignores capital gains, AMT, self-employment tax and phase-outs.`]);
+export function taxUS(income: number, o: { pretax?: number; status?: string; itemized?: number; credits?: number; statePct?: number; year?: number } = {}): TaxResult & { deduction: number; itemised: boolean } {
+  const Y = FED_YEARS[o.year ?? TAX_YEAR] ?? FED, f = Y[o.status ?? 'single'] ?? Y.single, ded = Math.max(f.std, o.itemized ?? 0), taxable = Math.max(0, income - (o.pretax ?? 0) - ded), br = bracketTax(taxable, f.brackets), fed = Math.max(0, br.tax - (o.credits ?? 0)), st = (Math.max(0, income - (o.pretax ?? 0)) * (o.statePct ?? 0)) / 100;
+  const r = done(income, taxable, br, fed, st ? [{ label: 'State & local income tax', amount: st }] : [], br.marginal + (o.statePct ?? 0) / 100, [`${o.year ?? TAX_YEAR} US federal brackets and ${(o.itemized ?? 0) > f.std ? 'itemised' : 'standard'} deduction of $${ded.toLocaleString('en-US')}. Ignores capital gains, AMT, self-employment tax and phase-outs.`]);
   return { ...r, deduction: ded, itemised: (o.itemized ?? 0) > f.std };
 }
 /** Parse "10000:0, 40000:20, :30" into [upperLimit, rate][] (blank limit = no upper limit). */

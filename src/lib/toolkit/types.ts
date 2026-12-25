@@ -16,6 +16,8 @@ export interface ToolOption {
   step?: number;
   /** Only show this option when another option has one of these values (used by merged tools). */
   showIf?: { key: string; is: string | string[]; /** a second condition that must also hold */ and?: { key: string; is: string | string[] } };
+  /** Only shown while Professional mode is on; its default is used otherwise. */
+  proOnly?: boolean;
 }
 
 export type ToolOpts = Record<string, string | number | boolean>;
@@ -29,6 +31,8 @@ export interface CalcResult {
   line?: { title?: string; xLabel?: string; money?: boolean; series: { name: string; points: [number, number][] }[] };
   schedule?: { title: string; tabs: { label: string; head: string[]; rows: string[][] }[] };
   notes?: string[];
+  /** How the result was worked out (Professional mode): the formula and each step with the numbers used. */
+  working?: { formula?: string; steps: string[] };
 }
 
 export interface ToolOutput {
