@@ -22,9 +22,35 @@ const CASES: Record<string, Case[]> = {
     { name: 'future value', tool: 'finance-calculators', mode: 'fvpv', expect: [money(10000 * Math.pow(1 + 0.05 / 12, 120))] },
     // $10,000 to $18,000 in 50 years: 1.176% a year (monthly compounding); was 12,000% before the fix
     { name: 'rate needed over 50 years', tool: 'finance-calculators', mode: 'rate', opts: { 'rate.years': 50 }, expect: ['1.176%'] },
+    // checked by hand on 25 Dec 2026 (payment formula P·r ÷ (1 − (1 + r)^−n), and the rules each tool names)
+    { name: 'credit card payoff: interest actually paid', tool: 'debt-calculators', mode: 'card', expect: ['3 y 1 m', '$2,566.36'] },
+    { name: 'repayment time: interest at the payment given', tool: 'debt-calculators', mode: 'repay', opts: { 'repay.solve': 'time', 'repay.pay': 500 }, expect: ['$2,651.65'] },
+    { name: 'refinance payments', tool: 'home-finance', mode: 'refi', expect: ['$1,719.54', '$1,458.93'] },
+    { name: 'FHA payment with financed upfront premium', tool: 'home-finance', mode: 'fha', expect: ['$2,115.98', '$154.80'] },
+    { name: 'VA payment with funding fee', tool: 'home-finance', mode: 'va', expect: ['$2,515.82', '2.15%'] },
+    { name: 'debt-to-income', tool: 'home-finance', mode: 'dti', expect: ['24.0%', '33.6%'] },
+    { name: 'auto loan', tool: 'auto-finance', mode: 'loan', expect: ['$613.58', '$30,840'] },
+    { name: 'auto lease', tool: 'auto-finance', mode: 'lease', expect: ['$436.32', '6.00%'] },
+    { name: 'auto loan down payment above the price', tool: 'auto-finance', mode: 'loan', opts: { 'loan.down': 40000 }, expect: [/more than the car costs/] },
+    { name: 'finance solver future value', tool: 'finance-calculators', mode: 'tvm', expect: ['$50,969.84'] },
+    { name: 'bond price', tool: 'finance-calculators', mode: 'bond', expect: ['$1,039.91'] },
+    { name: 'savings with deposits', tool: 'finance-calculators', mode: 'savings', expect: ['$53,194'] },
+    { name: 'required minimum distribution', tool: 'retirement-calculators', mode: 'rmd', expect: ['24.6', '$20,325.20'] },
+    { name: 'stock gain shows money', tool: 'money-tools', mode: 'stock', expect: ['$1,190.00', '$5,005.00'] },
     { name: 'APR asks for fees below the loan', tool: 'home-finance', mode: 'apr', opts: { 'apr.fees': 400000 }, expect: [/fees must be less than the loan amount/] },
   ],
   chemistry: [
+    { name: 'dilution', tool: 'solutions-lab', mode: 'solution-calculators--dil', expect: ['41.67'] },
+    { name: 'dilution cannot concentrate', tool: 'solutions-lab', mode: 'solution-calculators--dil', opts: { 'solution-calculators--dil.c1': '1', 'solution-calculators--dil.c2': '12' }, expect: [/can only lower the concentration/] },
+    { name: 'negative concentration refused', tool: 'solutions-lab', mode: 'solution-calculators--dil', opts: { 'solution-calculators--dil.c1': '-3' }, expect: [/can't be negative/] },
+    // 37% HCl, density 1.18 g/mL: 11.98 mol/L; 41.75 mL for 500 mL of 1 M
+    { name: 'stock wizard', tool: 'solutions-lab', mode: 'solution-calculators--wizard', expect: ['11.98', '41.75 mL'] },
+    // CO₂, 1 mol in 0.5 L at 300 K: 39.22 atm (van der Waals), 49.23 atm ideal
+    { name: 'van der Waals', tool: 'physical-chemistry', mode: 'gas-laws--vdw', expect: ['39.22 atm', '49.23 atm'] },
+    { name: 'Nernst', tool: 'physical-chemistry', mode: 'electrochemistry--nernst', expect: ['1.1592 V'] },
+    { name: 'electrolysis', tool: 'physical-chemistry', mode: 'electrochemistry--electrolysis', expect: ['2.371 g'] },
+    { name: 'temperature below 0 K refused', tool: 'physical-chemistry', mode: 'thermochemistry--gibbs', opts: { 'thermochemistry--gibbs.t': '-5' }, expect: [/above 0 K/] },
+    { name: 'PbI₂ solubility', tool: 'analysis-spectroscopy', mode: 'solubility-tools--ksp', expect: ['0.001348 mol/L'] },
     // H₂O 18.015, C₆H₁₂O₆ 180.156 g/mol (IUPAC standard atomic weights)
     { name: 'molar mass', tool: 'stoichiometry-tools', mode: 'molar-mass--molar', input: 'H2O\nC6H12O6', expect: [/18\.01[45]/, /180\.1[56]/] },
     // 10 g NaCl ÷ 58.44 g/mol = 0.1711 mol
@@ -35,6 +61,20 @@ const CASES: Record<string, Case[]> = {
     { name: 'strong acid pH', tool: 'acids-titration', mode: 'ph-buffer-tools--ph', opts: { 'ph-buffer-tools--ph.kind': 'sa', 'ph-buffer-tools--ph.c': 0.01 }, expect: [/pH\s+2\.000?\b/] },
   ],
   hardware: [
+    { name: 'LM317 output', tool: 'power-batteries', mode: 'power-design--regs', expect: ['13.870 V'] },
+    { name: 'linear regulator needs Vin above Vout', tool: 'power-batteries', mode: 'power-design--regs', opts: { 'power-design--regs.type': 'lin', 'power-design--regs.vin': '4', 'power-design--regs.vout': '5' }, expect: [/input voltage above the output/] },
+    { name: 'buck converter', tool: 'power-batteries', mode: 'power-design--conv', expect: ['41.7%', '9.722 µH', '3 µF'] },
+    { name: '555 astable', tool: 'circuit-design', mode: 'electronics-calculators--t555', expect: ['68.71 Hz'] },
+    { name: 'NTC thermistor', tool: 'circuit-design', mode: 'analog-design--sensors', expect: ['41.46 °C'] },
+    { name: 'series RLC impedance', tool: 'circuit-design', mode: 'electronics-calculators--react', expect: ['1.532 kΩ', '-86.26°'] },
+    { name: 'UART divisor', tool: 'digital-embedded', mode: 'mcu-timing--baud', expect: ['111111.11', '-3.55%'] },
+    { name: 'cache bits', tool: 'pc-hardware', mode: 'computer-hardware-calculators--cache', expect: ['6 / 6 / 20', '1.25 KiB'] },
+    { name: 'PCB trace width (IPC-2221)', tool: 'components-wiring', mode: 'electronics-calculators--trace', expect: ['11.8 mil'] },
+    { name: 'negative resistance refused', tool: 'circuit-design', mode: 'electronics-calculators--ohm', opts: { 'electronics-calculators--ohm.r': '-470' }, expect: [/can't be negative/] },
+    { name: 'letters refused', tool: 'circuit-design', mode: 'electronics-calculators--divider', opts: { 'electronics-calculators--divider.load': 'ten' }, expect: [/Enter a number/] },
+    { name: 'SI shorthand accepted', tool: 'circuit-design', mode: 'electronics-calculators--rc', opts: { 'electronics-calculators--rc.r': '4k7' }, expect: [/τ/] },
+    { name: 'ADC reading above full scale refused', tool: 'digital-embedded', mode: 'electronics-calculators--adc', opts: { 'electronics-calculators--adc.code': 5000 }, expect: [/reads 0 to 4,095/] },
+    { name: 'whole number of LEDs', tool: 'circuit-design', mode: 'electronics-calculators--led', opts: { 'electronics-calculators--led.n': 1.4 }, expect: ['150 Ω'] },
     // 12 V across 470 Ω: 25.53 mA, 306.4 mW
     { name: "Ohm's law", tool: 'circuit-design', mode: 'electronics-calculators--ohm', expect: [/25\.5\d? ?mA/, /306(\.\d)? ?mW/] },
     // 12 V × 4.7k ÷ (10k + 4.7k) = 3.8367 V

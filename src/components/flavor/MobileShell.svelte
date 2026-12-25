@@ -189,7 +189,7 @@
     if (!conv || result.text === undefined) return;
     buzz();
     try {
-      const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(amount)), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
+      const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(readNum(amount))), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
       card = { url: URL.createObjectURL(blob), blob, text: summary };
     } catch { shareText(summary); }
   }
@@ -223,7 +223,7 @@
 
   // Each bottom-nav tab keeps its own screens: a tool left open in Tools is still open, with its values,
   // after a visit to Home or Settings. Tapping the tab you are on goes back to its top screen.
-  type Parked = { trail: Step[]; y: number; conv?: { amount: string; from: string; to: string }; mode?: { o: ToolOpts; i: string; i2: string } };
+  type Parked = { trail: Step[]; y: number; conv?: { amount: string; from: string; to: string }; mode?: { o: ToolOpts; i: string; i2: string; t: Record<string, string> } };
   const parked: Partial<Record<Tab, Parked>> = {};
   // Home offers the tool left open in Tools, so it is one tap away
   let resume = $state<{ tool: string; name: string; sub: string } | null>(null);
@@ -237,14 +237,14 @@
     parked[tab] = {
       trail: [...trail], y: scroller?.scrollTop ?? 0,
       conv: view.k === 'conv' ? { amount, from, to } : undefined,
-      mode: view.k === 'mode' ? { o: $state.snapshot(mOpts) as ToolOpts, i: mInput, i2: mInput2 } : undefined,
+      mode: view.k === 'mode' ? { o: $state.snapshot(mOpts) as ToolOpts, i: mInput, i2: mInput2, t: { ...typed } } : undefined,
     };
     if (tab === 'tools') resume = trail.length > 1 ? resumeOf(view) : null;
     const p = fresh ? undefined : parked[t];
     if (fresh) delete parked[t];
     if (t === 'tools') resume = null;
     if (p?.conv) ({ amount, from, to } = p.conv);
-    if (p?.mode) { mOpts = { ...p.mode.o }; mInput = p.mode.i; mInput2 = p.mode.i2; mOut = null; mErr = ''; }
+    if (p?.mode) { mOpts = { ...p.mode.o }; mInput = p.mode.i; mInput2 = p.mode.i2; typed = { ...p.mode.t }; mOut = null; mErr = ''; }
     trail = p ? [...p.trail] : [{ k: t }];
     q = '';
     const y = p?.y ?? 0; tick().then(() => scroller?.scrollTo({ top: y }));
@@ -286,6 +286,21 @@
     if (!stepBack()) syncHistory();
   };
 
+  // Numbers as people type them: a decimal comma (3,5) or point, a minus sign (−), spaces or thousands separators
+  // (1 234.5, 1,234.5, 1.234,5). The boxes are text boxes with the number keyboard, because a number box drops a
+  // comma on phones set to languages that use one. Returns '' for an empty box and NaN for anything else.
+  function readNum(t: string): number | '' {
+    let s = t.trim().replace(/[\s\u00a0\u202f']/g, '').replace(/^−/, '-');
+    if (s === '') return '';
+    const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+    if (c > -1 && d > -1) s = c > d ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (c > -1) s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
+  }
+  // what is in each number box as typed, so "3," or "0.50" stays as the person wrote it while the value is used
+  let typed = $state<Record<string, string>>({});
+  const shown = (k: string) => typed[k] ?? (typeof mOpts[k] === 'number' && Number.isNaN(mOpts[k]) ? '' : String(mOpts[k] ?? ''));
+
   // Round-number steppers (the kit's − / + buttons) replace the browser's spinner.
   const tidy = (n: number) => String(Number(n.toFixed(10)));
   const stepped = (v: string, d: number) => { buzz(); return tidy((Number(v) || 0) + d); };
@@ -310,8 +325,8 @@
   const result = $derived.by(() => {
     if (!conv) return { text: '0' };
     if (amount.trim() === '') return { text: '0' };
-    const v = Number(amount);
-    if (!Number.isFinite(v)) return { err: 'Enter a number' };
+    const v = readNum(amount);
+    if (v === '' || !Number.isFinite(v)) return { err: 'Enter a number' };
     try {
       const bad = conv.check?.(v, from); if (bad) return { err: bad };
       const r = convert(conv, v, from, to);
@@ -322,7 +337,7 @@
   // The same value in every unit of the quantity (the "All units" list under each converter).
   const allRows = $derived.by(() => {
     if (!conv) return [];
-    const v = amount.trim() === '' ? 0 : Number(amount), ok = Number.isFinite(v) && !conv.check?.(v, from);
+    const v = amount.trim() === '' ? 0 : Number(readNum(amount)), ok = Number.isFinite(v) && !conv.check?.(v, from);
     return conv.units.map(u => { let t = '—'; if (ok) { try { const r = convert(conv, v, from, u[0]); if (Number.isFinite(r)) t = fmt(r); } catch { /* unit stays blank */ } } return { key: u[0], label: unitLabel(u), text: t }; });
   });
   const summary = $derived(`${amount || 0} ${from} → ${(result.text ?? '—')} ${to}`);
@@ -370,7 +385,7 @@
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
-    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? '';
+    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? ''; typed = {};
     if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
@@ -687,7 +702,7 @@
         <div class="card convert" style="margin:0">
           <div class="between"><small>From</small><button class="link" onclick={() => (amount = '')}>Clear</button></div>
           <div class="amtrow">
-            <input class="amount" type="number" inputmode="decimal" step="any" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
+            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
             <div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (amount = stepped(amount, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (amount = stepped(amount, 1))}>+</button></div>
           </div>
           <button class="unit" aria-label="From unit" aria-haspopup="dialog" onclick={() => openPicker('from')}><span>{labelOf(from)}</span>{@render ic('chev')}</button>
@@ -752,9 +767,9 @@
               <div class="between"><span>{fieldLabel(o)}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
             {:else}
               <div class="amtrow">
-                <input class="entry" type={o.type === 'number' ? 'number' : 'text'} inputmode={o.type === 'number' ? 'decimal' : undefined} step="any" aria-label={o.label} value={mOpts[o.key] as string | number}
-                  oninput={(e) => (mOpts[o.key] = o.type === 'number' ? (e.currentTarget.value === '' ? '' : Number(e.currentTarget.value)) : e.currentTarget.value)} />
-                {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (mOpts[o.key] = stepOpt(o, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (mOpts[o.key] = stepOpt(o, 1))}>+</button></div>{/if}
+                <input class="entry" type="text" inputmode={o.type === 'number' ? 'decimal' : undefined} autocomplete="off" aria-label={o.label} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
+                  oninput={(e) => { const t = e.currentTarget.value; if (o.type === 'number') { typed[o.key] = t; mOpts[o.key] = readNum(t); } else mOpts[o.key] = t; }} />
+                {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => { mOpts[o.key] = stepOpt(o, -1); delete typed[o.key]; }}>−</button><button class="circle" aria-label="Increase" onclick={() => { mOpts[o.key] = stepOpt(o, 1); delete typed[o.key]; }}>+</button></div>{/if}
               </div>
               {#if outOfRange(o, mOpts[o.key])}<small class="range">{outOfRange(o, mOpts[o.key])}</small>{/if}
             {/if}

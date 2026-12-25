@@ -1,5 +1,7 @@
 import type { ToolDef, ToolOpts, ToolOutput } from './types';
 import { setRegion } from './countries';
+import { fieldProblem, isWhole } from './field-rules';
+import { ToolError } from './define';
 
 // Kept apart from registry.ts so the UI can run a tool without importing every tool definition.
 export function defaultOpts(def: ToolDef): ToolOpts {
@@ -22,14 +24,16 @@ export function clampOpts(def: ToolDef, opts: ToolOpts): ToolOpts {
     if (o.type !== 'number') continue;
     const v = opts[o.key];
     if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    const c = o.min !== undefined && v < o.min ? o.min : o.max !== undefined && v > o.max ? o.max : v;
+    const w = isWhole(o) ? Math.round(v) : v;
+    const c = o.min !== undefined && w < o.min ? o.min : o.max !== undefined && w > o.max ? o.max : w;
     if (c !== v) (out ??= { ...opts })[o.key] = c;
   }
   return out ?? opts;
 }
-export const outOfRange = (o: { type?: string; min?: number; max?: number }, v: unknown): string => {
+export const outOfRange = (o: { key: string; type?: string; min?: number; max?: number }, v: unknown): string => {
   if (o.type !== 'number' || typeof v !== 'number' || !Number.isFinite(v)) return '';
   const f = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 6 });
+  if (isWhole(o) && !Number.isInteger(v)) { const r = Math.round(v); if ((o.min === undefined || r >= o.min) && (o.max === undefined || r <= o.max)) return `Whole numbers only, so ${f(r)} is used.`; }
   if (o.min !== undefined && v < o.min) return `The lowest is ${f(o.min)}, so ${f(o.min)} is used.`;
   if (o.max !== undefined && v > o.max) return `The highest is ${f(o.max)}, so ${f(o.max)} is used.`;
   return '';
@@ -42,6 +46,8 @@ export const emptyNumber = <T extends { key: string; type?: string; default?: un
 
 export async function runTool(def: ToolDef, input: string, opts: ToolOpts, input2?: string): Promise<ToolOutput> {
   opts = clampOpts(def, opts);
+  const bad = fieldProblem(def, opts);
+  if (bad) throw new ToolError(bad);
   if (opts.country) setRegion(String(opts.country));
   const r = await def.run(input, opts, input2);
   return typeof r === 'string' ? { text: r } : r;

@@ -77,7 +77,7 @@ describe(`${flavor}Flow navigation`, () => {
     const fields = () => [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.content input.amount, .content input.entry, .content textarea')];
     let n = 0;
     for (const f of fields()) {
-      const v = f instanceof HTMLInputElement && f.type === 'number' ? String(7 + n++) : `${f.value} ${7 + n++}`.trim();
+      const v = f instanceof HTMLInputElement && f.inputMode === 'decimal' ? String(7 + n++) : `${f.value} ${7 + n++}`.trim();
       await fireEvent.input(f, { target: { value: v } }); await settle();
     }
     for (const t of [...container.querySelectorAll<HTMLButtonElement>('.content button.toggle')]) await tap(t);
