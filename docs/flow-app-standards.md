@@ -48,9 +48,9 @@ A Flow app should look designed for its job, not like a template. So:
   app's tint.
 
 ### Home page
-- A greeting (20 px, with no app name above it) that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
-  Good afternoon (12:00 to 16:59), Good evening (17:00 to 4:59). It refreshes every minute and when the app comes back
-  to the front (`src/lib/greeting.ts`).
+- The **app's name** opens the page in small text (20 px), written as the naming rule says (`unitsFlow`): the toolset
+  part in the normal text colour (black in light mode, white in dark) and **Flow in the app's accent colour**. No
+  greeting and no app icon in the corner.
 - A hero with the section badge and a one-line pitch only: **no counts** of tools, calculators or units, and no button.
 - The hero graphic has a **transparent background**, so it sits on the page's own colour in light and dark
   (brand kits draw it without a fill; `scripts/hero-transparent.py` clears an existing one).
@@ -114,14 +114,14 @@ A Flow app should look designed for its job, not like a template. So:
 | Distinct icons and short lines | `e2e/shell-sweep.ts` |
 | No NaN, Infinity, undefined or null in any result | `e2e/shell-sweep.ts`, `e2e/logic-fuzz.test.ts` |
 | Navigation, back arrow and values kept across tabs | `e2e/flavor-nav.test.ts` |
-| Home page: greeting, no app name or corner icon, counts, resume row | `e2e/home.test.ts` |
+| Home page: app name with Flow in the app colour, no corner icon or counts, resume row | `e2e/home.test.ts` |
 | App keypad opens, types and closes | `e2e/keypad.test.ts` |
 | Hand-checked reference results | `e2e/reference-values.test.ts` |
 | Result layout (tables, money, steps) | `e2e/phone-calc.test.ts` |
 | Professional mode: off changes nothing; on adds sources, working, copy and extras | `e2e/pro-mode.test.ts` |
 
 `npm test` also covers, across all tools of every section: box rules (`field-rules.test.ts`), keys for each box
-(`keyboard.test.ts`), the device-local greeting (`greeting.test.ts`) and Professional mode accuracy
+(`keyboard.test.ts`) and Professional mode accuracy
 (`pro-format.test.ts`, `pro-tools.test.ts`).
 
 ## Visual tests
