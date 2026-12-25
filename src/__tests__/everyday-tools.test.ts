@@ -127,7 +127,7 @@ describe('word games and other modes', () => {
     const g = getTool('grade-calculators')!;
     expect((await runTool(g, '', { ...defaultOpts(g), mode: 'gpa', 'gpa.rows': 'A, 3\nB, 3' })).text).toMatch(/Term GPA\s+3\.500/);
     const m = getTool('money-tools')!;
-    expect((await runTool(m, '', { ...defaultOpts(m), mode: 'basis', 'basis.rows': '10, 100\n10, 200', 'basis.now': 0 })).text).toMatch(/Average cost per share\s+150/);
+    expect((await runTool(m, '', { ...defaultOpts(m), mode: 'basis', 'basis.rows': '10, 100\n10, 200', 'basis.now': 0 })).text).toMatch(/Average cost per share\s+\$150\.00\b/);
     const r = getTool('random-generators')!;
     const lot = await runTool(r, '', { ...defaultOpts(r), mode: 'lottery', 'lottery.game': '6-49', 'lottery.lines': 3 });
     expect(lot.text.split('\n')).toHaveLength(3); expect(lot.calc!.headline!.value).toBe('1 in 13,983,816');
