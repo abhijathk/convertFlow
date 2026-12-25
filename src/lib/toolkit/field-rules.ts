@@ -68,8 +68,12 @@ export const isWhole = (o: Pick<ToolOption, 'key'>) => WHOLE.has(o.key);
  */
 export type Pad = 'decimal' | 'whole' | 'hex' | 'binary' | 'measure';
 export type Keyboard = { pad: Pad | null; mode: 'decimal' | 'numeric' | 'text'; sign: boolean; caps: 'off' | 'characters' | 'sentences'; extra: string[] };
-const NO_SIGN = /width|height|viewport|seed|divisor/i;
+const NO_SIGN = /width|height|viewport|seed|divisor|target voltage|code|ratio|÷/i;
 export const PREFIXES = ['p', 'n', 'µ', 'm', 'k', 'M', 'G'];
+// SI prefixes only where the quantity takes them (4.7k Ω, 10n F, 16M Hz, 64k bytes)
+const TAKES_PREFIX = /code or value|Ω|ohm|\((?:F|H|Hz|s|W|C|A|V)\)|bytes|resistance|capacitance|inductance|frequency|clock/i;
+// boxes that hold words, formulas or mixed text always get the phone keyboard
+const WORDS = /name|formula|salt|species|gas \(|gas$|element|reagent|unit\b|search|address|code\)|letter|description|notes?|title|author|category|language|email|website|ka values|ksp|reaction quotient|substituent|characters|pattern|date|time zone|binary|0b|inf|nan/i;
 export function keyboardFor(o: Pick<ToolOption, 'key' | 'type' | 'label' | 'min' | 'default'>): Keyboard {
   const label = o.label ?? o.key, mode = o.key.split('.')[0];
   const negOk = !NON_NEGATIVE.some(r => r.test(label)) && !KELVIN.test(label) && !NO_SIGN.test(label);
@@ -77,17 +81,21 @@ export function keyboardFor(o: Pick<ToolOption, 'key' | 'type' | 'label' | 'min'
     const whole = isWhole(o);
     return { pad: whole ? 'whole' : 'decimal', mode: whole ? 'numeric' : 'decimal', sign: negOk && !(typeof o.min === 'number' && o.min >= 0) && !whole, caps: 'off', extra: [] };
   }
-  if (o.type !== 'text') return { pad: null, mode: 'text', sign: false, caps: 'off', extra: [] };
+  const phone: Keyboard = { pad: null, mode: 'text', sign: false, caps: /name|title|description|notes?|message|label|address|subject/i.test(label) ? 'sentences' : 'off', extra: [] };
+  if (o.type !== 'text') return { ...phone, caps: 'off' };
+  // a ring or shoe size can be a letter (UK L, N½), so it keeps the phone keyboard
+  if (/^size$/i.test(label.trim())) return phone;
   const d = String(o.default ?? '');
-  if (/\(hex\b|\bhex\)|\(hex,|\bhex\b.*\(|as hex/i.test(label) || (/^hex-tools/.test(mode) && /^[\s0-9a-fx]+$/i.test(d) && d.trim() !== '')) {
+  if (!/binary|0b|inf|nan|decimal/i.test(label) && (/\(hex\b|\bhex\)|\(hex,|\bhex\b.*\(|as hex/i.test(label) || (/^hex-tools/.test(mode) && /^[\s0-9a-fx]+$/i.test(d) && d.trim() !== ''))) {
     return { pad: 'hex', mode: 'text', sign: false, caps: 'characters', extra: /\s/.test(d) || /bytes|data/i.test(label) ? [' '] : [] };
   }
   if (/\(bin(ary)?\)/i.test(label) && /^[01\s]+$/.test(d)) return { pad: 'binary', mode: 'numeric', sign: false, caps: 'off', extra: /\s/.test(d) ? [' '] : [] };
   if (/4\.7k, 2M2/.test(label)) return { pad: 'measure', mode: 'text', sign: false, caps: 'off', extra: ['R', 'k', 'M', 'G'] };
-  // measurement boxes take shorthand like 4.7k, 4k7 or 10n, so they get digits plus SI prefixes
-  if (NUM.test(d) && !/pattern|characters|formula|name|date|time zone/i.test(label) && !SKIP_MODE.test(mode)) {
-    const plainNumber = /^\s*-?\d+([.,]\d+)?\s*$/.test(d) && !NON_NEGATIVE.slice(0, 3).some(r => r.test(label));
-    return { pad: 'measure', mode: 'text', sign: negOk || CELSIUS.test(label), caps: 'off', extra: plainNumber && !/bytes|size|\(GB\)/i.test(label) ? [] : PREFIXES };
+  if (SKIP_MODE.test(mode) || WORDS.test(label)) return phone;
+  // a measurement: shorthand like 4.7k or 10n, or a number box that may be left blank ("V₂ (blank = unknown)")
+  const blankNumber = d.trim() === '' && (/\((?:blank|optional)|blank =|, optional\)/i.test(label) || /\([^)]*Ω/.test(label) || /\((?:[^)]*\b(?:L|mL|J|kJ|V|A|W|g|%|Ω|K|°C|M|mol|atm|Pa|s|Hz|F|H)\b)/.test(label));
+  if (NUM.test(d) || blankNumber) {
+    return { pad: 'measure', mode: 'text', sign: negOk || CELSIUS.test(label), caps: 'off', extra: TAKES_PREFIX.test(label) ? PREFIXES : [] };
   }
-  return { pad: null, mode: 'text', sign: false, caps: /name|title|description|notes?|message|label|address|subject/i.test(label) ? 'sentences' : 'off', extra: [] };
+  return phone;
 }

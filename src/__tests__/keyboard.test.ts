@@ -26,8 +26,29 @@ describe('keys for each box', () => {
     expect(k({ label: 'Resistance (e.g. 470, 4.7k, 2M2)', default: '4k7' }).extra).toContain('R');
     expect(k({ label: 'Client name', default: '' })).toMatchObject({ pad: null, caps: 'sentences' });
   });
+  it('boxes that can hold letters keep the phone keyboard', () => {
+    expect(k({ label: 'Size', default: '7' }).pad).toBeNull(); // UK and Australian ring sizes are letters
+    expect(k({ label: 'Number (e.g. 0.1, -2.5e10, inf, nan) or hex bits (0x3F800000)', default: '0.1' }).pad).toBeNull();
+    expect(k({ label: 'Register value (hex 0x…, binary 0b… or decimal)', default: '0x1234' }).pad).toBeNull();
+    expect(k({ label: 'Salt (e.g. AgCl)', default: 'AgCl' }).pad).toBeNull();
+    expect(k({ label: 'Ksp (blank = table)', default: '' }).pad).toBeNull();
+  });
+  it('number boxes that may be left blank still get the keypad', () => {
+    expect(k({ label: 'V₂ (blank = unknown)', default: '' }).pad).toBe('measure');
+    expect(k({ label: 'Current (A)', default: '' })).toMatchObject({ pad: 'measure' });
+    expect(k({ label: 'Current (A)', default: '' }).extra).toContain('m');
+    expect(k({ label: 'Load resistance (Ω, blank = none)', default: '' }).extra).toContain('k');
+  });
+  it('SI prefixes only where the quantity takes them, and no minus on a ratio, target voltage or code', () => {
+    expect(k({ label: 'Diagonal size (inches)', default: '27' }).extra).toEqual([]);
+    expect(k({ label: 'Switching frequency (Hz)', default: '500k' }).extra).toContain('k');
+    expect(k({ label: 'Target voltage (V)', default: '2.5' }).sign).toBe(false);
+    expect(k({ label: 'Vout ÷ Vin (divider)', default: '0.5' }).sign).toBe(false);
+    expect(k({ label: 'Code or value', default: '104' })).toMatchObject({ pad: 'measure', sign: false });
+    expect(k({ label: 'Code or value', default: '104' }).extra).toContain('n');
+  });
   it('every text box that holds a plain number or shorthand gets a keypad', () => {
-    for (const o of all.filter(o => o.type === 'text' && /^\s*\d+(\.\d+)?\s*[pnuµmkMG]?\s*$/.test(String(o.default ?? '')) && !/^(number-systems|hex-tools|digital-design--seg)/.test(o.key) && !/hex|date|time|year|name|pattern/i.test(o.label ?? '')))
+    for (const o of all.filter(o => o.type === 'text' && /^\s*\d+(\.\d+)?\s*[pnuµmkMG]?\s*$/.test(String(o.default ?? '')) && !/^(number-systems|hex-tools|digital-design--seg)/.test(o.key) && !/hex|date|time|year|name|pattern|quotient|ksp|^size$/i.test(o.label ?? '')))
       expect(keyboardFor(o).pad, `${o.key} ${o.label}`).not.toBeNull();
   });
 });

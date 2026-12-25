@@ -145,7 +145,7 @@ export const ANGLE = q('angle', 'Angle', ['deg', 'rad'], lin([
 ]));
 export const ANGULAR_VELOCITY = q('angular-velocity', 'Angular velocity', ['rpm', 'rad/s'], lin([
   ['rad/s', 'Radians per second', 1], ['rad/min', 'Radians per minute', 1 / 60], ['rad/h', 'Radians per hour', 1 / H1], ['deg/s', 'Degrees per second', DEG], ['deg/min', 'Degrees per minute', DEG / 60], ['deg/h', 'Degrees per hour', DEG / H1],
-  ['rev/s', 'Revolutions per second', TURN], ['rpm', 'Revolutions per minute', TURN / 60], ['rev/h', 'Revolutions per hour', TURN / H1], ['rev/d', 'Revolutions per day', TURN / DAY], ['°/s', 'Gradians per second', Math.PI / 200],
+  ['rev/s', 'Revolutions per second', TURN], ['rpm', 'Revolutions per minute', TURN / 60], ['rev/h', 'Revolutions per hour', TURN / H1], ['rev/d', 'Revolutions per day', TURN / DAY], ['gon/s', 'Gradians per second', Math.PI / 200],
 ]));
 export const ANGULAR_ACCEL = q('angular-acceleration', 'Angular acceleration', ['rad/s²', 'rpm/s'], lin([
   ['rad/s²', 'Radians per second squared', 1], ['rad/min²', 'Radians per minute squared', 1 / 3600], ['deg/s²', 'Degrees per second squared', DEG], ['deg/min²', 'Degrees per minute squared', DEG / 3600], ['rev/s²', 'Revolutions per second squared', TURN], ['rev/min²', 'Revolutions per minute squared', TURN / 3600], ['rpm/s', 'Revolutions per minute per second', TURN / 60], ['rpm/min', 'Revolutions per minute per minute', TURN / 3600],
