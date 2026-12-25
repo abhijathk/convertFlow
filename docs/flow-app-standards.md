@@ -54,7 +54,9 @@ A Flow app should look designed for its job, not like a template. So:
 - A hero with the section badge, a one-line pitch and two counts (tools, calculators or units), with no button.
 - The hero graphic has a **transparent background**, so it sits on the page's own colour in light and dark
   (brand kits draw it without a fill; `scripts/hero-transparent.py` clears an existing one).
-- Popular tools in equal-height cards, and "Pick up where you left off" for the tool left open.
+- Popular tools in equal-height cards, each with a strip of the app's soft tint across the top (about a third of
+  the card) holding the tool's icon in the accent; only these cards get the strip. Then "Pick up where you left off"
+  for the tool left open.
 
 ### Navigation
 - The bottom menu moves between Home, Tools, Saved, History and Settings. **No back arrow** on those pages.

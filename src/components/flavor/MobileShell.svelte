@@ -991,6 +991,9 @@
   .tool strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
   .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
+  /* Popular tools: a band of the app's tint across the top of each card, with the tool's icon in the accent */
+  .tool .icon { width: calc(100% + 28px); height: 54px; margin: -14px -14px 0; border-radius: 22px 22px 0 0; }
+  .tool .icon svg { width: 26px; height: 26px; }
   .arr svg { width: 16px; height: 16px; }
   .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; }
   .card.sp { margin-top: 19px; }
