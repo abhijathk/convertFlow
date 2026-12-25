@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { proNumber, proValue, sciText, plusMinus, uncertaintyOf, casValid, toleranceRange } from '../lib/pro/format';
+import { proNumber, proValue, sciText, plusMinus, uncertaintyOf, casValid, toleranceRange, abundancePct } from '../lib/pro/format';
 import { atomicWeight, molarMassU, withU } from '../lib/pro/molar';
 import CAS from '../lib/pro/cas.json';
 import W from '../lib/pro/atomic-weights.json';
@@ -130,7 +130,7 @@ describe('sources and check dates', () => {
     });
   }
   it('screen-specific sources win, with the tool line as the fallback', () => {
-    expect(sourceFor('tax-calculators', 'income')).toMatch(/2026-35/); expect(sourceFor('tax-calculators', 'nope')).toMatch(/IRS/);
+    expect(sourceFor('tax-calculators', 'income', 'US')).toMatch(/2026-35/); expect(sourceFor('tax-calculators', 'nope')).toMatch(/IRS/);
     expect(sourceFor('unknown-tool')).toMatch(/formula/i);
   });
   it('the check date is a real date, not in the future', () => {
@@ -145,5 +145,18 @@ describe('element masses', () => {
     const d = DETAIL as Record<string, { weight: string }>;
     for (let z = 1; z <= 118; z++) expect(d[z].weight, String(z)).not.toMatch(/Relative|Mass:/);
     expect(d['95'].weight).toBe('[243]'); expect(d['118'].weight).toBe('[294]'); expect(d['43'].weight).toBe('[98]');
+  });
+});
+
+describe('more Professional details', () => {
+  it('isotope abundances read as percentages with matching precision', () => {
+    expect(abundancePct('0.6915(15)')).toBe('69.15 ± 0.15%'); expect(abundancePct('[0.999 72, 0.999 99]')).toBe('99.972 to 99.999%');
+    expect(abundancePct('1')).toBe('100%'); expect(abundancePct('0.000 115(70)')).toBe('0.0115 ± 0.0070%');
+  });
+  it('tax sources follow the country picked', () => {
+    expect(sourceFor('tax-calculators', 'income', 'US')).toMatch(/IRS Rev\. Proc\. 2024-40/); expect(sourceFor('tax-calculators', 'income', 'US')).not.toMatch(/ATO|HMRC/);
+    expect(sourceFor('tax-calculators', 'income', 'AU')).toMatch(/^ATO/); expect(sourceFor('tax-calculators', 'income', 'GB')).toMatch(/^HMRC/);
+    expect(sourceFor('tax-calculators', 'income', 'IN')).toMatch(/FY 2026–27/); expect(sourceFor('tax-calculators', 'income', 'DE')).toBe('The tax bands you enter');
+    expect(sourceFor('tax-calculators', 'estate', 'AU')).toMatch(/estate/);
   });
 });

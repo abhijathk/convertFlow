@@ -47,6 +47,10 @@ export function plusMinus(v: string): string {
   const dec = (m[2] ?? '').length, u = Number(m[3]) / 10 ** dec;
   return `${m[1]}${dec ? '.' + m[2] : ''} ± ${u.toFixed(dec)}`;
 }
+/** An IUPAC isotope abundance (a fraction, with uncertainty or as an interval) as a percentage: "0.6915(15)" → "69.15 ± 0.15%". */
+export function abundancePct(a: string): string {
+  return plusMinus(a).replace(/\d+(?:\.\d+)?/g, n => { const d = (n.split('.')[1] ?? '').length; return (Number(n) * 100).toFixed(Math.max(0, d - 2)); }) + '%';
+}
 /** The standard uncertainty in "69.723(1)" as a number (0.001), or 0 when none is given. */
 export function uncertaintyOf(v: string): number {
   const m = /^-?\d+(?:\.(\d+))?\((\d+)\)$/.exec(v.replace(/[\s\u2009\u202f]/g, '')); return m ? Number(m[2]) / 10 ** (m[1] ?? '').length : 0;

@@ -23,7 +23,12 @@ export const SOURCES: Record<string, string | Record<string, string>> = {
   'convert-light-sound': 'Unit factors: NIST SP 811 and the SI Brochure (BIPM, 9th ed.)',
   'convert-cooking': { _: 'US customary measures: NIST Handbook 44; metric cup 250 mL', 'oven-temperature': 'Gas marks: the UK gas mark scale; temperatures are exact' },
   // businessFlow
-  'tax-calculators': { _: 'IRS inflation adjustments (Rev. Proc. 2024-40, 2025-32, 2026-35); ATO resident rates; HMRC rates; India Income-tax Act', income: 'IRS Rev. Procs 2024-40, 2025-32 and 2026-35; ATO resident rates and Medicare levy; HMRC 2026–27; India FY 2026–27 slabs', estate: 'IRS: estate basic exclusion for 2026' },
+  'tax-calculators': { _: 'IRS inflation adjustments; ATO, HMRC and India Income-tax Act rates', estate: 'IRS: estate basic exclusion for 2026', sales: 'Standard formula; you supply the rate', property: 'Standard formula; you supply the rate',
+    'income:US': 'IRS Rev. Proc. 2024-40 (2025), 2025-32 (2026) and 2026-35 (2027)', 'pay:US': 'IRS Rev. Proc. 2025-32 (2026); SSA 2026 wage base',
+    'income:AU': 'ATO resident tax rates 2025–26 and 2026–27; Medicare levy thresholds 2025–26', 'pay:AU': 'ATO resident tax rates 2026–27; Medicare levy thresholds 2025–26',
+    'income:GB': 'HMRC rates and allowances 2026–27', 'pay:GB': 'HMRC rates and allowances 2026–27',
+    'income:IN': 'Income-tax Act slabs, FY 2026–27', 'pay:IN': 'Income-tax Act slabs, FY 2026–27',
+    'income:*': 'The tax bands you enter', 'pay:*': 'The tax bands you enter' },
   'retirement-calculators': 'SSA: 2026 wage base and PIA bend points; IRS Uniform Lifetime Table (RMDs)',
   'money-tools': { _: FORMULA, currency: 'European Central Bank reference rates, fetched live' },
   'home-finance': 'Standard loan amortisation formula; you supply the rate and costs',
@@ -53,9 +58,11 @@ export const SOURCES: Record<string, string | Record<string, string>> = {
   'hardware-reference': 'USB Type-C: USB-IF Type-C specification; Raspberry Pi: raspberrypi.com documentation; RJ45: TIA-568',
   'bus-protocol-simulators': 'I²C, SPI and UART timing from the protocol specifications',
 };
-export function sourceFor(tool: string, mode?: string): string {
+/** A tool's source line; a screen's line wins over the tool's, and a country's (for tax rules) over the screen's. */
+export function sourceFor(tool: string, mode?: string, country?: string): string {
   const s = SOURCES[tool]; if (!s) return FORMULA;
   if (typeof s === 'string') return s;
+  if (mode && country) { const c = s[`${mode}:${country}`] ?? (s[`${mode}:US`] !== undefined ? s[`${mode}:*`] : undefined); if (c) return c; }
   return (mode && s[mode]) || s._ || FORMULA;
 }
 

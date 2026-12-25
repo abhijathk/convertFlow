@@ -86,6 +86,11 @@ describe('how it was worked out', () => {
   it('555 steps use the same numbers as the result', async () => {
     const r = await run('circuit-design', 't555', { r1: 2.2, u1: '1e3', r2: 47, u2: '1e3', c: 10, uc: '1e-9' }, '', true);
     expect(r.calc?.working?.steps.join(' ')).toContain(stat(r, 'Frequency')!);
+    // the step's own arithmetic gives the shown frequency: f = 1 ÷ (0.693 × (R1 + 2·R2) × C)
+    const step = r.calc!.working!.steps.find(x => x.startsWith('f = '))!;
+    expect(step).toMatch(/^f = 1 ÷ \(0\.693 × 96\.2 kΩ × 10 nF\) = /);
+    const f = 1 / (0.693 * 96200 * 10e-9), shown = stat(r, 'Frequency')!, v = Number(shown.split(' ')[0]) * (shown.includes('kHz') ? 1e3 : 1);
+    expect(v).toBeCloseTo(f, 0); expect(step.endsWith(shown)).toBe(true);
   });
   it('molar mass: steps add up to the headline, and the uncertainty is in the result', async () => {
     const r = await run('stoichiometry-tools', 'molar', {}, 'NaCl', true);
