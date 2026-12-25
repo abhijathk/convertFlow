@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { ToolOutput } from '../../lib/toolkit/types';
   import { saveFile } from '../../lib/save-file';
+  import { formatMoney, currencySymbol } from '../../lib/toolkit/countries';
   let { out, about, name, calcLayout = false, copy }: {
     out: ToolOutput; about?: { title: string; text: string[] }; name: string; calcLayout?: boolean; copy: (t: string) => void;
   } = $props();
@@ -27,8 +28,9 @@
   });
 
   // line chart, drawn at about its shown size so the labels stay readable; tap or drag to read values
-  const short = (v: number, money: boolean) => { const a = Math.abs(v); const s = a >= 1e9 ? (a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : a.toFixed(a < 10 && a % 1 ? 1 : 0); return (v < 0 ? '-' : '') + (money ? '$' : '') + s.replace('.0', ''); };
-  const full = (v: number, money: boolean) => (v < 0 ? '-' : '') + (money ? '$' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: money ? 2 : 4, minimumFractionDigits: money ? 2 : 0 });
+  const short = (v: number, money: boolean) => { const a = Math.abs(v); const s = a >= 1e9 ? (a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : a.toFixed(a < 10 && a % 1 ? 1 : 0); return (v < 0 ? '-' : '') + (money ? currencySymbol() : '') + s.replace(/\.0(?=[KMB]?$)/, ''); };
+  // money in the chart follows the country picked for the calculator (₹, €, A$…), like the rest of the result
+  const full = (v: number, money: boolean) => (money ? formatMoney(v) : v.toLocaleString(undefined, { maximumFractionDigits: 4 }));
   const niceMax = (v: number) => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; };
   const chart = $derived.by(() => {
     const l = calc?.line; if (!l?.series.length) return null;
@@ -53,6 +55,28 @@
   $effect(() => { void calc?.schedule; tab = 0; });
   const cur = $derived(calc?.schedule ? calc.schedule.tabs[Math.min(tab, calc.schedule.tabs.length - 1)] : null);
 
+  // A plain-text result ("Label: value" lines, padded columns, short headings, sentences) laid out as rows with the
+  // label on the left and the value on the right, instead of one block of text that wraps unevenly on a phone.
+  type Line = { k: 'kv'; label: string; value: string } | { k: 'text'; text: string };
+  type Block = { head?: string; lines: Line[] };
+  const blocks = $derived.by((): Block[] => {
+    if (calc || showStats || !out.text) return [];
+    return out.text.replace(/\r/g, '').split(/\n\s*\n/).map(g => g.split('\n').filter(l => l.trim())).filter(g => g.length).map(g => {
+      const b: Block = { lines: [] };
+      if (g.length > 1 && g[0].length <= 40 && !/[:.]\s|[:.]$|\s{3,}/.test(g[0]) && !/^\s/.test(g[0])) b.head = g.shift()!.trim();
+      for (const l of g) {
+        const m = /^(\S[^:]{0,38}?):\s+(\S.*)$/.exec(l) ?? /^(\S.{0,38}?\S)\s{3,}(\S.*)$/.exec(l);
+        if (m && m[2].length <= 48 && !/^\s/.test(l)) b.lines.push({ k: 'kv', label: m[1].trim(), value: m[2].trim() });
+        else if (/^\s/.test(l) && b.lines.length && b.lines[b.lines.length - 1].k === 'text') (b.lines[b.lines.length - 1] as { text: string }).text += '\n' + l.trim();
+        else b.lines.push({ k: 'text', text: l.trim() });
+      }
+      return b;
+    });
+  });
+
+  // reagent sequences ("1. O₃  2. Me₂S") read better one step to a line
+  const steps = (v: string): string[] | null => (/(^|\s)1\.\s.*\s2\.\s/.test(v) ? v.split(/\s+(?=\d+\.\s)/) : null);
+
   const intro = $derived(about?.text?.[0] ?? '');
   const slug = $derived(name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'result');
 </script>
@@ -73,19 +97,19 @@
           {#if i}<div class="divider"></div>{/if}
           <div class="blockrow" class:strong={r.strong}>
             <b>{r.cells[0]}</b>
-            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span>{c}</span></div>{/each}
+            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span class:steps={!!steps(c)}>{@render val(c)}</span></div>{/each}
           </div>
         {/each}
       {:else if cols(t) === 3}
         <table class="t3">
           {#if t.head}<thead><tr>{#each t.head as h}<th>{h}</th>{/each}</tr></thead>{/if}
-          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
+          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td class:steps={!!steps(c)}>{@render val(c)}</td>{/if}{/each}</tr>{/each}</tbody>
         </table>
       {:else}
         {#if t.head}<div class="row thead"><small>{t.head[0]}</small>{#if t.head[1]}<small>{t.head[1]}</small>{/if}</div><div class="divider"></div>{/if}
         {#each t.rows as r, i}
           {#if i}<div class="divider"></div>{/if}
-          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span>{r.cells[1]}</span>{/if}</div>
+          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span class:steps={!!steps(r.cells[1])}>{@render val(r.cells[1])}</span>{/if}</div>
         {/each}
       {/if}
     </div>
@@ -97,9 +121,19 @@
     {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{v}</span></div>{/each}
   </div>
 {:else if !calc && out.text}
-  <div class="card"><div class="pre">{out.text}</div></div>
+  {#each blocks as b}
+    {#if b.head}<h4 class="sec">{b.head}</h4>{/if}
+    <div class="card">
+      {#each b.lines as l, i}
+        {#if i}<div class="divider"></div>{/if}
+        {#if l.k === 'kv'}<div class="row"><small>{l.label}</small><span>{l.value}</span></div>{:else}<p class="ptext">{l.text}</p>{/if}
+      {/each}
+    </div>
+  {/each}
 {/if}
 {#if !calc?.tables?.length && calc?.donut && total > 0}{@render donut()}{/if}
+
+{#snippet val(v: string)}{#each steps(v) ?? [v] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
 
 {#snippet donut()}
   {#if calc?.donut?.title}<h4 class="sec">{calc.donut.title}</h4>{/if}
@@ -197,7 +231,8 @@
   .tbl th:first-child, .tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
   .tbl th:first-child { z-index: 2; }
   .note { margin: 12px 4px; color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; text-align: center; }
-  .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; font-size: calc(14px * var(--ts, 1)); }
+  .steps { text-align: left !important; }
+  .ptext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; }
   .acts { display: flex; gap: 10px; margin: 6px 0 12px; }
   .act { flex: 1; min-height: 46px; border-radius: 23px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: var(--shadow); padding: 0 12px; }
   .about h4 { margin: 0 0 8px; font-size: calc(15px * var(--ts, 1)); }

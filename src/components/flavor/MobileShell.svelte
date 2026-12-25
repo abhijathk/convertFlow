@@ -4,11 +4,11 @@
   import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
-  import { defaultOpts, runTool } from '../../lib/toolkit/run';
+  import { defaultOpts, runTool, outOfRange, emptyNumber } from '../../lib/toolkit/run';
   import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES, ONLINE_MODES } from '../../lib/flavor';
   import type { Component } from 'svelte';
   import { saveFile } from '../../lib/save-file';
@@ -95,6 +95,8 @@
     | { k: 'tool'; id: string }
     | { k: 'conv'; tool: string; qty: string }
     | { k: 'mode'; tool: string; mode: string };
+  // y: how far the screen was scrolled when the person went one screen deeper, so Back returns to the same place
+  type Step = View & { y?: number };
   type Tab = 'home' | 'tools' | 'saved' | 'history' | 'settings';
   const NAV: { id: Tab; label: string; icon: string }[] = [
     { id: 'home', label: 'Home', icon: 'home' }, { id: 'tools', label: 'Tools', icon: 'grid' },
@@ -137,7 +139,8 @@
   const modeIcon = (tool: string, mode: string) => MODE_ICON[mode] ?? iconOf(tool);
   const count = (q: Quantity) => `${q.units.length} units`;
 
-  let trail = $state<View[]>([{ k: 'home' }]);
+  // The screens open in the current bottom-nav tab; the first is always the tab itself.
+  let trail = $state<Step[]>([{ k: 'home' }]);
   const view = $derived(trail[trail.length - 1]);
   const tab = $derived<Tab>(['home', 'tools', 'saved', 'history', 'settings'].includes(view.k) ? (view.k as Tab) : trail.find(v => ['home', 'tools', 'saved', 'history', 'settings'].includes(v.k))?.k as Tab ?? 'home');
   let q = $state('');
@@ -175,12 +178,11 @@
     if (!conv || result.text === undefined) return;
     buzz();
     try {
-      const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(amount)), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
+      const blob = await makeCard({ dark, title: conv.name, amount: amount.trim() === '' ? '0' : fmt(Number(readNum(amount))), fromUnit: unitName(from), result: result.text, toUnit: unitName(to), formula, app: FLAVOR_NAME, logo });
       card = { url: URL.createObjectURL(blob), blob, text: summary };
-      try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ }
     } catch { shareText(summary); }
   }
-  function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; if (window.history.state?.sheet) window.history.back(); }
+  function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; }
   async function sendCard() {
     if (!card) return;
     const { blob, text } = card, b = bridge();
@@ -196,13 +198,97 @@
   async function copyText(t: string) { try { await navigator.clipboard.writeText(t); buzz(); notify('Copied · ' + t); } catch { notify('Copy is not available here'); } }
 
   function go(v: View) {
-    trail = [...trail, v];
-    try { window.history.pushState({ cf: trail.length - 1 }, ''); } catch { /* ignore */ }
+    // Every tool opens in the Tools tab, wherever it was opened from (Home, Saved, History), so its back arrow
+    // always leads to All tools, and the bottom menu shows Tools while a tool is open.
+    if (tab !== 'tools' && (v.k === 'tool' || v.k === 'conv' || v.k === 'mode')) {
+      const id = v.k === 'tool' ? v.id : v.tool;
+      switchTab('tools', true);
+      trail = v.k === 'tool' ? [{ k: 'tools' }, v] : [{ k: 'tools' }, { k: 'tool', id }, v];
+      return;
+    }
+    trail = [...trail.slice(0, -1), { ...view, y: scroller?.scrollTop ?? 0 }, v];
     scroller?.scrollTo({ top: 0 });
   }
-  const back = () => { if (trail.length > 1) window.history.back(); };
-  const onPop = () => { sheet = null; if (card) { URL.revokeObjectURL(card.url); card = null; } trail = trail.slice(0, (window.history.state?.cf ?? 0) + 1); scroller?.scrollTo({ top: 0 }); };
-  function pickTab(t: Tab) { trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 }); }
+
+  // Each bottom-nav tab keeps its own screens: a tool left open in Tools is still open, with its values,
+  // after a visit to Home or Settings. Tapping the tab you are on goes back to its top screen.
+  type Parked = { trail: Step[]; y: number; conv?: { amount: string; from: string; to: string }; mode?: { o: ToolOpts; i: string; i2: string; t: Record<string, string> } };
+  const parked: Partial<Record<Tab, Parked>> = {};
+  // Home offers the tool left open in Tools, so it is one tap away
+  let resume = $state<{ tool: string; name: string; sub: string } | null>(null);
+  function resumeOf(v: View): { tool: string; name: string; sub: string } | null {
+    if (v.k === 'tool') { const m = getMeta(v.id); return m ? { tool: v.id, name: m.name, sub: brief(v.id) } : null; }
+    if (v.k === 'conv') { const x = qtyOf(v.tool, v.qty); return x ? { tool: v.tool, name: x.name, sub: getMeta(v.tool)?.name ?? '' } : null; }
+    if (v.k === 'mode') { const md = loaded[v.tool]?.modes?.find(x => x.value === v.mode); return { tool: v.tool, name: md?.label ?? getMeta(v.tool)?.name ?? '', sub: getMeta(v.tool)?.name ?? '' }; }
+    return null;
+  }
+  function switchTab(t: Tab, fresh = false) {
+    parked[tab] = {
+      trail: [...trail], y: scroller?.scrollTop ?? 0,
+      conv: view.k === 'conv' ? { amount, from, to } : undefined,
+      mode: view.k === 'mode' ? { o: $state.snapshot(mOpts) as ToolOpts, i: mInput, i2: mInput2, t: { ...typed } } : undefined,
+    };
+    if (tab === 'tools') resume = trail.length > 1 ? resumeOf(view) : null;
+    const p = fresh ? undefined : parked[t];
+    if (fresh) delete parked[t];
+    if (t === 'tools') resume = null;
+    if (p?.conv) ({ amount, from, to } = p.conv);
+    if (p?.mode) { mOpts = { ...p.mode.o }; mInput = p.mode.i; mInput2 = p.mode.i2; typed = { ...p.mode.t }; mOut = null; mErr = ''; }
+    trail = p ? [...p.trail] : [{ k: t }];
+    q = '';
+    const y = p?.y ?? 0; tick().then(() => scroller?.scrollTo({ top: y }));
+  }
+  function pickTab(t: Tab) {
+    if (t !== tab) { switchTab(t); return; }
+    trail = [{ k: t }]; q = ''; scroller?.scrollTo({ top: 0 });
+  }
+
+  // Back (the app's arrow on tool screens, and Android's Back gesture or button, which walks the page's history) closes
+  // what is on top: a sheet or dialog, then the open screen. The shell keeps one extra history entry while there is
+  // something to go back from and does the going back itself, so Back always matches what is on screen.
+  // A tab's top screen (Home, Tools, Saved, History, Settings) has no back arrow: people move between tabs with the
+  // bottom menu. There is no extra entry there either, so Android's Back sends the app to the background as before.
+  function stepBack(): boolean {
+    if (card) { URL.revokeObjectURL(card.url); card = null; return true; }
+    if (sheet) { sheet = null; return true; }
+    if (confirmBox) { confirmBox = null; return true; }
+    if (trail.length > 1) {
+      const rest = trail.slice(0, -1), y = rest[rest.length - 1].y ?? 0;
+      trail = rest; tick().then(() => scroller?.scrollTo({ top: y }));
+      return true;
+    }
+    return false;
+  }
+  let guarded = false, skipPop = false;
+  const canBack = () => !!(card || sheet || confirmBox || trail.length > 1);
+  function syncHistory() {
+    const need = canBack();
+    try {
+      if (need && !guarded) { window.history.pushState({ cfBack: 1 }, ''); guarded = true; }
+      else if (!need && guarded) { guarded = false; skipPop = true; window.history.back(); }
+    } catch { /* history unavailable */ }
+  }
+  const back = () => { stepBack(); };
+  const onPop = () => {
+    if (skipPop) { skipPop = false; return; }
+    guarded = false;
+    if (!stepBack()) syncHistory();
+  };
+
+  // Numbers as people type them: a decimal comma (3,5) or point, a minus sign (−), spaces or thousands separators
+  // (1 234.5, 1,234.5, 1.234,5). The boxes are text boxes with the number keyboard, because a number box drops a
+  // comma on phones set to languages that use one. Returns '' for an empty box and NaN for anything else.
+  function readNum(t: string): number | '' {
+    let s = t.trim().replace(/[\s\u00a0\u202f']/g, '').replace(/^−/, '-');
+    if (s === '') return '';
+    const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+    if (c > -1 && d > -1) s = c > d ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (c > -1) s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
+  }
+  // what is in each number box as typed, so "3," or "0.50" stays as the person wrote it while the value is used
+  let typed = $state<Record<string, string>>({});
+  const shown = (k: string) => typed[k] ?? (typeof mOpts[k] === 'number' && Number.isNaN(mOpts[k]) ? '' : String(mOpts[k] ?? ''));
 
   // Round-number steppers (the kit's − / + buttons) replace the browser's spinner.
   const tidy = (n: number) => String(Number(n.toFixed(10)));
@@ -228,8 +314,8 @@
   const result = $derived.by(() => {
     if (!conv) return { text: '0' };
     if (amount.trim() === '') return { text: '0' };
-    const v = Number(amount);
-    if (!Number.isFinite(v)) return { err: 'Enter a number' };
+    const v = readNum(amount);
+    if (v === '' || !Number.isFinite(v)) return { err: 'Enter a number' };
     try {
       const bad = conv.check?.(v, from); if (bad) return { err: bad };
       const r = convert(conv, v, from, to);
@@ -240,7 +326,7 @@
   // The same value in every unit of the quantity (the "All units" list under each converter).
   const allRows = $derived.by(() => {
     if (!conv) return [];
-    const v = amount.trim() === '' ? 0 : Number(amount), ok = Number.isFinite(v) && !conv.check?.(v, from);
+    const v = amount.trim() === '' ? 0 : Number(readNum(amount)), ok = Number.isFinite(v) && !conv.check?.(v, from);
     return conv.units.map(u => { let t = '—'; if (ok) { try { const r = convert(conv, v, from, u[0]); if (Number.isFinite(r)) t = fmt(r); } catch { /* unit stays blank */ } } return { key: u[0], label: unitLabel(u), text: t }; });
   });
   const summary = $derived(`${amount || 0} ${from} → ${(result.text ?? '—')} ${to}`);
@@ -259,10 +345,10 @@
   type Sheet = { title: string; items: { value: string; label: string; sub?: string }[]; current: string; set: (v: string) => void };
   let sheet = $state<Sheet | null>(null), pq = $state('');
   const pickList = $derived.by(() => { const s = pq.trim().toLowerCase(); return (sheet?.items ?? []).filter(i => !s || (i.label + ' ' + (i.sub ?? '')).toLowerCase().includes(s)); });
-  function openSheet(c: Sheet) { sheet = c; pq = ''; try { window.history.pushState({ cf: trail.length - 1, sheet: 1 }, ''); } catch { /* ignore */ } }
+  function openSheet(c: Sheet) { sheet = c; pq = ''; }
   const openPicker = (w: 'from' | 'to') => conv && openSheet({ title: w === 'from' ? 'From' : 'To', items: conv.units.map(u => ({ value: u[0], label: u[1], sub: u[0] })), current: w === 'from' ? from : to, set: v => (w === 'from' ? (from = v) : (to = v)) });
-  function pick(v: string) { sheet?.set(v); sheet = null; if (window.history.state?.sheet) window.history.back(); }
-  const closePicker = () => { sheet = null; if (window.history.state?.sheet) window.history.back(); };
+  function pick(v: string) { sheet?.set(v); sheet = null; }
+  const closePicker = () => { sheet = null; };
   const labelOf = (key: string) => { const u = conv?.units.find(x => x[0] === key); return u ? unitLabel(u) : key; };
   function saveConversion() {
     if (!conv || result.text === undefined) return;
@@ -288,7 +374,7 @@
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
-    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? '';
+    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? ''; typed = {};
     if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
@@ -301,6 +387,9 @@
     const v = view as { tool: string; mode: string };
     if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
     if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
+    // an emptied number box asks for a value instead of drawing a result from a blank
+    const blank = emptyNumber(mFields, o);
+    if (blank) { mOut = null; mErr = `Enter a value for ${fieldLabel(blank)}.`; return; }
     let live = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
@@ -333,6 +422,12 @@
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
   const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
+  // the hero's two counts, as Settings › About shows them (converters and units, or tools and calculators)
+  const heroStats = $derived.by((): [string, string][] => {
+    const [a, b] = BRAND.countLabel.split(' · ').map(x => x.toLowerCase());
+    const n1 = converters ? converters : metas.length, n2 = converters ? unitTotal : calcTotal;
+    return [[n1.toLocaleString('en-US'), a], ...(n2 ? [[n2.toLocaleString('en-US'), b] as [string, string]] : [])];
+  });
   const calcTotal = $derived(metas.reduce((n, m) => n + (loaded[m.id]?.modes ?? []).filter(x => !HIDDEN_MODES[m.id]?.includes(x.value)).length, 0));
   // Country / region for money and tax tools (currency, tax names); follows the phone until changed in Settings.
   let country = $state('US');
@@ -341,6 +436,8 @@
   const openCountry = () => openSheet({ title: 'Country / region', items: COUNTRY_CHOICES.map(c => ({ value: c.value, label: c.label, sub: c.value })), current: country, set: setCountry });
   let confirmBox = $state<{ title: string; text: string; ok: () => void } | null>(null);
   const ask = (title: string, text: string, ok: () => void) => (confirmBox = { title, text, ok });
+  // whenever what Back would close changes, add or drop the extra history entry (see stepBack)
+  $effect(() => { canBack(); untrack(syncHistory); });
   const clearSaved = () => { saved = []; store('saved', saved); notify('Saved conversions cleared'); };
   const clearFavs = () => { favs = []; store('favs', favs); notify('Favourites cleared'); };
   const clearHistory = () => { recent = []; store('recent', recent); notify('History cleared'); };
@@ -387,7 +484,7 @@
 </script>
 
 {#snippet ic(k: string)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[k]} /></svg>{/snippet}
-{#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}{#if logo}<img class="applogo" src={logo} alt={FLAVOR_NAME} width="38" height="38" />{/if}</div>{/snippet}
+{#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}</div>{/snippet}
 {#snippet themeBtn()}<button class="circle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onclick={() => setTheme(dark ? 'light' : 'dark')}>{@render ic(dark ? 'sun' : 'moon')}</button>{/snippet}
 {#snippet row(i: number, icon: string, title: string, sub: string, onclick: () => void, end: string = 'chev')}
   <button class="list" {onclick}><div class="icon {tint(i)}">{@render ic(icon)}</div><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic(end)}</button>
@@ -399,7 +496,7 @@
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><h2>{greeting}</h2>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><small class="appname">{FLAVOR_NAME}</small><h2>{greeting}</h2></div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -412,11 +509,16 @@
           <div class="hero">
             <div class="bg lt" style:background-image={banner(false) ? `url(${banner(false)})` : undefined}></div>
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
-            <small>{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</small>
+            <span class="badge">{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</span>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
+            <div class="stats">{#each heroStats as [n, l] (l)}<span><b>{n}</b> {l}</span>{/each}</div>
             <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
-          <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => pickTab('tools')}>See all</button></div>
+          {#if resume}
+            <div class="between sub"><h3>Pick up where you left off</h3></div>
+            <div class="card resume">{@render row(0, iconOf(resume.tool), resume.name, resume.sub, () => switchTab('tools'), 'arrow')}</div>
+          {/if}
+          <div class="between sub"><h3>Popular tools</h3><button class="link" onclick={() => switchTab('tools', true)}>See all</button></div>
           <div class="toolgrid">
             {#each metas.slice(0, 6) as m, i (m.id)}
               <button class="tool" onclick={() => openTool(m.id)}>
@@ -426,7 +528,7 @@
             {/each}
           </div>
           {#if recentRows.length}
-            <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => pickTab('history')}>History</button></div>
+            <div class="between sub"><h3>Recently used</h3><button class="link" onclick={() => switchTab('history', true)}>History</button></div>
             <div class="card">
               {#each recentRows.slice(0, 3) as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i + 2, r.icon, r.name, r.m.name, r.open)}{/each}
             </div>
@@ -509,7 +611,7 @@
         {#if converters}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
-          <strong>Precision</strong><small>Significant digits shown in a result</small>
+          <strong>Precision</strong><small>Significant digits in a conversion. Auto shows up to 10 and drops trailing zeros.</small>
           <div class="seg" role="group" aria-label="Precision">
             {#each [['auto', 'Auto'], ['4', '4'], ['6', '6'], ['8', '8']] as [v, l] (v)}<button class:active={precision === v} aria-pressed={precision === v} onclick={() => setPrecision(v as 'auto' | '4' | '6' | '8')}>{l}</button>{/each}
           </div>
@@ -576,7 +678,7 @@
         <div class="card convert" style="margin:0">
           <div class="between"><small>From</small><button class="link" onclick={() => (amount = '')}>Clear</button></div>
           <div class="amtrow">
-            <input class="amount" type="number" inputmode="decimal" step="any" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
+            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
             <div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (amount = stepped(amount, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (amount = stepped(amount, 1))}>+</button></div>
           </div>
           <button class="unit" aria-label="From unit" aria-haspopup="dialog" onclick={() => openPicker('from')}><span>{labelOf(from)}</span>{@render ic('chev')}</button>
@@ -628,17 +730,18 @@
         {#if mFields.length}<div class="card form">
           {#each mFields as o, i (o.key)}
             {#if i}<div class="divider"></div>{/if}
-            <small>{fieldLabel(o)}</small>
+            {#if o.type !== 'checkbox'}<small>{fieldLabel(o)}</small>{/if}
             {#if o.type === 'select'}
               <button class="unit pill" aria-haspopup="dialog" onclick={() => openChoice(o)}><span>{choiceLabel(o)}</span>{@render ic('chev')}</button>
             {:else if o.type === 'checkbox'}
               <div class="between"><span>{fieldLabel(o)}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
             {:else}
               <div class="amtrow">
-                <input class="entry" type={o.type === 'number' ? 'number' : 'text'} inputmode={o.type === 'number' ? 'decimal' : undefined} step="any" aria-label={o.label} value={mOpts[o.key] as string | number}
-                  oninput={(e) => (mOpts[o.key] = o.type === 'number' ? (e.currentTarget.value === '' ? '' : Number(e.currentTarget.value)) : e.currentTarget.value)} />
-                {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (mOpts[o.key] = stepOpt(o, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (mOpts[o.key] = stepOpt(o, 1))}>+</button></div>{/if}
+                <input class="entry" type="text" inputmode={o.type === 'number' ? 'decimal' : undefined} autocomplete="off" aria-label={o.label} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
+                  oninput={(e) => { const t = e.currentTarget.value; if (o.type === 'number') { typed[o.key] = t; mOpts[o.key] = readNum(t); } else mOpts[o.key] = t; }} />
+                {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => { mOpts[o.key] = stepOpt(o, -1); delete typed[o.key]; }}>−</button><button class="circle" aria-label="Increase" onclick={() => { mOpts[o.key] = stepOpt(o, 1); delete typed[o.key]; }}>+</button></div>{/if}
               </div>
+              {#if outOfRange(o, mOpts[o.key])}<small class="range">{outOfRange(o, mOpts[o.key])}</small>{/if}
             {/if}
           {/each}
         </div>{/if}
@@ -727,6 +830,7 @@
   h2 { font-size: calc(24px * var(--ts, 1)); letter-spacing: -.9px; font-weight: 650; }
   h3 { font-size: calc(17px * var(--ts, 1)); letter-spacing: -.45px; font-weight: 650; }
   small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; }
+  small.range { display: block; margin-top: 6px; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .content { padding: 10px 18px 20px; }
   .between { display: flex; align-items: center; justify-content: space-between; }
@@ -735,7 +839,7 @@
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
-  .applogo { width: 38px; height: 38px; border-radius: 12px; display: block; }
+  .hello { min-width: 0; } .hello .appname { display: block; color: var(--accent); font-weight: 650; letter-spacing: .01em; margin-bottom: 2px; }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
@@ -747,18 +851,21 @@
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
   .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
-  .hero small { font-weight: 500; color: var(--ink); }
-  .hero small, .hero .btn { position: relative; }
+  .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
+  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 58%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
+  .hero .stats b { font-size: calc(15px * var(--ts, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hero .btn { position: relative; }
+  .resume { padding: 12px 16px; }
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
   .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
   .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
-  .toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .tool strong { display: block; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; margin: 12px 0 3px; overflow-wrap: anywhere; }
-  .tool small { font-size: calc(11px * var(--ts, 1)); display: block; overflow-wrap: anywhere; }
+  .tool strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
+  .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
   .arr svg { width: 16px; height: 16px; }
   .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; }
