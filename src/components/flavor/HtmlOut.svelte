@@ -41,4 +41,6 @@
   .zb { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; }
   .zb small { margin-right: auto; color: var(--muted); font-size: calc(12px * var(--ts, 1)); }
   .zb button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(14px * var(--ts, 1)); box-shadow: var(--shadow); }
+  /* Dark theme: the diagram keeps its white paper but shows inverted, light lines on a dark panel, colours kept. */
+  :global(:root:not([data-theme="light"])) .card { filter: invert(.9) hue-rotate(180deg); }
 </style>
