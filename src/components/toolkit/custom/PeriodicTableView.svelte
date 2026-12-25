@@ -1,6 +1,6 @@
 <script lang="ts">
   import { pro } from '../../../lib/pro/state.svelte';
-  import { plusMinus } from '../../../lib/pro/format';
+  import { plusMinus, abundancePct } from '../../../lib/pro/format';
   import CAS from '../../../lib/pro/cas.json';
   import { onMount, tick } from 'svelte';
   import { ELEMENTS, CATEGORIES, type Element as El } from '../../../lib/toolkit/chem-data';
@@ -136,6 +136,8 @@
   let section = $state('');
   // Professional mode: atomic weights with their IUPAC uncertainty or interval, CAS numbers and the natural isotopes
   const wt = (w: string | undefined, fallback: number | string) => { if (!w) return String(fallback); if (!pro.on) return w; if (/^\[\d+\]$/.test(w.trim())) return `${w} (mass number; no standard atomic weight)`; const t = plusMinus(w); return /^\[/.test(w.trim()) ? `${t} (IUPAC interval)` : t; };
+  // IUPAC gives isotope abundances as fractions; Professional mode shows them as percentages with their uncertainty
+  const pctOf = abundancePct;
   const casOf = (z: number) => (CAS.elements as Record<string, string>)[String(z)] ?? '—';
   const profile = ['Properties','3D atom & orbitals','Isotopes & ions','Photos & lab links','History & uses'];
   let saved = $state<number[]>([]), savingError = $state(false);
@@ -365,7 +367,7 @@
         <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
         {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{inUnit(sublimation[sel.z])}</b></div>
         {:else}<div class="prow">Melting <b>{inUnit(prop(sel, 'mp'))}</b> · Boiling <b>{inUnit(prop(sel, 'bp'))}</b></div>{/if}
-        {#if pro.on}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? plusMinus(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
+        {#if pro.on}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? pctOf(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
         {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
         {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
       </div>

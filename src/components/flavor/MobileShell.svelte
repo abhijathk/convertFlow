@@ -238,6 +238,8 @@
     return { ...q, units: [...q.units, ...extra] };
   };
   let cuName = $state(''), cuFactor = $state(''), cuRef = $state(''), cuErr = $state(''), batch = $state('');
+  // the "other unit" picker starts on the converter's own unit, so it never shows blank
+  $effect(() => { const q = conv; if (!q) return; const ok = q.units.filter(u => typeof u[2] === 'number').map(u => u[0]); if (!ok.includes(cuRef)) cuRef = ok.includes(q.def[0]) ? q.def[0] : ok[0] ?? ''; });
   function addCustom() {
     if (!conv) return; const name = cuName.trim(), f = Number(cuFactor.replace(/,/g, ''));
     if (!name) { cuErr = 'Give the unit a name.'; return; }
@@ -960,7 +962,7 @@
           <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
           <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
-            pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
+            pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode, mDef.countryAware ? getCountry(country).code : undefined), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           {#if resBelow && !kp}
             {@const head = mOut.calc?.headline ? `${mOut.calc.headline.label}: ${mOut.calc.headline.value}` : mOut.stats?.[0] ? `${mOut.stats[0][0]}: ${mOut.stats[0][1]}` : 'See the result'}
