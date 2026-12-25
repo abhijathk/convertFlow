@@ -61,3 +61,33 @@ export const WHOLE = new Set([
   'computer-hardware-calculators--psu.drives', 'power-design--packs.p', 'power-design--packs.s', 'solution-calculators--serial.steps',
 ]);
 export const isWhole = (o: Pick<ToolOption, 'key'>) => WHOLE.has(o.key);
+
+/**
+ * Which keys a box needs. Boxes with a pad get the app's own keypad, which shows only those keys (phone number pads
+ * often have no minus sign, and none has hex letters or SI prefixes); mode is the phone keyboard to fall back to.
+ */
+export type Pad = 'decimal' | 'whole' | 'hex' | 'binary' | 'measure';
+export type Keyboard = { pad: Pad | null; mode: 'decimal' | 'numeric' | 'text'; sign: boolean; caps: 'off' | 'characters' | 'sentences'; extra: string[] };
+const NO_SIGN = /width|height|viewport|seed|divisor/i;
+export const PREFIXES = ['p', 'n', 'µ', 'm', 'k', 'M', 'G'];
+export function keyboardFor(o: Pick<ToolOption, 'key' | 'type' | 'label' | 'min' | 'default'>): Keyboard {
+  const label = o.label ?? o.key, mode = o.key.split('.')[0];
+  const negOk = !NON_NEGATIVE.some(r => r.test(label)) && !KELVIN.test(label) && !NO_SIGN.test(label);
+  if (o.type === 'number') {
+    const whole = isWhole(o);
+    return { pad: whole ? 'whole' : 'decimal', mode: whole ? 'numeric' : 'decimal', sign: negOk && !(typeof o.min === 'number' && o.min >= 0) && !whole, caps: 'off', extra: [] };
+  }
+  if (o.type !== 'text') return { pad: null, mode: 'text', sign: false, caps: 'off', extra: [] };
+  const d = String(o.default ?? '');
+  if (/\(hex\b|\bhex\)|\(hex,|\bhex\b.*\(|as hex/i.test(label) || (/^hex-tools/.test(mode) && /^[\s0-9a-fx]+$/i.test(d) && d.trim() !== '')) {
+    return { pad: 'hex', mode: 'text', sign: false, caps: 'characters', extra: /\s/.test(d) || /bytes|data/i.test(label) ? [' '] : [] };
+  }
+  if (/\(bin(ary)?\)/i.test(label) && /^[01\s]+$/.test(d)) return { pad: 'binary', mode: 'numeric', sign: false, caps: 'off', extra: /\s/.test(d) ? [' '] : [] };
+  if (/4\.7k, 2M2/.test(label)) return { pad: 'measure', mode: 'text', sign: false, caps: 'off', extra: ['R', 'k', 'M', 'G'] };
+  // measurement boxes take shorthand like 4.7k, 4k7 or 10n, so they get digits plus SI prefixes
+  if (NUM.test(d) && !/pattern|characters|formula|name|date|time zone/i.test(label) && !SKIP_MODE.test(mode)) {
+    const plainNumber = /^\s*-?\d+([.,]\d+)?\s*$/.test(d) && !NON_NEGATIVE.slice(0, 3).some(r => r.test(label));
+    return { pad: 'measure', mode: 'text', sign: negOk || CELSIUS.test(label), caps: 'off', extra: plainNumber && !/bytes|size|\(GB\)/i.test(label) ? [] : PREFIXES };
+  }
+  return { pad: null, mode: 'text', sign: false, caps: /name|title|description|notes?|message|label|address|subject/i.test(label) ? 'sentences' : 'off', extra: [] };
+}

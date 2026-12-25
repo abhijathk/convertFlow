@@ -1,0 +1,99 @@
+# Flow app standards
+
+Every convertFlow section app (unitsFlow, businessFlow, chemistryFlow, hardwareFlow and every app after them) follows
+these rules. Almost all of them live in shared code, so a new app gets them by being built with
+`node scripts/build-flavor.mjs <section>`. The few things each app supplies are listed under "Per app".
+
+Check a new app with `npm run test:flavors`, which runs every check below for every branded app.
+
+## Per app (the only things a new app adds)
+
+- **Name:** first letter lowercase and a capital F in Flow, like `unitsFlow`, `businessFlow`, `chemistryFlow`
+  (`NAMES` in `src/lib/flavor.ts`).
+- **Brand:** accent, result tint and focus colour, in light and dark, plus the Home button wording and count label
+  (`BRANDS` in `src/lib/flavor.ts`). Adding the app here also adds it to `npm run test:flavors`.
+- **Brand kit:** logo, launcher icons (light, dark, themed), feature graphic and Play screenshots
+  (`scripts/brand-kit-<section>.py`, `scripts/apply-android-icons.mjs`, `scripts/store-screenshots.py`).
+- **Listing pack:** Play title, short and full description, privacy text and tester invite (`docs/android/`).
+- **Tools:** every tool of the section is included unless it can't work on a phone; anything left out is listed in
+  `HIDDEN` in `src/lib/flavor.ts` with the reason. Screens that need the internet go in `ONLINE_MODES`.
+- **Settings:** add a section-specific setting only when the section needs one (businessFlow and its region, for example).
+
+## Shared behaviour (automatic for every app)
+
+### Look and feel
+- The same UI kit and screens as unitsFlow; only the accent colours, logo, graphics and icons change.
+- **Loader and Settings** match unitsFlow: theme (System, Light, Dark), text size, app keypad switch, haptics.
+- **Each tool and screen has its own icon**; no two tools in an app share one.
+- **Short lines:** the line under each tool or screen name stays within 40 characters, like unitsFlow's.
+- **No app icon in the top-right corner** of any page; the top right holds only the theme button.
+- **Rounded fields and buttons:** text fields and pickers 18 px, buttons 25 px, round 44 px steppers, a coloured
+  focus ring on the active box.
+- **Pickers in the app's style:** option lists open the app's own sheet; drop-downs, date and file pickers inside
+  interactive tools use the app's colours, radius and dark mode, never the browser's grey look.
+- **Dark mode drawings:** charts, plots, molecules, mechanisms and timing diagrams use light lines on dark panels.
+- **Text alignment:** money and numbers stay on one line in tables; only row names wrap. Labels end without a colon.
+
+### Home page
+- The app name above a greeting that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
+  Good afternoon (12:00 to 16:59), Good evening (17:00 to 4:59). It refreshes every minute and when the app comes back
+  to the front (`src/lib/greeting.ts`).
+- A hero with the section badge, a one-line pitch, two counts (tools, calculators or units) and the app's button.
+- Popular tools in equal-height cards, and "Pick up where you left off" for the tool left open.
+
+### Navigation
+- The bottom menu moves between Home, Tools, Saved, History and Settings. **No back arrow** on those pages.
+- An **opened tool has a back arrow** that leads to All tools; phone Back does the same.
+- **A tool and all its values stay as they were** when you visit another tab and come back.
+- Opening a tool from Home or Saved puts it in the Tools tab.
+
+### Forms and keyboards
+- **App keypad:** number, hex and measurement boxes open the app's own keypad with only the keys that box takes:
+  digits and a point; minus only where a value can be negative; no point for whole numbers; A to F for hex;
+  p, n, µ, m, k, M, G for shorthand like 4.7k or 10n, plus R for resistor codes; and delete, Next and Done.
+  The keyboard key switches to the phone's keyboard, and Settings can turn the app keypad off
+  (`keyboardFor` in `src/lib/toolkit/field-rules.ts`, `src/components/flavor/Keypad.svelte`).
+- Names, notes and other text open the phone keyboard with sentence capitals.
+- **Next and Done** move from box to box; Done on the last box closes the keypad and scrolls to the result.
+- A **"see the result" button** shows the headline result while the result is below the screen.
+- Decimal commas, minus signs and thousands separators are accepted when typed.
+
+### Results and validation
+- **Full web detail on phone screens:** headline, every table with all its columns, donut, chart, schedule and the
+  About text, as the web app shows them.
+- **Box limits:** a value past a box's limit shows a red line under the box and no result until it fits;
+  an empty box asks for a value; whole-number boxes say so; impossible values (negative mass, below absolute zero,
+  letters in a number box, a dilution that concentrates) get a plain message (`src/lib/toolkit/field-rules.ts`,
+  `rangeProblem` and `emptyNumber` in `src/lib/toolkit/run.ts`).
+- Results never show NaN, Infinity, undefined or null.
+- Card interest is added daily (APR ÷ 365), as card companies do.
+
+## Checks that run for every app
+
+`npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:
+
+| Check | File |
+| --- | --- |
+| Every tool and screen opens and gives a result, no console errors | `e2e/flavor-shell.test.ts` |
+| Phone check: text size, nothing wider than the screen, tap sizes | `e2e/phone-check.ts` |
+| Distinct icons and short lines | `e2e/shell-sweep.ts` |
+| No NaN, Infinity, undefined or null in any result | `e2e/shell-sweep.ts`, `e2e/logic-fuzz.test.ts` |
+| Navigation, back arrow and values kept across tabs | `e2e/flavor-nav.test.ts` |
+| Home page: name, no corner icon, counts, resume row | `e2e/home.test.ts` |
+| App keypad opens, types and closes | `e2e/keypad.test.ts` |
+| Hand-checked reference results | `e2e/reference-values.test.ts` |
+| Result layout (tables, money, steps) | `e2e/phone-calc.test.ts` |
+
+`npm test` also covers, across all tools of every section: box rules (`field-rules.test.ts`), keys for each box
+(`keyboard.test.ts`) and the device-local greeting (`greeting.test.ts`).
+
+## Visual tests
+
+Before each release, take screenshots of the web build at 360 × 800 and 412 × 915 in light and dark: Home, the tab
+pages and every tool's first screen, plus the dark-mode drawings. Look for overlap, cut-off text, spacing and colour
+problems. The screenshot scripts and how to run them are in `docs/android/RELEASE-RUNBOOK.md`.
+
+## Release
+
+Follow `docs/android/RELEASE-CHECKLIST.md`. The signed build, the Play Console sign-in, every declaration and Send
+for review are the owner's steps; signing keys stay on the owner's machine.

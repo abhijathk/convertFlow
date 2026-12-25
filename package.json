@@ -19,6 +19,7 @@
     "test:ui": "vitest --ui",
     "test:watch": "vitest",
     "test:flavor": "vitest run --config vitest.e2e.config.ts",
+    "test:flavors": "node scripts/test-all-flavors.mjs",
     "gen:toolkit": "node scripts/gen-toolkit-meta.mjs",
     "prebuild": "node scripts/gen-toolkit-meta.mjs"
   },

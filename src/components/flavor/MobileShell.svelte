@@ -1,7 +1,10 @@
 <script lang="ts">
   import './phone-views.css';
+  import { greetingFor } from '../../lib/greeting';
   import PhoneCalc from './PhoneCalc.svelte';
   import HtmlOut from './HtmlOut.svelte';
+  import Keypad from './Keypad.svelte';
+  import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
   import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
@@ -170,6 +173,62 @@
   type Bridge = { setDark?: (d: boolean) => void; insets?: () => string; share?: (t: string) => void; shareImage?: (b64: string, t: string) => void; haptic?: () => void };
   const bridge = () => (window as unknown as { AndroidBars?: Bridge }).AndroidBars;
   let haptics = $state(true), hasHaptics = $state(false);
+  // ── keypad: number, hex and measurement boxes get the app's own keypad with only the keys they take ──
+  let useKeypad = $state(true);
+  let kp = $state<{ el: HTMLInputElement; kb: Keyboard; next: boolean } | null>(null);
+  let resEl: HTMLDivElement | undefined = $state();
+  let resBelow = $state(false);
+  const entries = () => [...(scroller?.querySelectorAll<HTMLInputElement>('input.entry, input.amount') ?? [])].filter(e => e.offsetParent !== null && !e.disabled);
+  const nextOf = (el: HTMLInputElement) => { const l = entries(); return l[l.indexOf(el) + 1]; };
+  function showResult() { if (resEl) tick().then(() => resEl?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })); }
+  function finish(el: HTMLInputElement, toNext: boolean) {
+    const n = toNext ? nextOf(el) : undefined;
+    if (n) { n.focus(); n.select?.(); return; }
+    el.blur(); kp = null; showResult();
+  }
+  function padKey(k: string) {
+    const c = kp; if (!c) return;
+    const el = c.el, v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length;
+    if (k === 'next' || k === 'done') { finish(el, k === 'next'); return; }
+    if (k === 'sys') { useKeypad = false; store('keypad', false); kp = null; el.inputMode = c.kb.mode; el.blur(); setTimeout(() => el.focus(), 30); return; }
+    if (k === 'del') { if (a === b && a > 0) el.setRangeText('', a - 1, a, 'end'); else if (a !== b) el.setRangeText('', a, b, 'end'); }
+    else if (k === 'sign') { const neg = /^\s*[-−]/.test(v); el.value = neg ? v.replace(/^\s*[-−]/, '') : '-' + v; const p = Math.max(0, a + (neg ? -1 : 1)); el.setSelectionRange(p, p); }
+    else el.setRangeText(c.kb.caps === 'characters' ? k.toUpperCase() : k, a, b, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // every typed box: the right keyboard, Next or Done on the Enter key, and the keypad where it fits the box
+  function field(node: HTMLInputElement, kb: Keyboard) {
+    let cur = kb;
+    const setup = () => {
+      const pad = !!cur.pad && useKeypad;
+      node.inputMode = pad ? 'none' : cur.mode;
+      node.setAttribute('autocapitalize', cur.caps === 'off' ? 'none' : cur.caps);
+      node.setAttribute('autocorrect', cur.caps === 'sentences' ? 'on' : 'off');
+      node.spellcheck = cur.caps === 'sentences';
+    };
+    const focus = () => {
+      setup();
+      const next = !!nextOf(node);
+      node.enterKeyHint = next ? 'next' : 'done';
+      if (cur.pad && useKeypad) { kp = { el: node, kb: cur, next }; setTimeout(() => node.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 60); }
+      else kp = null;
+    };
+    const blur = () => { setTimeout(() => { if (kp?.el === node && document.activeElement !== node) kp = null; }, 0); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); finish(node, true); } };
+    setup();
+    node.addEventListener('focus', focus); node.addEventListener('blur', blur); node.addEventListener('keydown', key);
+    return {
+      update(k: Keyboard) { cur = k; setup(); },
+      destroy() { node.removeEventListener('focus', focus); node.removeEventListener('blur', blur); node.removeEventListener('keydown', key); if (kp?.el === node) kp = null; },
+    };
+  }
+  function setKeypad(on: boolean) { useKeypad = on; store('keypad', on); }
+  // a "see the result" button while the result is below the screen
+  $effect(() => {
+    const el = resEl, root = scroller; if (!el || !root || typeof IntersectionObserver === 'undefined') { resBelow = false; return; }
+    const io = new IntersectionObserver(([e]) => { resBelow = !e.isIntersecting && e.boundingClientRect.top > (e.rootBounds?.bottom ?? innerHeight); }, { root, threshold: 0 });
+    io.observe(el); return () => io.disconnect();
+  });
   const buzz = () => { if (haptics) bridge()?.haptic?.(); };
   function applyInsets(v?: string) {
     const [t, b, l, r] = (v ?? bridge()?.insets?.() ?? '').split(',').map(Number);
@@ -322,6 +381,8 @@
   // ── converter ──
   let amount = $state('1'), from = $state(''), to = $state('');
   const conv = $derived(view.k === 'conv' ? qtyOf(view.tool, view.qty) : undefined);
+  // a minus key only where a value can be below zero (temperatures)
+  const convKb = $derived<Keyboard>({ pad: 'decimal', mode: 'decimal', sign: /temp/i.test(`${conv?.id ?? ''} ${conv?.name ?? ''}`), caps: 'off', extra: [] });
   const result = $derived.by(() => {
     if (!conv) return { text: '0' };
     if (amount.trim() === '') return { text: '0' };
@@ -429,7 +490,15 @@
   };
   const recentRows = $derived(recent.map(entryOf).filter((r): r is Entry => !!r));
   const favRows = $derived(favs.map(entryOf).filter((r): r is Entry => !!r));
-  const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
+  // the greeting follows the phone's local time, and is worked out again each minute and whenever the app comes back to the front
+  let greeting = $state(greetingFor());
+  $effect(() => {
+    const again = () => { greeting = greetingFor(); };
+    const id = setInterval(again, 60_000);
+    const seen = () => { if (document.visibilityState === 'visible') again(); };
+    document.addEventListener('visibilitychange', seen); window.addEventListener('focus', again); window.addEventListener('pageshow', again);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', again); window.removeEventListener('pageshow', again); };
+  });
 
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
@@ -487,6 +556,7 @@
 
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
+    useKeypad = load('keypad', true) !== false;
     haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
     (window as unknown as { __setInsets?: (v: string) => void }).__setInsets = applyInsets; applyInsets();
     const ts = load('text', 'medium'); textSize = SIZES.some(x => x[0] === ts) ? ts : 'medium';
@@ -509,7 +579,7 @@
 
 <svelte:window onpopstate={onPop} />
 
-<div class="shell" class:dark class:switching style:--ts={scale} style:--accent={BRAND.accent[dark ? 1 : 0]} style:--tint={BRAND.tint[dark ? 1 : 0]} style:--focus={BRAND.focus[dark ? 1 : 0]}>
+<div class="shell" class:dark class:switching class:kpopen={!!kp} style:--ts={scale} style:--accent={BRAND.accent[dark ? 1 : 0]} style:--tint={BRAND.tint[dark ? 1 : 0]} style:--focus={BRAND.focus[dark ? 1 : 0]} style:--on-accent={dark ? '#1b1f26' : '#fff'}>
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
@@ -582,6 +652,9 @@
           <div class="seg sizes" role="group" aria-label="Text size">
             {#each SIZES as [v, l] (v)}<button class:active={textSize === v} aria-pressed={textSize === v} onclick={() => setTextSize(v)}>{l}</button>{/each}
           </div>
+          <div class="divider"></div>
+          <div class="between res"><div><strong>App keypad for numbers</strong><small>Shows only the keys each box takes. Turn off to use your phone's keyboard.</small></div>
+            <button class="toggle" class:on={useKeypad} aria-pressed={useKeypad} aria-label="App keypad for numbers" onclick={() => setKeypad(!useKeypad)}></button></div>
           {#if hasHaptics}
             <div class="divider"></div>
             <div class="between res"><div><strong>Haptic feedback</strong><small>A light tap on swap, copy and save</small></div>
@@ -705,7 +778,7 @@
         <div class="card convert" style="margin:0">
           <div class="between"><small>From</small><button class="link" onclick={() => (amount = '')}>Clear</button></div>
           <div class="amtrow">
-            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
+            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" use:field={convKb} value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
             <div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (amount = stepped(amount, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (amount = stepped(amount, 1))}>+</button></div>
           </div>
           <button class="unit" aria-label="From unit" aria-haspopup="dialog" onclick={() => openPicker('from')}><span>{labelOf(from)}</span>{@render ic('chev')}</button>
@@ -770,7 +843,7 @@
               <div class="between"><span>{fieldLabel(o)}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
             {:else}
               <div class="amtrow">
-                <input class="entry" type="text" inputmode={o.type === 'number' ? 'decimal' : undefined} autocomplete="off" aria-label={o.label} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
+                <input class="entry" type="text" autocomplete="off" aria-label={o.label} use:field={keyboardFor(o)} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
                   oninput={(e) => { const t = e.currentTarget.value; if (o.type === 'number') { typed[o.key] = t; mOpts[o.key] = readNum(t); } else mOpts[o.key] = t; }} />
                 {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => { mOpts[o.key] = stepOpt(o, -1); delete typed[o.key]; }}>−</button><button class="circle" aria-label="Increase" onclick={() => { mOpts[o.key] = stepOpt(o, 1); delete typed[o.key]; }}>+</button></div>{/if}
               </div>
@@ -781,15 +854,22 @@
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
+          <!-- marks where the result starts, for the "see the result" button -->
+          <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
-          {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
+          {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
+          {#if resBelow && !kp}
+            {@const head = mOut.calc?.headline ? `${mOut.calc.headline.label}: ${mOut.calc.headline.value}` : mOut.stats?.[0] ? `${mOut.stats[0][0]}: ${mOut.stats[0][1]}` : 'See the result'}
+            <button class="jump" onclick={showResult}><span>{head}</span>{@render ic('chev')}</button>
+          {/if}
         {/if}
         {/if}
       {/if}
     </div>
   </div>
 
+  {#if kp}<Keypad kb={kp.kb} hasNext={kp.next} onkey={padKey} />{/if}
   <div class="nav">
     {#each NAV as n (n.id)}
       <button class:active={tab === n.id} aria-label={n.label} aria-current={tab === n.id ? 'page' : undefined} onclick={() => pickTab(n.id)}>{@render ic(n.icon)}{#if tab === n.id}{n.label}{/if}</button>
@@ -880,7 +960,7 @@
   .icon svg { width: 23px; height: 23px; }
   .dark .icon { color: var(--ink); }
   .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
-  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 24px; color: var(--muted); margin: 19px 0; }
   .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
@@ -895,7 +975,7 @@
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
   .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
-  .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
+  .btn { background: var(--primary); color: var(--on); border-radius: 25px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
@@ -919,13 +999,13 @@
   .convert { padding: 19px; border-radius: 25px; }
   .convert .amount { font-size: calc(37px * var(--ts, 1)); letter-spacing: -1.5px; font-weight: 600; margin: 12px 0 15px; line-height: 1.3; }
   .card.convert input.amount { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; display: block; padding: 0; }
-  .convert .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .convert .unit { background: var(--bg); border-radius: 18px; min-height: 50px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .unit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .unit svg { width: 16px; height: 16px; color: var(--muted); transform: rotate(90deg); }
   .amtrow { display: flex; align-items: center; gap: 12px; }
   .amtrow .amount, .amtrow .entry { flex: 1; min-width: 0; }
   .stepper { display: flex; gap: 8px; flex-shrink: 0; }
-  .stepper .circle { width: 40px; height: 40px; background: var(--bg); font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: 500; }
+  .stepper .circle { width: 44px; height: 44px; background: var(--bg); font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: 500; }
   input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; display: none; }
   .unitrow { width: 100%; text-align: left; border-radius: 12px; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); }
@@ -934,7 +1014,7 @@
   .all .divider { margin: 8px 0; }
   .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 650; }
   .bar + .card { margin-top: 19px; }
-  .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .form .unit { background: var(--bg); border-radius: 18px; min-height: 50px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
   .about strong { margin-bottom: 8px; } .about p { color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; margin: 0 0 10px; } .about p:last-child { margin: 0; }
   .loadrow { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 120px; }
@@ -942,7 +1022,7 @@
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
   .custom { overflow-x: auto; }
   .form .area { resize: vertical; min-height: 110px; line-height: 1.5; font-family: inherit; }
-  .form .entry { border: 0; background: var(--bg); border-radius: 14px; padding: 13px; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
+  .form .entry { border: 1.5px solid transparent; background: var(--bg); border-radius: 18px; padding: 13px 15px; min-height: 50px; font-size: calc(15px * var(--ts, 1)) !important; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
   .form .unit.pill { margin-bottom: 0; }
   .form .divider { margin: 16px 0; }
   .res { gap: 16px; padding: 2px 0; } .res small { flex: 1; } .res > div strong { text-align: left; } .amount.copy { cursor: pointer; } .res strong { text-align: right; font-size: calc(14px * var(--ts, 1)); }
@@ -957,7 +1037,8 @@
   .stack { display: grid; gap: 13px; }
   .btn.danger { background: #b93632; color: white; }
   .btn.outline { background: none; border: 1px solid var(--muted); color: var(--ink); }
-  .toggle { background: #c2c9cb; width: 43px; height: 25px; border-radius: 20px; padding: 3px; flex-shrink: 0; }
+  .toggle { background: #c2c9cb; width: 46px; height: 27px; border-radius: 20px; padding: 3px; flex-shrink: 0; position: relative; }
+  .toggle::after { content: ""; position: absolute; inset: -10px -8px; } /* a bigger area to tap than the switch itself */
   .toggle::before { content: ""; display: block; background: white; width: 19px; height: 19px; border-radius: 50%; transition: .2s; box-shadow: 0 1px 4px #0002; }
   .toggle.on { background: #388b79; } .toggle.on::before { transform: translateX(18px); }
   .swap { width: 45px; height: 45px; border: 4px solid var(--bg); margin: -23px 20px -23px auto; border-radius: 50%; position: relative; z-index: 2; display: grid; place-items: center; background: var(--primary); color: var(--on); }
@@ -981,4 +1062,39 @@
   .pick .list svg { color: var(--primary); }
   .pick .divider { margin: 0; }
   .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--on); border-radius: 20px; padding: 14px 24px; z-index: 20; box-shadow: 0 6px 35px #0002; max-width: 90%; text-align: center; }
+
+  /* ── forms: a clear focus ring, the keypad, and the jump to the result ── */
+  .shell.dark { color-scheme: dark; }
+  .form .entry:focus, .card.convert input.amount:focus { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+  .form .entry::placeholder { color: var(--muted); opacity: .7; }
+  .shell.kpopen .content { padding-bottom: 330px; }
+  .resmark { height: 0; scroll-margin-top: 12px; }
+  .shell.kpopen .nav { visibility: hidden; }
+  .jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); z-index: 12;
+    display: flex; align-items: center; gap: 6px; max-width: calc(100% - 48px); background: var(--primary); color: var(--on); border-radius: 24px; padding: 11px 14px 11px 18px;
+    font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: 0 6px 24px #0003; }
+  .jump span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jump :global(svg) { width: 18px; height: 18px; transform: rotate(90deg); flex: none; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  /* ── interactive tool screens (invoice, Plot Studio, Molecule Studio, timers, notebook): the app's own look for
+     their boxes, drop-downs, date pickers, file pickers and buttons, instead of the browser's ── */
+  .custom :global(input), .custom :global(select), .custom :global(textarea) {
+    background-color: var(--bg); color: var(--ink); border: 1.5px solid transparent; border-radius: 16px; min-height: 48px; padding: 11px 14px;
+    font-size: calc(15px * var(--ts, 1)); box-sizing: border-box; max-width: 100%; min-width: 0; outline: none; -webkit-appearance: none; appearance: none; }
+  .custom :global(input[type=checkbox]), .custom :global(input[type=radio]) { -webkit-appearance: auto; appearance: auto; min-height: 0; padding: 0; border: 0; accent-color: var(--accent); width: 20px; height: 20px; }
+  .custom :global(input[type=range]) { -webkit-appearance: auto; appearance: auto; min-height: 0; padding: 0; background: none; accent-color: var(--accent); }
+  .custom :global(input[type=color]) { -webkit-appearance: auto; appearance: auto; padding: 4px; width: 56px; }
+  .custom :global(input[type=file]) { background: none; padding: 0; min-height: 0; border: 0; font-size: calc(13px * var(--ts, 1)); color: var(--muted); max-width: 100%; }
+  .custom :global(input[type=file]::file-selector-button) { border: 0; border-radius: 20px; padding: 10px 16px; margin-right: 10px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; }
+  .custom :global(textarea) { min-height: 96px; line-height: 1.5; }
+  .custom :global(input:focus), .custom :global(select:focus), .custom :global(textarea:focus) { border-color: var(--accent); }
+  .custom :global(select) { padding-right: 40px; background-repeat: no-repeat; background-size: 6px 6px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; text-overflow: ellipsis; }
+  /* date and time boxes keep their calendar or clock button, which opens the phone's own picker */
+  .custom :global(input[type=date]), .custom :global(input[type=time]), .custom :global(input[type=datetime-local]), .custom :global(input[type=month]) { -webkit-appearance: auto; appearance: auto; display: flex; align-items: center; }
+  .custom :global(::-webkit-calendar-picker-indicator) { opacity: .75; cursor: pointer; padding: 4px; border-radius: 8px; }
+  .shell.dark .custom :global(::-webkit-calendar-picker-indicator) { filter: invert(.85); }
+  .custom[data-custom=document] :global(button), .custom[data-custom=plotstudio] :global(button), .custom[data-custom=molstudio] :global(button), .custom[data-custom=labtimer] :global(button), .custom[data-custom=labnotebook] :global(button) { border-radius: 16px; min-height: 44px; }
+  .custom[data-custom=document] :global(button.x) { min-height: 0; }
 </style>
