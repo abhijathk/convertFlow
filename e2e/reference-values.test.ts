@@ -23,7 +23,8 @@ const CASES: Record<string, Case[]> = {
     // $10,000 to $18,000 in 50 years: 1.176% a year (monthly compounding); was 12,000% before the fix
     { name: 'rate needed over 50 years', tool: 'finance-calculators', mode: 'rate', opts: { 'rate.years': 50 }, expect: ['1.176%'] },
     // checked by hand on 25 Dec 2026 (payment formula P·r ÷ (1 − (1 + r)^−n), and the rules each tool names)
-    { name: 'credit card payoff: interest actually paid', tool: 'debt-calculators', mode: 'card', expect: ['3 y 1 m', '$2,566.36'] },
+    // interest added daily, as card companies do: (1 + 22.9%/365)^(365/12) − 1 = 1.926% a month
+    { name: 'credit card payoff: interest actually paid', tool: 'debt-calculators', mode: 'card', expect: ['3 y 1 m', '$2,604.22', 'added daily'] },
     { name: 'repayment time: interest at the payment given', tool: 'debt-calculators', mode: 'repay', opts: { 'repay.solve': 'time', 'repay.pay': 500 }, expect: ['$2,651.65'] },
     { name: 'refinance payments', tool: 'home-finance', mode: 'refi', expect: ['$1,719.54', '$1,458.93'] },
     { name: 'FHA payment with financed upfront premium', tool: 'home-finance', mode: 'fha', expect: ['$2,115.98', '$154.80'] },

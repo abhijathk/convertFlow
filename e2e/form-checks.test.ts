@@ -25,9 +25,13 @@ describe.runIf(flavor === 'business')('calculator form', () => {
     const field = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
     await waitFor(() => { if (!field('Loan term (years)')) throw new Error('wait'); }, { timeout: 8000 });
 
-    // a 500-year term: the form says 50 is used, and the result is the 50-year one
+    // a 500-year term: the box says the highest is 50, and no result shows until the term is back in range
     await fireEvent.input(field('Loan term (years)'), { target: { value: '500' } }); await settle();
-    expect(container.querySelector('small.range')?.textContent).toBe('The highest is 50, so 50 is used.');
+    expect(container.querySelector('small.range')?.textContent).toBe('The highest is 50.');
+    expect(container.querySelector('.formula.err')?.textContent?.trim()).toBe('Loan term (years) can be 50 at the highest.');
+    expect(container.querySelector('.headline')).toBeNull();
+    await fireEvent.input(field('Loan term (years)'), { target: { value: '30' } }); await settle();
+    expect(container.querySelector('small.range')).toBeNull();
     expect(container.querySelector('.formula.err')).toBeNull();
 
     // an emptied box asks for a value
