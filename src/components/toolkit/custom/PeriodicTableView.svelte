@@ -477,7 +477,7 @@
         <h4>Atomic properties</h4>
         <dl>
           <dt>Standard atomic weight</dt><dd>{wt(d?.weight, sel.mass)}</dd>
-          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}<br /><small>Checked: {casCheck('elements', sel.z)}</small></dd>{@const hz = hazardOf('elements', sel.z)}<dt>GHS hazard (the element)</dt><dd data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<br />{statement(x)}{/each}<br /><small>{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd>{/if}
+          {#if pro.on}<dt>CAS number</dt><dd>{casOf(sel.z)}<br /><small>Checked: {casCheck('elements', sel.z)}</small></dd>{@const hz = hazardOf('elements', sel.z)}<dt class="wide">GHS hazard (the element)</dt><dd class="wide" data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<br />{statement(x)}{/each}<br /><small>{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd>{/if}
           <dt>Electronegativity</dt><dd>{d?.enPauling ? `${d.enPauling} (Pauling)` : '—'}{d?.enAllen ? ` · ${d.enAllen.replace(' (Allen Scale)', '')} (Allen)` : ''}</dd>
           <dt>First ionisation energy</dt><dd>{d?.ie1 ?? '—'}</dd>
           <dt>Electron affinity</dt><dd>{d?.ea ?? '—'}</dd>
@@ -720,4 +720,5 @@
   .src { margin: 16px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.6; } .loading, .err { font-size: 13px; color: var(--muted); } .err { color: var(--err); }
   @media (max-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } .dhead { grid-template-columns: auto 1fr; } .dnav { grid-column: 1 / -1; } .big { width: 96px; } .big b { font-size: 36px; } .dtitle h3 { font-size: 22px; } }
+  dt.wide, dd.wide { grid-column: 1 / -1; text-align: left; } dd.wide { margin-top: -2px; line-height: 1.5; }
 </style>
