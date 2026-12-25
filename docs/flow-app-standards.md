@@ -103,6 +103,12 @@ A Flow app should look designed for its job, not like a template. So:
   general-information note; chemistryFlow atomic and molar mass uncertainty, isotopes and CAS numbers; hardwareFlow
   tolerance ranges on LED, divider, RC and 555 results.
 
+### Summary cards
+- A picked item's summary card (like the periodic table's element card) shows a header (tile, name, category with a
+  colour dot, one muted line of position facts), then a grid of labelled cells, one value per cell, two per row, long
+  values full width so no row has a hole. No accent strip on the card. Tags and badges for lists (hazard signal word in
+  red or amber), a one-row-each table for long lists, and a full-width "Full details" button at the bottom.
+
 ## Checks that run for every app
 
 `npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:

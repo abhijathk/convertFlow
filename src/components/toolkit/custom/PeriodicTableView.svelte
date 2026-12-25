@@ -139,6 +139,13 @@
   const wt = (w: string | undefined, fallback: number | string) => { if (!w) return String(fallback); if (!pro.on) return w; if (/^\[\d+\]$/.test(w.trim())) return `${w} (mass number; no standard atomic weight)`; const t = plusMinus(w); return /^\[/.test(w.trim()) ? `${t} (IUPAC interval)` : t; };
   // IUPAC gives isotope abundances as fractions; Professional mode shows them as percentages with their uncertainty
   const pctOf = abundancePct;
+  // The summary card's mass: the value, and (in Professional mode) what kind of number it is, on its own line
+  function massParts(w: string | undefined, fallback: number | string): { v: string; note: string } {
+    if (!w) return { v: String(fallback), note: '' }; if (!pro.on) return { v: w, note: '' };
+    if (/^\[\d+\]$/.test(w.trim())) return { v: w.trim(), note: 'Mass number of the longest-lived isotope; no standard atomic weight' };
+    return /^\[/.test(w.trim()) ? { v: plusMinus(w), note: 'IUPAC interval' } : { v: plusMinus(w), note: '' };
+  }
+  const tileMass = (m: number | string) => { const n = Number(m); return Number.isFinite(n) ? (Number.isInteger(n) ? `[${n}]` : String(Math.round(n * 1000) / 1000)) : String(m); };
   const casOf = (z: number) => (CAS.elements as Record<string, string>)[String(z)] ?? '—';
   const profile = ['Properties','3D atom & orbitals','Isotopes & ions','Photos & lab links','History & uses'];
   let saved = $state<number[]>([]), savingError = $state(false);
@@ -354,26 +361,46 @@
   {/if}
   {#if panel!=='Practice'}
   {#if phone}
+    {@const mp = massParts(d?.weight, sel.mass)}
+    {@const cfg = details?.[sel.z]?.configShort ?? sel.shortConfig}
     <div class="zoombar" role="group" aria-label="Zoom the table">
       <span>Pinch to zoom</span>
       <button aria-label="Zoom out" onclick={() => zoomTo(cell - 10)} disabled={cell <= fitCell()}>−</button>
       <button onclick={() => zoomTo(cell <= fitCell() ? 44 : fitCell())}>{cell <= fitCell() ? 'Normal size' : 'Whole table'}</button>
       <button aria-label="Zoom in" onclick={() => zoomTo(cell + 10)} disabled={cell >= CELL_MAX}>+</button>
     </div>
-    <div class="picked" style="--c:{bg(sel)}">
-      <div class="pk"><small>{sel.z}</small><b>{sel.sym}</b></div>
-      <div class="pinfo">
-        <div class="pname">{sel.name} <em>{sel.category}</em></div>
-        <div class="prow">Mass <b>{wt(d?.weight, sel.mass)}</b> · Config <b>{details?.[sel.z]?.configShort ?? sel.shortConfig}</b></div>
-        <div class="prow">Electronegativity <b>{prop(sel, 'en') ?? '—'}</b> · Ionisation <b>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</b></div>
-        {#if sublimation[sel.z]}<div class="prow">Sublimes at 1 atm <b>{inUnit(sublimation[sel.z])}</b></div>
-        {:else}<div class="prow">Melting <b>{inUnit(prop(sel, 'mp'))}</b> · Boiling <b>{inUnit(prop(sel, 'bp'))}</b></div>{/if}
-        {#if pro.on}{@const hzs = hazardOf('elements', sel.z)}{#if hzs}<div class="prow" data-pro="hazard">Hazard <b>{hazardHead(hzs)}</b></div>{/if}<div class="prow" data-pro="element">CAS <b>{casOf(sel.z)}</b>{#if d?.natural?.length} · Isotopes <b>{d.natural.map(n => `${n.iso} ${n.abundance ? pctOf(n.abundance) : '—'}`).join(', ')}</b>{/if}</div>{/if}
-        {#if mode !== 'category' && mode !== 'block' && mode !== 'state'}<div class="prow">{modeInfo[1]} <b>{fmtV(value(sel, mode))} {modeInfo[2]}</b></div>{/if}
-        {#if mode === 'state'}<div class="prow">State at {reading} {unit} <b>{phase(sel)}</b></div>{/if}
-      </div>
-      <button class="pdet" onclick={showDetails}>Details</button>
-    </div>
+    <section class="picked" style="--c:{bg(sel)}" aria-label="{sel.name} summary">
+      <header class="phead">
+        <div class="pk"><small>{sel.z}</small><b>{sel.sym}</b><i>{tileMass(sel.mass)}</i></div>
+        <div class="ptitle">
+          <h3 class="pname">{sel.name}</h3>
+          <span class="pcat"><span class="dot"></span>{sel.category.charAt(0).toUpperCase() + sel.category.slice(1)}</span>
+          <span class="ppos">Group {sel.group ?? (sel.z <= 71 ? 'La series' : 'Ac series')} · Period {sel.period} · {sel.block}-block</span>
+        </div>
+      </header>
+      <dl class="pstats">
+        <div class="wide"><dt>Atomic mass</dt><dd>{mp.v}{#if mp.note}<small>{mp.note}</small>{/if}</dd></div>
+        <div class="wide"><dt>Electron configuration</dt><dd>{cfg}</dd></div>
+        <div><dt>Electronegativity</dt><dd>{prop(sel, 'en') ?? '—'}</dd></div>
+        <div><dt>First ionisation</dt><dd>{prop(sel, 'ie1') !== undefined ? `${fmtV(prop(sel, 'ie1'))} eV` : '—'}</dd></div>
+        {#if sublimation[sel.z]}<div class="wide"><dt>Sublimes at 1 atm</dt><dd>{inUnit(sublimation[sel.z])}</dd></div>
+        {:else}<div><dt>Melting point</dt><dd>{inUnit(prop(sel, 'mp'))}</dd></div><div><dt>Boiling point</dt><dd>{inUnit(prop(sel, 'bp'))}</dd></div>{/if}
+        {#if mode !== 'category' && mode !== 'block' && mode !== 'state' && mode !== 'mass' && mode !== 'en' && mode !== 'ie1' && mode !== 'mp' && mode !== 'bp'}<div class="wide hl"><dt>{modeInfo[1]}</dt><dd>{fmtV(value(sel, mode))} {modeInfo[2]}</dd></div>{/if}
+        {#if mode === 'state'}<div class="wide hl"><dt>State at {reading} {unit}</dt><dd>{phase(sel)}</dd></div>{/if}
+      </dl>
+      {#if pro.on}
+        {@const hzs = hazardOf('elements', sel.z)}
+        <div class="ppro" data-pro="element">
+          {#if hzs}<div class="prow" data-pro="hazard"><span class="plbl">Hazard</span>
+            {#if hzs.nc}<span class="hz nc">{hazardHead(hzs)}</span>
+            {:else}<span class="hz" class:danger={hzs.s === 'Danger'} class:warn={hzs.s !== 'Danger'}>{hzs.s || 'No signal word'}</span>{#each hzs.p as pg}<span class="tag">{pg}</span>{/each}{/if}
+          </div>{/if}
+          <div class="prow"><span class="plbl">CAS</span><span class="mono">{casOf(sel.z)}</span></div>
+          {#if d?.natural?.length}<div class="prow col"><span class="plbl">Natural isotopes</span><div class="isos">{#each d.natural as n}<span class="iso"><b>{n.iso}</b><span>{n.abundance ? pctOf(n.abundance) : '—'}</span></span>{/each}</div></div>{/if}
+        </div>
+      {/if}
+      <button class="pdet" onclick={showDetails}>Full details<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </section>
   {/if}
   <div class="scroll" bind:this={scroller} data-zoom={phone ? '' : undefined} onpointerdown={pdown} onpointermove={pmove} onpointerup={pup} onpointercancel={pup}>
     <div class="table" role="grid" aria-label="Periodic table">
@@ -650,13 +677,38 @@
   .zoombar span { margin-right: auto; }
   .zoombar button { min-height: 44px; min-width: 44px; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
   .zoombar button:disabled { opacity: .4; }
-  .picked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-  .pk { width: 56px; height: 60px; border-radius: 8px; background: var(--c); color: #12161c; display: grid; place-items: center; position: relative; }
-  .pk small { position: absolute; top: 3px; left: 6px; font-size: 12px; } .pk b { font-size: 24px; line-height: 1; }
-  .pinfo { display: grid; gap: 3px; min-width: 0; font-size: 13px; color: var(--muted); }
-  .pname { font-size: 16px; font-weight: 600; color: var(--ink); } .pname em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 4px; }
-  .prow b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
-  .pdet { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .picked { --hz-red: #d23f31; --hz-amber: #c98a06; display: grid; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); position: relative; overflow: hidden; }
+  .phead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+  .pk { width: 70px; height: 76px; border-radius: 12px; background: var(--c); color: #12161c; display: grid; place-items: center; align-content: center; position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .pk small { position: absolute; top: 6px; left: 8px; font-size: 12px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+  .pk b { font-size: 28px; line-height: 1; margin-top: 10px; } .pk i { font-style: normal; font-size: 12px; opacity: .75; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .ptitle { display: grid; gap: 3px; min-width: 0; }
+  .pname { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
+  .pcat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); text-transform: capitalize; }
+  .pcat .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .ppos { font-size: 12.5px; color: var(--muted); }
+  .pdet { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; width: 100%; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 0; border-radius: 999px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; }
+  .pdet svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .pstats { display: grid; grid-template-columns: 1fr 1fr; text-align: left; gap: 1px; margin: 0; border-radius: 12px; overflow: hidden; background: var(--border); border: 1px solid var(--border); }
+  .pstats > div { background: var(--surface); padding: 9px 11px; display: grid; gap: 2px; min-width: 0; }
+  .pstats > div.wide { grid-column: 1 / -1; }
+  .pstats dt { font-size: 12px; color: var(--muted); }
+  .pstats dt, .pstats dd { text-align: left; }
+  .pstats dd { margin: 0; font-size: 15px; font-weight: 550; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .pstats dd small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+  .pstats > div.hl { background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+  .ppro { display: grid; gap: 10px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .prow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); text-align: left; }
+  .plbl { flex: 0 0 100%; font-size: 12px; color: var(--muted); }
+  .mono { font-size: 15px; font-weight: 550; }
+  .isos { display: grid; width: 100%; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .iso { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 11px; font-size: 13px; } .iso + .iso { border-top: 1px solid var(--border); }
+  .iso b { font-weight: 600; } .iso span { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .hz { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+  .hz.danger { background: color-mix(in srgb, var(--hz-red) 16%, transparent); color: color-mix(in srgb, var(--hz-red) 78%, var(--ink)); }
+  .hz.warn { background: color-mix(in srgb, var(--hz-amber) 18%, transparent); color: color-mix(in srgb, var(--hz-amber) 70%, var(--ink)); }
+  .hz.nc { text-transform: none; font-weight: 500; letter-spacing: 0; padding: 0; color: var(--muted); }
   .ptv.phone .bar input[type='search'], .ptv.phone .bar select, .ptv.phone .bar button { min-height: 44px; font-size: 15px; }
   .ptv.phone .pt-controls :is(button, select, input:not([type=range]):not([type=checkbox])), .ptv.phone .dnav button { min-height: 44px; font-size: 14px; }
   .ptv.phone .legend button, .ptv.phone .legend span { min-height: 40px; font-size: 13px; }
