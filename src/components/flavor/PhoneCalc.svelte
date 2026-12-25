@@ -74,6 +74,9 @@
     });
   });
 
+  // reagent sequences ("1. O₃  2. Me₂S") read better one step to a line
+  const steps = (v: string): string[] | null => (/(^|\s)1\.\s.*\s2\.\s/.test(v) ? v.split(/\s+(?=\d+\.\s)/) : null);
+
   const intro = $derived(about?.text?.[0] ?? '');
   const slug = $derived(name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'result');
 </script>
@@ -94,19 +97,19 @@
           {#if i}<div class="divider"></div>{/if}
           <div class="blockrow" class:strong={r.strong}>
             <b>{r.cells[0]}</b>
-            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span>{c}</span></div>{/each}
+            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span class:steps={!!steps(c)}>{@render val(c)}</span></div>{/each}
           </div>
         {/each}
       {:else if cols(t) === 3}
         <table class="t3">
           {#if t.head}<thead><tr>{#each t.head as h}<th>{h}</th>{/each}</tr></thead>{/if}
-          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
+          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td class:steps={!!steps(c)}>{@render val(c)}</td>{/if}{/each}</tr>{/each}</tbody>
         </table>
       {:else}
         {#if t.head}<div class="row thead"><small>{t.head[0]}</small>{#if t.head[1]}<small>{t.head[1]}</small>{/if}</div><div class="divider"></div>{/if}
         {#each t.rows as r, i}
           {#if i}<div class="divider"></div>{/if}
-          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span>{r.cells[1]}</span>{/if}</div>
+          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span class:steps={!!steps(r.cells[1])}>{@render val(r.cells[1])}</span>{/if}</div>
         {/each}
       {/if}
     </div>
@@ -129,6 +132,8 @@
   {/each}
 {/if}
 {#if !calc?.tables?.length && calc?.donut && total > 0}{@render donut()}{/if}
+
+{#snippet val(v: string)}{#each steps(v) ?? [v] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
 
 {#snippet donut()}
   {#if calc?.donut?.title}<h4 class="sec">{calc.donut.title}</h4>{/if}
@@ -226,6 +231,7 @@
   .tbl th:first-child, .tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
   .tbl th:first-child { z-index: 2; }
   .note { margin: 12px 4px; color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; text-align: center; }
+  .steps { text-align: left !important; }
   .ptext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; }
   .acts { display: flex; gap: 10px; margin: 6px 0 12px; }
   .act { flex: 1; min-height: 46px; border-radius: 23px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: var(--shadow); padding: 0 12px; }

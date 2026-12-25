@@ -17,6 +17,14 @@ describe('PhoneCalc', () => {
     expect(container.querySelector('.ptext')?.textContent).toMatch(/^The reply comes from/);
   });
 
+  it('puts each reagent step on its own line', () => {
+    const out = { text: 'x', calc: { tables: [{ head: ['#', 'Step', 'Reagents', 'Notes'], rows: [{ cells: ['1', 'Alkene → Alcohol', '1. BH₃·THF  2. H₂O₂, NaOH', 'Anti-Markovnikov'] }] }] } };
+    const { container } = render(PhoneCalc, { props: { out, name: 'Route', copy: () => {} } });
+    const cell = [...container.querySelectorAll('.kv span')].find(e => e.textContent?.includes('BH₃'))!;
+    expect(cell.classList.contains('steps')).toBe(true);
+    expect(cell.innerHTML.split('<br>').map(x => x.replace(/<!---->/g, '').trim())).toEqual(['1. BH₃·THF', '2. H₂O₂, NaOH']);
+  });
+
   it('chart money uses the chosen country’s currency', () => {
     setRegion('IN');
     const out = { text: 'x', calc: { line: { title: 'Balance', money: true, series: [{ name: 'Balance', points: [[0, 250000], [1, 125000], [2, 0]] as [number, number][] }] } } };
