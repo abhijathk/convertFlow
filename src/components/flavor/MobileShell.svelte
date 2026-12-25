@@ -583,7 +583,7 @@
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><div class="hello"><small class="appname">{FLAVOR_NAME}</small><h2>{greeting}</h2></div>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><h2>{greeting}</h2></div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -599,7 +599,6 @@
             <span class="badge">{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</span>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
             <div class="stats">{#each heroStats as [n, l] (l)}<span><b>{n}</b> {l}</span>{/each}</div>
-            <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
           {#if resume}
             <div class="between sub"><h3>Pick up where you left off</h3></div>
@@ -953,7 +952,8 @@
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
-  .hello { min-width: 0; } .hello .appname { display: block; color: var(--accent); font-weight: 650; letter-spacing: .01em; margin-bottom: 2px; }
+  /* the greeting opens the page without crowding the banner under it */
+  .hello { min-width: 0; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
@@ -973,7 +973,8 @@
   .hero .btn { position: relative; }
   .resume { padding: 12px 16px; }
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
-  .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
+  /* no fill behind the graphic: the banner sits on the page's own colour in light and dark */
+  .hero .bg.lt { background-color: transparent; } .hero .bg.dk { background-color: transparent; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
   .btn { background: var(--primary); color: var(--on); border-radius: 25px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
@@ -1065,6 +1066,10 @@
 
   /* ── forms: a clear focus ring, the keypad, and the jump to the result ── */
   .shell.dark { color-scheme: dark; }
+  /* keypad keys: in light mode the accent is deepened a little so key text stays easy to read on every app's colours */
+  .shell { --key-accent: color-mix(in srgb, var(--accent) 80%, #000); --key-del: #c62828; } .shell.dark { --key-accent: var(--accent); --key-del: #ff7a7a; }
+  /* the − and + buttons next to boxes take the app's accent */
+  .stepper .circle { color: var(--key-accent); font-weight: 600; }
   .form .entry:focus, .card.convert input.amount:focus { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
   .form .entry::placeholder { color: var(--muted); opacity: .7; }
   .shell.kpopen .content { padding-bottom: 330px; }

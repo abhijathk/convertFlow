@@ -82,8 +82,8 @@ def scene(cx, cy, s, dark=False):
     ])
 
 # Hero banners for the in-app home card (1200×500, art on the right, centred cover crop)
-png(svg(1200, 500, scene(835, 250, 1.0), C['cream']), f'{OUT}/hero.png')
-png(svg(1200, 500, scene(835, 250, 1.0, dark=True), C['dbg']), f'{OUT}/hero-dark.png')
+png(svg(1200, 500, scene(835, 250, 1.0)), f'{OUT}/hero.png')  # transparent: the banner sits on the app's page colour
+png(svg(1200, 500, scene(835, 250, 1.0, dark=True)), f'{OUT}/hero-dark.png')
 
 # ── Text helpers (PIL, Nunito) ──
 def font(px, wt='Bold'):

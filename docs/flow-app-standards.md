@@ -10,7 +10,7 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
 
 - **Name:** first letter lowercase and a capital F in Flow, like `unitsFlow`, `businessFlow`, `chemistryFlow`
   (`NAMES` in `src/lib/flavor.ts`).
-- **Brand:** accent, result tint and focus colour, in light and dark, plus the Home button wording and count label
+- **Brand:** accent, result tint and focus colour (the keypad's Next and Done keys use the tint and accent), in light and dark, plus the count label
   (`BRANDS` in `src/lib/flavor.ts`). Adding the app here also adds it to `npm run test:flavors`.
 - **Brand kit:** logo, launcher icons (light, dark, themed), feature graphic and Play screenshots
   (`scripts/brand-kit-<section>.py`, `scripts/apply-android-icons.mjs`, `scripts/store-screenshots.py`).
@@ -35,10 +35,12 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
 - **Text alignment:** money and numbers stay on one line in tables; only row names wrap. Labels end without a colon.
 
 ### Home page
-- The app name above a greeting that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
+- A greeting (20 px, with no app name above it) that follows the **phone's own clock and time zone**: Good morning (5:00 to 11:59),
   Good afternoon (12:00 to 16:59), Good evening (17:00 to 4:59). It refreshes every minute and when the app comes back
   to the front (`src/lib/greeting.ts`).
-- A hero with the section badge, a one-line pitch, two counts (tools, calculators or units) and the app's button.
+- A hero with the section badge, a one-line pitch and two counts (tools, calculators or units), with no button.
+- The hero graphic has a **transparent background**, so it sits on the page's own colour in light and dark
+  (brand kits draw it without a fill; `scripts/hero-transparent.py` clears an existing one).
 - Popular tools in equal-height cards, and "Pick up where you left off" for the tool left open.
 
 ### Navigation
@@ -79,7 +81,7 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
 | Distinct icons and short lines | `e2e/shell-sweep.ts` |
 | No NaN, Infinity, undefined or null in any result | `e2e/shell-sweep.ts`, `e2e/logic-fuzz.test.ts` |
 | Navigation, back arrow and values kept across tabs | `e2e/flavor-nav.test.ts` |
-| Home page: name, no corner icon, counts, resume row | `e2e/home.test.ts` |
+| Home page: greeting, no app name or corner icon, counts, resume row | `e2e/home.test.ts` |
 | App keypad opens, types and closes | `e2e/keypad.test.ts` |
 | Hand-checked reference results | `e2e/reference-values.test.ts` |
 | Result layout (tables, money, steps) | `e2e/phone-calc.test.ts` |
