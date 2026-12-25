@@ -88,7 +88,7 @@ describe(`${flavor}Flow Professional mode`, () => {
       expect(container.querySelector('[data-pro="scenarios"] table')).toBeTruthy();
     }
     if (flavor === 'hardware') expect(content().textContent).toMatch(/Frequency with ±5% R, ±10% C/);
-    if (flavor === 'chemistry') expect(content().textContent).toMatch(/Molar mass ± u \(k = 1\)/);
+    if (flavor === 'chemistry') expect(content().textContent).toMatch(/standard uncertainty \(k = 1\)[\s\S]*18\.01535 ± 0\.00026/);
 
     // off again: the tool screen is exactly as it was
     await fireEvent.click(tab('Settings')); await settle(); await fireEvent.click(settingsSwitch()!); await settle();
