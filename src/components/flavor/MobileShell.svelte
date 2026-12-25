@@ -1,6 +1,5 @@
 <script lang="ts">
   import './phone-views.css';
-  import { greetingFor } from '../../lib/greeting';
   import PhoneCalc from './PhoneCalc.svelte';
   import Keypad from './Keypad.svelte';
   import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
@@ -526,15 +525,6 @@
   };
   const recentRows = $derived(recent.map(entryOf).filter((r): r is Entry => !!r));
   const favRows = $derived(favs.map(entryOf).filter((r): r is Entry => !!r));
-  // the greeting follows the phone's local time, and is worked out again each minute and whenever the app comes back to the front
-  let greeting = $state(greetingFor());
-  $effect(() => {
-    const again = () => { greeting = greetingFor(); };
-    const id = setInterval(again, 60_000);
-    const seen = () => { if (document.visibilityState === 'visible') again(); };
-    document.addEventListener('visibilitychange', seen); window.addEventListener('focus', again); window.addEventListener('pageshow', again);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', again); window.removeEventListener('pageshow', again); };
-  });
 
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
@@ -614,7 +604,7 @@
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><div class="hello"><h2>{greeting}</h2></div>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><h2 class="appname" aria-label={FLAVOR_NAME}>{FLAVOR_NAME.replace(/Flow$/, '')}<span class="flow">Flow</span></h2></div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -1025,8 +1015,8 @@
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
-  /* the greeting opens the page without crowding the banner under it */
-  .hello { min-width: 0; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; }
+  /* the app's name opens the page, small, with Flow in the app's colour and the rest in the text colour */
+  .hello { min-width: 0; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; color: var(--ink); } .hello h2 .flow { color: var(--key-accent, var(--accent)); }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }

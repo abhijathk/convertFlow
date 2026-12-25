@@ -1,5 +1,5 @@
-// The Home page of a section app: a greeting with no app name above it and no app icon in the corner, the hero with the app's
-// counts, Popular tools, and a "Pick up where you left off" row for the tool left open in Tools.
+// The Home page of a section app: the app name in small text with Flow in the app colour, no app icon in the corner, the hero
+// with no counts, Popular tools, and a "Pick up where you left off" row for the tool left open in Tools.
 // Run: FLAVOR=units npx vitest run -c vitest.e2e.config.ts e2e/home.test.ts
 import { describe, it, expect } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
@@ -23,9 +23,10 @@ describe(`${flavor}Flow Home`, () => {
     // no app icon in any page's top right corner
     for (const t of ['Home', 'Tools', 'Saved', 'History', 'Settings']) { await fireEvent.click(tab(t)); await settle(); expect(container.querySelector('.content .applogo, .content .endcap img'), t).toBeNull(); }
     await fireEvent.click(tab('Home')); await settle();
-    // no app name in the header: the greeting opens the page, and it follows the phone's clock
-    expect(container.querySelector('.hello .appname')).toBeNull();
-    expect(container.querySelector('.hello h2')?.textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    // the app's name opens the page: the toolset part in the text colour and Flow in the app's colour
+    const h = container.querySelector('.hello h2.appname')!;
+    expect(h.textContent).toBe(FLAVOR_NAME); expect(h.querySelector('.flow')?.textContent).toBe('Flow');
+    expect(h.textContent).not.toMatch(/Good (morning|afternoon|evening)/);
     // the banner shows the tagline only: no tool or calculator counts
     expect(container.querySelector('.hero .stats')).toBeNull();
     expect(container.querySelector('.hero b')).toBeNull();
