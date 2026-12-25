@@ -50,7 +50,19 @@
     {#if curve}<path d={curve} fill="none" stroke="#e5484d" stroke-width="2" />{/if}
     {#each parsed.pts as q}{#if (!logx || q.x > 0) && (!logy || q.y > 0)}<circle cx={X(q.x)} cy={Y(q.y)} r="4" fill="#2f6fed" stroke="#fff" stroke-width="1"><title>({q.x}, {q.y})</title></circle>{/if}{/each}
     <text x={(M.l + W - M.r) / 2} y={H - 10} text-anchor="middle" font-size={FS.axis} fill="#111">{xl}</text><text transform="translate(16 {(M.t + H - M.b) / 2}) rotate(-90)" text-anchor="middle" font-size={FS.axis} fill="#111">{yl}</text>
-    {#if res.fit}<text x={W - M.r - 8} y={M.t + 16} text-anchor="end" font-size={FS.eq} fill="#e5484d">{res.fit.eq}   R² = {g(res.fit.r2)}</text>{/if}
+    {#if res.fit}
+      <!-- the equation and R² sit on two lines inside the plot; a long equation is squeezed to fit rather than cut off -->
+      {@const room = W - M.l - M.r - 16}
+      {@const fits = (t: string) => t.length * FS.eq * 0.56 <= room}
+      {@const r2 = `R² = ${g(res.fit.r2)}`}
+      <!-- rising data fills the top right, so the label goes top left; falling data gets it top right -->
+      {@const pts = [...parsed.pts].sort((a, b) => a.x - b.x)}
+      {@const rising = pts.length > 1 && pts[pts.length - 1].y > pts[0].y}
+      {@const ex = rising ? M.l + 8 : W - M.r - 8}
+      {@const anchor = rising ? 'start' : 'end'}
+      <text x={ex} y={M.t + 16} text-anchor={anchor} font-size={FS.eq} fill="#e5484d" textLength={fits(res.fit.eq) ? undefined : room} lengthAdjust="spacingAndGlyphs">{res.fit.eq}</text>
+      <text x={ex} y={M.t + 18 + FS.eq} text-anchor={anchor} font-size={FS.eq} fill="#e5484d">{r2}</text>
+    {/if}
   </svg>
   <div class="row"><button onclick={() => download('png')}>Download PNG</button><button onclick={() => download('svg')}>Download SVG</button><button onclick={() => copy(res.fit?.eq ?? '')} disabled={!res.fit}>Copy equation</button><span class="dim">{parsed.pts.length} points</span></div>
   {#if res.fit}

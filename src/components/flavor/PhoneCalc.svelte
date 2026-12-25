@@ -202,7 +202,12 @@
   .kv small { flex: none; max-width: 45%; }
   .kv span { text-align: right; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
   table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; }
-  .t3 th, .t3 td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; overflow-wrap: anywhere; }
+  /* money and numbers never split across lines; only the row names wrap */
+  .t3 th, .t3 td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  .t3 td { white-space: nowrap; padding-left: 10px; }
+  .t3 td.steps { white-space: normal; }
+  .t3 tbody th { overflow-wrap: break-word; hyphens: auto; }
+  .t3 thead th { white-space: nowrap; }
   .t3 thead th { font-size: calc(12px * var(--ts, 1)); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
   .t3 tbody th { text-align: left; font-weight: 500; color: var(--muted); }
   .t3 tr.strong th, .t3 tr.strong td { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }

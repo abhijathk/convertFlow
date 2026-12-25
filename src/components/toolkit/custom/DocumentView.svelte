@@ -61,11 +61,11 @@
     <tbody>
       {#each spec.items as it, i (i)}
         <tr>
-          <td><input type="text" bind:value={it.desc} aria-label="Description {i + 1}" /></td>
-          {#if kind.extraCol}<td><input type="text" bind:value={it.extra} aria-label="{kind.extraCol} {i + 1}" /></td>{/if}
-          <td class="n"><input type="number" min="0" step="any" bind:value={it.qty} aria-label="Quantity {i + 1}" /></td>
-          {#if kind.hasRates}<td class="n"><input type="number" step="any" bind:value={it.rate} aria-label="Price {i + 1}" /></td><td class="n amt">{money(t.lines[i] ?? 0)}</td>{/if}
-          <td><button class="x" onclick={() => removeItem(i)} aria-label="Remove line {i + 1}">×</button></td>
+          <td class="desc" data-l="Description"><input type="text" bind:value={it.desc} aria-label="Description {i + 1}" /></td>
+          {#if kind.extraCol}<td class="extra" data-l={kind.extraCol}><input type="text" bind:value={it.extra} aria-label="{kind.extraCol} {i + 1}" /></td>{/if}
+          <td class="n" data-l={kind.unitLabel ?? 'Qty'}><input type="number" min="0" step="any" bind:value={it.qty} aria-label="Quantity {i + 1}" /></td>
+          {#if kind.hasRates}<td class="n" data-l="Price"><input type="number" step="any" bind:value={it.rate} aria-label="Price {i + 1}" /></td><td class="n amt" data-l="Amount">{money(t.lines[i] ?? 0)}</td>{/if}
+          <td class="rm"><button class="x" onclick={() => removeItem(i)} aria-label="Remove line {i + 1}">×</button></td>
         </tr>
       {/each}
     </tbody>
@@ -123,6 +123,18 @@
   .items td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
   .n { text-align: right; width: 90px; } .n input { text-align: right; }
   .amt { font-variant-numeric: tabular-nums; color: var(--ink-dim); white-space: nowrap; width: 110px; }
+  /* on a phone each line is a small card: the description across the top, then quantity, price and amount side by side */
+  @media (max-width: 560px) {
+    .items { min-width: 0; }
+    .items thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .items tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 6px 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .items td { display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; width: auto; min-width: 0; }
+    .items td[data-l]::before { content: attr(data-l); font-size: 11px; color: var(--muted); text-align: left; }
+    .items td.desc, .items td.extra { grid-column: 1 / 4; }
+    .items td.rm { grid-column: 4; grid-row: 1; align-self: center; }
+    .items td.amt { justify-content: flex-end; padding-bottom: 7px; text-align: right; }
+    .items td.amt::before { text-align: right; }
+  }
   .x { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 6px; }
   .x:hover { color: var(--err); }
   .totals { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
