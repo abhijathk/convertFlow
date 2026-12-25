@@ -9,7 +9,7 @@
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
-  import { defaultOpts, runTool } from '../../lib/toolkit/run';
+  import { defaultOpts, runTool, outOfRange, emptyNumber } from '../../lib/toolkit/run';
   import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES, ONLINE_MODES } from '../../lib/flavor';
   import type { Component } from 'svelte';
   import { saveFile } from '../../lib/save-file';
@@ -373,6 +373,9 @@
     const v = view as { tool: string; mode: string };
     if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
     if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
+    // an emptied number box asks for a value instead of drawing a result from a blank
+    const blank = emptyNumber(mFields, o);
+    if (blank) { mOut = null; mErr = `Enter a value for ${fieldLabel(blank)}.`; return; }
     let live = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
@@ -721,7 +724,7 @@
         {#if mFields.length}<div class="card form">
           {#each mFields as o, i (o.key)}
             {#if i}<div class="divider"></div>{/if}
-            <small>{fieldLabel(o)}</small>
+            {#if o.type !== 'checkbox'}<small>{fieldLabel(o)}</small>{/if}
             {#if o.type === 'select'}
               <button class="unit pill" aria-haspopup="dialog" onclick={() => openChoice(o)}><span>{choiceLabel(o)}</span>{@render ic('chev')}</button>
             {:else if o.type === 'checkbox'}
@@ -732,6 +735,7 @@
                   oninput={(e) => (mOpts[o.key] = o.type === 'number' ? (e.currentTarget.value === '' ? '' : Number(e.currentTarget.value)) : e.currentTarget.value)} />
                 {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (mOpts[o.key] = stepOpt(o, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (mOpts[o.key] = stepOpt(o, 1))}>+</button></div>{/if}
               </div>
+              {#if outOfRange(o, mOpts[o.key])}<small class="range">{outOfRange(o, mOpts[o.key])}</small>{/if}
             {/if}
           {/each}
         </div>{/if}
@@ -821,6 +825,7 @@
   h2 { font-size: calc(24px * var(--ts, 1)); letter-spacing: -.9px; font-weight: 650; }
   h3 { font-size: calc(17px * var(--ts, 1)); letter-spacing: -.45px; font-weight: 650; }
   small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; }
+  small.range { display: block; margin-top: 6px; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .content { padding: 10px 18px 20px; }
   .between { display: flex; align-items: center; justify-content: space-between; }
