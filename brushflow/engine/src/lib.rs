@@ -1,0 +1,10 @@
+//! The PhotoCraft engine as one plain object, [`Studio`], and its Kotlin entry points ([`jni_api`]).
+//!
+//! Everything here takes and returns plain data (JSON text, numbers and RGBA bytes), so the same
+//! object can later serve an iOS app through a different set of entry points.
+
+#[cfg(not(target_arch = "wasm32"))]
+mod jni_api;
+mod studio;
+
+pub use studio::{Damage, Studio, render_page};

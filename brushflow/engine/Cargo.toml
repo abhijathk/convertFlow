@@ -1,0 +1,54 @@
+[package]
+name = "brushflow-engine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "The PhotoCraft editing engine behind the brushFlow app, callable from Kotlin"
+
+[lib]
+name = "brushflow_engine"
+crate-type = ["cdylib", "rlib"]
+
+# PhotoCraft is taken unchanged from its public repository, pinned to one commit (version 0.24.6).
+[dependencies]
+photocraft-engine = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-io = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-compose = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-doc = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-format = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-geom = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-raster = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-color = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+serde_json = "1"
+
+# The Kotlin entry points. The web build leaves them out and calls `Studio` itself.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+jni = "0.21"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+panic = "unwind"
+
+# What ships in the app: slower to build, smaller and faster to run.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+
+# The same patched crates PhotoCraft itself builds with; Cargo does not inherit them from a dependency.
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }

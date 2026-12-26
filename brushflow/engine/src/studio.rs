@@ -1,0 +1,420 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::sync::Arc;
+
+use photocraft_doc::{Document, LayerId};
+use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
+use photocraft_engine::paint::StrokePoint;
+use photocraft_engine::retouch_cmds::{LiveDab, LiveRetouch, LiveRetouchExt};
+use photocraft_engine::{Session, command_specs};
+#[cfg(not(target_arch = "wasm32"))]
+use photocraft_format::PcraftWriter;
+use photocraft_format::SaveOptions;
+use photocraft_geom::Rect;
+use photocraft_io::{ExportOptions, ImportOptions};
+use photocraft_raster::Interrupt;
+use serde_json::{Value, json};
+
+type Res<T> = Result<T, String>;
+
+const NOTHING_OPEN: &str = "no picture is open";
+
+fn is_native(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, e)| e.eq_ignore_ascii_case(photocraft_format::EXTENSION))
+}
+
+fn previews(doc: &Document) -> SaveOptions {
+    SaveOptions {
+        thumbnail: Some(photocraft_compose::thumbnail(doc, 512)),
+        composite: Some(photocraft_compose::thumbnail(doc, 1024)),
+        preview_icc: Some(Arc::new(photocraft_io::pcraft_full_composite_icc(doc))),
+        ..Default::default()
+    }
+}
+
+fn text(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+/// Points as the arrays every painting command reads: some of them refuse the object form.
+fn point_arrays(points: &[StrokePoint]) -> Value {
+    let one = |p: &StrokePoint| {
+        let rotation = p.rotation_present.map_or(-1, i32::from);
+        json!([p.x, p.y, p.pressure, p.tilt_x, p.tilt_y, p.rotation, p.time, p.wheel, i32::from(p.pressure_present), rotation])
+    };
+    Value::Array(points.iter().map(one).collect())
+}
+
+/// The part of the picture a caller has to draw again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Damage {
+    None,
+    Area(Rect),
+    All,
+}
+
+impl Damage {
+    fn area(r: Rect) -> Self {
+        if r.is_empty() { Self::None } else { Self::Area(r) }
+    }
+}
+
+enum Preview {
+    Stroke(Box<LiveStroke>),
+    Dab(Box<LiveDab>),
+    Mixer(Box<LiveMixer>),
+    Retouch(Box<LiveRetouch>),
+    /// The engine shows nothing until the stroke ends (a tool or layer it cannot preview).
+    OnRelease,
+}
+
+struct Stroke {
+    command: String,
+    params: Value,
+    points: Vec<StrokePoint>,
+    preview: Preview,
+}
+
+impl Stroke {
+    fn doc(&self) -> Option<&Arc<Document>> {
+        match &self.preview {
+            Preview::Stroke(l) => Some(&l.doc),
+            Preview::Dab(l) => Some(&l.doc),
+            Preview::Mixer(l) => Some(&l.doc),
+            Preview::Retouch(l) => Some(&l.doc),
+            Preview::OnRelease => None,
+        }
+    }
+
+    fn push(&mut self, points: &[StrokePoint]) -> Res<Damage> {
+        self.points.extend_from_slice(points);
+        let area = match &mut self.preview {
+            Preview::Stroke(l) => l.push(points),
+            Preview::Dab(l) => l.push(points),
+            Preview::Mixer(l) => l.push(points),
+            Preview::Retouch(l) => l.push(points),
+            Preview::OnRelease => return Ok(Damage::None),
+        };
+        area.map(Damage::area).map_err(text)
+    }
+}
+
+/// An editing session with at most one stroke being drawn.
+pub struct Studio {
+    session: Session,
+    stroke: Option<Stroke>,
+    #[cfg(not(target_arch = "wasm32"))]
+    writer: PcraftWriter,
+    /// The document and revision the caller last drew.
+    drawn: Option<(u64, u64)>,
+}
+
+impl Default for Studio {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Studio {
+    pub fn new() -> Self {
+        Self {
+            session: Session::new(),
+            stroke: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            writer: PcraftWriter::new(),
+            drawn: None,
+        }
+    }
+
+    /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
+    pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
+        self.stroke_cancel();
+        self.session.execute(id, params).map_err(text)
+    }
+
+    pub fn inspect(&self) -> Value {
+        self.session.active().map_or(Value::Null, photocraft_engine::inspect::document)
+    }
+
+    pub fn commands(&self) -> Value {
+        let list = command_specs().iter().map(|c| json!({"id": c.id, "label": c.label, "menu": c.menu, "params": c.params, "enabled": self.session.is_enabled(c.id)}));
+        Value::Array(list.collect())
+    }
+
+    /// Open a file's bytes and close whatever was open, so one picture is in memory at a time.
+    pub fn open_bytes(&mut self, name: &str, bytes: &[u8]) -> Res<Value> {
+        if is_native(name) {
+            self.show(name, photocraft_format::load_from_bytes(bytes).map_err(text)?, Vec::new(), None)
+        } else {
+            let r = photocraft_io::import_with_options(name, bytes, &ImportOptions::default()).map_err(text)?;
+            self.show(name, r.document, r.warnings, None)
+        }
+    }
+
+    /// [`Self::open_bytes`] straight from a file, which a large PSD does not have to fit in memory for.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open(&mut self, path: &str, name: &str) -> Res<Value> {
+        let file = Path::new(path);
+        if is_native(name) {
+            self.show(name, photocraft_format::load_path(file).map_err(text)?, Vec::new(), Some(path.to_owned()))
+        } else {
+            let r = photocraft_io::import_file(name, file, &ImportOptions::default(), &Interrupt::NONE).map_err(text)?;
+            self.show(name, r.document, r.warnings, None)
+        }
+    }
+
+    fn show(&mut self, name: &str, mut doc: Document, mut warnings: Vec<String>, path: Option<String>) -> Res<Value> {
+        if is_native(name) {
+            warnings = photocraft_io::open_warnings(&doc);
+        }
+        doc.name = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_owned();
+        self.close_all();
+        self.session.add_document(doc, path);
+        Ok(json!({"warnings": warnings}))
+    }
+
+    pub fn close_all(&mut self) {
+        self.stroke = None;
+        self.drawn = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.writer = PcraftWriter::new();
+        }
+        while !self.session.documents().is_empty() {
+            self.session.close(0);
+        }
+    }
+
+    /// Save the layered picture in the engine's own format. Writes only what changed since the last save.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn save(&mut self, path: &str) -> Res<Value> {
+        let doc = self.session.active().ok_or(NOTHING_OPEN)?.doc.clone();
+        self.writer.save_path(&doc, Path::new(path), &previews(&doc)).map_err(text)?;
+        self.session.saved_to(path.to_owned());
+        Ok(json!({}))
+    }
+
+    /// The layered picture in the engine's own format, for a caller that stores it.
+    pub fn save_bytes(&self) -> Res<Vec<u8>> {
+        let doc = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
+        photocraft_format::save_to_bytes(doc, &previews(doc)).map_err(text)
+    }
+
+    /// A copy in `format` (an extension, such as `png` or `psd`) and what that format could not keep.
+    pub fn export_bytes(&self, format: &str, quality: Option<u8>) -> Res<(Vec<u8>, Vec<String>)> {
+        let doc = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
+        let mut options = ExportOptions::default();
+        if let Some(q) = quality {
+            options.encode.jpeg_quality = q.clamp(1, 100);
+        }
+        let out = photocraft_io::export(doc, format, &options).map_err(text)?;
+        Ok((out.bytes, out.warnings))
+    }
+
+    /// [`Self::export_bytes`] into a file. The open picture is not renamed.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn export(&self, path: &str, format: &str, quality: Option<u8>) -> Res<Value> {
+        let (bytes, warnings) = self.export_bytes(format, quality)?;
+        photocraft_format::atomic_write(Path::new(path), &bytes).map_err(text)?;
+        Ok(json!({"warnings": warnings, "bytes": bytes.len()}))
+    }
+
+    /// Start drawing with `command` (`paint.stroke`, `paint.smudge`, …). `params` has no points: they come here and
+    /// through [`Self::stroke_push`].
+    pub fn stroke_begin(&mut self, command: &str, params: Value, points: Vec<StrokePoint>) -> Res<Damage> {
+        self.stroke_cancel();
+        let mut start = params.clone();
+        start["points"] = point_arrays(&points);
+        let (preview, damage) = match command {
+            "paint.stroke" | "paint.pencil" => match LiveStroke::begin_with(&self.session, command, &start) {
+                Ok(l) => {
+                    let damage = Damage::area(l.initial_damage().union(&l.bounds()));
+                    (Preview::Stroke(Box::new(l)), damage)
+                }
+                Err(e) => return Err(text(e)),
+            },
+            "paint.mixerBrush" => {
+                let l = LiveMixer::begin(&self.session, &start).map_err(text)?;
+                let damage = Damage::area(l.bounds());
+                (Preview::Mixer(Box::new(l)), damage)
+            }
+            "paint.cloneStamp" | "paint.historyBrush" | "paint.healingBrush" => {
+                let l = LiveRetouch::begin(&self.session, command, &start).map_err(text)?;
+                let damage = Damage::area(l.bounds());
+                (Preview::Retouch(Box::new(l)), damage)
+            }
+            _ => match LiveDab::begin(&self.session, command, &start) {
+                Ok(l) => {
+                    let damage = Damage::area(l.bounds());
+                    (Preview::Dab(Box::new(l)), damage)
+                }
+                Err(_) => (Preview::OnRelease, Damage::None),
+            },
+        };
+        self.stroke = Some(Stroke { command: command.to_owned(), params, points, preview });
+        Ok(damage)
+    }
+
+    pub fn stroke_push(&mut self, points: &[StrokePoint]) -> Res<Damage> {
+        match &mut self.stroke {
+            Some(s) => s.push(points),
+            None => Ok(Damage::None),
+        }
+    }
+
+    /// Put the stroke into the picture as one history step.
+    pub fn stroke_end(&mut self) -> Res<Value> {
+        let Some(Stroke { command, mut params, points, preview }) = self.stroke.take() else { return Ok(Value::Null) };
+        params["points"] = point_arrays(&points);
+        match preview {
+            Preview::Stroke(l) => {
+                params["seed"] = json!(l.seed);
+                self.session.offer_live_stroke(*l).map_err(text)?;
+            }
+            Preview::Dab(l) => self.session.offer_live_dab(*l).map_err(text)?,
+            Preview::Mixer(l) => params = l.prepare_commit(&mut self.session).map_err(text)?,
+            // Healing blends when the stroke ends, so its preview is not what the picture keeps.
+            Preview::Retouch(l) if command != "paint.healingBrush" => self.session.offer_live_retouch(*l).map_err(text)?,
+            Preview::Retouch(_) | Preview::OnRelease => {}
+        }
+        // The caller drew the preview, whose pixels the commit keeps; it still redraws the stroke's area once.
+        self.session.execute(&command, params).map_err(text)
+    }
+
+    /// Forget the stroke being drawn. Nothing reaches the picture or its history.
+    pub fn stroke_cancel(&mut self) {
+        if self.stroke.take().is_some() {
+            self.drawn = None;
+        }
+    }
+
+    /// What changed in the committed picture since the last call.
+    pub fn take_damage(&mut self) -> Damage {
+        let Some(d) = self.session.active() else {
+            return if self.drawn.take().is_some() { Damage::All } else { Damage::None };
+        };
+        let now = (d.doc.id.0, d.revision);
+        let damage = match self.drawn {
+            Some((id, revision)) if id == now.0 => d.damage_since(revision).map_or(Damage::All, Damage::area),
+            _ => Damage::All,
+        };
+        self.drawn = Some(now);
+        damage
+    }
+
+    /// The picture to draw: with the stroke so far while one is being drawn. Cheap; rendering it needs no lock on `self`.
+    pub fn shown(&self) -> Option<Arc<Document>> {
+        if let Some(doc) = self.stroke.as_ref().and_then(Stroke::doc) {
+            return Some(doc.clone());
+        }
+        self.session.active().map(|d| d.doc.clone())
+    }
+
+    /// The committed picture's selection, whatever is being drawn.
+    pub fn committed(&self) -> Option<Arc<Document>> {
+        self.session.active().map(|d| d.doc.clone())
+    }
+}
+
+/// Render the square page (`px`, `py`) of `side` output pixels at one output pixel per `factor` document pixels, as
+/// premultiplied RGBA. Pixels past the picture's edge are left clear.
+pub fn render_page(doc: &Document, factor: u32, px: i32, py: i32, side: u32, out: &mut [u8]) -> Res<()> {
+    out.fill(0);
+    let source = page_source(doc, factor, px, py, side);
+    if source.is_empty() {
+        return Ok(());
+    }
+    let page = photocraft_compose::viewport::render_page(doc, source, factor, Interrupt::NONE)?;
+    let (width, side) = (page.rect.width() as usize, side as usize);
+    for (row, line) in page.px.chunks_exact(width.max(1)).zip(out.chunks_exact_mut(side * 4)) {
+        for ([r, g, b, a], o) in row.iter().zip(line.as_chunks_mut::<4>().0) {
+            let a = a.clamp(0.0, 1.0);
+            let q = |v: &f32| (v.clamp(0.0, 1.0) * a * 255.0 + 0.5) as u8;
+            *o = [q(r), q(g), q(b), (a * 255.0 + 0.5) as u8];
+        }
+    }
+    Ok(())
+}
+
+/// The outline of the selection on a page: 1 where the outline runs, else 0. False when nothing is selected.
+pub fn selection_page(doc: &Document, factor: u32, px: i32, py: i32, side: u32, out: &mut [u8]) -> bool {
+    out.fill(0);
+    let Some(selection) = &doc.selection else { return false };
+    let source = page_source(doc, factor, px, py, side);
+    if source.is_empty() {
+        return true;
+    }
+    let (k, n) = (factor as i32, side as usize);
+    // One more cell on the top and left, to see the edge between this page and its neighbours.
+    let cells = n + 1;
+    let (x0, y0) = (source.x0 - k, source.y0 - k);
+    let bounds = doc.bounds();
+    let mut inside = vec![false; cells * cells];
+    let mut row = Vec::new();
+    for cy in 0..cells {
+        let y = y0 + cy as i32 * k;
+        if y < bounds.y0 || y >= bounds.y1 {
+            continue;
+        }
+        let line = Rect::new(x0.max(bounds.x0), y, (x0 + cells as i32 * k).min(bounds.x1), y + 1);
+        if line.is_empty() {
+            continue;
+        }
+        selection.read_region_into(line, &mut row);
+        for cx in 0..cells {
+            let x = x0 + cx as i32 * k;
+            if x >= line.x0 && x < line.x1 {
+                inside[cy * cells + cx] = row.get((x - line.x0) as usize).is_some_and(|v| *v >= 0.5);
+            }
+        }
+    }
+    for y in 0..n {
+        for x in 0..n {
+            let here = inside[(y + 1) * cells + x + 1];
+            if here != inside[(y + 1) * cells + x] || here != inside[y * cells + x + 1] {
+                out[y * n + x] = 1;
+            }
+        }
+    }
+    true
+}
+
+fn page_source(doc: &Document, factor: u32, px: i32, py: i32, side: u32) -> Rect {
+    let span = side as i32 * factor as i32;
+    Rect::new(px * span, py * span, (px + 1) * span, (py + 1) * span).intersect(&doc.bounds())
+}
+
+/// A picture of one layer alone, fitted into `side` × `side`, as premultiplied RGBA. Returns its width and height.
+pub fn layer_thumbnail(doc: &Document, layer: u64, side: u32, out: &mut [u8]) -> Res<(u32, u32)> {
+    let mut alone = doc.clone();
+    alone.selection = None;
+    let mut kept = doc.layer(LayerId(layer)).ok_or("no such layer")?.clone();
+    kept.visible = true;
+    kept.clipped = false;
+    kept.opacity = 1.0;
+    kept.blend = photocraft_doc::BlendMode::Normal;
+    alone.layers = vec![kept].into();
+    let image = photocraft_compose::thumbnail(&alone, side);
+    premultiply(&image.pixels, out);
+    Ok((image.width, image.height))
+}
+
+/// The whole picture fitted into `side` × `side`, as premultiplied RGBA. Returns its width and height.
+pub fn thumbnail(doc: &Document, side: u32, out: &mut [u8]) -> (u32, u32) {
+    let image = photocraft_compose::thumbnail(doc, side);
+    premultiply(&image.pixels, out);
+    (image.width, image.height)
+}
+
+fn premultiply(from: &[u8], to: &mut [u8]) {
+    for ([r, g, b, a], o) in from.as_chunks::<4>().0.iter().zip(to.as_chunks_mut::<4>().0) {
+        let q = |v: &u8| ((u32::from(*v) * u32::from(*a) + 127) / 255) as u8;
+        *o = [q(r), q(g), q(b), *a];
+    }
+}
+
+/// The colour at one document pixel of the finished picture, as 0..1 RGBA.
+pub fn colour_at(doc: &Document, x: i32, y: i32) -> Option<[f32; 4]> {
+    let one = Rect::new(x, y, x + 1, y + 1);
+    doc.bounds().contains_rect(&one).then(|| photocraft_compose::render(doc, one).get(x, y))
+}
