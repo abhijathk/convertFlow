@@ -143,6 +143,14 @@ done by Android itself, through the `AndroidBars` bridge (`scripts/apply-android
   time, so leaving the screen or the app doesn't stop them.
 - A new app that needs something to happen on time in the background adds it the same way.
 
+### Professional mode on the website
+
+The convertFlow website has the same Professional mode as the Flow apps: its switch and options are in Settings >
+Tools (`proMode`, `proSig`, `proSci`, `proSources` in `src/lib/settings-extra.ts` and `settings-registry.ts`), and
+each calculator shows the source line, "How this was worked out" with a copy button, scenario comparison and the
+advice note for business tools (`src/components/toolkit/ProPanel.svelte`). A Professional feature added to the apps
+goes on the website too.
+
 ## Checks that run for every app
 
 `npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:

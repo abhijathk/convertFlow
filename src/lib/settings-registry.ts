@@ -37,6 +37,8 @@ export interface Def {
   href?: string;
   /** Extra words that should find this setting in the search box. */
   keywords?: string;
+  /** Only shown while this switch is on (Professional mode's own options). */
+  requires?: keyof AppSettings;
 }
 
 const toggle = (id: string, section: SectionKey, key: keyof AppSettings, label: string, extra: Partial<Def> = {}): Def => ({ id, section, control: 'toggle', key, label, ...extra });
@@ -52,6 +54,10 @@ export const DEFS: Def[] = [
   choose('appearance','accent','Accent colour',['sky|Sky (default)', 'amber|Amber', 'aqua|Aqua', 'blue|Blue', 'blush|Blush', 'butter|Butter', 'clay|Clay', 'green|Green', 'lavender|Lavender', 'lichen|Lichen', 'mint|Mint', 'peach|Peach', 'sage|Sage', 'sand|Sand', 'taupe|Taupe', 'violet|Violet']),
   flag('tools','showRecent','Remember recent tools','Show recent tools on the homepage.'),
   choose('tools','toolUnits','Default units',['auto|Use tool defaults','metric|Metric','imperial|Imperial'],'For tools with a measurement system selector.'),
+  flag('tools','proMode','Professional mode','Adds sources, working and precision to tool results, as in the Flow apps.'),
+  {id:'proSig',key:'proSig',section:'tools',control:'segmented',label:'Significant figures',hint:"For results; Auto keeps the tool's usual rounding",requires:'proMode',keywords:'professional precision',options:[{value:'auto',label:'Auto'},{value:'3',label:'3'},{value:'4',label:'4'},{value:'6',label:'6'},{value:'8',label:'8'}]},
+  toggle('proSci','tools','proSci','Scientific notation',{hint:'Very large and very small results as 1.23 × 10⁻⁴',requires:'proMode',keywords:'professional'}),
+  toggle('proSources','tools','proSources','Show sources',{hint:"Where each result's numbers come from, with the date they were checked",requires:'proMode',keywords:'professional'}),
   {id:'region',key:'region',section:'tools',control:'select',label:'Country and regional formats',keywords:'region locale currency'},
   {id:'pins',section:'tools',control:'custom',label:'Favourite tools',keywords:'pins bookmarks favorites'},
   number('notepad','noteTab','Tab width',1,16),number('notepad','noteFont','Text size (px)',10,32),
@@ -163,6 +169,7 @@ export function isVisible(d: Def, s: Pick<AppSettings, 'advancedFeaturesEnabled'
   if ((d.desktopOnly || SECTIONS.find((x) => x.key === d.section)?.desktopOnly) && !desktop) return false;
   if(['desktopMinimizeToTray','desktopAutoUpdate'].includes(d.id))return false;
   if (d.advancedOnly && !s.advancedFeaturesEnabled) return false;
+  if (d.requires && (s as Record<string, unknown>)[d.requires] === false) return false;
   return true;
 }
 /** Case-insensitive match on the words the user sees (label, hint) and the extra keywords; every word must match. */

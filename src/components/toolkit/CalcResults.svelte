@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CalcResult } from '../../lib/toolkit/types';
-  let { calc, part = 'main' }: { calc: CalcResult; part?: 'main' | 'below' } = $props();
+  let { calc, part = 'main', pv = (v: string) => v }: { calc: CalcResult; part?: 'main' | 'below'; /** Professional mode's number shape */ pv?: (v: string) => string } = $props();
   const PAL = ['#4f8ef7', '#7fb83a', '#e0556b', '#2bb5c9', '#e0a63b', '#9b7be0'];
   let tab = $state(0);
   const cur = $derived(calc.schedule ? calc.schedule.tabs[Math.min(tab, calc.schedule.tabs.length - 1)] : null);
@@ -17,13 +17,13 @@
 
 {#if part === 'main'}
 <div class="cr">
-  {#if calc.headline}<div class="head"><span>{calc.headline.label}</span><strong>{calc.headline.value}</strong></div>{/if}
+  {#if calc.headline}<div class="head"><span>{calc.headline.label}</span><strong>{pv(calc.headline.value)}</strong></div>{/if}
   {#each calc.tables ?? [] as t}
     {#if t.title}<h3>{t.title}</h3>{/if}
     {@const texty = t.rows.some(r => r.cells.some(c => c.length > 26))}
     <div class="scroll"><table class="sum" class:texty>
       {#if t.head}<thead><tr>{#each t.head as h, i}<th class:l={i === 0 || texty}>{h}</th>{/each}</tr></thead>{/if}
-      <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row" class="l">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
+      <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row" class="l">{c}</th>{:else}<td>{pv(c)}</td>{/if}{/each}</tr>{/each}</tbody>
     </table></div>
   {/each}
   {#if calc.donut && total > 0}

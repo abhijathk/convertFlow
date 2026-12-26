@@ -7,6 +7,10 @@
   import { CUSTOM_VIEWS } from './customViews';
   import ToolIcon from './ToolIcon.svelte';
   import CalcResults from './CalcResults.svelte';
+  import ProPanel from './ProPanel.svelte';
+  import { pro } from '../../lib/pro/state.svelte';
+  import { proValue, type Sig } from '../../lib/pro/format';
+  import { sourceFor } from '../../lib/pro/sources';
   import { COUNTRY_CHOICES, getCountry, localise, initRegion, setRegion, datePattern, uses12h, currencySymbol } from '../../lib/toolkit/countries';
   import { parseColor, toHex } from '../../lib/toolkit/color-core';
 
@@ -95,6 +99,17 @@
   let prevMode = '';
   const autoRuns = () => { const m = String(opts.mode ?? ''), k = def.inputByMode?.[m] ?? def.input, lv = def.liveByMode?.[m] ?? def.live; return k === 'none' || (!!lv && k !== 'files'); };
   const holds = (c: { key: string; is: string | string[] }) => [c.is].flat().includes(String(opts[c.key]));
+  // Professional mode (Settings > Tools), the same switch and options as in the Flow apps
+  $effect(() => { pro.on = !!$appSettings.proMode; pro.sig = ($appSettings.proSig || 'auto') as Sig; pro.sci = !!$appSettings.proSci; pro.sources = $appSettings.proSources !== false; });
+  const pv = (v: string) => (pro.on ? proValue(v, pro) : v);
+  const proInputs = $derived.by((): [string, string][] => {
+    if (!pro.on) return [];
+    const rows = visibleOpts.filter(o => o.key !== 'mode' && o.key !== 'country' && (o.type !== 'checkbox' || opts[o.key])).map(o => [L(o.label), o.type === 'select' ? L(o.choices?.find(c => c.value === String(opts[o.key]))?.label ?? String(opts[o.key])) : o.type === 'checkbox' ? 'Yes' : String(opts[o.key] ?? '')] as [string, string]);
+    // a box left blank (the value being solved for) is not an input
+    for (let k = rows.length - 1; k >= 0; k--) if (!rows[k][1].trim()) rows.splice(k, 1);
+    if (input.trim() && inputKind !== 'none' && !isFiles) rows.push(['Input', input.trim().length > 80 ? input.trim().slice(0, 80) + '…' : input.trim()]);
+    return rows;
+  });
   const visibleOpts = $derived((def.options ?? []).filter(o => !o.showIf || (holds(o.showIf) && (!o.showIf.and || holds(o.showIf.and)))));
   const lblIn = $derived(def.inputLabelByMode?.[mode] ?? def.inputLabel);
   const lblIn2 = $derived(def.input2LabelByMode?.[mode] ?? def.input2Label);
@@ -131,7 +146,7 @@
     busy = true;
     try {
       if (isFiles && files.length < minFiles) throw new Error(minFiles > 1 ? `Choose at least ${minFiles} files.` : 'Choose a file first.');
-      const r = isFiles ? await runFileTool(def, previous?.failed??files, $state.snapshot(opts), job.signal) : await runTool(def, input, opts, input2);
+      const r = isFiles ? await runFileTool(def, previous?.failed??files, $state.snapshot(opts), job.signal) : await runTool(def, input, pro.on ? { ...$state.snapshot(opts), __pro: true } : opts, input2);
       if (mine !== ticket) return;
       if(previous){
         r.files=[...(previous.files??[]),...(r.files??[])];
@@ -361,10 +376,13 @@
       </div>
       <div class="calcres">
         {#if err}<div class="error" role="alert">{err}</div>{/if}
-        {#if out?.calc}<CalcResults calc={out.calc} part="main" />{:else if out?.text}<p class="plain">{out.text}</p>{/if}
+        {#if out?.calc}<CalcResults calc={out.calc} part="main" {pv} />{:else if out?.text}<p class="plain">{out.text}</p>{/if}
       </div>
     </div>
     {#if out?.calc}<CalcResults calc={out.calc} part="below" />{/if}
+    {#if pro.on && out && (out.calc || out.stats?.length || out.text?.trim())}
+      <ProPanel {out} name={(def.modes?.find(m => m.value === mode)?.label) ?? def.name} source={sourceFor(def.id, mode || undefined, def.countryAware ? cc.code : undefined)} inputs={proInputs} {pv} showSource={pro.sources} scenarios={def.category === 'business' && !!out.calc} advice={def.category === 'business'} />
+    {/if}
     {#if about && about.text.length > 1}<section class="about"><h3>About the {about.title.toLowerCase()}</h3>{#each about.text.slice(1) as para}<p>{para}</p>{/each}</section>{/if}
   {:else}
     {@render optionsBlock()}
@@ -379,7 +397,7 @@
 
   {#if out}
     {#if out.stats?.length && !cl}
-      <dl class="stats">{#each out.stats as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}</dl>
+      <dl class="stats">{#each out.stats as [k, v] (k)}<div><dt>{k}</dt><dd>{pv(v)}</dd></div>{/each}</dl>
     {/if}
     {#if out.html}
       <div class="lbl"><span>Preview</span></div>
@@ -406,6 +424,9 @@
     {/if}
   {/if}
 
+  {#if !cl && pro.on && out && !def.custom && (out.calc || out.stats?.length || out.text?.trim())}
+    <ProPanel {out} name={(def.modes?.find(m => m.value === mode)?.label) ?? def.name} source={sourceFor(def.id, mode || undefined, def.countryAware ? cc.code : undefined)} inputs={proInputs} {pv} showSource={pro.sources} scenarios={def.category === 'business' && !!out.calc} advice={def.category === 'business'} />
+  {/if}
   {#if input.trim()&&relatedActions(def.id).length}
     <div class="row" style="flex-wrap:wrap">
       <span>Open input in</span>
