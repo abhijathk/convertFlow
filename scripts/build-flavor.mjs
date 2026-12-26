@@ -1,5 +1,6 @@
 // Builds a single-section app bundle: node scripts/build-flavor.mjs units
 // Output: dist-flavor/<category>/ — ready to be used as Tauri's frontendDist.
+// Every Flow app follows docs/flow-app-standards.md; check one with `npm run test:flavors -- <category>`.
 import { spawnSync } from 'node:child_process';
 import { cpSync, rmSync, readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,3 +54,4 @@ console.log(`kept ${keep.size} of ${files.size} chunks (groups: ${[...need].join
 
 const size = (p) => statSync(p).isDirectory() ? readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0) : statSync(p).size;
 console.log(`\n${cat}: ${(size(out) / 1048576).toFixed(1)} MB in ${out}`);
+console.log("Check it against docs/flow-app-standards.md: npm run test:flavors -- " + cat);

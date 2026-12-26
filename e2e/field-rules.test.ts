@@ -1,6 +1,6 @@
 // What calculator boxes accept (run.ts and field-rules.ts), on a made-up calculator.
 import { describe, it, expect } from 'vitest';
-import { clampOpts, outOfRange, emptyNumber } from '../src/lib/toolkit/run';
+import { clampOpts, outOfRange, emptyNumber, rangeProblem } from '../src/lib/toolkit/run';
 import { fieldProblem } from '../src/lib/toolkit/field-rules';
 import type { ToolDef } from '../src/lib/toolkit/types';
 
@@ -18,14 +18,18 @@ const def = { id: 't', name: 't', options: [
 const o = (patch: Record<string, unknown>) => ({ mode: 'm', 'm.years': 10, 'm.r': '470', 'm.t': '298', 'm.c': '20', 'm.gain': '2', 'm.load': '', 'm.addr': '0x0800', ...patch });
 
 describe('number boxes', () => {
-  it('use the nearest allowed value and say so', () => {
+  it('say what the limit is, and the form shows no result until the value fits', () => {
+    expect(outOfRange(def.options![0], 500)).toBe('The highest is 40.');
+    expect(outOfRange(def.options![0], 0)).toBe('The lowest is 1.');
+    expect(rangeProblem(def.options!, { 'm.years': 500 })).toBe('Years can be 40 at the highest.');
+    expect(rangeProblem(def.options!, { 'm.years': 10 })).toBe('');
+    // the calculation itself still keeps to the limits, so nothing can run away
     expect(clampOpts(def, o({ 'm.years': 500 }))['m.years']).toBe(40);
-    expect(outOfRange(def.options![0], 500)).toBe('The highest is 40, so 40 is used.');
-    expect(outOfRange(def.options![0], 0)).toBe('The lowest is 1, so 1 is used.');
   });
-  it('round counts to whole numbers', () => {
+  it('take whole numbers only for counts', () => {
+    expect(outOfRange(def.options![1], 2.6)).toBe('Whole numbers only.');
+    expect(rangeProblem([def.options![1]], { 'electronics-calculators--led.n': 2.6 })).toBe('LEDs in series takes whole numbers only.');
     expect(clampOpts(def, { 'electronics-calculators--led.n': 2.6 })['electronics-calculators--led.n']).toBe(3);
-    expect(outOfRange(def.options![1], 2.6)).toBe('Whole numbers only, so 3 is used.');
   });
   it('ask for a required box that was emptied, and leave optional ones', () => {
     const shown = [def.options![0], def.options![2]];

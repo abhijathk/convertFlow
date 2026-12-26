@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pro } from '../../../lib/pro/state.svelte';
+  import { hazardOf, hazardHead, hazardSource, statement, casOf, casCheck } from '../../../lib/pro/ghs';
   import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
@@ -144,6 +146,12 @@
             <small>Calculated using standard atomic weights. Rounding can differ from PubChem.</small>
           </details>
         {/if}
+        {#if record && pro.on}
+          {@const hz = hazardOf('compounds', record.CID)}
+          <details open data-pro="safety"><summary>Hazard label (GHS) and CAS number</summary>
+            <dl class="safety"><dt>CAS number</dt><dd data-pro="cas">{casOf('compounds', record.CID) ?? 'Not in the app yet'}<small class="hzsrc">Checked: {casCheck('compounds', record.CID)}</small></dd><dt>GHS hazard</dt><dd data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<span class="hz">{statement(x)}</span>{/each}<small class="hzsrc">{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd></dl>
+          </details>
+        {/if}
         {#if record}
           <details><summary>Names and identifiers</summary>
             <dl><dt>IUPAC name</dt><dd>{record.IUPACName}</dd><dt>SMILES</dt><dd>{record.SMILES}</dd><dt>InChIKey</dt><dd>{record.InChIKey}</dd></dl>
@@ -183,9 +191,11 @@
   details{border-top:1px solid var(--border);padding-top:10px}
   summary{font-weight:600}
   dl{display:grid;grid-template-columns:40% 1fr;gap:8px}dd{margin:0}
+  .safety{grid-template-columns:1fr;gap:2px} .safety dt{margin-top:8px;color:var(--muted)} .safety dd b{display:block;margin-bottom:4px}
   table{width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;margin:10px 0}
   td:first-child,th:first-child{text-align:left}
   @container(max-width:680px){.workspace{grid-template-columns:1fr}.list{max-height:145px}section{padding:10px}.list button{padding:6px 10px}}
   /* Dark theme: drawings keep their white "paper" (and export that way) but show inverted, light lines on a dark panel, with hues turned back so element and series colours stay recognisable. */
   :global(:root:not([data-theme="light"])) img { filter: invert(.9) hue-rotate(180deg); border-color: transparent; }
+  .hz { display: block; font-size: 12px; line-height: 1.45; } .hzsrc { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
 </style>
