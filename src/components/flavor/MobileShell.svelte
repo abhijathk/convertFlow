@@ -1144,6 +1144,11 @@
   .loadrow { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 120px; }
   .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
+  /* A generated document (like an invoice) on a phone: the card gives the margin, and its table gets a smaller type so it fits */
+  .htmlout > :global(div) { padding: 0 !important; }
+  .htmlout :global(table) { font-size: 13px; }
+  .htmlout :global(td), .htmlout :global(th) { padding: 6px 4px !important; }
+  .htmlout :global(h1) { font-size: 20px; }
   .custom { overflow-x: auto; }
   .form .area { resize: vertical; min-height: 110px; line-height: 1.5; font-family: inherit; }
   .form .entry { border: 1.5px solid transparent; background: var(--bg); border-radius: 18px; padding: 13px 15px; min-height: 50px; font-size: calc(15px * var(--ts, 1)) !important; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
