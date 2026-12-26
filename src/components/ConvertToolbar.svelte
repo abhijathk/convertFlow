@@ -759,7 +759,7 @@
   .unlock-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 20px 24px;
     max-width: 460px;
     width: calc(100vw - 32px);
@@ -770,7 +770,7 @@
   .unlock-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 12px;
     cursor: pointer;
     font-family: inherit;
@@ -826,7 +826,7 @@
     left: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     min-width: 280px;
     max-height: 320px;
     overflow-y: auto;
@@ -1015,7 +1015,7 @@
     right: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     z-index: 50;
     min-width: 160px;
     padding: 2px 0;

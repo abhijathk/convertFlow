@@ -52,15 +52,15 @@
   .tt { display: flex; flex-direction: column; gap: 14px; }
   .bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 13px; color: var(--ink-dim); }
   .bar label { display: flex; align-items: center; gap: 6px; } .chk { cursor: pointer; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 4px 6px; }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 4px 6px; }
   .stats { display: flex; flex-wrap: wrap; gap: 8px; }
-  .stats div { display: flex; flex-direction: column; min-width: 88px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; }
+  .stats div { display: flex; flex-direction: column; min-width: 88px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); }
   .stats b { font: 600 24px/1.1 var(--font-family-mono, ui-monospace, monospace); color: var(--ink); font-variant-numeric: tabular-nums; } .stats span { font-size: 11px; color: var(--muted); }
-  .text { font: 18px/1.7 var(--font-family-mono, ui-monospace, monospace); color: var(--muted); padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; max-height: 9.5em; overflow: hidden; word-break: break-word; }
+  .text { font: 18px/1.7 var(--font-family-mono, ui-monospace, monospace); color: var(--muted); padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); max-height: 9.5em; overflow: hidden; word-break: break-word; }
   .ok { color: var(--ink); } .bad { color: #e0556b; background: color-mix(in srgb, #e0556b 15%, transparent); } .cur { border-left: 2px solid var(--accent); margin-left: -2px; }
-  textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 16px/1.5 var(--font-family-mono, ui-monospace, monospace); box-sizing: border-box; }
+  textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 10px 12px; font: 16px/1.5 var(--font-family-mono, ui-monospace, monospace); box-sizing: border-box; }
   textarea:focus { outline: none; border-color: var(--accent); }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; margin-left: 8px; }
   .res { margin: 0; font-size: 14px; color: var(--ink); } .hint { margin: 0; font-size: 12px; color: var(--muted); }
 </style>

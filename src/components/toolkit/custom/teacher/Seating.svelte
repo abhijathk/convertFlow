@@ -32,5 +32,5 @@
 </section>
 <style>
   .seatgrid { display: grid; gap: 8px; } .desk { min-height: 54px; font-size: 12px; overflow: hidden; background: var(--surface); } .desk.empty { color: var(--muted); border-style: dashed; } .desk.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-  .front { text-align: center; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 6px; color: var(--muted); }
+  .front { text-align: center; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 6px; color: var(--muted); }
 </style>

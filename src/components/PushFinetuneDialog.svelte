@@ -229,7 +229,7 @@
   .dialog {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     width: 420px;
     max-width: calc(100vw - 32px);
     display: flex;
@@ -331,7 +331,7 @@
   .provider-tabs {
     display: flex;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     overflow: hidden;
   }
   .provider-tab {
@@ -352,7 +352,7 @@
   .beta-notice {
     background: color-mix(in srgb, #f59e0b 10%, transparent);
     border: 1px solid color-mix(in srgb, #f59e0b 30%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 8px 10px;
     font-size: 11px;
     color: var(--ink);

@@ -39,5 +39,5 @@
 <style>
   .pickbox { font-size: 30px; font-weight: 800; color: var(--accent); min-height: 56px; display: flex; align-items: center; } .pickbox.rolling { opacity: .65; }
   .clock { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; } .clock.done { color: var(--danger, #e5484d); } button.on { border-color: var(--accent); color: var(--accent); }
-  .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; } .team { border: 1px solid var(--border); border-top: 4px solid; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
+  .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; } .team { border: 1px solid var(--border); border-top: 4px solid; border-radius: var(--r-m, 6px); padding: 10px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
 </style>

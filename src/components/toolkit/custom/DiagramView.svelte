@@ -84,14 +84,14 @@
   .dg { display: flex; flex-direction: column; gap: 10px; }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; } .tabs button { border-color: transparent; } .tabs button.on { border-color: var(--accent); color: var(--accent); }
   .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--ink-dim); } .row label { display: flex; gap: 6px; align-items: center; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
   .split { display: grid; grid-template-columns: minmax(240px, 2fr) 3fr; gap: 10px; min-height: 420px; }
-  textarea { width: 100%; height: 100%; min-height: 420px; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 13px/1.55 var(--mono, ui-monospace, monospace); resize: vertical; }
-  .out { background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; color: #222; } .out.dark { background: #1e1e1e; }
+  textarea { width: 100%; height: 100%; min-height: 420px; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 10px 12px; font: 13px/1.55 var(--mono, ui-monospace, monospace); resize: vertical; }
+  .out { background: #fff; border: 1px solid var(--border); border-radius: var(--r-m, 6px); overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; color: #222; } .out.dark { background: #1e1e1e; }
   .svg { width: 100%; display: flex; justify-content: center; } .svg :global(svg) { max-width: 100%; height: auto; }
   .mm { width: 100%; height: 100%; min-height: 400px; }
-  .err { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--danger, #e5484d); border: 1px solid color-mix(in srgb, var(--danger, #e5484d) 40%, transparent); border-radius: 4px; padding: 8px 10px; }
+  .err { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--danger, #e5484d); border: 1px solid color-mix(in srgb, var(--danger, #e5484d) 40%, transparent); border-radius: var(--r-s, 4px); padding: 8px 10px; }
   .hint { font-size: 12px; color: var(--muted); margin: 0; }
   @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
 </style>

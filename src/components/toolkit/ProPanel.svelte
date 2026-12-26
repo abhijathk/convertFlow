@@ -66,9 +66,9 @@
   .box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
   .head b { font-size: 14px; color: var(--ink); }
-  .cpy { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 8px; display: grid; place-items: center; color: var(--accent); background: transparent; border: 1px solid var(--border); cursor: pointer; }
+  .cpy { flex: none; width: 30px; height: 30px; padding: 0; border-radius: var(--r-m, 8px); display: grid; place-items: center; color: var(--accent); background: transparent; border: 1px solid var(--border); cursor: pointer; }
   .cpy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  code { display: block; background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  code { display: block; background: var(--bg); border-radius: var(--r-m, 8px); padding: 8px 10px; font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
   ol { margin: 0; padding-left: 20px; color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .sub { display: block; margin: 4px 0; font-size: 12px; color: var(--muted); }
   /* label and value side by side in two tight columns, not pushed to opposite edges */
@@ -82,7 +82,7 @@
   th, td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
   th[scope="row"] { text-align: left; font-weight: 500; color: var(--ink-dim); }
   tr.strong td, tr.strong th { font-weight: 700; }
-  .box > button { margin-top: 8px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .box > button { margin-top: 8px; padding: 7px 14px; border-radius: var(--r-m, 8px); border: 1px solid var(--border); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
   .box > button:hover { border-color: var(--accent); }
   .link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; }
   .advice { margin: 0; font-size: 12px; color: var(--muted); }

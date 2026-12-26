@@ -159,17 +159,17 @@
   .field-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .action-buttons { display: flex; gap: 6px; }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
-  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
+  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 12px 14px; }
   .thresh-field { display: flex; flex-direction: column; gap: 6px; max-width: 340px; }
   .thresh-field input[type="range"] { accent-color: var(--accent); }
   .run-row { display: flex; align-items: center; gap: 12px; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -180,13 +180,13 @@
   .dup-card {
     background: color-mix(in srgb, var(--accent) 6%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-    border-radius: 4px; padding: 10px 14px; display: flex; flex-direction: column; gap: 5px;
+    border-radius: var(--r-s, 4px); padding: 10px 14px; display: flex; flex-direction: column; gap: 5px;
   }
   .dup-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); }
   .dup-row { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
   .score { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); min-width: 44px; }
   .dup-texts { color: var(--ink-dim); }
-  .matrix-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+  .matrix-wrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--r-s, 4px); }
   .matrix { border-collapse: collapse; font-size: 11px; }
   .matrix th, .matrix td { border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding: 4px 6px; }
   .corner { background: var(--surface); position: sticky; left: 0; }
@@ -199,6 +199,6 @@
   .cell.diag { color: var(--muted); }
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent); border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px; padding: 10px 14px; font-size: 13px; color: var(--ink);
+    border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; color: var(--ink);
   }
 </style>

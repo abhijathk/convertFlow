@@ -1,0 +1,220 @@
+/* Website tablet look (Dec 2026): the same design as the tablet apps, laid out for web pages.
+   Loaded after every other stylesheet by /app and the home page only, so the phone and tablet
+   apps (flavor.astro) keep their own styles. Each component keeps its markup; this file and the
+   --r-s / --r-m radius variables (fallbacks keep the old look elsewhere) give it the new look. */
+
+@font-face { font-family: 'Aqua Inter'; src: url('/fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Aqua Inter'; src: url('/fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Aqua Inter'; src: url('/fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600 900; font-display: swap; }
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+html:root:not([data-a11y-contrast]), html:root[data-a11y-contrast] {
+  --bg: #171b22; --surface: #222731; --ink: #e8eaef; --ink-dim: #c3c8d2; --muted: #a0a8b6; --border: #323845;
+  --field: #2a303b; --tint: #1f3346; --dark: #e8eaef; --on-dark: #171b22; --shadow: none;
+  --ok: #5cc3a2; --err: #f08c8c; --warn: #e0a85a;
+}
+html:root[data-theme="light"]:not([data-a11y-contrast]), html:root[data-theme="light"][data-a11y-contrast] {
+  --bg: #f1f4f2; --surface: #ffffff; --ink: #292d37; --ink-dim: #474e5c; --muted: #5f6675; --border: #e3e7e5;
+  --field: #f1f4f2; --tint: #dcebf7; --dark: #292d37; --on-dark: #ffffff; --shadow: 0 4px 15px #2036330a;
+  --ok: #2f8f74; --err: #b4261e; --warn: #9a6a12;
+}
+html[data-a11y-contrast="high"] { --border: #5a6274; --muted: #c6ccd6; }
+html[data-a11y-contrast="high"][data-theme="light"] { --border: #9aa1ab; --muted: #3c4250; }
+html, html[data-accent="sky"] { --accent-dark: #8fc0ef; --accent-light: #26669d; }
+html:root { --accent: var(--accent-dark); --accent-ink: #13202d; }
+html:root[data-theme="light"] { --accent: var(--accent-light); --accent-ink: #ffffff; }
+html:root {
+  --r-s: 12px; --r-m: 18px; --r-l: 22px;
+  --font-family-mono: 'Aqua Inter', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --code-font: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --cf-radius-16: 20px; --cf-radius-8: 12px;
+  --cf-surface-high: var(--field);
+  --cf-primary-container: var(--tint);
+  --cf-on-primary-container: var(--accent);
+}
+html { font-family: var(--font-family-mono); }
+.tools-chrome { --cf-radius-16: 20px; --cf-radius-8: 12px; font-family: var(--font-family-mono); }
+:is(pre, code, kbd, samp, textarea, .cm-editor, .cm-content, .cm-gutters, .mono) { font-family: var(--code-font); }
+html.tablet-ui ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.tablet-ui ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; border: 2px solid var(--bg); }
+
+/* ── Slider: round thumb on a soft track ────────────────────────────────── */
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); }
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); }
+input[type="range"] { height: 22px; }
+
+/* ── App shell: left rail on wide screens, bottom bar on phones ─────────── */
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); }
+#app header.topbar.tools-chrome { background: var(--bg) !important; border-bottom: 0 !important; min-height: 64px !important; padding: 8px 24px 4px 112px !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-rows: auto !important; }
+#app header.topbar.tools-chrome .brand { font-size: 22px !important; letter-spacing: -.04em !important; }
+#app header.topbar.tools-chrome .actions { gap: 8px !important; }
+#app header.topbar.tools-chrome .actions :is(button, a):not(.fi):not(.fx):not(.yes):not(.no) { width: 44px !important; height: 44px !important; background: var(--surface) !important; border-radius: 50% !important; color: var(--ink) !important; }
+#app header.topbar.tools-chrome .actions :is(button, a):hover { color: var(--accent) !important; }
+#app header.topbar.tools-chrome .actions .fav-trigger.has { color: var(--warn) !important; }
+#app main#main-content { padding-left: 88px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#app main#main-content > .tab-panel:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#app .support-panel, #app .statusbar { margin-left: 88px; border-top-color: var(--border) !important; }
+#app .statusbar { background: var(--bg) !important; }
+
+#app .tabstrip { position: fixed !important; z-index: 60; inset: 0 auto 0 0; width: 88px; display: flex !important; flex-direction: column !important; align-items: center !important; gap: 6px !important; padding: 16px 0 84px !important; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+#app .tabstrip > :first-child, #app .tabstrip > :last-child { margin-inline: 0 !important; }
+#app .tabstrip .tabs-group { display: flex !important; flex-direction: column !important; gap: 6px !important; }
+#app .tabstrip :is(.home-link, button[role="tab"]) { flex-direction: column !important; justify-content: center !important; gap: 4px !important; width: 68px !important; min-height: 58px !important; padding: 8px 0 !important; border-radius: 18px !important; font: 500 11px var(--font-family-mono) !important; color: var(--muted) !important; background: none !important; border: 0 !important; }
+#app .tabstrip :is(.home-link, button[role="tab"]) svg { display: block !important; width: 22px; height: 22px; }
+#app .tabstrip .home-link span { display: inline !important; }
+#app .tabstrip :is(.home-link, button[role="tab"]):hover { background: var(--field) !important; color: var(--ink) !important; }
+#app .tabstrip button[role="tab"].active { background: var(--dark) !important; color: var(--on-dark) !important; font-weight: 600 !important; }
+#app .settings-wrap { position: fixed !important; z-index: 61; left: 10px; bottom: 14px; }
+#app .settings-wrap .settings-btn { width: 68px !important; height: 58px !important; border-radius: 18px !important; display: flex !important; flex-direction: column; gap: 4px; font: 500 11px var(--font-family-mono); color: var(--muted) !important; background: var(--surface) !important; }
+#app .settings-wrap .settings-btn::after { content: 'Settings'; }
+#app .settings-wrap .settings-btn svg { width: 22px !important; height: 22px !important; }
+#app .settings-wrap .settings-btn:is(:hover, .open) { background: var(--field) !important; color: var(--ink) !important; }
+#app .subtabs { background: var(--bg) !important; border: 0 !important; padding: 4px 24px 8px !important; }
+#app .subtabs .data-tabs { background: var(--surface); border-radius: 24px; padding: 4px; }
+#app .subtabs button[role="tab"] { border-radius: 20px !important; min-height: 36px !important; padding: 0 16px !important; }
+#app .subtabs button[role="tab"].active { background: var(--dark) !important; color: var(--on-dark) !important; }
+#app .convert-action-btn { border-radius: 20px !important; border-color: var(--border) !important; color: var(--ink) !important; background: var(--surface) !important; min-height: 36px !important; }
+
+@media (max-width: 760px) {
+  #app header.topbar.tools-chrome { padding: 8px 12px 4px !important; min-height: 56px !important; }
+  #app header.topbar.tools-chrome .actions :is(.search-trigger, a[href="/help"], .support-link) { display: none !important; }
+  #app main#main-content { padding-left: 0; }
+  #app { padding-bottom: 84px; }
+  #app .support-panel, #app .statusbar { margin-left: 0; }
+  #app .tabstrip { inset: auto 10px 10px 10px; width: auto; height: 64px; flex-direction: row !important; justify-content: space-around; padding: 6px !important; border: 0; border-radius: 32px; box-shadow: 0 6px 24px #0003; overflow: hidden; }
+  #app .tabstrip .tabs-group { flex-direction: row !important; gap: 0 !important; flex: 1; justify-content: space-around; }
+  #app .tabstrip :is(.home-link, button[role="tab"]) { width: 44px !important; min-width: 0 !important; min-height: 52px !important; border-radius: 26px !important; font-size: 0 !important; gap: 0 !important; }
+  #app .tabstrip .home-link span { display: none !important; }
+  #app .tabstrip button[role="tab"].active { width: auto !important; padding: 0 12px !important; }
+  #app .tabstrip button[role="tab"].active { font-size: 0 !important; }
+  #app .settings-wrap { position: static !important; }
+  #app .settings-wrap .settings-btn { width: 44px !important; height: 44px !important; border-radius: 50% !important; }
+  #app .settings-wrap .settings-btn::after { content: none; }
+  #app .subtabs { padding: 4px 12px 8px !important; }
+}
+
+/* ── Tools page ─────────────────────────────────────────────────────────── */
+#panel-tools .shell { background: var(--bg); gap: 18px; padding: 4px 24px 0; }
+#panel-tools .side { width: 260px !important; background: var(--surface) !important; border: 0 !important; border-radius: var(--r-l); padding: 12px 10px 20px !important; margin-bottom: 20px; gap: 2px !important; }
+#panel-tools .side button { border-radius: 14px !important; min-height: 40px !important; padding: 8px 12px !important; font-size: 14px !important; color: var(--ink) !important; }
+#panel-tools .side button :is(svg) { color: var(--accent) !important; }
+#panel-tools .side button.on { background: var(--dark) !important; color: var(--on-dark) !important; }
+#panel-tools .side button.on :is(svg, b, .chev) { color: var(--on-dark) !important; }
+#panel-tools .side ul { border-left-color: var(--border) !important; margin-left: 22px !important; }
+#panel-tools .side .leaf { font-size: 13px !important; min-height: 34px !important; color: var(--ink-dim) !important; }
+#panel-tools .side .leaf.cur { background: var(--tint) !important; color: var(--accent) !important; }
+#panel-tools .wrap { max-width: 1240px !important; padding: 0 0 60px !important; }
+#panel-tools .wrap.wide { max-width: 1700px !important; }
+#panel-tools .toolkit { border-radius: 0; }
+#panel-tools .searchrow { margin: 16px 0 8px !important; }
+#panel-tools .search { width: min(100%, 420px) !important; }
+#panel-tools .search input { height: 48px !important; border: 0 !important; border-radius: 24px !important; background: var(--surface) !important; padding-left: 44px !important; font-size: 15px !important; }
+#panel-tools .search svg { left: 16px !important; }
+#panel-tools .cat h2 { font-size: 17px !important; letter-spacing: -.2px !important; text-transform: none !important; color: var(--ink) !important; margin: 0 0 12px !important; }
+#panel-tools .cat h2 b { color: var(--muted); font-weight: 500 !important; }
+#panel-tools .list { columns: auto !important; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+#panel-tools .list > button, #panel-tools .list > .tcard { background: var(--surface) !important; border: 0 !important; border-radius: var(--r-m) !important; padding: 14px 16px !important; min-height: 72px !important; align-items: flex-start !important; box-shadow: var(--shadow); }
+#panel-tools .list > button :is(svg) { color: var(--accent) !important; }
+#panel-tools .list > button > span { font-weight: 600; }
+#panel-tools .list > button small { font-weight: 400; margin-top: 3px !important; font-size: 12.5px !important; }
+#panel-tools .list > button:hover { color: var(--ink) !important; box-shadow: 0 0 0 2px var(--accent) inset; }
+#panel-tools .note { border-top: 0 !important; }
+#panel-tools .topbar { background: var(--bg) !important; border: 0 !important; padding: 12px 0 !important; margin-bottom: 8px !important; }
+#panel-tools .topbar .back { border: 0 !important; border-radius: 22px !important; background: var(--surface) !important; min-height: 44px !important; }
+#panel-tools .topbar .crumb { font-size: 13px !important; }
+#panel-tools .topbar .favbtn { border: 0 !important; border-radius: 22px !important; background: var(--surface) !important; min-height: 44px; padding: 0 16px !important; font-size: 14px !important; }
+#panel-tools .topbar .favbtn.on { color: var(--warn) !important; }
+#panel-tools .abouttool, #panel-tools .rel { background: var(--surface); border: 0 !important; border-radius: var(--r-l); padding: 18px 20px !important; margin-top: 18px !important; }
+#panel-tools .rel h3, #panel-tools .abouttool h3 { text-transform: none !important; letter-spacing: 0 !important; font-size: 15px !important; color: var(--ink) !important; }
+#panel-tools .rel .list > button { background: var(--field) !important; box-shadow: none; min-height: 52px !important; }
+@media (max-width: 760px) {
+  #panel-tools .shell { padding: 0 12px; }
+  #panel-tools .side { display: none !important; }
+  #panel-tools .list { grid-template-columns: 1fr; }
+}
+
+/* ── Every tool: cards, rounded fields, pill buttons ────────────────────── */
+#panel-tools .tool :is(.calcform, .plain, .preview, .regionbar, .calcnav, .drop, .workflow, .about, .stats) { border: 0 !important; border-radius: var(--r-l) !important; background: var(--surface) !important; box-shadow: var(--shadow); }
+#panel-tools .tool .about { padding: 18px 20px !important; }
+#panel-tools .tool .stats { padding: 16px 20px; }
+#panel-tools .tool .drop { border: 2px dashed var(--border) !important; background: var(--surface) !important; padding: 34px 16px !important; }
+#panel-tools .tool .drop:hover { border-color: var(--accent) !important; }
+#panel-tools .tool .calcform { padding: 18px !important; gap: 14px !important; }
+#panel-tools .tool .calcnav { padding: 6px !important; border-radius: 26px !important; width: fit-content; max-width: 100%; }
+#panel-tools .tool .calcnav.grouped { width: auto; border-radius: var(--r-l) !important; padding: 12px !important; }
+#panel-tools .tool .calcnav button { border: 0 !important; border-radius: 20px !important; padding: 8px 16px !important; font-size: 13.5px !important; min-height: 36px; }
+#panel-tools .tool .calcnav button.on { background: var(--dark) !important; color: var(--on-dark) !important; }
+#panel-tools .tool header h2 { font-size: 24px !important; letter-spacing: -.5px; font-weight: 650 !important; }
+#panel-tools .tool .ctitle { font-size: 24px !important; letter-spacing: -.5px; }
+#panel-tools .tool .outbox { background: var(--surface) !important; }
+#panel-tools .tool .lbl { font-size: 12.5px !important; color: var(--muted) !important; }
+#panel-tools .tool .dev .lbl > :first-child, #panel-tools .dev .lbl > :first-child { text-transform: none !important; letter-spacing: 0 !important; font-size: 12.5px !important; }
+
+/* fields and buttons inside any tool, interactive tools included */
+#panel-tools .toolkit .wrap :is(textarea, select, input:not([type]), input[type=text], input[type=number], input[type=search], input[type=email], input[type=url], input[type=date], input[type=time], input[type=datetime-local], input[type=password], input[type=tel]) {
+  background-color: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: var(--r-s) !important; color: var(--ink) !important; min-height: 42px; padding: 9px 12px; font-family: var(--font-family-mono);
+}
+#panel-tools .toolkit .wrap .tool :is(.opts, .pane, .calcform, .regionbar, .workflow) :is(textarea, select, input:not([type]), input[type=text], input[type=number], input[type=search], input[type=date], input[type=time]) { background-color: var(--field) !important; border-color: transparent !important; }
+#panel-tools .tool > .opts, #panel-tools .tool .pane { background: var(--surface); border-radius: var(--r-l); padding: 16px 18px; box-shadow: var(--shadow); }
+#panel-tools .tool .pane .outbox { background: var(--field) !important; }
+#panel-tools .searchrow .search input { background-color: var(--surface) !important; border: 0 !important; }
+#panel-tools .toolkit .wrap textarea { font-family: var(--code-font); border-radius: 16px !important; padding: 12px 14px !important; }
+#panel-tools .toolkit .wrap :is(textarea, select, input):focus { border-color: var(--accent) !important; outline: none; background-color: var(--surface) !important; }
+#panel-tools .toolkit .wrap select { -webkit-appearance: none; appearance: none; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23808896' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 13px center !important; }
+#panel-tools .toolkit .wrap .tool button:not(.link):not(.x):not(.el):not([role=switch]), #panel-tools .toolkit .wrap .custom-view button:not(.link):not(.el) { border-radius: 22px !important; }
+#panel-tools .toolkit .wrap .tool button:not(.link):not(.x):not(.primary):not(.on):not(.el):not([aria-pressed=true]):not([aria-selected=true]) { background-color: var(--field); border-color: transparent !important; }
+#panel-tools .toolkit .wrap .tool :is(button.primary, button[type=submit]) { background: var(--dark) !important; border-color: var(--dark) !important; color: var(--on-dark) !important; min-height: 44px; padding: 0 22px !important; font-weight: 600; }
+#panel-tools .toolkit .wrap .tool .error { border-radius: 14px !important; }
+#panel-tools .toolkit .wrap :is(table) { border-collapse: separate; border-spacing: 0; }
+#panel-tools .toolkit .wrap :is(th, td) { border-color: var(--border) !important; }
+#panel-tools .toolkit .wrap pre { border-radius: 14px; }
+
+/* ── Data workspace and editors: same tokens, softer chrome ─────────────── */
+.data-workspace { background: var(--bg) !important; }
+.data-workspace :is(.trust-strip, .metadata-panel, .problems-panel, .bottom-panel, .fmt-bar, .file-tabs) { background: var(--surface) !important; }
+#app :is(.toolbar, .ribbon, .ribbon-bar, .fmt-bar) button { border-radius: 10px; }
+
+/* section banner on the tools page */
+#panel-tools .banner { border: 0 !important; border-radius: var(--r-l) !important; background: var(--surface) !important; padding: 14px 20px !important; margin-top: 4px; }
+#panel-tools .banner .symbol { border-radius: 14px !important; background: var(--tint) !important; color: var(--accent) !important; }
+
+/* LLM and dataset tools (utility views share these class names) */
+#panel-tools .legacy :is(.input-area, .settings-row, .settings-panel, .result-panel, .stat-card, .stats-row, .output-box, .diff-section) { background: var(--surface); border: 0 !important; border-radius: var(--r-l) !important; padding: 16px 18px; box-shadow: var(--shadow); }
+#panel-tools .legacy .stat-card { padding: 14px 16px; }
+#panel-tools .legacy :is(.input-area, .settings-row, .settings-panel, .result-panel) :is(textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range])) { background-color: var(--field) !important; border-color: transparent !important; }
+#panel-tools .legacy .tool-title { font-size: 24px !important; letter-spacing: -.5px; }
+#panel-tools .legacy :is(.run-btn) { background: var(--dark) !important; color: var(--on-dark) !important; border: 0 !important; border-radius: 22px !important; min-height: 44px; padding: 0 22px !important; font-weight: 600; }
+#panel-tools .legacy :is(.run-btn):disabled { opacity: .45; }
+#panel-tools .legacy :is(.secondary-btn, .chip) { border-radius: 22px !important; border: 0 !important; background: var(--surface) !important; min-height: 40px; }
+#panel-tools .legacy .error-panel { border-radius: 16px !important; }
+#panel-tools .legacy .stat-value { font-size: 22px; font-weight: 700; }
+
+/* Word and Sheet editors (their own page in a frame): tablet tokens, Inter for the interface. */
+html.writer-ui body { --ui: var(--font-family-mono); --text: var(--ink); --dim: var(--ink-dim); --panel: var(--surface); --line: var(--border); --cf-radius-8: 10px; --cf-radius-12: 14px; --cf-radius-16: 18px; --cf-radius-28: 14px; --soft: var(--tint); }
+html.writer-ui #backstage #rail { background: var(--surface); border-right: 1px solid var(--border); }
+html.writer-ui #backstage #rail :is(button, a)[aria-current], html.writer-ui #backstage #rail .on, html.writer-ui #backstage #rail .active { background: var(--dark) !important; color: var(--on-dark) !important; border-radius: 14px; }
+html.writer-ui #backstage :is(button, a) { border-radius: 14px; }
+
+/* Settings window: a large rounded card, sections as pills, rows as soft cards */
+#settings-window { border: 0 !important; border-radius: 26px !important; background: var(--bg) !important; box-shadow: 0 30px 80px #0000004d !important; overflow: hidden; }
+#settings-window .sw-nav { background: var(--surface) !important; border: 0 !important; padding: 10px !important; }
+#settings-window .nav-btn { border-radius: 14px !important; min-height: 40px; padding: 8px 12px !important; font-size: 14px !important; color: var(--ink) !important; }
+#settings-window .nav-btn[aria-current], #settings-window .nav-btn.active, #settings-window .nav-btn.on, #settings-window .nav-btn[aria-selected=true] { background: var(--dark) !important; color: var(--on-dark) !important; }
+#settings-window .sw-content { background: var(--bg) !important; padding: 16px 20px !important; }
+#settings-window .sec-head { font-size: 17px !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--ink) !important; }
+#settings-window .row { background: var(--surface); border: 0 !important; border-radius: 16px; padding: 12px 16px !important; margin-bottom: 8px; }
+#settings-window :is(select, input[type=text], input[type=number], input[type=search]) { background-color: var(--field) !important; border: 1px solid transparent !important; border-radius: 12px !important; min-height: 38px; padding: 6px 12px; color: var(--ink); }
+#settings-window .sw-search { border-radius: 20px !important; background: var(--surface) !important; border: 0 !important; }
+#settings-window .segmented { background: var(--field) !important; border: 0 !important; border-radius: 20px !important; padding: 3px; }
+#settings-window .segmented button { border-radius: 16px !important; border: 0 !important; }
+#settings-window .segmented button:is([aria-pressed=true], [aria-checked=true], .on, .active) { background: var(--dark) !important; color: var(--on-dark) !important; }
+#settings-window :is(.link-btn, .action, .reset) { border-radius: 18px !important; }
+
+@media (max-width: 760px) {
+  #panel-tools .topbar { flex-wrap: nowrap !important; gap: 8px !important; }
+  #panel-tools .topbar .crumb { flex: 1; }
+  #panel-tools .topbar .favbtn { font-size: 0 !important; width: 44px; padding: 0 !important; justify-content: center; }
+  #panel-tools .topbar .favbtn span { font-size: 18px !important; }
+}

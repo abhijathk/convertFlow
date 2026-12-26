@@ -151,6 +151,20 @@ each calculator shows the source line, "How this was worked out" with a copy but
 advice note for business tools (`src/components/toolkit/ProPanel.svelte`). A Professional feature added to the apps
 goes on the website too.
 
+### The website uses the tablet look
+
+The convertFlow website (Home, the app at `/app`, and the Word and Sheet editors at `/writer`) uses the same design
+as the tablet apps: a left rail on wide screens that becomes a bottom bar on phones, white cards with a tinted band
+on a soft grey page, rounded fields, pill buttons with a dark primary, and Inter for the interface. It all lives in
+`src/styles/tablet.css`, loaded only by those pages, so the phone and tablet apps keep their own styles.
+
+- Components use `var(--r-s, 4px)` and `var(--r-m, 6px)` for corner radii; the website sets them larger, everywhere
+  else the fallback keeps the old value. New components follow the same pattern.
+- Every tool goes through a shared view (calculator, text in and out, file, LLM utility or interactive), so a new tool
+  gets the look with nothing extra. A tool with its own view uses the shared tokens (`--surface`, `--field`, `--tint`,
+  `--dark`) instead of fixed colours.
+- The Image Editor and Notepad are compiled apps drawn on a canvas; only the frame around them follows this file.
+
 ## Checks that run for every app
 
 `npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:

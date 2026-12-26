@@ -44,11 +44,11 @@
 <style>
   .seg { display: flex; gap: 4px; } .seg button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
   .t { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; } label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-  .hms { display: flex; gap: 12px; } input[type=number] { width: 84px; } input { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 8px 10px; }
+  .hms { display: flex; gap: 12px; } input[type=number] { width: 84px; } input { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 8px 10px; }
   .chk { flex-direction: row; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 13px; } .chk input { padding: 0; }
   .pre { display: flex; gap: 6px; flex-wrap: wrap; } .row { display: flex; gap: 8px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 7px 16px; cursor: pointer; } button:hover { border-color: var(--accent); } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 7px 16px; cursor: pointer; } button:hover { border-color: var(--accent); } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .big { font: 600 64px/1 var(--font-family-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--ink); } .lbl { color: var(--ink-dim); font-size: 16px; }
-  .bar { width: 100%; max-width: 420px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; } .bar div { height: 100%; background: var(--accent); transition: width .25s linear; }
-  .done { padding: 10px 14px; border: 1px solid var(--accent); border-radius: 4px; color: var(--ink); font-weight: 600; }
+  .bar { width: 100%; max-width: 420px; height: 6px; background: var(--border); border-radius: var(--r-s, 3px); overflow: hidden; } .bar div { height: 100%; background: var(--accent); transition: width .25s linear; }
+  .done { padding: 10px 14px; border: 1px solid var(--accent); border-radius: var(--r-s, 4px); color: var(--ink); font-weight: 600; }
 </style>

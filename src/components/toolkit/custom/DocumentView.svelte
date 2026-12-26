@@ -107,7 +107,7 @@
 </div>
 
 <style>
-  .warn { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--ink); border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  .warn { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--ink); border-radius: var(--r-m, 6px); padding: 10px 12px; font-size: 13px; line-height: 1.5; }
   .doc { display: flex; flex-direction: column; gap: 14px; }
   .doc > .f { max-width: 280px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -115,7 +115,7 @@
   .f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
   .f.s { width: 110px; }
   .row { display: flex; gap: 8px; align-items: center; }
-  input, select, textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 7px 9px; width: 100%; box-sizing: border-box; }
+  input, select, textarea { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 7px 9px; width: 100%; box-sizing: border-box; }
   textarea { resize: vertical; line-height: 1.45; }
   input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .tw { overflow-x: auto; } .items { width: 100%; min-width: 560px; border-collapse: collapse; }
@@ -141,10 +141,10 @@
   .opts { display: flex; gap: 10px; flex-wrap: wrap; }
   dl { margin: 0; min-width: 240px; } dl div { display: flex; justify-content: space-between; gap: 24px; padding: 3px 0; font-size: 13px; color: var(--ink-dim); }
   dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--ink); } .tot { border-top: 1px solid var(--border); font-weight: 700; margin-top: 4px; padding-top: 6px; } .tot dd, .tot dt { color: var(--ink); }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   button.link { all: unset; color: var(--ink-dim); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
+  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: var(--r-s, 4px); padding: 8px 12px; font-size: 13px; }
 </style>

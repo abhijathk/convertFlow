@@ -45,9 +45,9 @@
 </div>
 <style>
   .reference{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px;line-height:1.55}
-  figure{margin:0;min-width:0}img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:5px;background:var(--bg)}
+  figure{margin:0;min-width:0}img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius: var(--r-s, 5px);background:var(--bg)}
   figcaption,details{margin-top:8px;font-size:12px;color:var(--ink-dim);overflow-wrap:anywhere}summary,button{cursor:pointer}
   i{display:inline-block;width:13px;height:13px;border:1px solid var(--border);border-radius:50%;margin-right:8px;vertical-align:middle}
   h4{margin:18px 0 6px}h4:first-child{margin-top:0}p{margin:4px 0;color:var(--ink-dim)}
-  .tools{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;border:1px solid var(--border);background:var(--bg);border-radius:5px;padding:7px 10px}a,button,summary{color:var(--accent)}
+  .tools{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;border:1px solid var(--border);background:var(--bg);border-radius: var(--r-s, 5px);padding:7px 10px}a,button,summary{color:var(--accent)}
 </style>

@@ -4,4 +4,4 @@
   <div class="panel"><h3>How grades are worked out</h3><p>Each category’s percentage is total points earned ÷ total points possible. The overall grade is the weighted average of the categories that have work so far, so a category with nothing graded does not drag the grade down. “Drop lowest” removes each student’s weakest scores in a category. Excused work (x) is ignored; blank work counts as zero only if you turn that on.</p></div>
   <div class="panel"><h3>Privacy</h3><p>Student names and grades stay in this browser. Nothing is uploaded or shared. Use Back up to keep a copy, and Restore to bring it back.</p></div>
 </section>
-<style>kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; font-size: 12px; background: var(--surface); }</style>
+<style>kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-s, 4px); padding: 1px 6px; font-size: 12px; background: var(--surface); }</style>

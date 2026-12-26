@@ -61,16 +61,16 @@
 
 <style>
   .tts { display: flex; flex-direction: column; gap: 12px; }
-  .read { white-space: pre-wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; max-height: 9em; overflow: auto; color: var(--ink-dim); font-size: 15px; line-height: 1.6; }
+  .read { white-space: pre-wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); max-height: 9em; overflow: auto; color: var(--ink-dim); font-size: 15px; line-height: 1.6; }
   mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); border-radius: 2px; }
-  textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 14px/1.5 inherit; resize: vertical; }
+  textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 10px 12px; font: 14px/1.5 inherit; resize: vertical; }
   .count, .hint, .status { margin: 0; font-size: 12px; color: var(--muted); } .status { color: var(--ink); }
-  section { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  section { border: 1px solid var(--border); border-radius: var(--r-m, 8px); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
   .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13px; color: var(--ink-dim); }
   .row label { display: flex; align-items: center; gap: 6px; } .row select { max-width: 280px; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 4px 6px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 6px 16px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 4px 6px; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 6px 16px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   audio { width: 100%; } .dl { font-size: 13px; color: var(--accent); }
 </style>

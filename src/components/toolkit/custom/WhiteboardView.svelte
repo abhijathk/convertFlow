@@ -127,13 +127,13 @@
 
 <style>
   .wb { display: flex; flex-direction: column; gap: 8px; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .grp { display: flex; gap: 3px; align-items: center; padding: 3px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--ink-dim); } .grp label { display: flex; gap: 4px; align-items: center; padding: 0 4px; }
-  button { background: none; border: 1px solid transparent; border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 9px; cursor: pointer; } button:hover { border-color: var(--border); } .tool { width: 32px; padding: 4px 0; font-size: 15px; } .tool.on { background: var(--accent); color: var(--accent-ink); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .grp { display: flex; gap: 3px; align-items: center; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); font-size: 12px; color: var(--ink-dim); } .grp label { display: flex; gap: 4px; align-items: center; padding: 0 4px; }
+  button { background: none; border: 1px solid transparent; border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 4px 9px; cursor: pointer; } button:hover { border-color: var(--border); } .tool { width: 32px; padding: 4px 0; font-size: 15px; } .tool.on { background: var(--accent); color: var(--accent-ink); }
   .sw { width: 20px; height: 20px; padding: 0; border: 1px solid var(--border); border-radius: 50%; } .sw.on { outline: 2px solid var(--accent); outline-offset: 1px; } .sw.none { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--border) 4px 5px) !important; }
   input[type=color] { width: 22px; height: 22px; border: 0; padding: 0; background: none; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 12px; padding: 3px 4px; } .z { min-width: 40px; text-align: center; }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 12px; padding: 3px 4px; } .z { min-width: 40px; text-align: center; }
   .file { cursor: pointer; padding: 4px 9px !important; } .file input { display: none; }
-  .canvas { position: relative; height: 70vh; min-height: 420px; background-color: #fff; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .canvas { position: relative; height: 70vh; min-height: 420px; background-color: #fff; border: 1px solid var(--border); border-radius: var(--r-m, 8px); overflow: hidden; }
   .canvas.grid { background-image: radial-gradient(circle, #d0d4da 1px, transparent 1.2px); }
   svg { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; } svg.t-select { cursor: default; } svg.t-hand, svg.panning { cursor: grab; } svg.t-text { cursor: text; } svg.t-eraser { cursor: cell; }
   .hand { font-family: Virgil, 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive; }

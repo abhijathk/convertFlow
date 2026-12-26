@@ -159,7 +159,7 @@
   .nav-btn {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     color: var(--ink);
     font-family: inherit;
     font-size: 11px;
@@ -175,7 +175,7 @@
     width: 70px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -208,7 +208,7 @@
   .raw-line {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     font-size: 12px;
     color: var(--ink-dim);
@@ -231,7 +231,7 @@
   .bubble {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-m, 8px);
     padding: 10px 14px;
     font-size: 13px;
     line-height: 1.55;
@@ -250,7 +250,7 @@
     color: var(--ink-dim);
     font-style: italic;
     border-style: dashed;
-    border-radius: 6px;
+    border-radius: var(--r-m, 6px);
   }
   .bubble.empty { color: var(--warn, #f59e0b); font-style: italic; }
 </style>

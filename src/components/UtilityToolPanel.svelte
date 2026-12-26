@@ -161,7 +161,7 @@
   .truncation-strip {
     background: color-mix(in srgb, #f59e0b 15%, transparent);
     border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
     font-size: 12px;
     color: var(--ink);
@@ -172,7 +172,7 @@
   .load-full-btn {
     background: none;
     border: 1px solid currentColor;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;

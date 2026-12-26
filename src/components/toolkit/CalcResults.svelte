@@ -57,7 +57,7 @@
 
 <style>
   .cr { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; border-radius: 4px; } .head span { font-size: 14px; } .head strong { font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; border-radius: var(--r-s, 4px); } .head span { font-size: 14px; } .head strong { font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   h3 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   .scroll { overflow-x: auto; max-width: 100%; } table.texty td, table.texty th { text-align: left; vertical-align: top; overflow-wrap: anywhere; } table.texty th.l { min-width: 90px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -67,7 +67,7 @@
   .notes p { margin: 0 0 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .below { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 28px; align-items: start; margin-top: 8px; } .below:has(.sched):not(:has(.chart)), .below:has(.chart):not(:has(.sched)) { grid-template-columns: minmax(0, 1fr); }
   .tabs { display: flex; gap: 2px; margin: 6px 0; } .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-dim); font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; } .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-  .tbl { max-height: 430px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; } .tbl th { position: sticky; top: 0; background: var(--surface); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 7px 10px; text-align: right; } .tbl th:first-child, .tbl td:first-child { text-align: left; } .tbl td { padding: 6px 10px; text-align: right; border-top: 1px solid var(--border); white-space: nowrap; } .tbl tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+  .tbl { max-height: 430px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-s, 4px); } .tbl th { position: sticky; top: 0; background: var(--surface); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 7px 10px; text-align: right; } .tbl th:first-child, .tbl td:first-child { text-align: left; } .tbl td { padding: 6px 10px; text-align: right; border-top: 1px solid var(--border); white-space: nowrap; } .tbl tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
   .chart svg { width: 100%; height: auto; max-width: 480px; } .chart text { fill: var(--muted); font-size: 9px; } .chart .grid { stroke: var(--border); stroke-width: 1; } .legend { flex-direction: row; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; } .legend .x { margin-left: auto; color: var(--muted); }
   @media (max-width: 760px) { .below { grid-template-columns: minmax(0, 1fr); } table.sum th, table.sum td { padding: 7px 6px; font-size: 12px; } .head strong { font-size: 21px; } }
 </style>

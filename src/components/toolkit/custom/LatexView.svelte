@@ -31,10 +31,10 @@
 
 <style>
   .l { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-  textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: 13px/1.5 var(--font-family-mono, ui-monospace, monospace); padding: 8px 10px; resize: vertical; width: 100%; box-sizing: border-box; }
+  textarea { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: 13px/1.5 var(--font-family-mono, ui-monospace, monospace); padding: 8px 10px; resize: vertical; width: 100%; box-sizing: border-box; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .dim { color: var(--muted); font-size: 12px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; min-height: 32px; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; } .chip { padding: 3px 10px; min-height: 0; font-size: 12px; border-radius: 999px; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; min-height: 32px; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; } .chip { padding: 3px 10px; min-height: 0; font-size: 12px; border-radius: 999px; }
   .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-dim); }
-  .preview { min-height: 90px; padding: 18px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: auto; display: grid; place-items: center; font-size: 1.15em; color: var(--ink); }
-  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 12px; font: 12px/1.4 var(--font-family-mono, ui-monospace, monospace); white-space: pre-wrap; } .ok { color: var(--ok); font-size: 13px; }
+  .preview { min-height: 90px; padding: 18px 14px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); background: var(--surface); overflow: auto; display: grid; place-items: center; font-size: 1.15em; color: var(--ink); }
+  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: var(--r-s, 4px); padding: 8px 12px; font: 12px/1.4 var(--font-family-mono, ui-monospace, monospace); white-space: pre-wrap; } .ok { color: var(--ok); font-size: 13px; }
 </style>

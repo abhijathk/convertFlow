@@ -95,7 +95,7 @@
 <style>
   .compare-widget {
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     overflow: hidden;
     background: var(--surface);
     margin: 24px 0;

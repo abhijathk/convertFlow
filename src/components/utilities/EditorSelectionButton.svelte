@@ -41,7 +41,7 @@
   .selection-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     cursor: pointer;
     font-family: inherit;
     font-size: 11px;

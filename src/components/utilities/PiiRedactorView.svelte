@@ -424,7 +424,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -442,7 +442,7 @@
   .toggle-all-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 10px;
     cursor: pointer;
     font-family: inherit;
@@ -454,7 +454,7 @@
 
   .detector-group {
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     overflow: hidden;
   }
   .group-summary {
@@ -501,7 +501,7 @@
     gap: 8px;
     padding: 5px 8px;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     background: var(--surface);
   }
   .detector-row.disabled { opacity: 0.45; }
@@ -531,7 +531,7 @@
   .mode-select {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 4px;
     color: var(--ink-dim);
     font-family: inherit;
@@ -546,7 +546,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -560,7 +560,7 @@
   .redact-btn {
     background: none;
     border: 2px solid var(--accent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 6px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -573,7 +573,7 @@
   .redact-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .warn-banner {
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 9px 14px;
     font-size: 12px;
     font-weight: 600;
@@ -595,7 +595,7 @@
   .result-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -608,7 +608,7 @@
     color: var(--ink);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     font-variant-numeric: tabular-nums;
   }
@@ -617,7 +617,7 @@
     color: var(--pill-color, var(--ink-dim));
     background: color-mix(in srgb, var(--pill-color, #6b7280) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--pill-color, #6b7280) 30%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 7px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -640,7 +640,7 @@
     align-items: baseline;
     gap: 8px;
     padding: 4px 6px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     background: color-mix(in srgb, var(--accent) 6%, transparent);
     font-size: 12px;
   }
@@ -679,7 +679,7 @@
     width: 100%;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -692,7 +692,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);
@@ -703,7 +703,7 @@
     gap: 8px;
     background: color-mix(in srgb, var(--accent) 5%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
   }
   .neural-check {
@@ -772,13 +772,13 @@
     min-width: 80px;
     height: 6px;
     background: var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     overflow: hidden;
   }
   .ner-progress-fill {
     height: 100%;
     background: var(--accent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     transition: width 0.3s;
   }
   .ner-progress-pct {

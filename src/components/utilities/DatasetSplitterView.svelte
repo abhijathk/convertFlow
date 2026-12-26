@@ -217,7 +217,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -231,7 +231,7 @@
   .settings-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -260,7 +260,7 @@
   .num-input {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -273,7 +273,7 @@
   .text-input {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -287,7 +287,7 @@
   .select-input {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -307,7 +307,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -322,7 +322,7 @@
   .split-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -341,7 +341,7 @@
     color: var(--ink-dim);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 1px 7px;
     font-variant-numeric: tabular-nums;
   }
@@ -349,7 +349,7 @@
     width: 100%;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 10px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -363,7 +363,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);
@@ -373,7 +373,7 @@
   .leakage-card {
     background: color-mix(in srgb, var(--warn) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -397,7 +397,7 @@
   }
   .leakage-badge {
     font-size: 10px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 1px 6px;
     font-weight: 600;
     letter-spacing: 0.04em;

@@ -50,12 +50,12 @@
 <style>
   .exact { margin: 8px 0 12px; font-size: 12.5px; }
   .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-  .box { border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--surface); display: grid; gap: 10px; }
+  .box { border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 12px; background: var(--surface); display: grid; gap: 10px; }
   .warn { margin: 0; color: var(--ink-dim); line-height: 1.5; } .warn b { color: var(--warn); }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
   label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; } .grow { flex: 1; min-width: 220px; }
   .chk { display: flex; align-items: center; gap: 6px; }
-  select, input[type='password'] { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 6px 8px; }
-  .go { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 3px; font: inherit; font-weight: 600; padding: 7px 14px; cursor: pointer; } .go:disabled { opacity: .5; cursor: default; }
+  select, input[type='password'] { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 6px 8px; }
+  .go { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r-s, 3px); font: inherit; font-weight: 600; padding: 7px 14px; cursor: pointer; } .go:disabled { opacity: .5; cursor: default; }
   .ok { color: var(--ok); } .err { color: var(--err); }
 </style>

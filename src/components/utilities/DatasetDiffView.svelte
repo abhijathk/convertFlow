@@ -191,7 +191,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -206,7 +206,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -222,7 +222,7 @@
   .chip {
     font-size: 12px;
     font-weight: 600;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 10px;
     font-variant-numeric: tabular-nums;
   }
@@ -236,7 +236,7 @@
   .diff-section {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
@@ -260,7 +260,7 @@
     align-items: baseline;
     font-size: 11px;
     padding: 2px 6px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     overflow: hidden;
   }
   .diff-line code {
@@ -283,7 +283,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

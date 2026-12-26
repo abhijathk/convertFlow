@@ -94,7 +94,7 @@
   dialog::backdrop{background:#0009}h3{margin:0 0 12px;font-size:1.12rem}p,small{color:var(--ink-dim)}small{margin-inline-start:auto}
   label{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding:7px 0}
   button,input{font:inherit;max-width:100%;accent-color:var(--accent)}
-  button{background:var(--bg);border:1px solid var(--border);color:var(--ink);padding:6px 10px;cursor:pointer;border-radius:5px}
+  button{background:var(--bg);border:1px solid var(--border);color:var(--ink);padding:6px 10px;cursor:pointer;border-radius: var(--r-s, 5px)}
   button:disabled{opacity:.55}button:hover{border-color:var(--accent)}footer{display:flex;gap:8px;justify-content:end;flex-wrap:wrap;margin-top:16px}
   .danger,[role=alert]{color:var(--err)}
 </style>

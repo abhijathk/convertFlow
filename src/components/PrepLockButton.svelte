@@ -143,7 +143,7 @@
   .prep-lock-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 22px 26px;
     width: calc(100vw - 32px);
     max-width: 460px;
@@ -172,7 +172,7 @@
   .prep-lock-confirm {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 14px;
     font-family: inherit;
     font-size: 12px;

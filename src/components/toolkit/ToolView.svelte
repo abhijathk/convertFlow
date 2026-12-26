@@ -440,15 +440,15 @@
 
 <style>
   .tool { display: flex; flex-direction: column; gap: 12px; max-width: 880px; } .tool.calc { max-width: 1040px; } .tool.wide { max-width: none; }
-  .calcgrid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px 28px; align-items: start; } .calcform { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } .calcres { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .calcgrid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px 28px; align-items: start; } .calcform { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; } .calcres { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .calcform .opts { display: flex; flex-direction: column; gap: 9px; } .calcform .opts .fld { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 10px; align-items: center; text-align: right; } .calcform .opts .fld select, .calcform .opts .fld input { width: 100%; box-sizing: border-box; min-width: 0; } .calcform .opts .chk { justify-content: flex-start; } .calcform .opts .fld.sel { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 4px; }
   .calcform .btns { display: flex; gap: 8px; margin-top: 4px; } .calcform .btns button { min-width: 96px; }
-  .regionbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 13px; } .regionbar label { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); } .regionbar select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 5px 8px; max-width: 240px; } .regionbar span { color: var(--muted); font-size: 12px; }
+  .regionbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); background: var(--surface); font-size: 13px; } .regionbar label { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); } .regionbar select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 5px 8px; max-width: 240px; } .regionbar span { color: var(--muted); font-size: 12px; }
   .calcnav.grouped { flex-direction: column; gap: 8px; } .cgrp { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .cgl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); min-width: 130px; } .cbtns { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-  .calcnav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); } .calcnav button { background: none; border: 1px solid transparent; border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; } .calcnav button:hover { border-color: var(--border); color: var(--ink); } .calcnav button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .calcnav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--r-m, 6px); background: var(--surface); } .calcnav button { background: none; border: 1px solid transparent; border-radius: var(--r-s, 4px); color: var(--ink-dim); font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; } .calcnav button:hover { border-color: var(--border); color: var(--ink); } .calcnav button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .ctitle { margin: 4px 0 0; font-size: 20px; color: var(--ink); } .cintro { margin: 0; color: var(--ink-dim); font-size: 14px; line-height: 1.6; max-width: 80ch; }
   .about { border-top: 1px solid var(--border); padding-top: 14px; max-width: 80ch; } .about h3 { margin: 0 0 8px; font-size: 15px; } .about p { margin: 0 0 10px; color: var(--ink-dim); font-size: 14px; line-height: 1.65; }
-  .plain { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); font-size: 14px; line-height: 1.5; }
+  .plain { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-s, 4px); background: var(--surface); font-size: 14px; line-height: 1.5; }
   @media (max-width: 820px) { .calcgrid { grid-template-columns: minmax(0, 1fr); } }
   header { display: flex; gap: 12px; align-items: center; }
   .simple header :global(svg) { color: var(--accent); }
@@ -462,7 +462,7 @@
   .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
   .dev .lbl > label:first-child, .dev .lbl > span:first-child { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; font-size: 11px; }
   textarea, select, input[type=number], input[type=text] {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink);
     font: inherit; padding: 8px 10px; box-sizing: border-box;
   }
   textarea { width: 100%; min-height: 200px; resize: vertical; line-height: 1.55; font-size: 13px; }
@@ -474,12 +474,12 @@
   .fld select, .fld input[type=text] { max-width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
   .fld input[type=number] { width: 110px; }
   .colorrow { display: flex; gap: 8px; align-items: center; } .colorrow.in { margin-bottom: 6px; } .colorrow input[type=text] { flex: 1; min-width: 0; font-family: var(--font-family-mono, ui-monospace, monospace); }
-  .swatch { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); cursor: pointer; flex: none; }
+  .swatch { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: var(--r-s, 4px); background: var(--surface); cursor: pointer; flex: none; }
   .swatch.none { background: repeating-conic-gradient(#8885 0 25%, transparent 0 50%) 0 / 10px 10px; } .hint { color: var(--muted); font-size: 12px; }
   .fld.wide { flex: 1 1 100%; } .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .chip { position: relative; display: inline-flex; } .chip .x { position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; padding: 0; border-radius: 50%; line-height: 1; font-size: 11px; background: var(--surface); } .add { padding: 4px 10px; font-size: 12px; }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-dim); cursor: pointer; }
   .row { display: flex; gap: 8px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   button.link, .link { all: unset; color: var(--ink-dim); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
@@ -488,15 +488,15 @@
   .stats div { font-size: 12px; color: var(--muted); }
   .stats dt { order: 2; overflow-wrap: anywhere; } .stats div { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
   .stats dd { margin: 0; order: 1; overflow-wrap: anywhere; font-size: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .preview { border: 1px solid var(--border); border-radius: 4px; padding: 12px 16px; background: var(--surface); font-size: 14px; line-height: 1.6; overflow: auto; max-height: 360px; }
+  .preview { border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 12px 16px; background: var(--surface); font-size: 14px; line-height: 1.6; overflow: auto; max-height: 360px; }
   .preview :global(h1), .preview :global(h2), .preview :global(h3) { margin: .6em 0 .3em; line-height: 1.25; }
-  .preview :global(code) { font-family: var(--font-family-mono, monospace); background: var(--bg); padding: 1px 4px; border-radius: 3px; }
-  .preview :global(pre) { background: var(--bg); padding: 10px; border-radius: 4px; overflow: auto; }
+  .preview :global(code) { font-family: var(--font-family-mono, monospace); background: var(--bg); padding: 1px 4px; border-radius: var(--r-s, 3px); }
+  .preview :global(pre) { background: var(--bg); padding: 10px; border-radius: var(--r-s, 4px); overflow: auto; }
   .preview :global(table) { border-collapse: collapse; } .preview :global(th), .preview :global(td) { border: 1px solid var(--border); padding: 4px 10px; }
   .preview :global(blockquote) { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--ink-dim); }
   .preview :global(a) { color: var(--accent); }
-  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
-  .drop { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; padding: 30px 16px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--ink); text-align: center; }
+  .error { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: var(--r-s, 4px); padding: 8px 12px; font-size: 13px; }
+  .drop { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; padding: 30px 16px; border: 1px dashed var(--border); border-radius: var(--r-m, 6px); background: var(--surface); cursor: pointer; color: var(--ink); text-align: center; }
   .drop:hover, .drop:focus-within { border-color: var(--accent); }
   .drop span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; max-width: 100%; }
   .drop { max-width: 100%; box-sizing: border-box; }
@@ -506,7 +506,7 @@
   .priv { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
   .workflow{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);font-size:13px}
   .workflow :global(.row){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .workflow :global(:is(button,select,input,textarea)){font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:6px 10px;max-width:100%;box-sizing:border-box}
+  .workflow :global(:is(button,select,input,textarea)){font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius: var(--r-s, 4px);padding:6px 10px;max-width:100%;box-sizing:border-box}
   .workflow :global(button){cursor:pointer;width:fit-content}
   .workflow :global(button:hover){border-color:var(--accent)}
   .workflow :global(button.primary){background:var(--accent);color:var(--accent-ink);font-weight:600}

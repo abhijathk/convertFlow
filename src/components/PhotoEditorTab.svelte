@@ -58,5 +58,5 @@
   iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #1b1d22; min-height: 0; }
   .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .cover p { margin: 0; max-width: 46ch; } .cover .t { color: var(--ink); font-size: 15px; font-weight: 600; }
-  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 3px; font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r-s, 3px); font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
 </style>

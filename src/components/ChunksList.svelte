@@ -256,7 +256,7 @@
     gap: 8px;
     padding: 24px;
     border: 2px dashed var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     width: 100%;
     text-align: center;
   }
@@ -272,7 +272,7 @@
     padding: 10px 12px;
     background: var(--surface);
     border: 1px solid var(--err);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     font-size: 13px;
     color: var(--ink);
   }

@@ -89,6 +89,16 @@
     const id=inData?'data':activeTab;
     requestAnimationFrame(()=>document.getElementById('tab-'+id)?.scrollIntoView({block:'nearest',inline:'nearest'}));
   });
+  // Rail icons (website tablet look): one per top-level tab.
+  const ICON: Record<string, string> = {
+    data: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    photo: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20 16l-5-5-9 8.5"/>',
+    word: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/>',
+    sheet: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>',
+    notepad: '<path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15H5.5V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/>',
+    tools: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  };
+  const SHORT: Record<string, string> = { photo: 'Image', word: 'Word', sheet: 'Sheet' };
   const topActive = (key: string) => (key === 'data' ? inData : activeTab === key);
   const topTarget = (key: string): TabKey => (key === 'data' ? lastData : (key as TabKey));
 
@@ -123,7 +133,7 @@
 <TopBar>
 <div class="tabstrip">
   {#if !isDesktop}<a class="home-link" href="/" onclick={navigateHome} title="convertFlow home ({k0})" aria-label={$tr('tab.home')}>
-    <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4Z"/></svg>
     <span>{$tr('tab.home')}</span>
   </a>{/if}
   <!-- role="tablist" wraps ONLY the tabs (WCAG 1.3.1 / 4.1.2 — a tablist may
@@ -139,9 +149,11 @@
         tabindex={topActive(td.key) ? 0 : -1}
         class:active={topActive(td.key)}
         onclick={() => setTab(topTarget(td.key))}
+        aria-label={td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}
         title="{td.key === 'data' ? 'Data' : $tr('tab.' + td.key)} ({td.kbd()})"
       >
-        {td.key === 'data' ? 'Data' : $tr('tab.' + td.key)}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON[td.key] ?? ''}</svg>
+        <span class="tl">{td.key === 'data' ? 'Data' : (SHORT[td.key] ?? $tr('tab.' + td.key))}</span>
       </button>
     {/each}
   </div>
@@ -242,7 +254,7 @@
     text-decoration: none;
     font: 500 13px var(--font-family-mono);
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     color: var(--ink-dim);
     transition: background-color var(--cf-duration), color var(--cf-duration);
   }
@@ -297,7 +309,7 @@
     min-height: 30px;
     padding: 0 12px;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     font-size: 12.5px;
     white-space: nowrap;
   }
@@ -332,7 +344,7 @@
   .convert-action-btn {
     background: none;
     border: 1px solid color-mix(in srgb, var(--syntax-key) 40%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 4px 12px;
     min-height: 30px;
     white-space: nowrap;

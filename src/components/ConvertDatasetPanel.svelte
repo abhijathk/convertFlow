@@ -333,7 +333,7 @@
     font-family: inherit;
     font-size: 11px;
     padding: 0 8px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     cursor: pointer;
     flex-shrink: 0;
     line-height: 1;

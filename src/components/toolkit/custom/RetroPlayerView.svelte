@@ -541,8 +541,8 @@
   .shade { display: flex; gap: 8px; align-items: center; padding: 3px 6px; background: var(--rp-lcd); color: var(--rp-lcd-fg); margin: 3px; border: 1px solid var(--rp-dark); } .shade .lcdtxt { font: 700 12px ui-monospace, monospace; }
 
   input[type='range'] { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; height: 10px; cursor: pointer; }
-  input[type='range']::-webkit-slider-runnable-track { height: 5px; background: linear-gradient(180deg, var(--rp-dark), var(--rp-lcd)); border: 1px solid var(--rp-dark); border-radius: 3px; box-shadow: 0 1px 0 var(--rp-light); }
-  input[type='range']::-moz-range-track { height: 5px; background: linear-gradient(180deg, var(--rp-dark), var(--rp-lcd)); border: 1px solid var(--rp-dark); border-radius: 3px; }
+  input[type='range']::-webkit-slider-runnable-track { height: 5px; background: linear-gradient(180deg, var(--rp-dark), var(--rp-lcd)); border: 1px solid var(--rp-dark); border-radius: var(--r-s, 3px); box-shadow: 0 1px 0 var(--rp-light); }
+  input[type='range']::-moz-range-track { height: 5px; background: linear-gradient(180deg, var(--rp-dark), var(--rp-lcd)); border: 1px solid var(--rp-dark); border-radius: var(--r-s, 3px); }
   input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 9px; margin-top: -3px; border-radius: 2px; border: 1px solid var(--rp-dark); background: linear-gradient(180deg, var(--rp-light), var(--rp-btn2)); box-shadow: inset 1px 1px 0 #fff4; }
   input[type='range']::-moz-range-thumb { width: 10px; height: 8px; border-radius: 2px; border: 1px solid var(--rp-dark); background: linear-gradient(180deg, var(--rp-light), var(--rp-btn2)); }
   input:disabled { opacity: 0.5; cursor: default; }
@@ -601,7 +601,7 @@
   .pl.classic { background: var(--pl-bg); } .pl.classic .list { background: var(--pl-bg); font-family: var(--pl-font), Arial, sans-serif; }
   .pl.classic .list li button { color: var(--pl-n); } .pl.classic .list li.cur button { color: var(--pl-c); } .pl.classic .list li.sel button { background: var(--pl-sel); }
   .rp { --w: 275px; }
-  .reopen { padding: 6px 12px; font: 600 11px system-ui, sans-serif; color: var(--rp-text); background: var(--rp-frame2); border: 1px solid var(--rp-dark); border-radius: 4px; }
+  .reopen { padding: 6px 12px; font: 600 11px system-ui, sans-serif; color: var(--rp-text); background: var(--rp-frame2); border: 1px solid var(--rp-dark); border-radius: var(--r-s, 4px); }
   .c.about { left: 20px; top: 20px; width: 235px; height: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; background: #101018f2; color: #cfe; border: 1px solid #556; font: 9px/1.3 Arial, sans-serif; z-index: 9; cursor: default; }
   .c.about b { font-size: 11px; color: #7dff7d; } .c.about .tog { align-self: flex-end; }
 </style>

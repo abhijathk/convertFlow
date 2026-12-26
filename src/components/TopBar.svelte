@@ -137,7 +137,7 @@
     letter-spacing: -.045em;
     font-weight: 600;
     text-decoration: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
   }
   .flow, .brand:hover { color: var(--accent); }
   .actions {
@@ -180,16 +180,16 @@
   }
   .favwrap { position: relative; display: inline-flex; }
   .actions .fav-trigger { position: relative; } .actions .fav-trigger.has { color: var(--accent); }
-  .favn { position: absolute; top: 2px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 10px; line-height: 15px; font-weight: 700; text-align: center; }
-  .favmenu { position: absolute; z-index: 220; inset-block-start: calc(100% + 8px); inset-inline-end: 0; width: 380px; max-height: 70vh; overflow-y: auto; background: var(--surface, var(--bg)); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--cf-elevation-2, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; }
+  .favn { position: absolute; top: 2px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: var(--r-m, 8px); background: var(--accent); color: var(--accent-ink); font-size: 10px; line-height: 15px; font-weight: 700; text-align: center; }
+  .favmenu { position: absolute; z-index: 220; inset-block-start: calc(100% + 8px); inset-inline-end: 0; width: 380px; max-height: 70vh; overflow-y: auto; background: var(--surface, var(--bg)); border: 1px solid var(--border); border-radius: var(--r-m, 6px); box-shadow: var(--cf-elevation-2, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; }
   .fh { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 8px; }
   .frow { display: flex; align-items: center; } .frow.asking .fc { display: none; }
-  .favmenu .fi { flex: 1; min-width: 0; width: auto; height: auto; min-width: 0; justify-content: flex-start; gap: 10px; padding: 8px 10px; border-radius: 4px; font-size: 13px; text-align: left; color: var(--ink); }
+  .favmenu .fi { flex: 1; min-width: 0; width: auto; height: auto; min-width: 0; justify-content: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--r-s, 4px); font-size: 13px; text-align: left; color: var(--ink); }
   .favmenu .fi:hover, .favmenu .fi:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); outline: none; }
   .favmenu .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .favmenu .fc { font-size: 11px; color: var(--muted); white-space: nowrap; }
-  .favmenu .fx { width: 28px; height: 28px; border-radius: 4px; font-size: 18px; color: var(--muted); } .favmenu .fx:hover { color: var(--err, #e5484d); background: color-mix(in srgb, var(--err, #e5484d) 14%, transparent); }
+  .favmenu .fx { width: 28px; height: 28px; border-radius: var(--r-s, 4px); font-size: 18px; color: var(--muted); } .favmenu .fx:hover { color: var(--err, #e5484d); background: color-mix(in srgb, var(--err, #e5484d) 14%, transparent); }
   .fconfirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); padding-right: 4px; white-space: nowrap; }
-  .favmenu .fconfirm button { width: auto; height: 26px; padding: 0 9px; border-radius: 4px; font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); } .favmenu .fconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; } .favmenu .fconfirm .yes:hover { color: #fff; background: var(--err, #e5484d); filter: brightness(1.1); }
+  .favmenu .fconfirm button { width: auto; height: 26px; padding: 0 9px; border-radius: var(--r-s, 4px); font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); } .favmenu .fconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; } .favmenu .fconfirm .yes:hover { color: #fff; background: var(--err, #e5484d); filter: brightness(1.1); }
   .fe { margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
   .actions button.support-link { color: var(--accent); }
   .actions .support-link svg { stroke-width: 1.25; }

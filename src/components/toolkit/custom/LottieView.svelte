@@ -102,18 +102,18 @@
 
 <style>
   .lot { display: flex; flex-direction: column; gap: 12px; }
-  .drop { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 34px 16px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--ink); text-align: center; }
+  .drop { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 34px 16px; border: 1px dashed var(--border); border-radius: var(--r-m, 6px); background: var(--surface); cursor: pointer; color: var(--ink); text-align: center; }
   .drop.on { border-color: var(--accent); } .drop span { font-size: 12px; color: var(--muted); }
   .link { align-self: center; background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; }
   .err { color: var(--danger, #e5484d); font-size: 13px; margin: 0; }
-  .stage { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; justify-content: center; }
+  .stage { border: 1px solid var(--border); border-radius: var(--r-m, 8px); padding: 12px; display: flex; justify-content: center; }
   .checker { background: repeating-conic-gradient(color-mix(in srgb, var(--ink) 8%, transparent) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
   .host { width: 100%; max-width: 520px; max-height: 60vh; }
   .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--ink-dim); }
   .row label { display: flex; align-items: center; gap: 6px; }
   .scrub { flex: 1; min-width: 140px; } .mono { font-family: var(--mono, monospace); min-width: 80px; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 4px 6px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 4px 6px; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; min-width: 72px; }
   .chip { padding: 2px 8px; margin: 0 4px 4px 0; font-size: 12px; }
   .info { border-collapse: collapse; font-size: 13px; } .info th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 16px 4px 0; vertical-align: top; } .info td { color: var(--ink); padding: 4px 0; }

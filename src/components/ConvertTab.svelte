@@ -1166,7 +1166,7 @@
   .empty-card {
     pointer-events: auto;
     border: 1px dashed var(--border);
-    border-radius: 6px;
+    border-radius: var(--r-m, 6px);
     padding: 22px 30px;
     display: flex;
     flex-direction: column;
@@ -1199,7 +1199,7 @@
   .empty-example-btn {
     background: none;
     border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 10px;
     cursor: pointer;
     font-family: inherit;
@@ -1212,7 +1212,7 @@
     font-family: inherit;
     font-size: 10px;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 1px 5px;
     color: var(--ink-dim);
     background: var(--surface);
@@ -1266,7 +1266,7 @@
   .format-switch-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 20px 24px;
     min-width: 280px;
     max-width: 460px;
@@ -1351,7 +1351,7 @@
     right: 16px;
     background: var(--surface);
     border: 1px solid var(--ok);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 10px;
     font-size: 12px;
     color: var(--ok);

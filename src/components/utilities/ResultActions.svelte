@@ -58,7 +58,7 @@
   .action-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 5px 12px;
     cursor: pointer;
     font-family: inherit;

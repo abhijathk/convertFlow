@@ -36,11 +36,11 @@
   .dl-trigger svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
   .app .dl-trigger { width: 36px; height: 36px; border-radius: 50%; }
   .app .dl-trigger:hover, .app .dl-trigger[aria-expanded=true] { background: var(--cf-surface-high); color: var(--accent); }
-  .home .dl-trigger { padding: 9px; border-radius: 4px; }
+  .home .dl-trigger { padding: 9px; border-radius: var(--r-s, 4px); }
   .home .dl-trigger:hover, .home .dl-trigger[aria-expanded=true] { background: var(--bg); color: var(--ink); }
-  .dlmenu { position: absolute; z-index: 220; inset-block-start: calc(100% + 8px); inset-inline-end: 0; width: 320px; background: var(--surface, var(--bg)); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--cf-elevation-2, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; white-space: normal; font-weight: 400; }
+  .dlmenu { position: absolute; z-index: 220; inset-block-start: calc(100% + 8px); inset-inline-end: 0; width: 320px; background: var(--surface, var(--bg)); border: 1px solid var(--border); border-radius: var(--r-m, 6px); box-shadow: var(--cf-elevation-2, 0 10px 30px rgba(0,0,0,.35)); padding: 6px; white-space: normal; font-weight: 400; }
   .fh { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 8px; }
-  .dlrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 4px; cursor: default; }
+  .dlrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--r-s, 4px); cursor: default; }
   .dlrow img { width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0; }
   .dlt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .dln { color: var(--ink); font-size: 13.5px; font-weight: 600; } .dld { color: var(--muted); font-size: 12px; }

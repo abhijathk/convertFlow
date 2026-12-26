@@ -64,7 +64,7 @@
   .upload-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;

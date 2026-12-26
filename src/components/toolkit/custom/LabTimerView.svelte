@@ -56,11 +56,11 @@
 <style>
   .lt { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .new { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
   label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .chk { flex-direction: row; align-items: center; gap: 5px; }
-  input:not([type='checkbox']) { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; width: 90px; } label:first-child input { width: 160px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  input:not([type='checkbox']) { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; width: 90px; } label:first-child input { width: 160px; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; } button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .pre { display: flex; gap: 6px; flex-wrap: wrap; } .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; } .dim { color: var(--muted); font-size: 13px; margin: 0; }
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-  .t { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } .t.run { border-color: var(--accent); } .t.done { border-color: var(--err); animation: pulse 1s infinite alternate; }
+  .t { border: 1px solid var(--border); border-radius: var(--r-m, 6px); background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } .t.run { border-color: var(--accent); } .t.done { border-color: var(--err); animation: pulse 1s infinite alternate; }
   .bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .time { font: 600 30px/1 var(--font-family-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; } .btns { display: flex; gap: 5px; flex-wrap: wrap; } .btns button { padding: 4px 9px; font-size: 12px; } .x { border: 0; color: var(--muted); }
   @keyframes pulse { to { background: color-mix(in srgb, var(--err) 12%, var(--surface)); } } @media (prefers-reduced-motion: reduce) { .t.done { animation: none; } }

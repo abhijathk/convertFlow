@@ -152,7 +152,7 @@
   .truncation-strip {
     background: color-mix(in srgb, #f59e0b 15%, transparent);
     border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
     font-size: 12px;
     color: var(--ink);
@@ -163,7 +163,7 @@
   .load-full-btn {
     background: none;
     border: 1px solid currentColor;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;
@@ -195,7 +195,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -210,7 +210,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -224,7 +224,7 @@
   .result-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -252,7 +252,7 @@
   .secondary-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 5px 12px;
     cursor: pointer;
     font-family: inherit;
@@ -265,7 +265,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

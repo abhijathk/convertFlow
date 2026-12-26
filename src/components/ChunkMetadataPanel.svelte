@@ -96,7 +96,7 @@
     flex: 1;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     color: var(--ink);
     font-family: inherit;
     font-size: 12px;

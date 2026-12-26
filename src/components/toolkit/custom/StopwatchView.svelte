@@ -21,7 +21,7 @@
   .sw { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
   .time { font: 600 56px/1 var(--font-family-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--ink); }
   .row { display: flex; gap: 8px; } .hint { margin: 0; color: var(--muted); font-size: 12px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; padding: 8px 18px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; padding: 8px 18px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .laps { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 420px; font-variant-numeric: tabular-nums; } .laps li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 14px; } .d { color: var(--muted); }
 </style>

@@ -687,7 +687,7 @@
     font-size: 11px;
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
   }
   :global(.jsonl-prep-panel .advanced-btn) {
@@ -697,7 +697,7 @@
     background: none;
     border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
     color: var(--accent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 9px;
     font-family: inherit;
     font-size: 11px;
@@ -732,7 +732,7 @@
   :global(.advanced-box) {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 22px 26px;
     width: calc(100vw - 32px);
     max-width: 480px;
@@ -751,7 +751,7 @@
   :global(.advanced-confirm-btn) {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 14px;
     font-family: inherit;
     font-size: 12px;
@@ -781,7 +781,7 @@
   :global(.advanced-seed-input) {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 3px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -804,7 +804,7 @@
     min-height: 38px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     font-family: inherit;
     font-size: 12px;
@@ -820,7 +820,7 @@
     cursor: pointer;
     line-height: 1;
     padding: 4px 8px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
   }
   :global(.advanced-prompt-remove:hover:not(:disabled)) { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
   :global(.advanced-prompt-remove:disabled) { opacity: 0.3; cursor: not-allowed; }
@@ -829,7 +829,7 @@
     margin-top: 4px;
     background: none;
     border: 1px dashed var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 12px;
     font-family: inherit;
     font-size: 11px;

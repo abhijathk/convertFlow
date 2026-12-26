@@ -186,7 +186,7 @@
   strong,h3{font-size:21px;margin:0}
   small{font-size:13px;color:var(--ink-dim)}
   a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:4px}
-  img,canvas,.unit{box-sizing:border-box;display:block;width:100%;height:clamp(220px,34vh,360px);border-radius:8px}
+  img,canvas,.unit{box-sizing:border-box;display:block;width:100%;height:clamp(220px,34vh,360px);border-radius: var(--r-m, 8px)}
   img{object-fit:contain;background:white;padding:16px;border:1px solid var(--border)}
   canvas{background:radial-gradient(ellipse,#303845,#131821);touch-action:none;cursor:grab;color:white}
   .unit{display:grid;place-content:center;text-align:center;background:var(--bg)}

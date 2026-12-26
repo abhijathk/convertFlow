@@ -18,5 +18,5 @@
 </div>
 <style>
   .b { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; } .note { margin: 0; color: var(--muted); font-size: 12px; } dl { margin: 0; width: 100%; } dl div { display: grid; grid-template-columns: 160px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; } dt { color: var(--muted); } dd { margin: 0; color: var(--ink); word-break: break-word; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); } @media (max-width: 560px) { dl div { grid-template-columns: 1fr; gap: 2px; } }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover { border-color: var(--accent); } @media (max-width: 560px) { dl div { grid-template-columns: 1fr; gap: 2px; } }
 </style>

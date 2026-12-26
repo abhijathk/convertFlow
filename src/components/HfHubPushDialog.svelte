@@ -155,7 +155,7 @@
   .dialog {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     width: 380px;
     max-width: calc(100vw - 32px);
     display: flex;

@@ -128,7 +128,7 @@
     left: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     min-width: 300px;
     max-height: 320px;
     overflow-y: auto;

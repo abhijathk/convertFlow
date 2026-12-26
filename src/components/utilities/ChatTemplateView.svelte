@@ -112,19 +112,19 @@
   .field-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
   .action-buttons { display: flex; gap: 6px; }
   .mini-btn {
-    background: none; border: 1px solid var(--border); border-radius: 4px;
+    background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 4px 10px; cursor: pointer; font-family: inherit; font-size: 11px; color: var(--ink-dim);
   }
   .mini-btn:hover { border-color: var(--accent); color: var(--ink); }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
   .run-row { display: flex; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -132,7 +132,7 @@
   .result-stack { display: flex; flex-direction: column; gap: 10px; }
   .tpl-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
   .tpl-tab {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 5px 12px; cursor: pointer; font-family: inherit; font-size: 12px; color: var(--ink-dim);
   }
   .tpl-tab:hover { border-color: var(--accent); }
@@ -140,12 +140,12 @@
   .tpl-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .tok-badge {
     font-size: 11px; color: var(--ink-dim); background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 3px; padding: 1px 8px; font-variant-numeric: tabular-nums;
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: var(--r-s, 3px); padding: 1px 8px; font-variant-numeric: tabular-nums;
   }
   .tok-badge.muted { background: var(--surface); border-color: var(--border); }
   .tpl-note { font-size: 11px; color: var(--muted); font-style: italic; }
   .rendered {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 12px 14px; margin: 0; overflow-x: auto; max-height: 460px; overflow-y: auto;
   }
   .rendered code {
@@ -158,6 +158,6 @@
   }
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent); border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px; padding: 10px 14px; font-size: 13px; color: var(--ink);
+    border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; color: var(--ink);
   }
 </style>

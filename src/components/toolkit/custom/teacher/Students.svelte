@@ -33,5 +33,5 @@
   </div>
 </section>
 <style>
-  .entry { border-left: 3px solid var(--border); padding: 4px 10px; background: var(--bg); border-radius: 3px; } .entry p { margin: 2px 0 0; white-space: pre-wrap; } .entry.praise { border-left-color: #2a9d5c; } .entry.concern { border-left-color: var(--danger, #e5484d); } .entry.contact { border-left-color: #4ea8de; }
+  .entry { border-left: 3px solid var(--border); padding: 4px 10px; background: var(--bg); border-radius: var(--r-s, 3px); } .entry p { margin: 2px 0 0; white-space: pre-wrap; } .entry.praise { border-left-color: #2a9d5c; } .entry.concern { border-left-color: var(--danger, #e5484d); } .entry.contact { border-left-color: #4ea8de; }
 </style>

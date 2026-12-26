@@ -71,8 +71,8 @@
   iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--bg); min-height: 0; }
   .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .cover p { margin: 0; max-width: 46ch; } .cover .t { color: var(--ink); font-size: 15px; font-weight: 600; }
-  .progress { width: min(240px, 70vw); height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+  .progress { width: min(240px, 70vw); height: 5px; border-radius: var(--r-s, 3px); background: var(--border); overflow: hidden; }
   .progress span { display: block; height: 100%; background: var(--accent); transition: width .15s ease; }
-  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 3px; font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r-s, 3px); font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .progress span { transition: none; } }
 </style>

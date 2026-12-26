@@ -98,15 +98,15 @@ self.onmessage = async (e) => {
 <style>
   .pyv { display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; color: var(--ink-dim); } .row label { display: flex; gap: 6px; align-items: center; }
-  select { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
-  textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 13px/1.55 var(--mono, ui-monospace, monospace); resize: vertical; tab-size: 4; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .55; cursor: default; }
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 4px 6px; }
+  textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 10px 12px; font: 13px/1.55 var(--mono, ui-monospace, monospace); resize: vertical; tab-size: 4; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .55; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  .file { border: 1px solid var(--border); border-radius: 4px; padding: 5px 12px; cursor: pointer; color: var(--ink); } .file input { display: none; }
+  .file { border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 5px 12px; cursor: pointer; color: var(--ink); } .file input { display: none; }
   .fchip { padding: 3px 10px; font-size: 12px; } .fchip small { color: var(--muted); }
   .st { font-size: 12px; color: var(--muted); }
-  .out { margin: 0; max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 12.5px/1.5 var(--mono, ui-monospace, monospace); color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .out { margin: 0; max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 10px 12px; font: 12.5px/1.5 var(--mono, ui-monospace, monospace); color: var(--ink); white-space: pre-wrap; word-break: break-word; }
   .out .e { color: var(--danger, #e5484d); } .out .v { color: var(--accent); }
-  .fig { max-width: 100%; background: #fff; border-radius: 6px; border: 1px solid var(--border); }
+  .fig { max-width: 100%; background: #fff; border-radius: var(--r-m, 6px); border: 1px solid var(--border); }
   .hint { font-size: 12px; color: var(--muted); margin: 0; } .hint code { font-size: 11px; }
 </style>

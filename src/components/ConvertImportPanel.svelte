@@ -418,7 +418,7 @@
     align-items: stretch;
     gap: 8px;
     border: 1px dashed var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 8px;
     transition: border-color 0.1s, background 0.1s;
   }
@@ -457,7 +457,7 @@
     justify-content: center;
     gap: 7px;
     border: 1px solid var(--accent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 7px 12px;
     background: var(--cf-primary-container);
     color: var(--accent);

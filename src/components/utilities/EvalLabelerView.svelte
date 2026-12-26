@@ -153,14 +153,14 @@
   .field-label-row .field-label { margin-bottom: 0; }
   .action-buttons { display: flex; gap: 6px; }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
   .run-row { display: flex; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -169,23 +169,23 @@
   .review-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .nav-group { display: flex; align-items: center; gap: 8px; }
   .nav-btn {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 3px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 3px);
     color: var(--ink); font-family: inherit; font-size: 11px; padding: 3px 10px; cursor: pointer;
   }
   .nav-btn:hover:not(:disabled) { border-color: var(--accent); }
   .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
   .position { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
   .progress-wrap { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 200px; }
-  .progress { flex: 1; height: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+  .progress { flex: 1; height: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 3px); overflow: hidden; }
   .progress-fill { height: 100%; background: var(--accent); transition: width 0.15s; }
   .progress-text { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .exit-btn {
-    background: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 12px;
+    background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 4px 12px;
     cursor: pointer; font-family: inherit; font-size: 12px; color: var(--ink-dim);
   }
   .exit-btn:hover { border-color: var(--accent); color: var(--ink); }
   .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 16px;
     min-height: 120px; position: relative; transition: border-color 0.15s;
   }
   .card.accepted { border-color: color-mix(in srgb, var(--ok, #22c55e) 55%, transparent); background: color-mix(in srgb, var(--ok, #22c55e) 5%, var(--surface)); }
@@ -198,17 +198,17 @@
   .verdict.reject { color: #ef4444; }
   .label-actions { display: flex; gap: 10px; }
   .lbl-btn {
-    flex: 1; padding: 10px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600;
+    flex: 1; padding: 10px; border-radius: var(--r-m, 6px); cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600;
     background: var(--surface); border: 1px solid var(--border); color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px;
   }
   .lbl-btn kbd {
-    font-size: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; color: var(--muted);
+    font-size: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 1px 5px; color: var(--muted);
   }
   .lbl-btn.accept:hover, .lbl-btn.accept.on { border-color: var(--ok, #22c55e); background: color-mix(in srgb, var(--ok, #22c55e) 12%, transparent); color: var(--ok, #22c55e); }
   .lbl-btn.reject:hover, .lbl-btn.reject.on { border-color: #ef4444; background: color-mix(in srgb, #ef4444 12%, transparent); color: #ef4444; }
   .note-field { display: flex; flex-direction: column; }
   .note-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 8px 10px; color: var(--ink); font-family: inherit; font-size: 12px; resize: vertical; outline: none; box-sizing: border-box;
   }
   .note-input:focus { border-color: var(--accent); }
@@ -216,5 +216,5 @@
   .export-block { display: flex; flex-direction: column; gap: 4px; }
   .export-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .hint { font-size: 11px; color: var(--muted); margin: 0; }
-  .hint kbd { font-size: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; }
+  .hint kbd { font-size: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 1px 5px; }
 </style>

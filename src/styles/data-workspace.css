@@ -22,7 +22,7 @@
   border-radius: 4px 4px 0 0;
   background: var(--surface);
 }
-.data-workspace .editor-tab > .editor-toolbar { border-radius: 4px; }
+.data-workspace .editor-tab > .editor-toolbar { border-radius: var(--r-s, 4px); }
 .data-workspace :is(.toolbar-info, .toolbar-jsonl-settings, .jsonl-prep-panel, .sliders-row, .processing-row, .embedder-bar) {
   margin-inline: var(--gap);
   height: auto;
@@ -74,7 +74,7 @@
   gap: 6px;
   min-height: 32px;
   padding: 5px 10px;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   font: 500 12px var(--font-family-mono);
   color: var(--ink);
   border: 1px solid transparent;
@@ -113,7 +113,7 @@
   min-height: 28px;
   min-width: 0;
   max-width: 100%;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   border: 1px solid var(--border);
   background-color: var(--bg);
   padding-inline-start: 8px;
@@ -122,7 +122,7 @@
 .data-workspace :is(.dropdown, .dropdown-menu, .save-menu, .push-menu, .confirm-box, .unlock-box, .advanced-box, .format-switch-box) {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   box-shadow: var(--cf-elevation-3);
   max-width: calc(100vw - 32px);
 }
@@ -132,7 +132,7 @@
 }
 .data-workspace :is(.convert-body, .editor-body, .chunk-body > .editor-side, .chunk-body > .list-pane, .chunk-body > .preview-pane) {
   background: var(--surface);
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   border: 1px solid var(--border);
   overflow: hidden;
 }
@@ -150,7 +150,7 @@
   max-width: 100%;
   width: 510px;
   padding: 18px 24px;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   background: var(--bg);
   border: 1px dashed var(--cf-outline-variant);
 }
@@ -183,20 +183,20 @@
   color: var(--accent);
 }
 .data-workspace :is(.empty-label,.empty-kbd,.slider-hint,.template-desc) { font: 400 12px/1.45 var(--font-family-mono); color: var(--ink-dim); }
-.data-workspace .empty-kbd kbd { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.data-workspace .empty-kbd kbd { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); }
 .data-workspace :is(.preview-code, .console-body, .chunk-preview, .file-name, code, pre) { font-family: var(--mono); }
 .data-workspace :is(.trust-strip,.metadata-panel,.problems-panel,.bottom-panel,.fmt-bar,.file-tabs) { background: var(--surface); color: var(--ink-dim); border-color: var(--border); }
 .data-workspace .trust-strip { justify-content: center; }
 .data-workspace .file-tab { border-radius: 4px 4px 0 0; }
-.data-workspace .file-tabs { margin: 6px var(--gap) 0; border-radius: 4px; }
+.data-workspace .file-tabs { margin: 6px var(--gap) 0; border-radius: var(--r-s, 4px); }
 .data-workspace .editor-tab .toolbar-label { color: var(--ink); font-size: 14px; font-weight: 600; text-transform: capitalize; }
 .data-workspace .editor-tab { overflow: auto; }
 .data-workspace .editor-tab .empty-card { padding-block: 34px; gap: 16px; }
 .data-workspace .toolbar-row .info-left { min-width: 0; max-width: 100%; }
-.data-workspace .strategy-tabs .strategy-badge { font-size: 9px; padding: 2px 4px; border-radius: 4px; margin: 0; }
+.data-workspace .strategy-tabs .strategy-badge { font-size: 9px; padding: 2px 4px; border-radius: var(--r-s, 4px); margin: 0; }
 .data-workspace .sliders-row { padding-block: 10px; }
 .data-workspace .slider-header { gap: 8px; align-items:center; }
-.data-workspace .slider-value { background: var(--cf-primary-container); color: var(--cf-on-primary-container); border-radius: 4px; padding: 2px 7px; }
+.data-workspace .slider-value { background: var(--cf-primary-container); color: var(--cf-on-primary-container); border-radius: var(--r-s, 4px); padding: 2px 7px; }
 .data-workspace .processing-row, .data-workspace .embedder-bar { flex-wrap: wrap; gap: 6px 14px; min-height: 36px; }
 .data-workspace :is(.processing-label, .slider-label, .embedder-bar .label, .format-label-text) { font-size: 12px; font-weight: 500; color: var(--ink); }
 .data-workspace .editor-side .editor-toolbar { min-height: 44px; height: auto; padding: 4px 8px; }
@@ -288,7 +288,7 @@
 .data-workspace .cm-content { padding-inline: 6px; }
 .data-workspace .editor-tab .tb-btn.active { color: var(--cf-on-primary-container); }
 .data-workspace .import-panel {
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   margin: var(--gap) var(--gap) 0;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -386,7 +386,7 @@
   font-size: 12px;
   padding: 5px 9px;
   min-height: 32px;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   background: var(--bg);
   color: var(--ink);
 }
@@ -421,13 +421,13 @@
   flex-wrap: wrap;
   padding: 3px;
   background: var(--bg);
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   max-width: 100%;
 }
 .data-workspace .jsonl-prep-panel .template-btn {
   padding: 4px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   min-height: 28px;
   font-weight: 500;
 }
@@ -442,7 +442,7 @@
 }
 .data-workspace .jsonl-prep-panel .preview-row {
   background: var(--bg);
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   padding: 7px 10px;
 }
 .data-workspace .jsonl-prep-panel .preview-code {
@@ -460,7 +460,7 @@
   background: var(--cf-primary-container);
   color: var(--cf-on-primary-container);
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   font: 500 12px var(--font-family-mono);
 }
 .data-workspace :is(.processing-row,.embedder-bar) { padding-block: 8px; gap: 8px; }
@@ -468,7 +468,7 @@
 .data-workspace .fmt-bar .fb-btn {
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r-s, 4px);
   padding: 4px 10px;
   min-height: 30px;
   font-size: 12px;

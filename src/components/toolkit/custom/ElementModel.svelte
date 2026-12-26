@@ -98,6 +98,6 @@
 </div>
 <style>
   .model {min-width:0;overflow-wrap:anywhere}.controls label,.controls input,.controls select {min-width:0;max-width:100%} .stage{touch-action:none} .controls,label {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-  .controls strong {margin-right:auto} canvas{display:block;width:100%;height:clamp(230px,34vh,390px);touch-action:none;cursor:grab;background:radial-gradient(ellipse,color-mix(in srgb,var(--accent) 8%,var(--bg)),var(--bg));margin:12px 0;border-radius:6px}
-  button,select {font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:7px 10px;border-radius:5px}p{color:var(--ink-dim);line-height:1.55}
+  .controls strong {margin-right:auto} canvas{display:block;width:100%;height:clamp(230px,34vh,390px);touch-action:none;cursor:grab;background:radial-gradient(ellipse,color-mix(in srgb,var(--accent) 8%,var(--bg)),var(--bg));margin:12px 0;border-radius: var(--r-m, 6px)}
+  button,select {font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:7px 10px;border-radius: var(--r-s, 5px)}p{color:var(--ink-dim);line-height:1.55}
 </style>

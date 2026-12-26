@@ -1330,7 +1330,7 @@
     right: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     z-index: 50;
     min-width: 130px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
@@ -1383,7 +1383,7 @@
     margin-top: 2px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     min-width: 200px;
     max-height: 360px;
     overflow-y: auto;
@@ -1518,7 +1518,7 @@
   }
   .empty-card {
     border: 1px dashed var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 48px 64px;
     text-align: center;
     max-width: 600px;
@@ -1566,7 +1566,7 @@
     right: 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 10px;
     color: var(--accent);
     font-size: 12px;
@@ -1644,7 +1644,7 @@
   .confirm-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 20px 24px;
     min-width: 320px;
     display: flex;
@@ -1658,7 +1658,7 @@
   .confirm-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 12px;
     font-family: inherit;
     font-size: 12px;
@@ -1679,7 +1679,7 @@
     right: 16px;
     background: var(--surface);
     border: 1px solid var(--ok);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 10px;
     color: var(--ok);
     font-size: 12px;
@@ -1705,7 +1705,7 @@
     display: inline-block;
     background: var(--err);
     color: #fff;
-    border-radius: 8px;
+    border-radius: var(--r-m, 8px);
     font-size: 10px;
     padding: 0 5px;
     min-width: 16px;

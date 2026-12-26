@@ -181,7 +181,7 @@
   .dialog {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--r-m, 6px);
     width: min(520px, 90vw);
     max-height: 90vh;
     overflow-y: auto;
@@ -208,7 +208,7 @@
     line-height: 1;
     cursor: pointer;
     padding: 4px 8px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
   }
   .close-btn:hover { color: var(--ink); background: var(--bg); }
 
@@ -244,7 +244,7 @@
   .row input[type="number"] {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 6px 9px;
     color: var(--ink);
     font-family: inherit;
@@ -265,7 +265,7 @@
   .progress-bar {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     height: 10px;
     overflow: hidden;
   }
@@ -285,7 +285,7 @@
     padding: 8px 12px;
     background: color-mix(in srgb, var(--err) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     color: var(--err);
     font-size: 11px;
   }
@@ -301,7 +301,7 @@
     background: none;
     border: 1px solid var(--border);
     color: var(--ink-dim);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 6px 14px;
     cursor: pointer;
     font-family: inherit;

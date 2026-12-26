@@ -220,7 +220,7 @@
   .truncation-strip {
     background: color-mix(in srgb, #f59e0b 15%, transparent);
     border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
     font-size: 12px;
     color: var(--ink);
@@ -231,7 +231,7 @@
   .load-full-btn {
     background: none;
     border: 1px solid currentColor;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     cursor: pointer;
     font-family: inherit;
@@ -258,7 +258,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -273,7 +273,7 @@
   .settings-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
   }
   .schema-row {
@@ -292,7 +292,7 @@
   .schema-select {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -319,7 +319,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -334,7 +334,7 @@
   .result-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -349,7 +349,7 @@
   }
   .stat-chip {
     font-size: 12px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 2px 8px;
     font-variant-numeric: tabular-nums;
     border: 1px solid transparent;
@@ -383,7 +383,7 @@
   .failures-details {
     background: color-mix(in srgb, #ef4444 6%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 25%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
   }
   .failures-summary {
@@ -421,7 +421,7 @@
   .diff-cards { display: flex; flex-direction: column; gap: 10px; }
   .diff-card {
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     overflow: hidden;
   }
   .diff-header {
@@ -439,7 +439,7 @@
   }
   .diff-schema-tag {
     font-size: 11px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 1px 6px;
     font-weight: 600;
   }
@@ -486,7 +486,7 @@
     width: 100%;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 10px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -500,7 +500,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

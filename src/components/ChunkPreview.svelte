@@ -575,7 +575,7 @@
     padding: 8px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     flex-shrink: 0;
     margin: 8px 14px;
   }
@@ -584,7 +584,7 @@
     max-height: 280px;
     object-fit: contain;
     background: var(--bg);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     align-self: flex-start;
   }
   .chunk-image-caption {

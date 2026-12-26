@@ -1212,7 +1212,7 @@
     width: 100%;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -1431,7 +1431,7 @@
     right: 16px;
     background: var(--surface);
     border: 1px solid var(--ok);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 10px;
     font-size: 12px;
     color: var(--ok);
@@ -1469,7 +1469,7 @@
     object-fit: contain;
     background: #000;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
   }
   .source-image-caption {
     font-size: 12px;
@@ -1491,7 +1491,7 @@
   .source-ocr-text pre {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 8px 10px;
     margin: 4px 0 0;
     white-space: pre-wrap;
@@ -1514,7 +1514,7 @@
     color: var(--ink-dim);
     background: color-mix(in srgb, var(--surface) 80%, transparent);
     padding: 3px 9px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     pointer-events: none;
   }
 
@@ -1564,7 +1564,7 @@
   .confirm-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 20px 24px;
     min-width: 320px;
     display: flex;
@@ -1590,7 +1590,7 @@
   .confirm-btn {
     background: none;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 12px;
     font-family: inherit;
     font-size: 12px;
@@ -1611,7 +1611,7 @@
     transform: translateX(-50%);
     background: var(--surface);
     border: 1px solid var(--accent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 4px 14px;
     font-size: 12px;
     color: var(--accent);

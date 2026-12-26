@@ -131,7 +131,7 @@
     padding: 8px 20px;
     background: linear-gradient(100deg, var(--surface) 55%, color-mix(in srgb, var(--tone) 9%, var(--surface)));
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     color: var(--ink);
   }
   .symbol {
@@ -140,7 +140,7 @@
     flex: none;
     width: 46px;
     height: 46px;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     color: color-mix(in srgb, var(--tone) 72%, var(--ink));
     background: color-mix(in srgb, var(--tone) 12%, var(--surface));
   }

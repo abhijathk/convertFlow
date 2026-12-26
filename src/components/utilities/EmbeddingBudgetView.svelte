@@ -173,7 +173,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -187,7 +187,7 @@
   .settings-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
   }
   .settings-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
@@ -195,7 +195,7 @@
   .num-input {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -207,7 +207,7 @@
   .select-input {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 6px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -221,7 +221,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -235,7 +235,7 @@
   .result-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -253,7 +253,7 @@
     padding: 10px 12px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
   }
   .stat-card.accent { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
   .stat-value {
@@ -295,7 +295,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

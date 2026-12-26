@@ -183,7 +183,7 @@
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     padding: 2px 7px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     font-weight: 600;
     flex-shrink: 0;
   }
@@ -410,7 +410,7 @@
     line-height: 1;
     cursor: pointer;
     padding: 4px 6px;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     flex-shrink: 0;
   }
   .support-min:hover { color: var(--ink); background: var(--border); }

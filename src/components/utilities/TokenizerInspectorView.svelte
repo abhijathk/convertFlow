@@ -220,7 +220,7 @@
     width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 12px;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, monospace);
@@ -244,7 +244,7 @@
     gap: 2px;
     padding: 8px 10px;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     background: var(--surface);
     cursor: pointer;
     transition: border-color 0.1s;
@@ -275,7 +275,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -298,7 +298,7 @@
     gap: 8px;
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
   }
   .dl-label { font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
@@ -306,13 +306,13 @@
     flex: 1;
     height: 6px;
     background: var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     overflow: hidden;
   }
   .dl-fill {
     height: 100%;
     background: var(--accent);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     transition: width 0.3s;
   }
   .dl-pct {
@@ -328,7 +328,7 @@
     gap: 14px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 14px 16px;
   }
 
@@ -343,7 +343,7 @@
     gap: 1px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 8px 12px;
     min-width: 72px;
   }
@@ -430,7 +430,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

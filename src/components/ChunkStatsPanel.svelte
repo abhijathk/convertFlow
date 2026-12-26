@@ -262,7 +262,7 @@
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -332,7 +332,7 @@
   .summary-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 16px;
     margin-bottom: 12px;
     display: flex;
@@ -374,7 +374,7 @@
     line-height: 1.5;
     padding: 4px 8px 4px 22px;
     position: relative;
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
   }
   .summary-bullet::before {
     content: '•';

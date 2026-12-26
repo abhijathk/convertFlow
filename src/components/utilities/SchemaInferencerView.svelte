@@ -88,14 +88,14 @@
   .field-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .action-buttons { display: flex; gap: 6px; }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
   .run-row { display: flex; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -104,11 +104,11 @@
   .count-chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .chip {
     font-size: 12px; color: var(--ink-dim); background: var(--surface);
-    border: 1px solid var(--border); border-radius: 3px; padding: 2px 10px; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 2px 10px; font-variant-numeric: tabular-nums;
   }
   .chip.warn { color: var(--warn, #f59e0b); border-color: color-mix(in srgb, var(--warn, #f59e0b) 40%, transparent); }
   .schema {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 12px 14px; margin: 0; overflow: auto; max-height: 520px;
   }
   .schema code {
@@ -117,6 +117,6 @@
   }
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent); border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px; padding: 10px 14px; font-size: 13px; color: var(--ink);
+    border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; color: var(--ink);
   }
 </style>

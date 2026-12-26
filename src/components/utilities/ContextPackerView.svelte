@@ -143,12 +143,12 @@
   .field-label-row .field-label { margin-bottom: 0; }
   .action-buttons { display: flex; gap: 6px; }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
-  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
+  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 12px 14px; }
   .opt-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .num-field { display: flex; flex-direction: column; width: 130px; }
   .select-field { display: flex; flex-direction: column; min-width: 170px; }
@@ -156,14 +156,14 @@
   .checkbox-field input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; width: 13px; height: 13px; margin: 0; }
   .checkbox-label { font-size: 13px; color: var(--ink); }
   .select-input, .num-input {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 5px 8px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 5px 8px;
     color: var(--ink); font-family: inherit; font-size: 13px; width: 100%; outline: none; box-sizing: border-box;
   }
   .select-input { cursor: pointer; }
   .select-input:focus, .num-input:focus { border-color: var(--accent); }
   .run-row { display: flex; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -171,7 +171,7 @@
   .result-stack { display: flex; flex-direction: column; gap: 12px; }
   .stat-cards { display: flex; gap: 10px; flex-wrap: wrap; }
   .stat-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 120px; flex: 1;
   }
   .stat-card.total { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -179,12 +179,12 @@
   .stat-value { font-size: 20px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
   .note { font-size: 11px; color: var(--muted); margin: 0; }
   .bins { display: flex; flex-direction: column; gap: 4px; }
-  .bin { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 6px 10px; }
+  .bin { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 6px 10px; }
   .bin-head { display: flex; gap: 10px; align-items: baseline; }
   .bin-idx { font-size: 11px; font-weight: 700; color: var(--ink); }
   .bin-meta { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent); border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px; padding: 10px 14px; font-size: 13px; color: var(--ink);
+    border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; color: var(--ink);
   }
 </style>

@@ -140,7 +140,7 @@
 <style>
   .shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
   .side { width: 232px; flex: none; border-right: 1px solid var(--border); overflow-y: auto; padding: 12px 8px 24px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
-  .side button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 7px 10px; color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; box-sizing: border-box; }
+  .side button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-s, 4px); padding: 7px 10px; color: var(--ink-dim); font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; box-sizing: border-box; }
   .side button b { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .side button:hover { background: color-mix(in srgb, var(--border) 60%, transparent); color: var(--ink); }
   .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 600; }
@@ -158,11 +158,11 @@
   .searchrow { display: flex; align-items: center; gap: 12px; margin: 0 0 4px; }
   .search { position: relative; display: flex; align-items: center; width: min(100%, 260px); }
   .search svg { position: absolute; left: 10px; stroke: var(--muted); fill: none; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
-  .search input { width: 100%; height: 32px; box-sizing: border-box; padding: 0 30px 0 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; }
+  .search input { width: 100%; height: 32px; box-sizing: border-box; padding: 0 30px 0 32px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; }
   .search input::placeholder { color: var(--muted); } .search input::-webkit-search-cancel-button { display: none; }
   .search input:focus { border-color: var(--accent); outline: none; } .search:focus-within svg { stroke: var(--accent); }
-  .search kbd { position: absolute; right: 8px; font: inherit; font-size: 11px; line-height: 1; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 2px 5px; pointer-events: none; }
-  .search .clear { position: absolute; right: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 3px; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
+  .search kbd { position: absolute; right: 8px; font: inherit; font-size: 11px; line-height: 1; color: var(--muted); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 2px 5px; pointer-events: none; }
+  .search .clear { position: absolute; right: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: var(--r-s, 3px); color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
   .search .clear:hover { color: var(--ink); background: color-mix(in srgb, var(--border) 60%, transparent); }
   .found { font-size: 12px; color: var(--muted); }
   @media (hover: none) { .search kbd { display: none; } }
@@ -177,15 +177,15 @@
   .list button:hover, .list button:focus-visible { color: var(--accent); } .list button:hover :global(svg) { color: var(--accent); }
   small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; margin-top: 1px; }
   .topbar { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .back { display: inline-flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+  .back { display: inline-flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; min-height: 40px; cursor: pointer; }
   .back:hover { border-color: var(--accent); color: var(--accent); }
-  .favconfirm { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); } .favconfirm button { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; } .favconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; }
-  .favbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--ink-dim); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; } .favbtn:hover { border-color: var(--accent); color: var(--accent); }
+  .favconfirm { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); } .favconfirm button { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; } .favconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; }
+  .favbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink-dim); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; } .favbtn:hover { border-color: var(--accent); color: var(--accent); }
   .favbtn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); } .favbtn span { font-size: 15px; line-height: 1; }
   .crumb { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 10px; }
   .rel { margin-top: 34px; } .rel h3 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-  .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
+  .err { border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; }
   .link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; }
   @media (max-width: 860px) {
     .bus-open .side, .periodic .side { display: none; }

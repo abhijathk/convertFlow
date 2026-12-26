@@ -141,26 +141,26 @@
   .field-label-row .field-label { margin-bottom: 0; }
   .action-buttons { display: flex; gap: 6px; }
   .primary-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px);
     padding: 10px 12px; color: var(--ink); font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 12px; resize: vertical; outline: none; box-sizing: border-box; min-height: 120px;
   }
   .primary-input:focus { border-color: var(--accent); }
-  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
+  .settings-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 12px 14px; }
   .opt-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .select-field { display: flex; flex-direction: column; min-width: 190px; }
   .text-field { display: flex; flex-direction: column; flex: 1; min-width: 150px; }
   .text-field.narrow { flex: 0 0 auto; width: 150px; }
   .num-field { display: flex; flex-direction: column; width: 100px; }
   .select-input, .num-input, .text-input {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 5px 8px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 5px 8px;
     color: var(--ink); font-family: inherit; font-size: 13px; width: 100%; outline: none; box-sizing: border-box;
   }
   .select-input { cursor: pointer; }
   .select-input:focus, .num-input:focus, .text-input:focus { border-color: var(--accent); }
   .run-row { display: flex; }
   .run-btn {
-    background: var(--accent); border: none; border-radius: 4px; padding: 7px 20px;
+    background: var(--accent); border: none; border-radius: var(--r-s, 4px); padding: 7px 20px;
     cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); transition: opacity 0.1s;
   }
   .run-btn:hover:not(:disabled) { opacity: 0.85; }
@@ -169,17 +169,17 @@
   .count-chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .chip {
     font-size: 12px; color: var(--ink-dim); background: var(--surface);
-    border: 1px solid var(--border); border-radius: 3px; padding: 2px 10px; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border); border-radius: var(--r-s, 3px); padding: 2px 10px; font-variant-numeric: tabular-nums;
   }
   .chip.ok { color: var(--ok, #22c55e); border-color: color-mix(in srgb, var(--ok, #22c55e) 35%, transparent); font-weight: 600; }
   .chip.warn { color: var(--warn, #f59e0b); border-color: color-mix(in srgb, var(--warn, #f59e0b) 40%, transparent); }
   .sample-block { display: flex; flex-direction: column; gap: 4px; }
   .sample-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; margin: 0; overflow: auto; max-height: 260px; }
+  .code { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s, 4px); padding: 12px 14px; margin: 0; overflow: auto; max-height: 260px; }
   .code code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.6; color: var(--ink); white-space: pre; }
   .note { font-size: 11px; color: var(--muted); margin: 0; }
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent); border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px; padding: 10px 14px; font-size: 13px; color: var(--ink);
+    border-radius: var(--r-s, 4px); padding: 10px 14px; font-size: 13px; color: var(--ink);
   }
 </style>

@@ -143,11 +143,11 @@
   .lab,nav,section{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
   .lab{font-size:13px;gap:14px;min-width:0;overflow-wrap:anywhere}
   .lab :is(label,select,input,.row,fieldset,section,nav){min-width:0}
-  nav,section,.preview{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px}
+  nav,section,.preview{background:var(--surface);border:1px solid var(--border);border-radius: var(--r-m, 6px);padding:12px}
   .row,.bar,fieldset,label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .bar{justify-content:space-between}
   strong{width:85px;font-size:12px;font-weight:500;color:var(--ink-dim)}
-  button,select,input,textarea{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:6px 9px;color:var(--ink);font:inherit;max-width:100%;box-sizing:border-box}
+  button,select,input,textarea{background:var(--bg);border:1px solid var(--border);border-radius: var(--r-s, 4px);padding:6px 9px;color:var(--ink);font:inherit;max-width:100%;box-sizing:border-box}
   fieldset{padding:0;border:0;min-width:0}
   textarea{resize:vertical;width:100%;line-height:1.6}
   button{cursor:pointer}

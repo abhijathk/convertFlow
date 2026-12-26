@@ -139,19 +139,19 @@ Electric lamps arrived in the late nineteenth century, and automation followed d
   .rd { display: flex; flex-direction: column; gap: 12px; }
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; } .tabs button { border-color: transparent; } .tabs button.on { border-color: var(--accent); color: var(--accent); }
   .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--ink-dim); } .row label { display: flex; align-items: center; gap: 6px; }
-  button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .5; cursor: default; }
+  button { background: none; border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .5; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  textarea, select, .w { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; box-sizing: border-box; } textarea { width: 100%; resize: vertical; } .w { min-width: 220px; }
+  textarea, select, .w { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s, 4px); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; box-sizing: border-box; } textarea { width: 100%; resize: vertical; } .w { min-width: 220px; }
   .hint { font-size: 12px; color: var(--muted); margin: 0; } .info { font-size: 14px; color: var(--ink); margin: 0; } .err { color: var(--danger, #e5484d); font-size: 13px; margin: 0; }
-  .rsvp { border: 1px solid var(--border); border-radius: 8px; height: 150px; display: flex; flex-direction: column; justify-content: center; position: relative; background: var(--surface); }
+  .rsvp { border: 1px solid var(--border); border-radius: var(--r-m, 8px); height: 150px; display: flex; flex-direction: column; justify-content: center; position: relative; background: var(--surface); }
   .guide { position: absolute; left: 40%; width: 2px; height: 18px; top: 18px; background: var(--muted); } .guide.b { top: auto; bottom: 18px; }
   .word { display: grid; grid-template-columns: 40% auto 1fr; font-size: 40px; font-family: Georgia, serif; color: var(--ink); white-space: pre; } .word .l { text-align: right; } .word .o { color: #e5484d; }
   .word.multi { display: block; text-align: center; } .word.multi .l, .word.multi .r { display: none; } .word.multi .o { color: var(--ink); }
   .prog { width: 100%; }
-  .bionic { border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; line-height: 1.7; font-family: Georgia, serif; color: var(--ink-dim); max-height: 50vh; overflow: auto; } .bionic :global(b) { color: var(--ink); }
-  .passage { white-space: pre-wrap; font: 17px/1.75 Georgia, serif; color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 18px 22px; }
-  fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink); } legend { font-weight: 600; padding: 0 4px; }
+  .bionic { border: 1px solid var(--border); border-radius: var(--r-m, 8px); padding: 16px 20px; line-height: 1.7; font-family: Georgia, serif; color: var(--ink-dim); max-height: 50vh; overflow: auto; } .bionic :global(b) { color: var(--ink); }
+  .passage { white-space: pre-wrap; font: 17px/1.75 Georgia, serif; color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-m, 8px); padding: 18px 22px; }
+  fieldset { border: 1px solid var(--border); border-radius: var(--r-m, 6px); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink); } legend { font-weight: 600; padding: 0 4px; }
   .result { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .big { font-size: 48px; font-weight: 800; color: var(--accent); } .big small { font-size: 15px; color: var(--muted); font-weight: 400; }
-  .paper { width: 100%; max-width: 620px; border: 1px solid var(--border); border-radius: 4px; align-self: center; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
-  .sig { width: 100%; max-width: 900px; aspect-ratio: 3; background: #fff; border: 1px solid var(--border); border-radius: 6px; touch-action: none; cursor: crosshair; } .sig.typing { cursor: default; }
+  .paper { width: 100%; max-width: 620px; border: 1px solid var(--border); border-radius: var(--r-s, 4px); align-self: center; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+  .sig { width: 100%; max-width: 900px; aspect-ratio: 3; background: #fff; border: 1px solid var(--border); border-radius: var(--r-m, 6px); touch-action: none; cursor: crosshair; } .sig.typing { cursor: default; }
 </style>

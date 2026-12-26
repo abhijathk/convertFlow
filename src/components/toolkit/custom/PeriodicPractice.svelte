@@ -67,7 +67,7 @@
 {:else}<p>No elements match. Clear the filters to start practising.</p>{/if}
 <style>
   .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  button,select{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}
+  button,select{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius: var(--r-s, 5px);padding:8px 12px;font:inherit;cursor:pointer}
   button[aria-pressed=true],button:hover:not(:disabled),.right{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
   .study{text-align:center;padding:24px 0 10px}.choices{justify-content:center}h3{font-size:clamp(24px,4vw,44px);margin:12px 0;overflow-wrap:anywhere}
   .overflow{overflow:auto}.blank{display:grid;grid-template-columns:repeat(18,minmax(32px,1fr));min-width:640px;gap:4px;grid-template-rows:repeat(7,36px) 6px repeat(2,36px)}

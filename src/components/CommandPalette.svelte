@@ -182,7 +182,7 @@
   }
   .palette[open]{display:flex;flex-direction:column}
   .palette::backdrop{background:#06090e80;backdrop-filter:blur(3px)}
-  .input-row button{border:1px solid var(--border);padding:3px 7px;background:var(--bg);color:var(--ink-dim);font-family:inherit;font-size:11px;cursor:pointer;border-radius: 4px}
+  .input-row button{border:1px solid var(--border);padding:3px 7px;background:var(--bg);color:var(--ink-dim);font-family:inherit;font-size:11px;cursor:pointer;border-radius: var(--r-s, 4px)}
   .input-row svg{color:var(--accent)}
   .input-row input{min-width:0}
   .input-row {

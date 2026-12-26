@@ -162,7 +162,7 @@
   .settings-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 12px 14px;
   }
   .opt-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
@@ -174,7 +174,7 @@
   .select-input, .num-input {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-s, 3px);
     padding: 5px 8px;
     color: var(--ink);
     font-family: inherit;
@@ -189,7 +189,7 @@
   .run-btn {
     background: var(--accent);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 7px 20px;
     cursor: pointer;
     font-family: inherit;
@@ -205,7 +205,7 @@
   .stat-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     display: flex;
     flex-direction: column;
@@ -247,7 +247,7 @@
     gap: 1px;
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
     background: color-mix(in srgb, #ef4444 7%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 6px 10px;
     min-width: 130px;
   }
@@ -261,7 +261,7 @@
   .error-panel {
     background: color-mix(in srgb, #ef4444 12%, transparent);
     border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
-    border-radius: 4px;
+    border-radius: var(--r-s, 4px);
     padding: 10px 14px;
     font-size: 13px;
     color: var(--ink);

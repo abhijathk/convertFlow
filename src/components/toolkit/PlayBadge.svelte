@@ -12,7 +12,7 @@
 {/if}
 
 <style>
-  .play { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px 6px 10px; border-radius: 8px; background: #000; color: #fff; border: 1px solid #5f6368; cursor: default; user-select: none; position: relative; }
+  .play { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px 6px 10px; border-radius: var(--r-m, 8px); background: #000; color: #fff; border: 1px solid #5f6368; cursor: default; user-select: none; position: relative; }
   .pt { display: flex; flex-direction: column; line-height: 1.1; font-size: 15px; font-weight: 600; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: normal; }
   small { font-size: 9.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; opacity: .85; }
   em { position: absolute; top: -11px; right: -6px; line-height: 1.3; font-style: normal; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #000); white-space: nowrap; }
