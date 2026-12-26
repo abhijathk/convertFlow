@@ -635,6 +635,7 @@
   "sw.photoQuality": "JPEG and WebP quality",
   "sw.photoCanvas": "Canvas surround",
   "sw.photoDots": "Canvas dots",
+  "sw.photoNew": "New Image Editor (preview)",
   "sw.photoHistory": "History states",
   "sw.rememberProviderKeys": "Remember provider keys on this device",
   "sw.shortcuts": "Keyboard shortcuts",

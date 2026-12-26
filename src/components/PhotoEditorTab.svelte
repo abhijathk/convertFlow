@@ -1,9 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { shellState } from '../stores/shellState';
+  import { appSettings } from '../stores/appSettings';
 
   // The editor is a static WebAssembly app served from /image-editor/ (see THIRD-PARTY-NOTICES in that folder).
   // It is ~32 MB, so it starts only the first time this tab is opened, then stays alive (and cached) for the session.
+  // The new editor (brushFlow design, public/brushflow-editor) is a preview behind a setting, or ?editor=new.
+  const useNew = () => $appSettings.photoNew || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('editor') === 'new');
+  const editorUrl = () => (useNew() ? `/brushflow-editor/index.html?theme=${mode()}` : `/image-editor/index.html?theme=${mode()}`);
   const mode = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
   let src = $state(''), ready = $state(false), slow = $state(false), failed = $state(false), frame = $state<HTMLIFrameElement>();
   // The editor needs a large screen (and a lot of memory); on phones it is not loaded at all and a message says why.
@@ -13,7 +17,7 @@
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = shellState.subscribe(s => {
-      if (s.activeTab === 'photo' && !src && (!small || anyway)) { src = `/image-editor/index.html?theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
+      if (s.activeTab === 'photo' && !src && (!small || anyway)) { src = editorUrl(); timer = setTimeout(() => (slow = true), 8000); }
     });
     return () => { unsub(); clearTimeout(timer); };
   });
@@ -21,7 +25,7 @@
   $effect(() => {
     if (!src || !frame) return;
     const iv = setInterval(() => {
-      try { const d = frame!.contentDocument; if (d && d.location.pathname.startsWith('/image-editor/') && !d.getElementById('photocraft_loading') && d.readyState === 'complete') { ready = true; clearInterval(iv); } } catch { ready = true; clearInterval(iv); }
+      try { const d = frame!.contentDocument; if (d && /^\/(image-editor|brushflow-editor)\//.test(d.location.pathname) && !d.getElementById('photocraft_loading') && !d.getElementById('loading') && d.readyState === 'complete') { ready = true; clearInterval(iv); } } catch { ready = true; clearInterval(iv); }
     }, 250);
     const stop = setTimeout(() => { clearInterval(iv); if (!ready) failed = true; }, 120000);
     return () => { clearInterval(iv); clearTimeout(stop); };
@@ -45,7 +49,7 @@
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
       <p class="t">The Image Editor is made for big screens</p>
       <p>Its layers, panels and tools need a laptop, desktop or large tablet. For quick edits on this device, the image tools (resize, crop, compress, convert, remove background) work well on a phone.</p>
-      <div class="row"><a class="btn" href="/app/?tab=tools&tool=image-converter" onclick={(e) => { e.preventDefault(); openImageTools(); }}>Open image tools</a><button class="ghost" onclick={() => { anyway = true; src = `/image-editor/index.html?theme=${mode()}`; }}>Open it anyway</button></div>
+      <div class="row"><a class="btn" href="/app/?tab=tools&tool=image-converter" onclick={(e) => { e.preventDefault(); openImageTools(); }}>Open image tools</a><button class="ghost" onclick={() => { anyway = true; src = editorUrl(); }}>Open it anyway</button></div>
     </div>
   {:else}
   {#if src}

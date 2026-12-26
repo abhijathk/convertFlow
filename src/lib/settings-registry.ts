@@ -93,6 +93,7 @@ export const DEFS: Def[] = [
   number('sheet','sheetPlaces','Default decimal places',0,10),
   choose('sheet','sheetFormat','Default number format',['gen|General','fix2|Decimal','cur|Currency','pct|Percentage','thou|Thousands','sci|Scientific']),
   choose('sheet','sheetCalculation','Formula calculation',['automatic|Automatic','manual|Manual · use Calculate now']),
+  flag('photo','photoNew','New Image Editor (preview)','Opens the new Image Editor with the brushFlow design. The current editor stays the default until the new one is finished.'),
   choose('photo','photoFormat','Quick export format',['png|PNG','jpg|JPEG','webp|WebP','gif|GIF','exr|EXR']),
   number('photo','photoQuality','JPEG and WebP quality',1,100),
   choose('photo','photoCanvas','Canvas surround',['default|Default','black|Black','darkGray|Dark grey','mediumGray|Medium grey','lightGray|Light grey']),

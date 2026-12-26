@@ -1,0 +1,39 @@
+[package]
+name = "brushflow-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "The brushFlow engine (Studio) for the website's Image Editor"
+
+[lib]
+crate-type = ["cdylib"]
+
+# The brushFlow engine, unchanged, from the branch that holds it.
+[dependencies]
+brushflow-engine = { git = "https://github.com/abhijathk/convertflow", rev = "36c26fb" }
+photocraft-engine = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-doc = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-compose = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-geom = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+serde_json = "1"
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }

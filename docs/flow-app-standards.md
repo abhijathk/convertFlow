@@ -197,3 +197,11 @@ problems. The screenshot scripts and how to run them are in `docs/android/RELEAS
 
 Follow `docs/android/RELEASE-CHECKLIST.md`. The signed build, the Play Console sign-in, every declaration and Send
 for review are the owner's steps; signing keys stay on the owner's machine.
+
+## The new web Image Editor follows brushFlow
+
+- The website's new Image Editor (`public/brushflow-editor/`) uses the brushFlow design, colours, tool groups, icons and wording exactly, and the brushFlow engine (public PhotoCraft 0.24.6, unchanged).
+- Inside the editor, the brushFlow colours apply whatever accent the website uses; the editor follows the website's light or dark setting.
+- Every existing PhotoCraft tool behaves exactly as before on photos and normal layers. Real paint features only change behaviour on paint layers, and stay out until they are reviewed.
+- It is a preview behind the setting "New Image Editor (preview)" (or `?editor=new`) until it passes the brief's tests. The name stays Image Editor.
+- Decide input per event from `pointerType`. After a pen is used, fingers only pan, zoom and tap.

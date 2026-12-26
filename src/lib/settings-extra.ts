@@ -5,7 +5,7 @@ export const extras={
   noteTab:4,noteFont:14,noteSpaces:false,noteIndent:true,noteWrap:false,noteEncoding:'UTF-8',noteEol:'Native',noteRestore:true,
   sheetCurrency:'$',sheetPlaces:2,sheetFormat:'gen',sheetAutosave:true,sheetGrid:true,sheetCalculation:'automatic',
   writerFont:'Default',writerAutosave:true,writerDelay:'0.5 seconds',writerPaper:'A4',writerSpelling:true,writerRuler:true,writerStart:true,
-  photoFormat:'png',photoQuality:85,photoCanvas:'default',photoHistory:50,photoDots:true,
+  photoNew:false,photoFormat:'png',photoQuality:85,photoCanvas:'default',photoHistory:50,photoDots:true,
   acctStart:'dashboard',acctDesign:'minimal',acctTerms:14,acctRecurring:true,acctWarnings:true,acctRail:false,acctCompact:false
 };
 export const writerFields={writerAutosave:'autosave',writerDelay:'delay',writerPaper:'defaultPaper',writerSpelling:'spelling',writerRuler:'ruler',writerStart:'start'} as const;
