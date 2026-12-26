@@ -8,6 +8,8 @@ type Base = Pick<ToolDef, 'id' | 'name' | 'description' | 'category' | 'audience
 export function subOpts(o: ToolOpts, mode: string): ToolOpts {
   const out: ToolOpts = {}, p = mode + '.';
   for (const k of Object.keys(o)) if (k.startsWith(p)) out[k.slice(p.length)] = o[k];
+  // Professional mode reaches every calculator inside a combined tool
+  if (o.__pro) out.__pro = o.__pro;
   return out;
 }
 

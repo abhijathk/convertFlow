@@ -2,6 +2,8 @@
   import './phone-views.css';
   import PhoneCalc from './PhoneCalc.svelte';
   import HtmlOut from './HtmlOut.svelte';
+  import Keypad from './Keypad.svelte';
+  import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
   import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
@@ -9,7 +11,7 @@
   import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
-  import { defaultOpts, runTool, outOfRange, emptyNumber } from '../../lib/toolkit/run';
+  import { defaultOpts, runTool, outOfRange, emptyNumber, rangeProblem } from '../../lib/toolkit/run';
   import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES, ONLINE_MODES } from '../../lib/flavor';
   import type { Component } from 'svelte';
   import { saveFile } from '../../lib/save-file';
@@ -23,7 +25,10 @@
   const banner = (dark: boolean) => BANNERS[`../../assets/flavor/${FLAVOR}/hero${dark ? '-dark' : ''}.png`];
   import { UNIT_PARTS } from '../../lib/toolkit/defs/units';
   import { makeCard } from './share-card';
-  import { convert, fmtNum, unitLabel, type Quantity } from '../../lib/toolkit/units-core';
+  import { convert, fmtNum, unitLabel, toBase, type Quantity, type Unit } from '../../lib/toolkit/units-core';
+  import { pro } from '../../lib/pro/state.svelte';
+  import { PRO_DEFAULTS, proNumber, type ProSettings, type Sig } from '../../lib/pro/format';
+  import { sourceFor, checkedText, APP_DATA, APP_EXTRAS } from '../../lib/pro/sources';
 
   // Icon paths are the kit's own.
   const P: Record<string, string> = {
@@ -96,8 +101,8 @@
     bands: 'M7 3v18M17 3v18M5 7h4M15 10h4M5 14h4M15 16h4',
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
   };
-  const TINTS = ['blue', 'purple', 'cream', 'mint', 'red'];
-  const tint = (i: number) => TINTS[i % TINTS.length];
+  // every icon chip takes the app's own tint and accent; tools tell apart by their icons, not by a rotating rainbow
+  const tint = (_i: number) => 'brand';
 
   type View =
     | { k: 'home' | 'tools' | 'saved' | 'history' | 'settings' }
@@ -170,6 +175,92 @@
   type Bridge = { setDark?: (d: boolean) => void; insets?: () => string; share?: (t: string) => void; shareImage?: (b64: string, t: string) => void; haptic?: () => void };
   const bridge = () => (window as unknown as { AndroidBars?: Bridge }).AndroidBars;
   let haptics = $state(true), hasHaptics = $state(false);
+  // ── keypad: number, hex and measurement boxes get the app's own keypad with only the keys they take ──
+  let useKeypad = $state(true);
+  let kp = $state<{ el: HTMLInputElement; kb: Keyboard; next: boolean } | null>(null);
+  let resEl: HTMLDivElement | undefined = $state();
+  let resBelow = $state(false);
+  const entries = () => [...(scroller?.querySelectorAll<HTMLInputElement>('input.entry, input.amount') ?? [])].filter(e => e.offsetParent !== null && !e.disabled);
+  const nextOf = (el: HTMLInputElement) => { const l = entries(); return l[l.indexOf(el) + 1]; };
+  function showResult() { if (resEl) tick().then(() => resEl?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })); }
+  function finish(el: HTMLInputElement, toNext: boolean) {
+    const n = toNext ? nextOf(el) : undefined;
+    if (n) { n.focus(); n.select?.(); return; }
+    el.blur(); kp = null; showResult();
+  }
+  function padKey(k: string) {
+    const c = kp; if (!c) return;
+    const el = c.el, v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length;
+    if (k === 'next' || k === 'done') { finish(el, k === 'next'); return; }
+    if (k === 'sys') { useKeypad = false; store('keypad', false); kp = null; el.inputMode = c.kb.mode; el.blur(); setTimeout(() => el.focus(), 30); return; }
+    if (k === 'del') { if (a === b && a > 0) el.setRangeText('', a - 1, a, 'end'); else if (a !== b) el.setRangeText('', a, b, 'end'); }
+    else if (k === 'sign') { const neg = /^\s*[-−]/.test(v); el.value = neg ? v.replace(/^\s*[-−]/, '') : '-' + v; const p = Math.max(0, a + (neg ? -1 : 1)); el.setSelectionRange(p, p); }
+    else el.setRangeText(c.kb.caps === 'characters' ? k.toUpperCase() : k, a, b, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // every typed box: the right keyboard, Next or Done on the Enter key, and the keypad where it fits the box
+  function field(node: HTMLInputElement, kb: Keyboard) {
+    let cur = kb;
+    const setup = () => {
+      const pad = !!cur.pad && useKeypad;
+      node.inputMode = pad ? 'none' : cur.mode;
+      node.setAttribute('autocapitalize', cur.caps === 'off' ? 'none' : cur.caps);
+      node.setAttribute('autocorrect', cur.caps === 'sentences' ? 'on' : 'off');
+      node.spellcheck = cur.caps === 'sentences';
+    };
+    const focus = () => {
+      setup();
+      const next = !!nextOf(node);
+      node.enterKeyHint = next ? 'next' : 'done';
+      if (cur.pad && useKeypad) { kp = { el: node, kb: cur, next }; setTimeout(() => node.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 60); }
+      else kp = null;
+    };
+    const blur = () => { setTimeout(() => { if (kp?.el === node && document.activeElement !== node) kp = null; }, 0); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); finish(node, true); } };
+    setup();
+    node.addEventListener('focus', focus); node.addEventListener('blur', blur); node.addEventListener('keydown', key);
+    return {
+      update(k: Keyboard) { cur = k; setup(); },
+      destroy() { node.removeEventListener('focus', focus); node.removeEventListener('blur', blur); node.removeEventListener('keydown', key); if (kp?.el === node) kp = null; },
+    };
+  }
+  function setKeypad(on: boolean) { useKeypad = on; store('keypad', on); }
+  // Professional mode (Settings › Advanced): off by default; tool screens look as they always do until it is on
+  function setPro<K extends keyof ProSettings>(k: K, v: ProSettings[K]) { pro[k] = v; store('pro', { ...pro }); if (k === 'on' && v) hideProHint(); }
+  // Home's one-line Professional mode hint: gone for good once the mode is turned on or the hint is closed
+  let proHint = $state(true);
+  function hideProHint() { proHint = false; store('proHint', false); }
+  // custom units (unitsFlow, Professional mode): "1 <name> = <factor> <unit>" in one converter
+  type Custom = { name: string; factor: number; ref: string };
+  let customUnits = $state<Record<string, Custom[]>>({});
+  const withCustom = (q: Quantity | undefined): Quantity | undefined => {
+    if (!q || !pro.on || !customUnits[q.id]?.length) return q;
+    const extra: Unit[] = [];
+    for (const c of customUnits[q.id]) { const r = q.units.find(u => u[0] === c.ref); if (r && typeof r[2] === 'number') extra.push([c.name, `${c.name} (yours)`, c.factor * toBase(r, 1)]); }
+    return { ...q, units: [...q.units, ...extra] };
+  };
+  let cuName = $state(''), cuFactor = $state(''), cuRef = $state(''), cuErr = $state(''), batch = $state('');
+  // the "other unit" picker starts on the converter's own unit, so it never shows blank
+  $effect(() => { const q = conv; if (!q) return; const ok = q.units.filter(u => typeof u[2] === 'number').map(u => u[0]); if (!ok.includes(cuRef)) cuRef = ok.includes(q.def[0]) ? q.def[0] : ok[0] ?? ''; });
+  function addCustom() {
+    if (!conv) return; const name = cuName.trim(), f = Number(cuFactor.replace(/,/g, ''));
+    if (!name) { cuErr = 'Give the unit a name.'; return; }
+    if (conv.units.some(u => u[0].toLowerCase() === name.toLowerCase())) { cuErr = 'That name is already a unit here.'; return; }
+    if (!(f > 0) || !Number.isFinite(f)) { cuErr = 'Enter how many of the other unit make one of yours, above zero.'; return; }
+    const ref = cuRef || conv.units.find(u => typeof u[2] === 'number')?.[0] || '';
+    customUnits = { ...customUnits, [conv.id]: [...(customUnits[conv.id] ?? []), { name, factor: f, ref }] }; store('customUnits', customUnits);
+    cuName = ''; cuFactor = ''; cuErr = ''; notify(`Added ${name}`);
+  }
+  function removeCustom(qid: string, name: string) {
+    customUnits = { ...customUnits, [qid]: (customUnits[qid] ?? []).filter(c => c.name !== name) }; store('customUnits', customUnits);
+    if (from === name) from = conv?.def[0] ?? from; if (to === name) to = conv?.def[1] ?? to;
+  }
+  // a "see the result" button while the result is below the screen
+  $effect(() => {
+    const el = resEl, root = scroller; if (!el || !root || typeof IntersectionObserver === 'undefined') { resBelow = false; return; }
+    const io = new IntersectionObserver(([e]) => { resBelow = !e.isIntersecting && e.boundingClientRect.top > (e.rootBounds?.bottom ?? innerHeight); }, { root, threshold: 0 });
+    io.observe(el); return () => io.disconnect();
+  });
   const buzz = () => { if (haptics) bridge()?.haptic?.(); };
   function applyInsets(v?: string) {
     const [t, b, l, r] = (v ?? bridge()?.insets?.() ?? '').split(',').map(Number);
@@ -314,6 +405,7 @@
   // Result precision (a setting): Auto keeps up to 10 significant digits.
   let precision = $state<'auto' | '4' | '6' | '8'>('auto');
   const fmt = (v: number) => {
+    if (pro.on && (pro.sig !== 'auto' || pro.sci) && Number.isFinite(v)) return proNumber(v, pro);
     if (precision === 'auto' || !Number.isFinite(v) || v === 0) return fmtNum(v);
     const a = Math.abs(v); if (a >= 1e15 || a < 1e-6) return fmtNum(v);
     return Number(v.toPrecision(Number(precision))).toLocaleString('en-US', { maximumSignificantDigits: Number(precision), useGrouping: a >= 1e4 });
@@ -321,7 +413,9 @@
 
   // ── converter ──
   let amount = $state('1'), from = $state(''), to = $state('');
-  const conv = $derived(view.k === 'conv' ? qtyOf(view.tool, view.qty) : undefined);
+  const conv = $derived(view.k === 'conv' ? withCustom(qtyOf(view.tool, view.qty)) : undefined);
+  // a minus key only where a value can be below zero: temperatures and temperature changes (an oven is never below zero)
+  const convKb = $derived<Keyboard>({ pad: 'decimal', mode: 'decimal', sign: conv?.id === 'temperature' || conv?.id === 'temperature-interval', caps: 'off', extra: [] });
   const result = $derived.by(() => {
     if (!conv) return { text: '0' };
     if (amount.trim() === '') return { text: '0' };
@@ -341,6 +435,21 @@
     return conv.units.map(u => { let t = '—'; if (ok) { try { const r = convert(conv, v, from, u[0]); if (Number.isFinite(r)) t = fmt(r); } catch { /* unit stays blank */ } } return { key: u[0], label: unitLabel(u), text: t }; });
   });
   const summary = $derived(`${amount || 0} ${from} → ${(result.text ?? '—')} ${to}`);
+  // batch conversion (Professional mode): one value per line, or separated by commas or spaces
+  const batchRows = $derived.by(() => {
+    if (!conv || !pro.on) return [];
+    return batch.split(/[\n;]+|,(?=\s)|\s{2,}|\t/).map(x => x.trim()).filter(Boolean).slice(0, 200).map(x => {
+      const v = readNum(x); if (v === '' || !Number.isFinite(v)) return { in: x, out: 'Not a number' };
+      const bad = conv.check?.(v, from); if (bad) return { in: x, out: bad };
+      try { const r = convert(conv, v, from, to); return { in: x, out: Number.isFinite(r) ? fmt(r) : '—' }; } catch { return { in: x, out: '—' }; }
+    });
+  });
+  const convWorking = $derived.by(() => {
+    if (!conv) return '';
+    const f = conv.units.find(u => u[0] === from), t = conv.units.find(u => u[0] === to); if (!f || !t) return '';
+    if (typeof f[2] === 'number' && typeof t[2] === 'number') return `value in ${to} = value in ${from} × ${fmt(f[2] / t[2])}`;
+    return `${from} → ${to} uses an exact conversion formula, not a single factor (for example an offset scale such as temperature)`;
+  });
 
   function openConv(toolId: string, qid: string) {
     const qty = qtyOf(toolId, qid); if (!qty) return;
@@ -380,7 +489,7 @@
   const mFields = $derived.by((): ToolOption[] => {
     if (!mDef || view.k !== 'mode') return [];
     const pre = view.mode + '.';
-    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
+    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.proOnly || pro.on) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
   });
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
@@ -401,7 +510,11 @@
     // an emptied number box asks for a value instead of drawing a result from a blank
     const blank = emptyNumber(mFields, o);
     if (blank) { mOut = null; mErr = `Enter a value for ${fieldLabel(blank)}.`; return; }
+    // a value past a box's limits shows why instead of a result worked out from a different value
+    const over = rangeProblem(mFields, o, fieldLabel);
+    if (over) { mOut = null; mErr = over; return; }
     let live = true;
+    if (pro.on) o.__pro = true;
     runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
     return () => { live = false; };
   });
@@ -428,17 +541,10 @@
   };
   const recentRows = $derived(recent.map(entryOf).filter((r): r is Entry => !!r));
   const favRows = $derived(favs.map(entryOf).filter((r): r is Entry => !!r));
-  const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
 
   // ── settings ──
   const QTYS = metas.flatMap(m => partsOf(m.id)?.flatMap(g => g[1]) ?? []);
   const converters = QTYS.length, unitTotal = QTYS.reduce((n, x) => n + x.units.length, 0);
-  // the hero's two counts, as Settings › About shows them (converters and units, or tools and calculators)
-  const heroStats = $derived.by((): [string, string][] => {
-    const [a, b] = BRAND.countLabel.split(' · ').map(x => x.toLowerCase());
-    const n1 = converters ? converters : metas.length, n2 = converters ? unitTotal : calcTotal;
-    return [[n1.toLocaleString('en-US'), a], ...(n2 ? [[n2.toLocaleString('en-US'), b] as [string, string]] : [])];
-  });
   const calcTotal = $derived(metas.reduce((n, m) => n + (loaded[m.id]?.modes ?? []).filter(x => !HIDDEN_MODES[m.id]?.includes(x.value)).length, 0));
   // Country / region for money and tax tools (currency, tax names); follows the phone until changed in Settings.
   let country = $state('US');
@@ -486,6 +592,9 @@
 
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
+    useKeypad = load('keypad', true) !== false; proHint = load('proHint', true) !== false;
+    { const p = load('pro', {}) as Partial<ProSettings>; Object.assign(pro, PRO_DEFAULTS, { on: p.on === true, sci: p.sci === true, sources: p.sources !== false, batch: p.batch === true, sig: (['auto', '3', '4', '6', '8'] as Sig[]).includes(p.sig as Sig) ? p.sig : 'auto' }); }
+    { const c = load('customUnits', {}); customUnits = c && typeof c === 'object' ? c as Record<string, Custom[]> : {}; }
     haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
     (window as unknown as { __setInsets?: (v: string) => void }).__setInsets = applyInsets; applyInsets();
     const ts = load('text', 'medium'); textSize = SIZES.some(x => x[0] === ts) ? ts : 'medium';
@@ -502,17 +611,21 @@
 {#snippet ic(k: string)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[k]} /></svg>{/snippet}
 {#snippet topEnd(toggle: boolean = true)}<div class="endcap">{#if toggle}{@render themeBtn()}{/if}</div>{/snippet}
 {#snippet themeBtn()}<button class="circle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onclick={() => setTheme(dark ? 'light' : 'dark')}>{@render ic(dark ? 'sun' : 'moon')}</button>{/snippet}
+<!-- screens inside a tool: a plain list under its headings; repeating the tool's icon on every line only adds noise -->
+{#snippet plainRow(title: string, sub: string, onclick: () => void)}
+  <button class="list plain" {onclick}><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic('chev')}</button>
+{/snippet}
 {#snippet row(i: number, icon: string, title: string, sub: string, onclick: () => void, end: string = 'chev')}
   <button class="list" {onclick}><div class="icon {tint(i)}">{@render ic(icon)}</div><div><strong>{title}</strong><small class="one">{sub}</small></div>{@render ic(end)}</button>
 {/snippet}
 
 <svelte:window onpopstate={onPop} />
 
-<div class="shell" class:dark class:switching style:--ts={scale} style:--accent={BRAND.accent[dark ? 1 : 0]} style:--tint={BRAND.tint[dark ? 1 : 0]} style:--focus={BRAND.focus[dark ? 1 : 0]}>
+<div class="shell" class:dark class:switching class:kpopen={!!kp} style:--ts={scale} style:--accent={BRAND.accent[dark ? 1 : 0]} style:--tint={BRAND.tint[dark ? 1 : 0]} style:--focus={BRAND.focus[dark ? 1 : 0]} style:--on-accent={dark ? '#1b1f26' : '#fff'}>
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><div class="hello"><small class="appname">{FLAVOR_NAME}</small><h2>{greeting}</h2></div>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><h2 class="appname" aria-label={FLAVOR_NAME}>{FLAVOR_NAME.replace(/Flow$/, '')}<span class="flow">Flow</span></h2>{#if pro.on}<button class="protag" aria-label="Professional mode is on. Turn it off" onclick={() => setPro('on', false)}>Pro</button>{/if}</div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -522,13 +635,18 @@
             {:else}<small>No matching tools</small>{/each}
           </div>
         {:else}
+          {#if !pro.on && proHint}
+            <div class="prohint" data-testid="pro-hint">
+              <span><b>Professional mode</b><small>Sources and precision</small></span>
+              <button class="toggle" aria-pressed="false" aria-label="Turn on Professional mode" onclick={() => setPro('on', true)}></button>
+              <button class="phx" aria-label="Hide this tip" onclick={hideProHint}>{@render ic('close')}</button>
+            </div>
+          {/if}
           <div class="hero">
             <div class="bg lt" style:background-image={banner(false) ? `url(${banner(false)})` : undefined}></div>
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
             <span class="badge">{FLAVOR ? CATEGORY_LABELS[FLAVOR] : 'Quick access'}</span>
             <h2>{FLAVOR ? SECTIONS[FLAVOR].tagline : 'Convert anything.'}</h2>
-            <div class="stats">{#each heroStats as [n, l] (l)}<span><b>{n}</b> {l}</span>{/each}</div>
-            <button class="btn mini" onclick={() => { const m = metas.find(t => partsOf(t.id)); if (m) openConv(m.id, partsOf(m.id)![0][1][0].id); else if (metas[0]) openTool(metas[0].id); }}>{BRAND.cta} {@render ic('arrow')}</button>
           </div>
           {#if resume}
             <div class="between sub"><h3>Pick up where you left off</h3></div>
@@ -538,7 +656,7 @@
           <div class="toolgrid">
             {#each metas.slice(0, 6) as m, i (m.id)}
               <button class="tool" onclick={() => openTool(m.id)}>
-                <div class="icon {tint(i)}">{@render ic(iconOf(m.id))}</div><span class="arr">{@render ic('up')}</span>
+                <div class="icon {tint(i)}">{@render ic(iconOf(m.id))}</div>
                 <strong>{m.name}</strong><small>{brief(m.id)}</small>
               </button>
             {/each}
@@ -563,8 +681,8 @@
           {#if list.length}
             <div class="card sp">{#each list as r, i (r.id)}{#if i}<div class="divider"></div>{/if}{@render row(i, r.icon, r.name, r.sub, r.open)}{/each}</div>
           {:else}
-            <div style="text-align:center;padding:15px"><div class="icon blue" style="margin:0 auto 15px">{@render ic(view.k === 'saved' ? 'bookmark' : 'clock')}</div>
-              <strong>{view.k === 'saved' ? 'No saved tools yet' : 'No history yet'}</strong></div>
+            <div class="card empty"><strong>{view.k === 'saved' ? 'Nothing saved yet' : 'Nothing here yet'}</strong>
+              <small>{view.k === 'saved' ? 'Tap the star at the top of a tool to keep it here.' : 'Tools you open show up here, newest first.'}</small></div>
           {/if}
         {/each}
 
@@ -581,6 +699,9 @@
           <div class="seg sizes" role="group" aria-label="Text size">
             {#each SIZES as [v, l] (v)}<button class:active={textSize === v} aria-pressed={textSize === v} onclick={() => setTextSize(v)}>{l}</button>{/each}
           </div>
+          <div class="divider"></div>
+          <div class="between res"><div><strong>App keypad for numbers</strong><small>Shows only the keys each box takes. Turn off to use your phone's keyboard.</small></div>
+            <button class="toggle" class:on={useKeypad} aria-pressed={useKeypad} aria-label="App keypad for numbers" onclick={() => setKeypad(!useKeypad)}></button></div>
           {#if hasHaptics}
             <div class="divider"></div>
             <div class="between res"><div><strong>Haptic feedback</strong><small>A light tap on swap, copy and save</small></div>
@@ -634,7 +755,7 @@
               <button class="toggle" class:on={keepAwake} aria-pressed={keepAwake} aria-label="Keep the screen on" onclick={() => setKeepAwake(!keepAwake)}></button></div>
           </div>
         {/if}
-        {#if converters}
+        {#if converters && !pro.on}
         <div class="between sub"><h3>Results</h3></div>
         <div class="card">
           <strong>Precision</strong><small>Significant digits in a conversion. Auto shows up to 10 and drops trailing zeros.</small>
@@ -650,6 +771,39 @@
             <div class="between res"><div><strong>{label}</strong><small>{n} {n === 1 ? 'item' : 'items'}</small></div>
               <button class="link" disabled={!n} onclick={() => ask(`Clear ${String(label).toLowerCase()}?`, 'This removes them from this phone and cannot be undone.', fn as () => void)}>Clear</button></div>
           {/each}
+        </div>
+        <div class="between sub"><h3>Advanced</h3></div>
+        <div class="card adv" data-pro="settings">
+          <div class="between res"><div><strong>Professional mode</strong><small>Adds sources, working and precision to tool screens</small></div>
+            <button class="toggle" class:on={pro.on} aria-pressed={pro.on} aria-label="Professional mode" onclick={() => setPro('on', !pro.on)}></button></div>
+          {#if pro.on}
+            <div class="divider"></div>
+            <strong>Significant figures</strong><small>For results; Auto keeps the app's usual rounding</small>
+            <div class="seg" role="group" aria-label="Significant figures">
+              {#each ['auto', '3', '4', '6', '8'] as v (v)}<button class:active={pro.sig === v} aria-pressed={pro.sig === v} onclick={() => setPro('sig', v as Sig)}>{v === 'auto' ? 'Auto' : v}</button>{/each}
+            </div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Scientific notation</strong><small>Very large and very small results as 1.23 × 10⁻⁴</small></div>
+              <button class="toggle" class:on={pro.sci} aria-pressed={pro.sci} aria-label="Scientific notation" onclick={() => setPro('sci', !pro.sci)}></button></div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Show sources</strong><small>Where each result's numbers come from, with the date they were checked</small></div>
+              <button class="toggle" class:on={pro.sources} aria-pressed={pro.sources} aria-label="Show sources" onclick={() => setPro('sources', !pro.sources)}></button></div>
+            {#if converters}
+              <div class="divider"></div>
+              <div class="between res"><div><strong>Batch conversion</strong><small>A box under each converter to convert a list of values at once</small></div>
+                <button class="toggle" class:on={pro.batch} aria-pressed={pro.batch} aria-label="Batch conversion" onclick={() => setPro('batch', !pro.batch)}></button></div>
+            {/if}
+            {#if FLAVOR && APP_EXTRAS[FLAVOR]?.length}
+              <div class="divider"></div>
+              <div class="extras"><strong>Also in {FLAVOR_NAME}</strong>
+                <ul>{#each APP_EXTRAS[FLAVOR] ?? [] as x (x)}<li>{x}</li>{/each}</ul></div>
+            {/if}
+            {#if FLAVOR && APP_DATA[FLAVOR]?.length}
+              <div class="divider"></div>
+              <strong>Reference data</strong><small>Last checked {checkedText()}</small>
+              <ul class="datalist">{#each APP_DATA[FLAVOR] ?? [] as x (x)}<li>{x}</li>{/each}</ul>
+            {/if}
+          {/if}
         </div>
         <div class="between sub"><h3>About</h3></div>
         <div class="card">
@@ -674,7 +828,7 @@
           {#each partsOf(view.id) ?? [] as [group, list], gi (group)}
             <div class="between sub"><h3>{group}</h3></div>
             <div class="card">
-              {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, iconOf(view.id), x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
+              {#each list as x, i (x.id)}{#if i}<div class="divider"></div>{/if}{@render plainRow(x.name, count(x), () => openConv((view as { id: string }).id, x.id))}{/each}
             </div>
           {/each}
         {:else if loaded[view.id]?.custom && CUSTOM_VIEWS[loaded[view.id].custom!] && !loaded[view.id].modes?.length}
@@ -686,7 +840,7 @@
           {#each modeGroups(view.id) as [group, list], gi (group)}
             {#if group}<div class="between sub"><h3>{group}</h3></div>{/if}
             <div class="card" class:sp={!group}>
-              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render row(gi + i, modeIcon(view.id, md.value), md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
+              {#each list as md, i (md.value)}{#if i}<div class="divider"></div>{/if}{@render plainRow(md.label, modeBrief((view as { id: string }).id, md.value) ?? aboutLine((view as { id: string }).id, md.value), () => openMode((view as { id: string }).id, md.value))}{/each}
             </div>
           {:else}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Loading calculators…</small></div>{/each}
         {/if}
@@ -704,7 +858,7 @@
         <div class="card convert" style="margin:0">
           <div class="between"><small>From</small><button class="link" onclick={() => (amount = '')}>Clear</button></div>
           <div class="amtrow">
-            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
+            <input class="amount" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" use:field={convKb} value={amount} oninput={(e) => (amount = e.currentTarget.value)} />
             <div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => (amount = stepped(amount, -1))}>−</button><button class="circle" aria-label="Increase" onclick={() => (amount = stepped(amount, 1))}>+</button></div>
           </div>
           <button class="unit" aria-label="From unit" aria-haspopup="dialog" onclick={() => openPicker('from')}><span>{labelOf(from)}</span>{@render ic('chev')}</button>
@@ -716,6 +870,39 @@
           <button class="unit" aria-label="To unit" aria-haspopup="dialog" onclick={() => openPicker('to')}><span>{labelOf(to)}</span>{@render ic('chev')}</button>
         </div>
         {#if result.err !== undefined}<div class="formula err" role="alert">{result.err}</div>{:else}<div class="formula">{formula}</div>{/if}
+        {#if pro.on}
+          {#if pro.sources}<p class="srcline">{sourceFor(tid, conv.id)} · checked {checkedText()}</p>{/if}
+          <div class="card working" data-pro="working">
+            <div class="whead"><strong>How this was worked out</strong>
+              <button class="cpy" aria-label="Copy the result and how it was worked out" onclick={() => copyText(`${summary}\n${convWorking}${pro.sources ? `\nSource: ${sourceFor(tid, conv.id)} (checked ${checkedText()})` : ''}`)}>{@render ic('copy')}</button></div>
+            <code>{convWorking}</code>
+            {#if result.text}<small>{amount || 0} {from} = <b>{result.text}</b> {to}</small>{/if}
+          </div>
+          {#if pro.batch}
+          <div class="between sub"><h3>Batch conversion</h3>{#if batch}<button class="link" onclick={() => (batch = '')}>Clear</button>{/if}</div>
+          <div class="card batch" data-pro="batch">
+            <small>Paste values in {from}, one to a line, to convert them all to {to}</small>
+            <textarea rows="4" aria-label="Values to convert" placeholder={'1\n2.5\n10'} bind:value={batch}></textarea>
+            {#if batchRows.length}
+              <div class="between thead"><small>{from}</small><small>{to}</small></div>
+              {#each batchRows as r, i (i)}<div class="divider"></div><div class="between res"><small>{r.in}</small><strong>{r.out}</strong></div>{/each}
+              <button class="btn" onclick={() => copyText(batchRows.map(r => `${r.in} ${from}\t${r.out} ${to}`).join('\n'))}>{@render ic('copy')} Copy all</button>
+            {/if}
+          </div>
+          {/if}
+          <div class="between sub"><h3>Your units</h3></div>
+          <div class="card form custom" data-pro="custom">
+            {#each customUnits[conv.id] ?? [] as c (c.name)}
+              <div class="between res"><div><strong>{c.name}</strong><small>1 {c.name} = {fmt(c.factor)} {c.ref}</small></div><button class="link" onclick={() => removeCustom(conv.id, c.name)}>Remove</button></div><div class="divider"></div>
+            {/each}
+            <small>Add a unit of your own to this converter</small>
+            <input class="entry" type="text" autocomplete="off" aria-label="Unit name" placeholder="Name, such as stride" bind:value={cuName} />
+            <div class="cu"><span>1 = </span><input class="entry" type="text" inputmode="decimal" autocomplete="off" aria-label="How many of the other unit" placeholder="0.75" bind:value={cuFactor} />
+              <select class="entry" aria-label="Other unit" bind:value={cuRef}>{#each conv.units.filter(u => typeof u[2] === 'number' && !(customUnits[conv.id] ?? []).some(c => c.name === u[0])) as u (u[0])}<option value={u[0]}>{u[0]}</option>{/each}</select></div>
+            {#if cuErr}<small class="err" role="alert">{cuErr}</small>{/if}
+            <button class="btn" onclick={addCustom}>Add unit</button>
+          </div>
+        {/if}
         <div class="actionrow">
           <button class="btn" onclick={saveConversion}>{@render ic('bookmark')} Save conversion</button>
           <button class="circle" aria-label="Share as a card" onclick={openCard}>{@render ic('share')}</button>
@@ -769,26 +956,34 @@
               <div class="between"><span>{fieldLabel(o)}</span><button class="toggle" class:on={!!mOpts[o.key]} aria-pressed={!!mOpts[o.key]} aria-label={o.label} onclick={() => (mOpts[o.key] = !mOpts[o.key])}></button></div>
             {:else}
               <div class="amtrow">
-                <input class="entry" type="text" inputmode={o.type === 'number' ? 'decimal' : undefined} autocomplete="off" aria-label={o.label} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
+                <input class="entry" type="text" autocomplete="off" aria-label={o.label} use:field={keyboardFor(o)} value={o.type === 'number' ? shown(o.key) : (mOpts[o.key] as string)}
                   oninput={(e) => { const t = e.currentTarget.value; if (o.type === 'number') { typed[o.key] = t; mOpts[o.key] = readNum(t); } else mOpts[o.key] = t; }} />
                 {#if o.type === 'number'}<div class="stepper"><button class="circle" aria-label="Decrease" onclick={() => { mOpts[o.key] = stepOpt(o, -1); delete typed[o.key]; }}>−</button><button class="circle" aria-label="Increase" onclick={() => { mOpts[o.key] = stepOpt(o, 1); delete typed[o.key]; }}>+</button></div>{/if}
               </div>
-              {#if outOfRange(o, mOpts[o.key])}<small class="range">{outOfRange(o, mOpts[o.key])}</small>{/if}
+              {#if outOfRange(o, mOpts[o.key])}<small class="range" role="alert">{outOfRange(o, mOpts[o.key])}</small>{/if}
             {/if}
           {/each}
         </div>{/if}
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
         {#if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
+          <!-- marks where the result starts, for the "see the result" button -->
+          <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
+          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
+            pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode, mDef.countryAware ? getCountry(country).code : undefined), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
-          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText} />
+          {#if resBelow && !kp}
+            {@const head = mOut.calc?.headline ? `${mOut.calc.headline.label}: ${mOut.calc.headline.value}` : mOut.stats?.[0] ? `${mOut.stats[0][0]}: ${mOut.stats[0][1]}` : 'See the result'}
+            <button class="jump" onclick={showResult}><span>{head}</span>{@render ic('chev')}</button>
+          {/if}
         {/if}
         {/if}
       {/if}
     </div>
   </div>
 
+  {#if kp}<Keypad kb={kp.kb} hasNext={kp.next} onkey={padKey} />{/if}
   <div class="nav">
     {#each NAV as n (n.id)}
       <button class:active={tab === n.id} aria-label={n.label} aria-current={tab === n.id ? 'page' : undefined} onclick={() => pickTab(n.id)}>{@render ic(n.icon)}{#if tab === n.id}{n.label}{/if}</button>
@@ -863,43 +1058,57 @@
   h2 { font-size: calc(24px * var(--ts, 1)); letter-spacing: -.9px; font-weight: 650; }
   h3 { font-size: calc(17px * var(--ts, 1)); letter-spacing: -.45px; font-weight: 650; }
   small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; }
-  small.range { display: block; margin-top: 6px; }
+  small.range { display: block; margin-top: 6px; color: var(--err, #d0473f); font-weight: 600; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .content { padding: 10px 18px 20px; }
   .between { display: flex; align-items: center; justify-content: space-between; }
-  .bar h3 { flex: 1; text-align: center; padding: 0 8px; }
+  .bar h3 { flex: 1; text-align: left; padding: 0 6px 0 10px; line-height: 1.2; font-size: calc(16px * var(--ts, 1)); }
   .sub { margin: 22px 0 13px; }
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
-  .hello { min-width: 0; } .hello .appname { display: block; color: var(--accent); font-weight: 650; letter-spacing: .01em; margin-bottom: 2px; }
+  /* the app's name opens the page, small, with Flow in the app's colour and the rest in the text colour */
+  .hello { min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .protag { font-size: calc(11px * var(--ts, 1)); font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; color: var(--key-accent, var(--accent)); background: color-mix(in srgb, var(--key-accent, var(--accent)) 14%, transparent); min-height: 24px; }
+  .prohint { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 18px; padding: 8px 8px 8px 16px; margin: -7px 0 12px; box-shadow: var(--shadow); }
+  .prohint span { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
+  .prohint b { color: var(--ink); font-weight: 600; font-size: calc(14px * var(--ts, 1)); }
+  .prohint small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phx { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); flex-shrink: 0; }
+  .phx :global(svg) { width: 16px; height: 16px; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; color: var(--ink); } .hello h2 .flow { color: var(--key-accent, var(--accent)); }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
   .icon svg { width: 23px; height: 23px; }
   .dark .icon { color: var(--ink); }
+  .list.plain { min-height: 52px; } .list.plain > div { padding-left: 2px; }
+  .empty strong { display: block; margin-bottom: 4px; } .empty small { color: var(--muted); line-height: 1.5; }
+  .icon.brand { background: var(--tint); color: var(--key-accent, var(--accent)); }
   .blue { background: var(--blue); } .cream { background: var(--cream); } .purple { background: var(--purple); } .mint { background: var(--mint); } .red { background: var(--red); }
-  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 18px; color: var(--muted); margin: 19px 0; }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 4px 16px; border-radius: 24px; color: var(--muted); margin: 19px 0; }
   .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
-  .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
+  .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 52%; line-height: 1.15; position: relative; }
   .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
-  .hero .stats { position: relative; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 58%; font-size: calc(12px * var(--ts, 1)); color: var(--ink); }
-  .hero .stats b { font-size: calc(15px * var(--ts, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* the counts stay in the left half, clear of the picture: each count keeps its words together and wraps as a whole */
   .hero .btn { position: relative; }
   .resume { padding: 12px 16px; }
   .hero .bg { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity .4s ease; }
-  .hero .bg.lt { background-color: #faf5ea; } .hero .bg.dk { background-color: #20242c; opacity: 0; }
+  /* no fill behind the graphic: the banner sits on the page's own colour in light and dark */
+  .hero .bg.lt { background-color: transparent; } .hero .bg.dk { background-color: transparent; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
-  .btn { background: var(--primary); color: var(--on); border-radius: 18px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
+  .btn { background: var(--primary); color: var(--on); border-radius: 25px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .tool strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
+  .tool strong { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
   .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
+  /* Popular tools: a band of the app's tint across the top of each card, with the tool's icon in the accent */
+  .tool .icon { width: calc(100% + 28px); height: 54px; margin: -14px -14px 0; border-radius: 22px 22px 0 0; }
+  .tool .icon svg { width: 26px; height: 26px; }
   .arr svg { width: 16px; height: 16px; }
   .card { background: var(--card); padding: 16px; border-radius: 23px; box-shadow: var(--shadow); margin-bottom: 12px; }
   .card.sp { margin-top: 19px; }
@@ -916,34 +1125,40 @@
   .convert { padding: 19px; border-radius: 25px; }
   .convert .amount { font-size: calc(37px * var(--ts, 1)); letter-spacing: -1.5px; font-weight: 600; margin: 12px 0 15px; line-height: 1.3; }
   .card.convert input.amount { border: 0; background: transparent; outline: none; min-width: 0; width: 100%; display: block; padding: 0; }
-  .convert .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .convert .unit { background: var(--bg); border-radius: 18px; min-height: 50px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .unit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .unit svg { width: 16px; height: 16px; color: var(--muted); transform: rotate(90deg); }
   .amtrow { display: flex; align-items: center; gap: 12px; }
   .amtrow .amount, .amtrow .entry { flex: 1; min-width: 0; }
   .stepper { display: flex; gap: 8px; flex-shrink: 0; }
-  .stepper .circle { width: 40px; height: 40px; background: var(--bg); font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: 500; }
+  .stepper .circle { width: 44px; height: 44px; background: var(--bg); font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: 500; }
   input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; display: none; }
   .unitrow { width: 100%; text-align: left; border-radius: 12px; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); }
   .unitrow.hl { background: var(--tint, var(--blue)); }
   .unitrow small { color: var(--ink); }
   .all .divider { margin: 8px 0; }
-  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 650; }
+  .thead small { letter-spacing: 0; font-size: 12px; font-weight: 650; }
   .bar + .card { margin-top: 19px; }
-  .form .unit { background: var(--bg); border-radius: 14px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
+  .form .unit { background: var(--bg); border-radius: 18px; min-height: 50px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
   .about strong { margin-bottom: 8px; } .about p { color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.6; margin: 0 0 10px; } .about p:last-child { margin: 0; }
   .loadrow { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 120px; }
   .pre { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
   .htmlout { overflow-x: auto; color: #292d37; background: #fff; }
+  /* A generated document (like an invoice) on a phone: the card gives the margin, and its table gets a smaller type so it fits */
+  .htmlout > :global(div) { padding: 0 !important; }
+  .htmlout :global(table) { font-size: 13px; }
+  .htmlout :global(td), .htmlout :global(th) { padding: 6px 4px !important; }
+  .htmlout :global(h1) { font-size: 20px; }
   .custom { overflow-x: auto; }
   .form .area { resize: vertical; min-height: 110px; line-height: 1.5; font-family: inherit; }
-  .form .entry { border: 0; background: var(--bg); border-radius: 14px; padding: 13px; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
+  .form .entry { border: 1.5px solid transparent; background: var(--bg); border-radius: 18px; padding: 13px 15px; min-height: 50px; font-size: calc(15px * var(--ts, 1)) !important; width: 100%; font-size: calc(14px * var(--ts, 1)); font-weight: 550; outline: none; color: var(--ink); -webkit-appearance: none; appearance: none; }
   .form .unit.pill { margin-bottom: 0; }
   .form .divider { margin: 16px 0; }
   .res { gap: 16px; padding: 2px 0; } .res small { flex: 1; } .res > div strong { text-align: left; } .amount.copy { cursor: pointer; } .res strong { text-align: right; font-size: calc(14px * var(--ts, 1)); }
   .seg { display: flex; align-items: center; padding: 4px; border-radius: 30px; background: var(--bg); gap: 3px; margin-top: 12px; }
+  .seg.sizes button { padding: 10px 4px; }
   .seg button { flex: 1; padding: 10px 12px; border-radius: 24px; color: var(--muted); font-weight: 550; font-size: calc(13px * var(--ts, 1)); }
   .seg.sizes button { padding: 10px 4px; font-size: calc(12px * var(--ts, 1)); white-space: nowrap; }
   .seg button.active { background: var(--primary); color: var(--on); }
@@ -954,7 +1169,8 @@
   .stack { display: grid; gap: 13px; }
   .btn.danger { background: #b93632; color: white; }
   .btn.outline { background: none; border: 1px solid var(--muted); color: var(--ink); }
-  .toggle { background: #c2c9cb; width: 43px; height: 25px; border-radius: 20px; padding: 3px; flex-shrink: 0; }
+  .toggle { background: #c2c9cb; width: 46px; height: 27px; border-radius: 20px; padding: 3px; flex-shrink: 0; position: relative; }
+  .toggle::after { content: ""; position: absolute; inset: -10px -8px; } /* a bigger area to tap than the switch itself */
   .toggle::before { content: ""; display: block; background: white; width: 19px; height: 19px; border-radius: 50%; transition: .2s; box-shadow: 0 1px 4px #0002; }
   .toggle.on { background: #388b79; } .toggle.on::before { transform: translateX(18px); }
   .swap { width: 45px; height: 45px; border: 4px solid var(--bg); margin: -23px 20px -23px auto; border-radius: 50%; position: relative; z-index: 2; display: grid; place-items: center; background: var(--primary); color: var(--on); }
@@ -969,7 +1185,7 @@
   .nav button { color: var(--muted); padding: 11px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--ts, 1)); font-weight: 600; }
   .nav button.active { background: var(--primary); color: var(--on); }
   .nav svg { width: 20px; height: 20px; }
-  .overlay { position: fixed; inset: 0; background: #18212b55; z-index: 10; display: flex; align-items: flex-end; backdrop-filter: blur(4px); }
+  .overlay { position: fixed; inset: 0; background: #18212b55; z-index: 10; display: flex; align-items: flex-end; }
   .sheet { background: var(--bg); width: 100%; max-height: 82%; border-radius: 28px 28px 0 0; padding: 18px 18px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); display: flex; flex-direction: column; color: var(--ink); }
   .cardimg { display: block; width: auto; max-width: 100%; max-height: 58vh; margin: 14px auto 16px; border-radius: 22px; box-shadow: var(--shadow); border: 1px solid var(--line); object-fit: contain; }
   .sheet .sheetsearch { margin: 14px 0; }
@@ -978,4 +1194,56 @@
   .pick .list svg { color: var(--primary); }
   .pick .divider { margin: 0; }
   .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: var(--primary); color: var(--on); border-radius: 20px; padding: 14px 24px; z-index: 20; box-shadow: 0 6px 35px #0002; max-width: 90%; text-align: center; }
+
+  /* ── forms: a clear focus ring, the keypad, and the jump to the result ── */
+  .shell.dark { color-scheme: dark; }
+  /* Professional mode */
+  .adv .extras { background: var(--tint); border-radius: 16px; padding: 12px 14px; }
+  .adv ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: calc(13px * var(--ts, 1)); line-height: 1.55; }
+  .srcline { margin: 4px 6px 12px; color: var(--muted); font-size: calc(11.5px * var(--ts, 1)); }
+  .working .whead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .cpy { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--key-accent, var(--accent)); background: var(--tint); }
+  .cpy :global(svg) { width: 16px; height: 16px; }
+  .working code { display: block; background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: calc(13px * var(--ts, 1)); margin-bottom: 8px; overflow-wrap: anywhere; }
+  .batch textarea { width: 100%; box-sizing: border-box; margin: 8px 0 10px; min-height: 96px; border-radius: 18px; padding: 12px 14px; border: 1.5px solid var(--line, rgba(127,127,127,.25)); background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
+  .batch .btn { margin-top: 10px; }
+  .custom .cu { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0; }
+  .custom .cu span { color: var(--muted); } .custom .err { color: var(--key-del, #c62828); }
+  .custom > .entry { margin-top: 8px; }
+  /* keypad keys: in light mode the accent is deepened a little so key text stays easy to read on every app's colours */
+  .shell { --key-accent: color-mix(in srgb, var(--accent) 80%, #000); --key-del: #c62828; } .shell.dark { --key-accent: var(--accent); --key-del: #ff7a7a; }
+  /* the − and + buttons next to boxes take the app's accent */
+  .stepper .circle { color: var(--key-accent); font-weight: 600; }
+  .form .entry:focus, .card.convert input.amount:focus { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+  .form .entry::placeholder { color: var(--muted); opacity: .7; }
+  .shell.kpopen .content { padding-bottom: 330px; }
+  .resmark { height: 0; scroll-margin-top: 12px; }
+  .shell.kpopen .nav { visibility: hidden; }
+  .jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); z-index: 12;
+    display: flex; align-items: center; gap: 6px; max-width: calc(100% - 48px); background: var(--primary); color: var(--on); border-radius: 24px; padding: 11px 14px 11px 18px;
+    font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: 0 6px 24px #0003; }
+  .jump span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jump :global(svg) { width: 18px; height: 18px; transform: rotate(90deg); flex: none; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  /* ── interactive tool screens (invoice, Plot Studio, Molecule Studio, timers, notebook): the app's own look for
+     their boxes, drop-downs, date pickers, file pickers and buttons, instead of the browser's ── */
+  .custom :global(input), .custom :global(select), .custom :global(textarea) {
+    background-color: var(--bg); color: var(--ink); border: 1.5px solid transparent; border-radius: 16px; min-height: 48px; padding: 11px 14px;
+    font-size: calc(15px * var(--ts, 1)); box-sizing: border-box; max-width: 100%; min-width: 0; outline: none; -webkit-appearance: none; appearance: none; }
+  .custom :global(input[type=checkbox]), .custom :global(input[type=radio]) { -webkit-appearance: auto; appearance: auto; min-height: 0; padding: 0; border: 0; accent-color: var(--accent); width: 20px; height: 20px; }
+  .custom :global(input[type=range]) { -webkit-appearance: auto; appearance: auto; min-height: 0; padding: 0; background: none; accent-color: var(--accent); }
+  .custom :global(input[type=color]) { -webkit-appearance: auto; appearance: auto; padding: 4px; width: 56px; }
+  .custom :global(input[type=file]) { background: none; padding: 0; min-height: 0; border: 0; font-size: calc(13px * var(--ts, 1)); color: var(--muted); max-width: 100%; }
+  .custom :global(input[type=file]::file-selector-button) { border: 0; border-radius: 20px; padding: 10px 16px; margin-right: 10px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; }
+  .custom :global(textarea) { min-height: 96px; line-height: 1.5; }
+  .custom :global(input:focus), .custom :global(select:focus), .custom :global(textarea:focus) { border-color: var(--accent); }
+  .custom :global(select) { padding-right: 40px; background-repeat: no-repeat; background-size: 6px 6px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; text-overflow: ellipsis; }
+  /* date and time boxes keep their calendar or clock button, which opens the phone's own picker */
+  .custom :global(input[type=date]), .custom :global(input[type=time]), .custom :global(input[type=datetime-local]), .custom :global(input[type=month]) { -webkit-appearance: auto; appearance: auto; display: flex; align-items: center; }
+  .custom :global(::-webkit-calendar-picker-indicator) { opacity: .75; cursor: pointer; padding: 4px; border-radius: 8px; }
+  .shell.dark .custom :global(::-webkit-calendar-picker-indicator) { filter: invert(.85); }
+  .custom[data-custom=document] :global(button), .custom[data-custom=plotstudio] :global(button), .custom[data-custom=molstudio] :global(button), .custom[data-custom=labtimer] :global(button), .custom[data-custom=labnotebook] :global(button) { border-radius: 16px; min-height: 44px; }
+  .custom[data-custom=document] :global(button.x) { min-height: 0; }
 </style>

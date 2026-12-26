@@ -2,7 +2,7 @@
 // converter or calculator in it with its default values. Collects screens that show an error or no result.
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { readFileSync } from 'node:fs';
+import { readFileSync, appendFileSync } from "node:fs";
 import { phoneCheck, evalMedia, PHONE } from './phone-check';
 
 export interface PhoneReport { text: Map<string, string[]>; wide: Map<string, string[]>; tap: Map<string, string[]>; notes: Map<string, string[]> }
@@ -92,6 +92,7 @@ export async function sweep(flavor: string): Promise<SweepReport> {
         if (!target) { report.problems.push(`${name} › ${item}: not listed`); continue; }
         await fireEvent.click(target); await tick();
         report.screens++;
+        if (process.env.SWEEP_LOG) appendFileSync(process.env.SWEEP_LOG, `  ${report.screens} ${name} › ${item} ${Date.now() % 100000}\n`);
         // converters show a result card at once; calculators run their tool and fill a card or an error
         const ok = await waitFor(() => {
           const err = container.querySelector('.formula.err');

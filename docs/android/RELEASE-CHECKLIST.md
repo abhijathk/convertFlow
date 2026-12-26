@@ -5,6 +5,7 @@ Copy per release. Tick in order; **(you)** items are yours.
 ## Code and build
 - [ ] Branch merged and up to date with main
 - [ ] `npm test` passes
+- [ ] `npm run test:flavors -- <flavor>` passes, and the app meets every rule in `docs/flow-app-standards.md`
 - [ ] `node scripts/build-flavor.mjs <flavor>` succeeds; bundle size noted: ____ MB
 - [ ] Browser end-to-end sweep: every tool and mode opens and gives a result, no console errors, light and dark
 - [ ] Online screens say they need a connection; the internet permission is kept only for apps with online screens

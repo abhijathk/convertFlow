@@ -241,11 +241,12 @@ const countryOut = (scope: string, gross: number, t: F.TaxResult, mainLabel: str
 };
 /** Income tax for the selected country: built-in rules where verified, otherwise the bands the user enters. */
 function computeTax(o: O, annual: number, pre: number, payroll: boolean): { res: F.TaxResult; mainLabel: string; scope: string } {
-  const cc = region().code;
-  if (cc === 'US') { const r = F.taxUS(annual, { pretax: pre, status: String(o.status), itemized: N(o.itemized), credits: N(o.credits), statePct: N(o.state) }); const fica = payroll ? F.ficaTax(annual) : null; const res = fica ? { ...r, extra: [...r.extra, { label: 'Social Security + Medicare', amount: fica.total }], total: r.total + fica.total, net: r.net - fica.total } : r; return { res, mainLabel: 'Federal income tax', scope: `United States ${F.TAX_YEAR}` }; }
-  if (cc === 'AU') return { res: F.taxAU(annual - pre, N(o.au_ded), !!o.au_med), mainLabel: 'Income tax', scope: 'Australia 2026–27' };
-  if (cc === 'GB') return { res: F.taxUK(annual, (pre / (annual || 1)) * 100, !!o.uk_ni), mainLabel: 'Income tax', scope: 'United Kingdom 2026–27' };
-  if (cc === 'IN') return { res: F.taxIN(annual, { regime: o.in_regime === 'old' ? 'old' : 'new', age: o.in_age as 'under60', salaried: !!o.in_sal, deductions: N(o.in_ded) + (o.in_regime === 'old' ? pre : 0) }), mainLabel: 'Income tax', scope: `India FY 2026–27 (${o.in_regime === 'old' ? 'old' : 'new'} regime)` };
+  const cc = region().code, year = Number(o.year ?? F.TAX_YEAR) || F.TAX_YEAR, fy = `${year}–${String(year + 1).slice(2)}`;
+  if (year !== F.TAX_YEAR && cc !== 'US' && !(cc === 'AU' && year === 2025) && !((cc === 'GB' || cc === 'IN') && year === 2025)) throw new ToolError(`${region().name} hasn't published its ${fy} rates yet. Pick ${F.TAX_YEAR}–${String(F.TAX_YEAR + 1).slice(2)} or an earlier year.`);
+  if (cc === 'US') { const r = F.taxUS(annual, { year, pretax: pre, status: String(o.status), itemized: N(o.itemized), credits: N(o.credits), statePct: N(o.state) }); const fica = payroll ? F.ficaTax(annual) : null; const res = fica ? { ...r, extra: [...r.extra, { label: 'Social Security + Medicare', amount: fica.total }], total: r.total + fica.total, net: r.net - fica.total } : r; return { res, mainLabel: 'Federal income tax', scope: `United States ${year}` }; }
+  if (cc === 'AU') return { res: F.taxAU(annual - pre, N(o.au_ded), !!o.au_med, year), mainLabel: 'Income tax', scope: `Australia ${fy}` };
+  if (cc === 'GB') return { res: F.taxUK(annual, (pre / (annual || 1)) * 100, !!o.uk_ni), mainLabel: 'Income tax', scope: `United Kingdom ${fy}` };
+  if (cc === 'IN') return { res: F.taxIN(annual, { regime: o.in_regime === 'old' ? 'old' : 'new', age: o.in_age as 'under60', salaried: !!o.in_sal, deductions: N(o.in_ded) + (o.in_regime === 'old' ? pre : 0) }), mainLabel: 'Income tax', scope: `India FY ${fy} (${o.in_regime === 'old' ? 'old' : 'new'} regime)` };
   let bands: [number, number][]; try { bands = F.parseBands(String(o.bands)); } catch (e) { throw new ToolError((e as Error).message); }
   return { res: F.taxCustom(annual, { bands, allowance: N(o.allowance), socialPct: N(o.social), pretax: pre }), mainLabel: 'Income tax', scope: `${region().name} (your bands)` };
 }
@@ -258,6 +259,8 @@ const taxOpts = (): NonNullable<ToolDef['options']> => [
 
 const incomeTax = calc('x', 'x', [
   num('income', 'Gross income ({cur} per year)', 95000, 0), num('pretax', 'Pre-tax deductions ({cur}: pension, 401k, HSA…)', 6000, 0),
+  // Professional mode: pick the tax year (US calendar years; elsewhere the year that starts then)
+  { ...sel('year', 'Tax year', [['2025', '2025 (2025–26 outside the US)'], ['2026', '2026 (2026–27 outside the US)'], ['2027', '2027 (US only so far)']]), default: String(F.TAX_YEAR), proOnly: true, showIf: { key: 'country', is: BUILT_IN } },
   ...taxOpts(),
   { ...txt('bands', 'Your country’s tax bands (upper limit:rate%, …)', '12000:0, 50000:20, 150000:30, :40'), showIf: { key: 'country', is: OTHER } }, { ...num('allowance', 'Tax-free allowance ({cur})', 0, 0), showIf: { key: 'country', is: OTHER } }, { ...num('social', 'Social security / pension contributions (% of income)', 0, 0, 60, 0.1), showIf: { key: 'country', is: OTHER } },
 ], o => {
@@ -293,14 +296,16 @@ export const taxTools = combine({ id: 'tax-calculators', name: 'Income Tax, Payc
 
 // ── Debt ─────────────────────────────────────────────────────────────────
 const card = calc('x', 'x', [num('bal', 'Card balance', 6500, 0), num('apr', 'Interest rate (APR %)', 22.9, 0, 60, 0.01), sel('goal', 'Plan', [['pay', 'I will pay a fixed amount each month'], ['months', 'I want to be debt-free in…'], ['min', 'Only the minimum payment']]), num('pay', 'Monthly payment', 250, 0), num('months', 'Months to pay it off', 24, 1, 600), num('minp', 'Minimum: % of balance', 2, 0.5, 10, 0.1), num('minf', 'Minimum: or at least', 25, 0)], o => {
-  need(N(o.bal), N(o.apr)); const r = N(o.apr) / 1200; let pay = N(o.pay), months: number, interest = 0;
+  // Card companies charge interest daily (APR ÷ 365 on each day's balance), so a month adds (1 + APR/365)^(365/12) − 1,
+  // a little more than APR ÷ 12. aprM is that monthly rate written as an APR, for the shared loan helpers.
+  need(N(o.bal), N(o.apr)); const r = Math.pow(1 + N(o.apr) / 36500, 365 / 12) - 1, aprM = r * 1200; let pay = N(o.pay), months: number, interest = 0;
   if (o.goal === 'months') { pay = Math.abs(F.pmt(r, N(o.months), -N(o.bal))); months = Math.round(N(o.months)); interest = pay * months - N(o.bal); }
   else if (o.goal === 'min') { let b = N(o.bal); months = 0; while (b > 0.005 && months < 1200) { const i = b * r, p = Math.min(b + i, Math.max(N(o.minf), (b * N(o.minp)) / 100 + i)); interest += i; b = b + i - p; months++; } pay = Math.max(N(o.minf), (N(o.bal) * N(o.minp)) / 100); }
-  else { months = F.monthsToPay(N(o.bal), N(o.apr), pay); if (!Number.isFinite(months)) throw new ToolError(`A payment of ${usd(pay)} does not even cover the monthly interest (${usd(N(o.bal) * r)}). Pay more.`); // the interest actually paid at this payment, with a smaller last payment (a level-payment schedule over the
+  else { months = F.monthsToPay(N(o.bal), aprM, pay); if (!Number.isFinite(months)) throw new ToolError(`A payment of ${usd(pay)} does not even cover the monthly interest (${usd(N(o.bal) * r)}). Pay more.`); // the interest actually paid at this payment, with a smaller last payment (a level-payment schedule over the
     // rounded-up months charged more: $2,621.95 instead of $2,566.36 for $6,500 at 22.9% paying $250)
     { let b = N(o.bal); for (let i = 0; i < Math.ceil(months) && b > 0.005; i++) { const it = b * r; interest += it; b = Math.max(0, b + it - pay); } } }
   const pts: [number, number][] = [[0, N(o.bal)]]; { let b = N(o.bal); for (let i = 1; i <= Math.min(months, 1200) && b > 0.005; i++) { const pay1 = o.goal === 'min' ? Math.min(b * (1 + r), Math.max(N(o.minf), (b * N(o.minp)) / 100 + b * r)) : Math.min(b * (1 + r), pay); b = b * (1 + r) - pay1; if (i % Math.max(1, Math.ceil(months / 60)) === 0 || b <= 0.005) pts.push([+(i / 12).toFixed(2), Math.max(0, b)]); } }
-  return out([['Payment per month', usd(pay)], ['Time to pay off', dur(months)], ['Total interest', usd(interest)], ['Total paid', usd(N(o.bal) + interest)], ['Interest share of everything paid', pct((interest / (N(o.bal) + interest)) * 100, 1)]], '', { line: { title: 'Balance', xLabel: 'Year', money: true, series: [{ name: 'Balance', points: pts }] }, donut: { title: 'What you pay', slices: [{ label: 'Balance', value: N(o.bal) }, { label: 'Interest', value: interest }] } });
+  return out([['Payment per month', usd(pay)], ['Time to pay off', dur(months)], ['Total interest', usd(interest)], ['Total paid', usd(N(o.bal) + interest)], ['Interest share of everything paid', pct((interest / (N(o.bal) + interest)) * 100, 1)]], 'Interest is added daily (APR ÷ 365), as card companies do.', { line: { title: 'Balance', xLabel: 'Year', money: true, series: [{ name: 'Balance', points: pts }] }, donut: { title: 'What you pay', slices: [{ label: 'Balance', value: N(o.bal) }, { label: 'Interest', value: interest }] } });
 });
 const debtPlan = listCalc('x', 'One debt per line: name, balance, APR %, minimum payment', 'Visa, 6500, 22.9, 150\nStore card, 1800, 27.5, 45\nCar loan, 9000, 6.5, 280\nStudent loan, 14000, 5.1, 160', [num('budget', 'Total you can pay each month', 1000, 0)], (s, o) => {
   const debts = lines(s).map(l => { const p = l.split(',').map(x => x.trim()); return { name: p[0], balance: Number(p[1]), apr: Number(p[2]), min: Number(p[3]) }; }); if (!debts.length || debts.some(d => !d.name || [d.balance, d.apr, d.min].some(n => !Number.isFinite(n) || n < 0))) throw new ToolError('Use one line per debt: name, balance, APR, minimum — for example: Visa, 6500, 22.9, 150');
