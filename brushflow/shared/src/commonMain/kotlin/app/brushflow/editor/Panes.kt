@@ -211,7 +211,7 @@ fun Hollow(text: String) = Label(text, Modifier.padding(horizontal = 4.dp), colo
 class Act(val name: String, val can: Boolean = true, val on: Boolean = false, val new: Boolean = false, val run: () -> Unit)
 
 @Composable
-fun Acts(columns: Int, vararg all: Act) = Grid(all.toList(), columns) { a, m -> Choice(a.name, m, on = a.on, enabled = a.can, new = a.new, onTap = a.run) }
+fun Acts(columns: Int, vararg all: Act) = Grid(all.toList(), columns) { a, m -> Choice(a.name, m, side = if (columns > 2) 2.dp else 8.dp, on = a.on, enabled = a.can, new = a.new, onTap = a.run) }
 
 /** A small picture of what [commands] make on an empty sheet, with the user's patterns and styles at hand. */
 @Composable

@@ -52,6 +52,8 @@ import app.brushflow.ui.Picker
 import app.brushflow.ui.Slider
 import app.brushflow.ui.Tabs
 import app.brushflow.ui.ValueSlider
+import app.brushflow.ui.Strong
+import app.brushflow.ui.outline
 import app.brushflow.ui.shade
 import app.brushflow.ui.tap
 import kotlinx.serialization.json.put
@@ -74,6 +76,14 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
         }
         e.task?.let { t ->
             TaskPanel(e, t)
+            return@Column
+        }
+        if (e.picture?.quickMask == true && !e.brushEditing) {
+            Box(Modifier.height(36.dp).padding(start = 4.dp), Alignment.CenterStart) { Label("Quick Mask", size = 18, weight = Strong) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(13.dp)) {
+                QuickMaskPanel(e, links)
+                QuickMaskLook(e)
+            }
             return@Column
         }
         if (e.showsBrush) {
@@ -106,6 +116,13 @@ fun WidePanel(e: Editor, links: EditorLinks) {
     }
     e.task?.let { t ->
         WideTaskPanel(e, t)
+        return
+    }
+    if (e.picture?.quickMask == true && !e.brushEditing) {
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp)) { QuickMaskPanel(e, links) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp)) { QuickMaskLook(e) }
+        }
         return
     }
     if (e.showsBrush) {
@@ -199,6 +216,10 @@ private fun LayerRow(e: Editor, l: Layer) {
         ) {
             Label(l.name, weight = FontWeight.SemiBold)
             Label(detail(l), size = 13, colour = p.secondary)
+        }
+        e.masks[l.id]?.let { mask ->
+            val held = on && e.picture?.channels?.target?.kind == "layerMask"
+            Image(mask, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).outline(held, 10.dp).tap("Mask of ${l.name}") { e.maskInHand(l.id, !held) }, contentScale = ContentScale.Crop)
         }
         IconButton(if (l.visible) Lines.Eye else Lines.EyeOff, if (l.visible) "Hide ${l.name}" else "Show ${l.name}") { e.props(l.id) { put("visible", !l.visible) } }
     }

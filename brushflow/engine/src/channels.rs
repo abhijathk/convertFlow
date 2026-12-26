@@ -18,6 +18,89 @@ pub struct Eyes {
     pub mask_opacity: f32,
     /// One colour channel in its own colour, not grey.
     pub in_color: bool,
+    pub sheer: Option<Sheer>,
+}
+
+/// How a selection being refined shows on the picture.
+#[derive(Clone, PartialEq)]
+pub struct Sheer {
+    pub how: Look,
+    pub strength: f32,
+    /// Shows this instead of the picture's own selection.
+    pub instead: Option<Kept>,
+    /// Shows only the band along the edge, this many pixels to both sides.
+    pub edge: Option<f64>,
+}
+
+/// The selection as it was; one is itself only.
+#[derive(Clone)]
+pub struct Kept(pub std::sync::Arc<Surface>);
+
+impl PartialEq for Kept {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Look {
+    /// What is left out is tinted red.
+    Red,
+    Black,
+    White,
+    /// White is selected and black is not.
+    Mask,
+    /// Only what is selected.
+    Alone,
+}
+
+impl Look {
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "red" => Self::Red,
+            "black" => Self::Black,
+            "white" => Self::White,
+            "mask" => Self::Mask,
+            "alone" => Self::Alone,
+            _ => return None,
+        })
+    }
+}
+
+/// `px` as `sheer` shows the selection over it.
+fn veil(doc: &Document, sheer: &Sheer, r: Rect, factor: u32, px: &mut [[f32; 4]]) {
+    let Some(s) = sheer.instead.as_ref().map(|k| &*k.0).or(doc.selection.as_ref()) else { return };
+    let values = match sheer.edge {
+        None => sample(s, r, factor),
+        Some(radius) => {
+            // The band of a page needs what lies around the page.
+            let reach = (radius / f64::from(factor)).round().max(1.0) as i32;
+            let wide = r.inflate(reach * factor as i32);
+            let all = sample(s, wide, factor);
+            let (w, h) = (wide.width().div_ceil(factor) as usize, wide.height().div_ceil(factor) as usize);
+            let [grown, shrunk] = [true, false].map(|grow| photocraft_algo::matting::morph(&all, w, h, reach as usize, grow));
+            let (cw, ch) = (r.width().div_ceil(factor) as usize, r.height().div_ceil(factor) as usize);
+            let from = |x: usize, y: usize| (y + reach as usize) * w + x + reach as usize;
+            (0..ch).flat_map(|y| (0..cw).map(move |x| (x, y))).map(|(x, y)| grown[from(x, y)] - shrunk[from(x, y)]).collect()
+        }
+    };
+    let color = match sheer.how {
+        Look::Red => [1.0, 0.25, 0.2, 1.0],
+        Look::Black => [0.0, 0.0, 0.0, 1.0],
+        Look::White => [1.0; 4],
+        Look::Mask | Look::Alone => [0.0; 4],
+    };
+    for (o, v) in px.iter_mut().zip(values) {
+        let v = v.clamp(0.0, 1.0);
+        if sheer.how == Look::Mask {
+            *o = [v, v, v, 1.0];
+            continue;
+        }
+        let a = (1.0 - v) * sheer.strength;
+        for (o, c) in o.iter_mut().zip(color) {
+            *o = c * a + *o * (1.0 - a);
+        }
+    }
 }
 
 /// The first channel of `s` in the cells of `r`.
@@ -61,6 +144,9 @@ fn tint(out: &mut [[f32; 4]], values: &[f32], [r, g, b]: [f32; 3], coverage: imp
 
 /// Changes `px`, the premultiplied picture in the cells of `r`, into what `eyes` show.
 pub fn look(doc: &Document, eyes: &Eyes, r: Rect, factor: u32, px: &mut [[f32; 4]]) {
+    if let Some(s) = &eyes.sheer {
+        return veil(doc, s, r, factor, px);
+    }
     let v = &eyes.view;
     if v.is_plain(doc) {
         return;

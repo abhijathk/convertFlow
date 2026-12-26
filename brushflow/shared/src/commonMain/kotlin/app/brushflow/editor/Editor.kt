@@ -79,6 +79,8 @@ data class Habits(
 
 /** One open picture and everything the screen around it shows. */
 @Stable
+private val NewMasks = listOf("revealAll", "hideAll", "revealSelection", "hideSelection", "fromTransparency").map { "layer.layerMask.$it" }
+
 class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** The engine takes one call at a time, in the order of the user's actions. */
     private val line = Dispatchers.Default.limitedParallelism(1)
@@ -88,6 +90,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var view by mutableStateOf(Viewport(Size(1f, 1f), Size(1f, 1f)))
     val pages = Pages(engine, scope)
     val thumbnails = mutableStateMapOf<Long, ImageBitmap>()
+
+    /** The layers' masks as small pictures. */
+    val masks = mutableStateMapOf<Long, ImageBitmap>()
 
     /** The edge of the selection in mask pixels, and how many picture pixels one of them stands for. */
     var ants by mutableStateOf<Pair<Path, Float>?>(null)
@@ -130,6 +135,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var touched by mutableStateOf<Offset?>(null)
     /** Whether strokes in a mask or a saved selection add to it or take away. */
     var paintsIn by mutableStateOf(true)
+
+    /** The settings of Select and Mask that were kept for the next time. */
+    var refining: Refining? = null
 
     /** The colour of a stroke. */
     val ink get() = if (picture?.masking == true) (if (paintsIn) "#ffffff" else "#000000") else colour.hex
@@ -288,6 +296,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         lead[t.group] = t
         trace = emptyList()
         if (t == Tool.Crop && picture != null) start(CropTask(this))
+        if (t == Tool.PerspectiveCrop && picture != null) start(PerspectiveCropTask(this))
+        if ((t == Tool.Slice || t == Tool.SliceSelect) && picture != null) start(SliceTask(this))
         if (t.group == Group.Shape && picture != null) {
             if (lastTool.group != Group.Shape) toolBeforeShapes = lastTool
             start(ShapeTask(this), false)
@@ -339,6 +349,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     fun command(id: String, params: JsonObject, then: (suspend (JsonElement) -> Unit)? = null): Job = run {
         try {
             val r = engine.command(id, params)
+            // A new mask is painted next, not the layer it belongs to.
+            if (id in NewMasks) engine.command("channel.target", one("channel", "mask"))
             then?.invoke(r)
         } finally {
             refresh()
@@ -378,6 +390,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
                 val bytes = ByteArray(THUMB * THUMB * 4)
                 engine.thumbnail(l.id, THUMB, bytes)?.takeIf { (w, h) -> (0 until w * h).any { bytes[it * 4 + 3].toInt() != 0 } }?.let { (w, h) -> l.id to imageOf(bytes, w, h) }
             }
+            val veils = p.layers.filter { it.hasMask }.mapNotNull { l ->
+                val bytes = ByteArray(THUMB * THUMB * 4)
+                engine.thumbnail(-1 - l.id, THUMB, bytes)?.let { (w, h) -> l.id to imageOf(bytes, w, h) }
+            }
             val whole = ByteArray(256 * 256 * 4)
             val counts = IntArray(256)
             val size = engine.thumbnail(null, 256, whole)
@@ -393,6 +409,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
                 histogram = counts
                 thumbnails.keys.retainAll(made.map { it.first }.toSet())
                 thumbnails.putAll(made)
+                masks.keys.retainAll(veils.map { it.first }.toSet())
+                masks.putAll(veils)
             }
         }
     }
@@ -448,6 +466,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         withContext(Dispatchers.Main) {
             pages.clear()
             thumbnails.clear()
+            masks.clear()
             ants = null
             picture = null
             measure = null
@@ -618,6 +637,13 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     fun keepLive() = run { liveOpen = false }
+
+    /** What strokes go to: the mask of a layer, or the layer itself. */
+    fun maskInHand(layer: Long, on: Boolean) = run {
+        engine.command("layer.select", buildJsonObject { put("layer", layer) })
+        engine.command("channel.target", one("channel", if (on) "mask" else "composite"))
+        refresh()
+    }
 
     fun copy() = command("edit.copy", { withContext(Dispatchers.Main) { say("Copied") } })
     fun cut() = command("edit.cut", { withContext(Dispatchers.Main) { say("Cut") } })

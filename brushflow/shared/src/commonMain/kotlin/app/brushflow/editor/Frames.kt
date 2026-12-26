@@ -100,7 +100,10 @@ private val Rim = Color(0xFFB87F00)
 /** The frame with its handles. [stem] adds the one above it that turns it. */
 fun DrawScope.frame(e: Editor, f: Corners, colour: Color, stem: Boolean = false, handles: Boolean = true) {
     val s = f.map(e.view::toScreen)
-    drawPath(Path().apply { s.all.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }, colour, style = Stroke(3.dp.toPx()))
+    val path = Path().apply { s.all.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
+    // White would be lost on white paper.
+    if (colour == Color.White) drawPath(path, Color(0x40000000), style = Stroke(5.dp.toPx()))
+    drawPath(path, colour, style = Stroke(3.dp.toPx()))
     if (!handles) return
     if (stem) drawLine(colour, s.handles[1], stemOf(s, 37.dp.toPx()), 3.dp.toPx())
     for (p in s.handles + if (stem) listOf(stemOf(s, 37.dp.toPx())) else emptyList()) {

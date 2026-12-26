@@ -4,6 +4,7 @@
 
 use photocraft_algo::perspective::{Plane, Straighten, straighten, unify};
 use photocraft_algo::puppet::{ITERATIONS, PuppetDensity, PuppetMesh, PuppetSolver, PuppetWarp, build_mesh};
+use photocraft_algo::vanishing::{Edge, PlaneCheck, Scene, VpPlane};
 use photocraft_doc::LayerContent;
 use photocraft_engine::Session;
 use photocraft_geom::warp::{Warp, WarpStyle};
@@ -72,6 +73,41 @@ pub fn planes(params: &Value) -> Result<Value, String> {
     if let Some(how) = params["straighten"].as_str() {
         straighten(&mut planes, Straighten::parse(how).ok_or("unknown way to straighten")?);
     }
+    Ok(json!({"planes": planes}))
+}
+
+/// The planes of a perspective grid: those torn off another one are worked out, and each comes with the lengths of its
+/// sides on the wall itself, 0 when it can't be one.
+pub fn scene(params: &Value, width: u32, height: u32) -> Result<Value, String> {
+    let list = params["planes"].as_array().ok_or("no planes")?;
+    let corners = |p: &Value| read::<[[f64; 2]; 4]>(&p["corners"]).map(|corners| VpPlane { corners });
+    let center = [f64::from(width) / 2.0, f64::from(height) / 2.0];
+    let mut scene = Scene::new(corners(list.first().ok_or("no planes")?)?, center, None, f64::from(width.max(height)));
+    for p in &list[1..] {
+        if let Some(from) = p["from"].as_u64() {
+            let edge = match p["edge"].as_str() {
+                Some("top") => Edge::Top,
+                Some("right") => Edge::Right,
+                Some("bottom") => Edge::Bottom,
+                _ => Edge::Left,
+            };
+            if from as usize >= scene.planes.len() {
+                return Err("there is no such plane".into());
+            }
+            if scene.tear_off(from as usize, edge, p["angle"].as_f64().unwrap_or(90.0), p["depth"].as_f64().unwrap_or(1.0)).is_none() {
+                return Err("No plane fits there".into());
+            }
+        } else {
+            scene.planes.push(corners(p)?);
+        }
+    }
+    let planes: Vec<Value> = (0..scene.planes.len())
+        .map(|i| {
+            let good = !matches!(scene.planes[i].check(center), PlaneCheck::Invalid);
+            let sides = scene.frame(i).filter(|_| good).map_or([0.0; 2], |(_, w, h)| [w, h]);
+            json!({"corners": scene.planes[i].corners, "sides": sides})
+        })
+        .collect();
     Ok(json!({"planes": planes}))
 }
 

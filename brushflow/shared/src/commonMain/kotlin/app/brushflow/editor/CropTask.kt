@@ -143,7 +143,7 @@ class CropTask(private val e: Editor) : Task("Size") {
         Grid(
             listOf<Pair<String, () -> Unit>>(
                 "Crop" to { e.finishTask(); e.toolBefore() }, "Trim" to { e.leaveTask(); e.menu("image.trim") }, "Reveal All" to { e.leaveTask(); e.menu("image.revealAll") },
-                "Slice" to { e.pick(Tool.Slice) },
+                "Perspective Crop" to { e.pick(Tool.PerspectiveCrop) }, "Slice" to { e.pick(Tool.Slice) }, "Slice Select" to { e.pick(Tool.SliceSelect) },
             ), 2,
         ) { (name, act), m -> Choice(name, m, onTap = act) }
         Heading("Image Rotation")

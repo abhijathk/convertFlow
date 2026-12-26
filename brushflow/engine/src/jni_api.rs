@@ -217,6 +217,8 @@ export! {
             let mut bytes = vec![0; size];
             let (w, h) = match u64::try_from(layer) {
                 Ok(id) => studio::layer_thumbnail(&doc, id, side as u32, &mut bytes)?,
+                // Below -1 stand the layers' masks.
+                Err(_) if layer < -1 => studio::mask_thumbnail(&doc, (-1 - layer) as u64, side as u32, &mut bytes)?,
                 Err(_) => studio::thumbnail(&doc, side as u32, &mut bytes),
             };
             Ok((w, h, bytes))

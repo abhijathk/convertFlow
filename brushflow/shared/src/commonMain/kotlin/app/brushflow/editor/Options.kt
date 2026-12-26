@@ -92,7 +92,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
             Choice("Paint out", on = !e.paintsIn, side = 12.dp) { e.paintsIn = false }
         }
         Options(e)
-        if (e.picture?.quickMask == true) Choice("Done", on = true, side = 13.dp) { e.command("select.editInQuickMaskMode") { put("on", false) } }
+        if (e.picture?.quickMask == true) Choice("Done", side = 13.dp) { e.command("select.editInQuickMaskMode") { put("on", false) } }
         if (!plain && !mask && (e.tool.usesColour && e.tool != Tool.PaintBucket || e.tool.group == Group.Guides)) Colours(e)
     }
 }

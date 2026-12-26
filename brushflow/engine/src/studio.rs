@@ -2,7 +2,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::channels::Eyes;
+use crate::channels::{Eyes, Kept, Look, Sheer};
 use photocraft_doc::{Document, LayerId};
 use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
 use photocraft_engine::paint::StrokePoint;
@@ -129,6 +129,9 @@ pub struct Studio {
     eyes: Option<Eyes>,
     pad: crate::brushes::Pad,
     puppet: Option<crate::warps::Puppet>,
+    sheer: Option<Sheer>,
+    /// The selection before it was refined.
+    kept: Option<Kept>,
     #[cfg(not(target_arch = "wasm32"))]
     library: Option<crate::brushes::Library>,
 }
@@ -150,6 +153,8 @@ impl Studio {
             eyes: None,
             pad: crate::brushes::Pad::default(),
             puppet: None,
+            sheer: None,
+            kept: None,
             #[cfg(not(target_arch = "wasm32"))]
             library: None,
         }
@@ -195,6 +200,30 @@ impl Studio {
             "brushflow.curvature" => crate::paths::curved(&params),
             "brushflow.warp" => crate::warps::warp(&params),
             "brushflow.planes" => crate::warps::planes(&params),
+            "brushflow.scene" => {
+                let doc = &self.session.active().ok_or("no document")?.doc;
+                crate::warps::scene(&params, doc.size.width, doc.size.height)
+            }
+            "brushflow.sheer.begin" => {
+                let state = self.session.active().ok_or("no document")?;
+                let mask = || state.active_layer.and_then(|id| state.doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| m.surface.clone());
+                self.kept = state.doc.selection.clone().or_else(mask).map(|s| Kept(Arc::new(s)));
+                Ok(json!({"any": self.kept.is_some()}))
+            }
+            "brushflow.sheer" => {
+                self.sheer = params["how"].as_str().and_then(Look::named).map(|how| Sheer {
+                    how,
+                    strength: params["strength"].as_f64().unwrap_or(0.5) as f32,
+                    instead: if params["original"] == true || params["edge"].is_number() { self.kept.clone() } else { None },
+                    edge: params["edge"].as_f64(),
+                });
+                Ok(Value::Null)
+            }
+            "brushflow.sheer.end" => {
+                self.sheer = None;
+                self.kept = None;
+                Ok(Value::Null)
+            }
             "brushflow.puppet.begin" => {
                 self.puppet = Some(crate::warps::Puppet::begin(&self.session)?);
                 Ok(Value::Null)
@@ -511,6 +540,8 @@ impl Studio {
         };
         let now = (d.doc.id.0, d.revision);
         let damage = match self.drawn {
+            // A selection changes how the whole picture looks while it is being refined.
+            Some((_, revision)) if self.sheer.is_some() && revision != now.1 => Damage::All,
             Some((id, revision)) if id == now.0 => d.damage_since(revision).map_or(Damage::All, Damage::area),
             _ => Damage::All,
         };
@@ -531,7 +562,8 @@ impl Studio {
         let open = self.session.active()?;
         let doc = self.shown()?;
         let o = open.mask_overlay;
-        (!open.channel_view.is_plain(&doc)).then(|| Eyes {
+        (self.sheer.is_some() || !open.channel_view.is_plain(&doc)).then(|| Eyes {
+            sheer: self.sheer.clone(),
             view: open.channel_view.clone(),
             mask: o.color.to_rgb(),
             mask_opacity: o.opacity.clamp(0.0, 1.0),
@@ -707,6 +739,23 @@ pub fn layer_thumbnail(doc: &Document, layer: u64, side: u32, out: &mut [u8]) ->
     let image = photocraft_compose::thumbnail(&alone, side);
     premultiply(&image.pixels, out);
     Ok((image.width, image.height))
+}
+
+/// The mask of a layer fitted into `side` × `side`, as grey RGBA. Returns its width and height.
+pub fn mask_thumbnail(doc: &Document, layer: u64, side: u32, out: &mut [u8]) -> Res<(u32, u32)> {
+    let mask = doc.layer(LayerId(layer)).and_then(|l| l.mask.as_ref()).ok_or("this layer has no mask")?;
+    let (w, h) = (doc.size.width, doc.size.height);
+    let k = f64::from(side) / f64::from(w.max(h)).max(1.0);
+    let (tw, th) = (((f64::from(w) * k) as u32).clamp(1, side), ((f64::from(h) * k) as u32).clamp(1, side));
+    for y in 0..th {
+        for x in 0..tw {
+            let at = |v: u32, k: f64| ((f64::from(v) + 0.5) / k) as i32;
+            let g = (mask.surface.sample_channel(at(x, k), at(y, k), 0).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            let i = ((y * tw + x) * 4) as usize;
+            out[i..i + 4].copy_from_slice(&[g, g, g, 255]);
+        }
+    }
+    Ok((tw, th))
 }
 
 /// The whole picture fitted into `side` × `side`, as premultiplied RGBA. Returns its width and height.

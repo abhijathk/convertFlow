@@ -1,6 +1,8 @@
 package app.brushflow.menu
 
 import app.brushflow.editor.Cut
+import app.brushflow.editor.GridTask
+import app.brushflow.editor.RefineTask
 import app.brushflow.editor.perspectiveWarp
 import app.brushflow.editor.puppet
 import app.brushflow.editor.warp
@@ -121,6 +123,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
             put(t) { e.transform(t.substringAfterLast('.')) }
         put("edit.transform.warp") { e.warp() }
         for (c in Cut.entries) put("edit.transform." + c.id.ifEmpty { "convertWarpAnchorPoint" }) { e.warp(c) }
+        put("select.selectAndMask") { e.start(RefineTask(e)) }
+        put("filter.vanishingPoint") { e.start(GridTask(e)) }
         put("edit.puppetWarp") { e.puppet() }
         put("edit.perspectiveWarp") { e.perspectiveWarp() }
         put("view.zoomIn") { e.zoomBy(1.5f) }

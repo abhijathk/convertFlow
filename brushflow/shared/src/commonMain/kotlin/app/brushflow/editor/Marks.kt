@@ -78,7 +78,7 @@ fun MarksOver(e: Editor) {
     }
 }
 
-private fun colourOf(v: kotlinx.serialization.json.JsonElement?): Color? = when (v) {
+internal fun colourOf(v: kotlinx.serialization.json.JsonElement?): Color? = when (v) {
     is JsonArray -> v.map { it.jsonPrimitive.float }.let { Color(it[0].coerceIn(0f, 1f), it[1].coerceIn(0f, 1f), it[2].coerceIn(0f, 1f)) }
     is JsonPrimitive -> v.content.removePrefix("#").toLongOrNull(16)?.let { Color(0xFF000000L or it) }
     else -> null
