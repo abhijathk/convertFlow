@@ -198,6 +198,7 @@ class Hand(private val e: Editor) {
                 put("line", if (tool == Tool.SingleRowMarquee) "row" else "column")
                 put("mode", e.join.id)
             }
+            Tool.HorizontalType, Tool.VerticalType -> e.writeAt(p, tool == Tool.VerticalType)
             Tool.ColourSampler, Tool.Count, Tool.Note, Tool.RedEye -> e.command(tool.command) { at() }
             else -> Unit
         }

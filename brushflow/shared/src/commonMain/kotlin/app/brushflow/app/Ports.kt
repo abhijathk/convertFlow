@@ -1,0 +1,53 @@
+package app.brushflow.app
+
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.serialization.Serializable
+
+/** A picture in the gallery. */
+@Serializable
+data class Work(
+    val id: String,
+    val name: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val layers: Int = 1,
+    val frames: Int = 0,
+    val changed: Long = 0,
+    val folder: String? = null,
+)
+
+/** Where pictures and settings are kept. Calls may take a while: keep them off the main thread. */
+interface Files {
+    fun works(): List<Work>
+
+    /** The file of a picture, in the engine's own format. */
+    fun path(id: String): String
+    fun write(w: Work)
+    fun thumbnail(id: String): ImageBitmap?
+    fun writeThumbnail(id: String, width: Int, height: Int, rgba: ByteArray)
+    fun duplicate(from: String, to: String)
+    fun delete(id: String)
+
+    /** A file for passing something on, emptied at the next start. */
+    fun passing(name: String): String
+
+    /** An empty folder for passing something on. */
+    fun passingFolder(name: String): String
+    fun inside(folder: String): List<String>
+    var settings: String
+}
+
+class Picked(val path: String, val name: String)
+
+/** What the tablet itself does. */
+interface Device {
+    fun pickPhoto(then: (Picked) -> Unit)
+    fun pickFile(then: (Picked) -> Unit)
+    fun takePhoto(then: (Picked) -> Unit)
+    /** The pixels of a photo as ARGB, made to fit in [side], or null when it can't be read. */
+    fun pixels(path: String, side: Int): IntArray?
+    fun share(paths: List<String>)
+
+    /** Puts a finished file where the user's other files are and says where that is. */
+    fun keep(path: String): String
+}

@@ -11,7 +11,7 @@ use photocraft_engine::{Session, command_specs};
 use photocraft_format::PcraftWriter;
 use photocraft_format::SaveOptions;
 use photocraft_geom::Rect;
-use photocraft_io::{ExportOptions, ImportOptions};
+use photocraft_io::{ExportOptions, ImportOptions, XmpEmbed};
 use photocraft_raster::Interrupt;
 use serde_json::{Value, json};
 
@@ -51,7 +51,7 @@ fn flatten(layers: Value, depth: u32, doc: &Document, out: &mut Vec<Value>) {
     for mut row in layers {
         let children = row.as_object_mut().and_then(|o| o.remove("children"));
         if let Some(l) = row["id"].as_u64().and_then(|id| doc.layer(LayerId(id))) {
-            row["alphaLocked"] = json!(l.locks.transparency);
+            row["alphaLocked"] = json!(l.locks.transparency && !doc.is_background(l.id));
             row["locked"] = json!(l.locks.all);
             row["hasEffects"] = json!(!l.effects.items.is_empty());
         }
@@ -215,6 +215,10 @@ impl Studio {
         let doc = self.session.active().ok_or(NOTHING_OPEN)?.doc.clone();
         self.writer.save_path(&doc, Path::new(path), &previews(&doc)).map_err(text)?;
         self.session.saved_to(path.to_owned());
+        // The session names a document after its file. Here the file's name is the app's own business.
+        if let Some(open) = self.session.active_mut() {
+            std::sync::Arc::make_mut(open.doc_mut()).name = doc.name.clone();
+        }
         Ok(json!({}))
     }
 
@@ -224,21 +228,59 @@ impl Studio {
         photocraft_format::save_to_bytes(doc, &previews(doc)).map_err(text)
     }
 
-    /// A copy in `format` (an extension, such as `png` or `psd`) and what that format could not keep.
-    pub fn export_bytes(&self, format: &str, quality: Option<u8>) -> Res<(Vec<u8>, Vec<String>)> {
-        let doc = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
-        let mut options = ExportOptions::default();
-        if let Some(q) = quality {
-            options.encode.jpeg_quality = q.clamp(1, 100);
+    /// A copy in `format` (an extension, such as `png` or `psd`) and what that format could not keep. `how` may hold
+    /// `quality` 1..100, `width` and `height` with `resample`, `transparency`, `srgb`, `profile` (keep it in the file),
+    /// `contact` (only the copyright and contact details of the metadata) and `small` (PNG with at most 256 colours).
+    pub fn export_bytes(&self, format: &str, how: &Value) -> Res<(Vec<u8>, Vec<String>)> {
+        let open = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
+        let on = |key: &str, start: bool| how[key].as_bool().unwrap_or(start);
+        let flat = !matches!(format, "psd" | "psb" | "pcraft");
+        let mut steps: Vec<(&str, Value)> = Vec::new();
+        if let (Some(w), Some(h)) = (how["width"].as_u64(), how["height"].as_u64())
+            && (w, h) != (u64::from(open.size.width), u64::from(open.size.height))
+        {
+            steps.push(("image.imageSize", json!({"width": w, "height": h, "resample": how["resample"].as_str().unwrap_or("automatic")})));
         }
-        let out = photocraft_io::export(doc, format, &options).map_err(text)?;
+        if !on("transparency", true) && flat {
+            steps.push(("layer.flattenImage", json!({})));
+        }
+        if on("srgb", false) {
+            steps.push(("edit.convertToProfile", json!({"profile": "srgb", "flatten": flat})));
+        }
+        if on("small", false) && format == "png" {
+            steps.push(("image.mode.indexedColor", json!({})));
+        }
+        if !on("profile", true) {
+            steps.push(("edit.assignProfile", json!({"profile": "none"})));
+        }
+        let mut changed = None;
+        if !steps.is_empty() {
+            let mut copy = Session::new();
+            copy.add_document(Document::clone(open), None);
+            for (id, params) in steps {
+                copy.execute(id, params).map_err(text)?;
+            }
+            changed = copy.active().map(|d| d.doc.clone());
+        }
+        let mut options = ExportOptions::default();
+        if let Some(q) = how["quality"].as_u64() {
+            let q = q.clamp(1, 100) as u8;
+            options.encode.jpeg_quality = q;
+            options.encode.webp_lossless = q == 100;
+            options.encode.webp_quality = q;
+        }
+        if on("contact", false) {
+            options.xmp = XmpEmbed::Contact;
+            options.strip_exif = true;
+        }
+        let out = photocraft_io::export(changed.as_ref().unwrap_or(open), format, &options).map_err(text)?;
         Ok((out.bytes, out.warnings))
     }
 
     /// [`Self::export_bytes`] into a file. The open picture is not renamed.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn export(&self, path: &str, format: &str, quality: Option<u8>) -> Res<Value> {
-        let (bytes, warnings) = self.export_bytes(format, quality)?;
+    pub fn export(&self, path: &str, format: &str, how: &Value) -> Res<Value> {
+        let (bytes, warnings) = self.export_bytes(format, how)?;
         photocraft_format::atomic_write(Path::new(path), &bytes).map_err(text)?;
         Ok(json!({"warnings": warnings, "bytes": bytes.len()}))
     }

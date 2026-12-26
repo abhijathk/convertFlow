@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">brushFlow</string>
+    <color name="icon">#FFC53D</color>
+    <color name="start">#1B1E25</color>
+    <style name="Start" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>

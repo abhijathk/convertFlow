@@ -57,6 +57,17 @@ data class ToolSettings(
 /** How a new selection joins the one there is. */
 enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Subtract", "subtract"), Intersect("Overlap", "intersect") }
 
+/** Which touches and helpers the user wants. */
+data class Habits(
+    val edgeSliders: Boolean = true,
+    val twoFingerUndo: Boolean = true,
+    val threeFingerRedo: Boolean = true,
+    val fourFingerFocus: Boolean = true,
+    val swipeClipboard: Boolean = true,
+    val quickRing: Boolean = true,
+    val ringInFocus: Boolean = true,
+)
+
 /** One open picture and everything the screen around it shows. */
 @Stable
 class Editor(val engine: Engine, private val scope: CoroutineScope) {
@@ -91,6 +102,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var panelShown by mutableStateOf(true)
     var barShown by mutableStateOf(true)
     var focus by mutableStateOf(false)
+    var habits by mutableStateOf(Habits())
     var ring by mutableStateOf<Offset?>(null)
     var join by mutableStateOf(Join.New)
     var clipboardAsked by mutableStateOf(false)
@@ -107,6 +119,35 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     /** The layer Fill looks at for its edges, whatever layer it paints on. */
     var reference by mutableStateOf<Long?>(null)
+    /** Work that takes over the side panel and the bottom bar until it is applied or cancelled. */
+    var task by mutableStateOf<Task?>(null)
+        private set
+
+    fun start(t: Task) {
+        task?.cancel()
+        task = t
+        panelShown = true
+        barShown = true
+    }
+
+    fun finishTask() {
+        task?.finish()
+        task = null
+    }
+
+    fun leaveTask() {
+        task?.leave()
+        task = null
+    }
+
+    fun cancelTask() {
+        task?.cancel()
+        task = null
+    }
+
+    /** Runs a menu command by its id. The app sets it. */
+    var menu: (String) -> Unit = {}
+
     var stylesAsked by mutableStateOf(false)
     var brushEditing by mutableStateOf(false)
     var shelf by mutableStateOf("Painting")
@@ -150,10 +191,12 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     fun pick(t: Tool) {
+        leaveTask()
         if (t != tool) lastTool = tool
         tool = t
         lead[t.group] = t
         trace = emptyList()
+        if (t == Tool.Crop && picture != null) start(CropTask(this))
     }
 
     fun toolBefore() = pick(lastTool)
@@ -272,15 +315,13 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     var margin = 25f
 
-    fun create(name: String, width: Int, height: Int, resolution: Int = 72, background: String = "white", mode: String = "rgb") = run {
+    fun create(name: String, width: Int, height: Int, how: JsonObject = JsonObject(emptyMap())) = run {
         engine.closeAll()
         engine.command("file.new", buildJsonObject {
             put("name", name)
             put("width", width)
             put("height", height)
-            put("resolution", resolution)
-            put("background", background)
-            put("mode", mode)
+            how.forEach { (k, v) -> put(k, v) }
         })
         shown()
     }
@@ -302,6 +343,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         engine.takeDamage()
         pages.damage(Damage.All)
         refresh()
+        withContext(Dispatchers.Main) { fit() }
     }
 
     // --- the view ---
@@ -319,6 +361,20 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         view = view.fitted(margin)
         look()
         drawAnts()
+    }
+
+    fun zoomBy(k: Float) {
+        val middle = Offset(view.screen.width / 2, view.screen.height / 2)
+        view = view.pinched(middle, middle, k, 0f)
+        viewSettled()
+    }
+
+    fun zoomTo(scale: Float) = zoomBy(scale / view.scale)
+
+    fun turnView(by: Float) {
+        val middle = Offset(view.screen.width / 2, view.screen.height / 2)
+        view = view.pinched(middle, middle, 1f, by)
+        viewSettled()
     }
 
     fun flipView() {
@@ -354,6 +410,17 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         }
     }
 
+    /** Reads the names of the brushes the user brought in or made. */
+    suspend fun readBrushes() {
+        val known = BrushShelves.flatMap { it.second }.map { it.preset }.toSet()
+        val all = engine.command("brush.presets.list").jsonObject["presets"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+        val start = startBrushes ?: all.map { it.getValue("name").jsonPrimitive.content }.toSet().also { startBrushes = it }
+        val own = all.map { it.getValue("name").jsonPrimitive.content }.filter { it !in known && it !in start }
+        withContext(Dispatchers.Main) { ownBrushes = own }
+    }
+
+    private var startBrushes: Set<String>? = null
+
     fun symmetry(kind: String) {
         symmetry = kind
         if (kind == "Off") command("paint.symmetryDisable") else command("paint.setSymmetry") { put("mode", kind) }
@@ -374,10 +441,14 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         private set
 
     init {
-        run {
-            val all = engine.commands()
-            withContext(Dispatchers.Main) { commands = all }
-        }
+        readCommands()
+    }
+
+    /** Reads the commands again: which of them can be used now depends on the picture. */
+    fun readCommands() = run {
+        if (startBrushes == null) readBrushes()
+        val all = engine.commands()
+        withContext(Dispatchers.Main) { commands = all }
     }
 
     fun describe(id: String) = commands.firstOrNull { it.id == id }?.params.orEmpty()

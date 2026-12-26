@@ -99,8 +99,8 @@ fn a_saved_picture_opens_with_its_layers() {
     let before = page(&s);
     s.save(&path("a.pcraft")).unwrap();
     let bytes = s.save_bytes().unwrap();
-    s.export(&path("a.psd"), "psd", None).unwrap();
-    s.export(&path("a.png"), "png", None).unwrap();
+    s.export(&path("a.psd"), "psd", &json!({})).unwrap();
+    s.export(&path("a.png"), "png", &json!({})).unwrap();
     for (file, layers) in [("a.pcraft", 2), ("a.psd", 2), ("a.png", 1)] {
         s.open(&path(file), file).unwrap();
         assert_eq!(s.inspect()["layers"].as_array().unwrap().len(), layers, "{file}");
@@ -108,4 +108,25 @@ fn a_saved_picture_opens_with_its_layers() {
     }
     s.open_bytes("b.pcraft", &bytes).unwrap();
     assert_eq!(page(&s), before, "from memory");
+}
+
+#[test]
+fn an_export_can_be_smaller_without_changing_the_open_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.png").to_string_lossy().into_owned();
+    let mut s = new_picture(256, 256);
+    draw(&mut s, "paint.stroke", json!({"color": "#6aa84f", "size": 40}), &line(100.0));
+    s.stroke_end().unwrap();
+    let before = page(&s);
+    for how in [json!({"small": true, "contact": true}), json!({"srgb": true, "transparency": false, "profile": false})] {
+        let mut how = how;
+        how["width"] = json!(64);
+        how["height"] = json!(32);
+        s.export(&path, "png", &how).unwrap();
+        assert_eq!(page(&s), before);
+        let mut small = Studio::new();
+        small.open(&path, "a.png").unwrap();
+        let v = small.inspect();
+        assert_eq!((v["width"].as_u64(), v["height"].as_u64()), (Some(64), Some(32)));
+    }
 }

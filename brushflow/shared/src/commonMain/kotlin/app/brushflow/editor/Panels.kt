@@ -67,6 +67,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
         modifier.clip(RoundedCornerShape(23.dp)).background(p.panel).padding(14.dp),
         Arrangement.spacedBy(12.dp),
     ) {
+        e.task?.let { t ->
+            TaskPanel(e, t)
+            return@Column
+        }
         Tabs(tabs, tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(13.dp)) {
             when (tab) {
@@ -86,6 +90,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
 /** The panel below the picture of an upright tablet: two columns. */
 @Composable
 fun WidePanel(e: Editor, links: EditorLinks) {
+    e.task?.let { t ->
+        WideTaskPanel(e, t)
+        return
+    }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(13.dp)) {
         Tabs(PanelTab.entries, e.tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
         @Composable

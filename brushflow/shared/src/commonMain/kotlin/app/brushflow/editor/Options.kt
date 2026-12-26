@@ -61,7 +61,19 @@ private fun px(v: Float) = "${if (v < 10) number(v).toString().removeSuffix(".0"
 fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
     val p = LocalPalette.current
     val look = if (plain) modifier else modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(23.dp)).background(p.panel).padding(horizontal = 10.dp, vertical = 8.dp)
+    if (plain) e.task?.let { t ->
+        Column(modifier, Arrangement.spacedBy(13.dp)) { with(t) { Under(e) } }
+        return
+    }
     Row(look, Arrangement.spacedBy(if (plain) 0.dp else 6.dp), Alignment.CenterVertically) {
+        e.task?.let { t ->
+            with(t) { Bar(e) }
+            if (t.buttons && !e.panelShown) {
+                Choice("Cancel", side = 13.dp) { e.cancelTask() }
+                Choice(t.done, on = true, side = 13.dp) { e.finishTask() }
+            }
+            return@Row
+        }
         Options(e)
         if (!plain && e.tool.usesColour && e.tool != Tool.PaintBucket) Colours(e)
     }

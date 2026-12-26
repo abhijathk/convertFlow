@@ -93,7 +93,8 @@ fun AdjustNow(e: Editor) {
     val params = a["params"] as? JsonObject ?: JsonObject(emptyMap())
     if (kind == "curves") CurveEditor(e, l, params) else {
         val spec = remember(kind) { paramsOf(e.describe("layer.newAdjustmentLayer.$kind").substringBefore("} + {") + "}") }
-        ParamForm(spec, params, "${l.id}$kind") { now, last ->
+        val state = remember(l.id, kind) { FormState(params) }
+        ParamForm(spec, state) { now, last ->
             e.live("layer.setAdjustment", buildJsonObject {
                 put("layer", l.id)
                 now.forEach { (k, v) -> put(k, v) }

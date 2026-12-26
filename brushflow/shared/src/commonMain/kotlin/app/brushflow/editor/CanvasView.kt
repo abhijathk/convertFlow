@@ -67,7 +67,10 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
     ) {
         Canvas(Modifier.fillMaxSize()) { if (e.picture != null) picture(e, shadow, squares, if (light) LIGHT_SHADE else 1f) }
         e.ants?.let { (path, unit) -> Ants(e, path, unit) }
-        Canvas(Modifier.fillMaxSize()) { trace(e) }
+        Canvas(Modifier.fillMaxSize()) {
+            val t = e.task
+            if (t != null) with(t) { over(e) } else trace(e)
+        }
     }
 }
 
@@ -245,7 +248,9 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     }
     val began = first.uptimeMillis
     var path = 0f
-    var painting = e.tool.reach != Reach.View
+    val task = e.task
+    var held = task != null && task.down(e, first.position, 26.dp.toPx())
+    var painting = task == null && e.tool.reach != Reach.View
     fun point(c: PointerInputChange, at: Offset = c.position, time: Long = c.uptimeMillis): StrokePoint {
         val p = e.view.toPicture(at)
         return StrokePoint(p.x.toDouble(), p.y.toDouble(), (time - began).toDouble())
@@ -262,7 +267,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     var last = first.position
     var clock = began
     while (true) {
-        val waiting = painting && !many && path < slop && e.ring == null
+        val waiting = painting && !many && path < slop && e.ring == null && e.habits.quickRing && (!e.focus || e.habits.ringInFocus)
         val ev = if (waiting) withTimeoutOrNull((HOLD - (clock - began)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
         if (ev == null) {
             e.hand.cancel()
@@ -276,6 +281,10 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
         for (c in down) starts.getOrPut(c.id) { c.position }
         if (down.size > most) {
             most = down.size
+            if (held) {
+                task?.up(e)
+                held = false
+            }
             // A second finger that comes early means the hand wanted the view, so the stroke never was. Later it is
             // a palm or a slip, and the stroke goes on.
             if (!many && (!painting || path < slop * 2 || clock - began < EARLY)) {
@@ -285,7 +294,10 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
                 many = true
             }
         }
-        if (painting) {
+        if (held && task != null) {
+            ev.changes.firstOrNull { it.id == first.id && it.pressed }?.let { task.move(e, it.position) }
+            if (down.isEmpty()) task.up(e)
+        } else if (painting) {
             val c = ev.changes.firstOrNull { it.id == first.id }
             if (c != null) {
                 path += (c.position - last).getDistance()
@@ -321,11 +333,11 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
                 val fall = ev.changes.mapNotNull { c -> starts[c.id]?.let { c.position.y - it.y } }.maxOrNull() ?: 0f
                 when {
                     path < slop * 1.6f && clock - began < TAP * 2 -> when (most) {
-                        2 -> e.undo()
-                        3 -> e.redo()
-                        4 -> e.focus = !e.focus
+                        2 -> if (e.habits.twoFingerUndo) e.undo()
+                        3 -> if (e.habits.threeFingerRedo) e.redo()
+                        4 -> if (e.habits.fourFingerFocus) e.focus = !e.focus
                     }
-                    most == 3 && fall > 60.dp.toPx() -> e.clipboardAsked = true
+                    e.habits.swipeClipboard && most == 3 && fall > 60.dp.toPx() -> e.clipboardAsked = true
                 }
             }
         }

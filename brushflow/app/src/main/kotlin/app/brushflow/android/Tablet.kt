@@ -1,0 +1,142 @@
+package app.brushflow.android
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+import androidx.core.content.FileProvider
+import app.brushflow.app.Device
+import app.brushflow.app.Picked
+import app.brushflow.engine.EngineError
+import java.io.File
+import java.io.IOException
+import kotlin.concurrent.thread
+
+/** Photos, files, the camera and sharing on Android. */
+class Tablet(private val context: Context, private val passing: File) : Device {
+    /** The activity that can ask the user for something. */
+    var activity: MainActivity? = null
+    private var then: ((Picked) -> Unit)? = null
+    private var photo: File? = null
+
+    override fun pickPhoto(then: (Picked) -> Unit) = ask(then) { it.photos.launch(PickVisualMediaRequest(ImageOnly)) }
+    override fun pickFile(then: (Picked) -> Unit) = ask(then) { it.files.launch(arrayOf("*/*")) }
+
+    override fun takePhoto(then: (Picked) -> Unit) = ask(then) {
+        val f = File(passing.apply { mkdirs() }, "Photo.jpg")
+        photo = f
+        it.camera.launch(shared(f))
+    }
+
+    private fun ask(then: (Picked) -> Unit, launch: (MainActivity) -> Unit) {
+        val a = activity ?: return
+        this.then = then
+        try {
+            launch(a)
+        } catch (_: ActivityNotFoundException) {
+            a.say("This tablet has no app for that")
+        }
+    }
+
+    fun taken(done: Boolean) {
+        val f = photo ?: return
+        if (done) give(Picked(f.path, f.name))
+    }
+
+    /** Copies what the user picked to where the engine can read it, then hands it on. */
+    fun picked(uri: Uri?) {
+        if (uri == null) return
+        val next = then
+        then = null
+        bring(uri) { next?.invoke(it) }
+    }
+
+    fun bring(uri: Uri, done: (Picked) -> Unit) {
+        val main = activity
+        thread {
+            val r = runCatching {
+                val name = nameOf(uri)
+                val f = File(passing.apply { mkdirs() }, name)
+                (context.contentResolver.openInputStream(uri) ?: throw IOException("no data")).use { i -> f.outputStream().use(i::copyTo) }
+                if (f.extension.lowercase() in listOf("heic", "heif", "avif")) decoded(f) else f
+            }
+            main?.runOnUiThread { r.fold({ done(Picked(it.path, it.name)) }, { main.say("This file can't be read") }) }
+        }
+    }
+
+    private fun give(p: Picked) {
+        then?.invoke(p)
+        then = null
+    }
+
+    private fun nameOf(uri: Uri): String {
+        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val clean = name.orEmpty().substringAfterLast('/').ifBlank { "Picture" }
+        if ('.' in clean) return clean
+        return "$clean.${MimeTypeMap.getSingleton().getExtensionFromMimeType(context.contentResolver.getType(uri)) ?: "png"}"
+    }
+
+    /** Formats Android reads and the engine doesn't, as PNG. */
+    private fun decoded(f: File): File {
+        val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+        return File(f.path.substringBeforeLast('.') + ".png").also { o -> o.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    override fun pixels(path: String, side: Int): IntArray? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, o)
+        if (o.outWidth <= 0) return null
+        o.inJustDecodeBounds = false
+        while (maxOf(o.outWidth, o.outHeight) / (o.inSampleSize.coerceAtLeast(1) * 2) >= side) o.inSampleSize = o.inSampleSize.coerceAtLeast(1) * 2
+        val b = BitmapFactory.decodeFile(path, o) ?: return null
+        return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+    }
+
+    private fun shared(f: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.passing", f)
+    private fun mime(f: File) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
+
+    override fun share(paths: List<String>) {
+        val a = activity ?: return
+        val all = ArrayList(paths.map { shared(File(it)) })
+        val send = if (all.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, all[0])
+        else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, all)
+        send.type = paths.map { mime(File(it)) }.distinct().singleOrNull() ?: "*/*"
+        send.clipData = ClipData.newRawUri(null, all[0]).apply { all.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        a.startActivity(Intent.createChooser(send, null))
+    }
+
+    override fun keep(path: String): String {
+        val f = File(path)
+        val type = mime(f)
+        // The gallery takes what it can show. The rest goes where files go.
+        val image = type in listOf("image/png", "image/jpeg", "image/webp", "image/gif")
+        val folder = if (image) "Pictures/brushFlow" else "Download/brushFlow"
+        val table = if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val resolver = context.contentResolver
+        val row = resolver.insert(table, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }) ?: throw EngineError("The tablet didn't take the file")
+        try {
+            resolver.openOutputStream(row)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+            resolver.update(row, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: IOException) {
+            resolver.delete(row, null, null)
+            throw EngineError("The tablet couldn't store the file. Is there space left?")
+        }
+        return folder
+    }
+}

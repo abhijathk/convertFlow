@@ -140,9 +140,9 @@ export! {
         reply(env, r)
     }
 
-    fn Java_app_brushflow_engine_NativeEngine_export(env, handle: jlong, path: JString<'l>, format: JString<'l>, quality: jint) -> jstring {
-        let input = string(env, &path).and_then(|p| Ok((p, string(env, &format)?)));
-        let r = input.and_then(|(p, f)| with(handle, |s| s.export(&p, &f, u8::try_from(quality).ok())));
+    fn Java_app_brushflow_engine_NativeEngine_export(env, handle: jlong, path: JString<'l>, format: JString<'l>, how: JString<'l>) -> jstring {
+        let input = string(env, &path).and_then(|p| Ok((p, string(env, &format)?, object(env, &how)?)));
+        let r = input.and_then(|(p, f, how)| with(handle, |s| s.export(&p, &f, &how)));
         reply(env, r)
     }
 

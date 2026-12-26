@@ -34,6 +34,9 @@ class Palette(
 ) {
     val accent = Color(0xFFFFC53D)
     val onAccent = Color(0xFF292D37)
+
+    /** The same with another grey around the picture. */
+    fun around(c: Color?) = if (c == null) this else Palette(light, background, panel, control, text, secondary, selectedRow, c, track, fill, knob)
 }
 
 val Dark = Palette(
@@ -71,7 +74,7 @@ val LocalFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 val Strong = FontWeight(650)
 
 @Composable
-fun BrushFlowTheme(light: Boolean, content: @Composable () -> Unit) {
+fun BrushFlowTheme(light: Boolean, surround: Color? = null, content: @Composable () -> Unit) {
     val inter = FontFamily(
         Font(Res.font.inter_regular, FontWeight.Normal),
         Font(Res.font.inter_medium, FontWeight.Medium),
@@ -79,7 +82,7 @@ fun BrushFlowTheme(light: Boolean, content: @Composable () -> Unit) {
         Font(Res.font.inter_strong, Strong),
         Font(Res.font.inter_bold, FontWeight.Bold),
     )
-    CompositionLocalProvider(LocalPalette provides if (light) Light else Dark, LocalFont provides inter, content = content)
+    CompositionLocalProvider(LocalPalette provides (if (light) Light else Dark).around(surround), LocalFont provides inter, content = content)
 }
 
 fun style(size: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(fontSize = size.sp, fontWeight = weight)

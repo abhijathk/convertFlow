@@ -18,6 +18,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,22 +59,63 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
+import app.brushflow.ui.Grid
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
 
 /** A text field on a control surface. The keypad comes only when it is tapped. */
 @Composable
-fun Field(value: String, name: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
+fun Field(value: String, name: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1, focus: Boolean = false, unit: String = "", onDone: () -> Unit = {}, onChange: (String) -> Unit) {
     val p = LocalPalette.current
-    val focus = LocalFocusManager.current
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(p.control).heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.Center) {
+    val manager = LocalFocusManager.current
+    val me = remember { FocusRequester() }
+    if (focus) LaunchedEffect(Unit) { me.requestFocus() }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(p.control).tap(name) { me.requestFocus() }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
         if (name.isNotEmpty()) Label(name, size = 13, colour = p.secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(if (unit == "%" || unit == "°") 0.dp else 4.dp)) {
         BasicTextField(
-            value, onChange, Modifier.fillMaxWidth(),
+            value, onChange, (if (unit.isEmpty()) Modifier.weight(1f) else Modifier.width(IntrinsicSize.Min)).focusRequester(me),
             textStyle = style(14, FontWeight.SemiBold).copy(color = p.text, fontFamily = LocalFont.current),
             singleLine = lines == 1, maxLines = lines, cursorBrush = SolidColor(p.accent),
             keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); onDone() }),
+            keyboardActions = KeyboardActions(onDone = { manager.clearFocus(); onDone() }),
         )
+        if (unit.isNotEmpty()) Label(unit, size = 14, weight = FontWeight.SemiBold)
+        }
     }
+}
+
+/** A number that can be typed. While it isn't being typed it shows [value]. */
+@Composable
+fun NumberField(name: String, value: Float, modifier: Modifier = Modifier, unit: String = "", onChange: (Float) -> Unit) {
+    var typed by remember { mutableStateOf<String?>(null) }
+    fun text(v: Float) = number(v).toString().removeSuffix(".0")
+    // What the user typed stays as typed while it still says the same number.
+    val shown = typed?.takeIf { t -> t.toFloatOrNull()?.let { kotlin.math.abs(it - value) < .06f } ?: true } ?: text(value)
+    Field(shown, name, modifier, number = true, unit = unit, onDone = { typed = null }) { t ->
+        typed = t
+        t.toFloatOrNull()?.let(onChange)
+    }
+}
+
+/** A labelled value that opens the list of [all]. */
+@Composable
+fun ChoicePicker(name: String, value: String, all: List<String>, modifier: Modifier = Modifier, label: (String) -> String = ::words, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Picker(name, label(value), Modifier.fillMaxWidth()) { open = true }
+        if (open) ChoiceList(all.map(label), label(value), { open = false }) { w -> onPick(all.first { label(it) == w }) }
+    }
+}
+
+/** Fields and pickers in rows of two. */
+@Composable
+fun Pairs(vararg all: @Composable (Modifier) -> Unit) = Grid(all.toList(), 2) { f, m -> f(m) }
+
+/** What a form holds: the engine's own values and what the user changed. */
+class FormState(val start: JsonObject = JsonObject(emptyMap())) {
+    var values by mutableStateOf<Map<String, JsonElement>>(emptyMap())
+    fun now(name: String): JsonPrimitive? = (values[name] ?: start[name]) as? JsonPrimitive
 }
 
 /**
@@ -79,12 +123,11 @@ fun Field(value: String, name: String, modifier: Modifier = Modifier, number: Bo
  * defaults, and whether the finger has lifted.
  */
 @Composable
-fun ParamForm(all: List<Param>, start: JsonObject, key: String, onChange: (Map<String, JsonElement>, Boolean) -> Unit) {
-    var values by remember(key) { mutableStateOf<Map<String, JsonElement>>(emptyMap()) }
-    fun now(name: String): JsonPrimitive? = (values[name] ?: start[name]) as? JsonPrimitive
+fun ParamForm(all: List<Param>, state: FormState, part: Modifier = Modifier, onChange: (Map<String, JsonElement>, Boolean) -> Unit) {
+    fun now(name: String) = state.now(name)
     fun put(name: String, v: JsonPrimitive, last: Boolean) {
-        values = values + (name to v)
-        onChange(values, last)
+        state.values = state.values + (name to v)
+        onChange(state.values, last)
     }
     for (s in all) when (s) {
         is Param.Number -> {
@@ -93,10 +136,10 @@ fun ParamForm(all: List<Param>, start: JsonObject, key: String, onChange: (Map<S
             val curve = if (s.from >= 0 && s.to > 400) 3f else 1f
             fun text(x: Float) = (if (s.whole) x.roundToInt().toString() else ((x * 100).roundToInt() / 100f).toString().removeSuffix(".0")) + s.unit
             fun value(x: Float) = if (s.whole) JsonPrimitive(x.roundToInt()) else JsonPrimitive((x * 100).roundToInt() / 100f)
-            ValueSlider(words(s.name), v, s.from..s.to, curve = curve, text = ::text, onDone = { onChange(values, true) }) { put(s.name, value(it), false) }
+            ValueSlider(words(s.name), v, s.from..s.to, part, curve = curve, text = ::text, onDone = { onChange(state.values, true) }) { put(s.name, value(it), false) }
         }
         is Param.Free -> {
-            var text by remember(key) { mutableStateOf((now(s.name)?.contentOrNull ?: s.start?.toString()?.removeSuffix(".0")).orEmpty()) }
+            var text by remember(state) { mutableStateOf((now(s.name)?.contentOrNull ?: s.start?.toString()?.removeSuffix(".0")).orEmpty()) }
             Field(text, words(s.name) + s.unit.trim().let { if (it.isEmpty()) "" else " ($it)" }, Modifier.fillMaxWidth(), number = true) { t ->
                 text = t
                 t.toFloatOrNull()?.let { put(s.name, JsonPrimitive(if (it % 1 == 0f) it.toLong() else it), true) }
@@ -115,7 +158,7 @@ fun ParamForm(all: List<Param>, start: JsonObject, key: String, onChange: (Map<S
             }
         }
         is Param.Text -> {
-            var text by remember(key) { mutableStateOf(now(s.name)?.contentOrNull ?: s.start) }
+            var text by remember(state) { mutableStateOf(now(s.name)?.contentOrNull ?: s.start) }
             Field(text, words(s.name), Modifier.fillMaxWidth()) { text = it; put(s.name, JsonPrimitive(it), true) }
         }
         is Param.Colour -> Unit

@@ -1,0 +1,155 @@
+package app.brushflow.menu
+
+import app.brushflow.editor.CommandTask
+import app.brushflow.editor.Editor
+import app.brushflow.editor.PanelTab
+import app.brushflow.editor.Tool
+import app.brushflow.editor.one
+import app.brushflow.editor.transform
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.put
+
+class MenuItem(val name: String, val id: String, val menu: String, val section: String) {
+    /** Something PhotoCraft does not have. */
+    val new get() = section == NEW
+}
+
+class MenuSection(val title: String, val items: List<MenuItem>)
+class MenuPage(val menu: String, val title: String, val sections: List<MenuSection>)
+
+private const val NEW = "New in brushFlow"
+
+/** Every menu page of the design, in its order. */
+val MenuPages: List<MenuPage> by lazy {
+    val pages = mutableListOf<MenuPage>()
+    var menu = ""
+    var page = ""
+    var title = ""
+    var sections = mutableListOf<MenuSection>()
+    var items = mutableListOf<MenuItem>()
+    fun endSection() {
+        if (items.isNotEmpty()) sections += MenuSection(title, items)
+        items = mutableListOf()
+    }
+    fun endPage() {
+        endSection()
+        if (sections.isNotEmpty()) pages += MenuPage(menu, page, sections)
+        sections = mutableListOf()
+    }
+    for (l in MENU_DATA.trim().lines()) when {
+        l.startsWith("= ") -> {
+            endPage()
+            menu = l.drop(2).substringBefore('/')
+            page = l.substringAfter('/')
+        }
+        l.startsWith("# ") -> {
+            endSection()
+            title = l.drop(2)
+        }
+        else -> items += MenuItem(l.substringBefore('|'), l.substringAfter('|'), menu, title)
+    }
+    endPage()
+    pages
+}
+
+val MenuNames get() = MenuPages.map { it.menu }.distinct()
+
+/** What menu items do that the app and not the engine takes care of. */
+class AppActions(
+    val new: () -> Unit,
+    val newAnimation: () -> Unit,
+    val open: () -> Unit,
+    val takePhoto: () -> Unit,
+    val gallery: () -> Unit,
+    val save: () -> Unit,
+    val saveAs: () -> Unit,
+    val export: () -> Unit,
+    val share: () -> Unit,
+    val search: () -> Unit,
+    val settings: (page: String) -> Unit,
+    val theme: (String) -> Unit,
+    /** Asks for a picture and gives its path. */
+    val pick: ((path: String) -> Unit) -> Unit,
+    /** Runs a command that writes files into a folder, then keeps what it wrote. */
+    val filesFrom: (name: String, id: String) -> Unit,
+)
+
+/** Runs menu items, each the way it needs: at once, with a panel of settings, or through the app. */
+class MenuRunner(private val e: Editor, private val app: AppActions) {
+    private val panels = mapOf(
+        "layers" to PanelTab.Layers, "color" to PanelTab.Colour, "swatches" to PanelTab.Colour, "brushes" to PanelTab.Brushes,
+        "brushSettings" to PanelTab.Brushes, "adjustments" to PanelTab.Adjust, "history" to PanelTab.History,
+    )
+
+    private val own: Map<String, () -> Unit> = buildMap {
+        put("file.new", app.new)
+        put("file.open", app.open)
+        put("Open Recent", app.gallery)
+        put("file.close", app.gallery)
+        put("file.closeAll", app.gallery)
+        put("file.exit", app.gallery)
+        put("file.save", app.save)
+        put("file.saveAll", app.save)
+        put("file.saveAs", app.saveAs)
+        put("file.saveACopy", app.export)
+        put("file.export.exportAs", app.export)
+        put("file.export.quickExportAsPng", app.export)
+        put("file.export.shareJpg", app.share)
+        put("New animation", app.newAnimation)
+        put("Take a photo", app.takePhoto)
+        put("New from Clipboard") { e.command("file.newFromClipboard") }
+        put("edit.search", app.search)
+        for (t in listOf("edit.freeTransform", "edit.transform.scale", "edit.transform.rotate", "edit.transform.skew", "edit.transform.distort", "edit.transform.perspective"))
+            put(t) { e.transform(t.substringAfterLast('.')) }
+        put("view.zoomIn") { e.zoomBy(1.5f) }
+        put("view.zoomOut") { e.zoomBy(1 / 1.5f) }
+        put("view.fitOnScreen") { e.fit() }
+        put("view.actualPixels") { e.zoomTo(1f) }
+        put("view.twoHundredPercent") { e.zoomTo(2f) }
+        put("view.flipHorizontal") { e.flipView() }
+        put("Rotate View Left") { e.turnView(-15f) }
+        put("Rotate View Right") { e.turnView(15f) }
+        put("Reset View") { e.fit() }
+        put("view.screenMode.standard") { e.focus = false }
+        put("view.screenMode.fullScreen") { e.focus = true }
+        put("view.screenMode.fullScreenWithMenuBar") { e.panelShown = false; e.barShown = false }
+        for ((id, tab) in panels) put("window.panel.$id") { e.tab = tab; e.panelShown = true }
+        put("window.panel.options") { e.barShown = !e.barShown }
+        put("Minimise all panels") { e.panelShown = false; e.barShown = false }
+        put("Studio dark") { app.theme("dark") }
+        put("Studio light") { app.theme("light") }
+        put("Sync with System") { app.theme("system") }
+        put("Alpha lock") { e.picture?.active?.let { l -> e.command("layer.toggleLockTransparency") { put("layer", l.id) } } }
+        put("Reference") { e.reference = e.picture?.activeLayer }
+        put("Paint with any brush") { e.pick(Tool.SelectionBrush) }
+        put("Symmetry") { e.tab = PanelTab.Guides }
+        put("Drawing guides") { e.tab = PanelTab.Guides }
+        put("type.panels.character") { e.pick(Tool.HorizontalType) }
+        put("type.panels.paragraph") { e.pick(Tool.HorizontalType) }
+        for (page in listOf("Pen and touch", "Touch shortcuts", "Quick ring")) put(page) { app.settings(page) }
+        put("edit.preferences.interface") { app.settings("Interface") }
+        put("edit.preferences.general") { app.settings("General") }
+    }
+
+    private fun key(i: MenuItem) = i.id.ifEmpty { i.name }
+
+    /** Commands that ask for one file. */
+    private val file = setOf("file.openAsSmartObject", "file.placeEmbedded", "file.placeLinked", "file.openAs")
+
+    /** False while nothing in this version can do it. */
+    fun works(i: MenuItem) = key(i) in own || (i.id.isNotEmpty() && e.commands.any { it.id == i.id })
+
+    /** False while the open picture gives it nothing to work on. */
+    fun ready(i: MenuItem) = key(i) in own || e.commands.firstOrNull { it.id == i.id }?.enabled == true
+
+    fun run(i: MenuItem) {
+        own[key(i)]?.let { return it() }
+        val c = e.commands.firstOrNull { it.id == i.id } ?: return e.say("${i.name} isn't in this version yet")
+        when {
+            c.id in file -> app.pick { path -> e.command(c.id, one("path", path)) }
+            "\"dir\":folder" in c.params -> app.filesFrom(i.name, c.id)
+            !c.label.endsWith("…") -> e.command(c.id, JsonObject(emptyMap()))
+            else -> CommandTask.of(e, i.name, c.id)?.let(e::start) ?: e.command(c.id, JsonObject(emptyMap()))
+        }
+    }
+}

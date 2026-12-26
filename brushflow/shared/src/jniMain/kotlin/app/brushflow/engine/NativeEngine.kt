@@ -6,7 +6,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 /** The Rust engine through JNI. The native library must be loaded before the first use. */
 class RustEngine : Engine, AutoCloseable {
@@ -32,9 +34,8 @@ class RustEngine : Engine, AutoCloseable {
         answer(NativeEngine.save(handle, path))
     }
 
-    override fun export(path: String, format: String, quality: Int) {
-        answer(NativeEngine.export(handle, path, format, quality))
-    }
+    override fun export(path: String, format: String, how: JsonObject): Long =
+        answer(NativeEngine.export(handle, path, format, how.toString())).jsonObject.getValue("bytes").jsonPrimitive.long
 
     override fun strokeBegin(command: String, params: JsonObject, points: List<StrokePoint>): Damage {
         val r = answer(NativeEngine.strokeBegin(handle, command, params.toString(), flat(points)))
@@ -95,7 +96,7 @@ internal object NativeEngine {
     @JvmStatic external fun open(handle: Long, path: String, name: String): String
     @JvmStatic external fun closeAll(handle: Long)
     @JvmStatic external fun save(handle: Long, path: String): String
-    @JvmStatic external fun export(handle: Long, path: String, format: String, quality: Int): String
+    @JvmStatic external fun export(handle: Long, path: String, format: String, how: String): String
     @JvmStatic external fun strokeBegin(handle: Long, command: String, params: String, points: DoubleArray): String
     @JvmStatic external fun strokePush(handle: Long, points: DoubleArray): IntArray?
     @JvmStatic external fun strokeEnd(handle: Long): String

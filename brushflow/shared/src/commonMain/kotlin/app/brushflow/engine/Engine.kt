@@ -40,7 +40,9 @@ interface Engine {
     fun open(path: String, name: String)
     fun closeAll()
     fun save(path: String)
-    fun export(path: String, format: String, quality: Int)
+    
+    /** Writes a copy. [how] holds quality, width, height, resample, transparency, srgb, profile, contact and small. Returns its size in bytes. */
+    fun export(path: String, format: String, how: JsonObject): Long
 
     fun strokeBegin(command: String, params: JsonObject, points: List<StrokePoint>): Damage
     fun strokePush(points: List<StrokePoint>): Damage
@@ -95,6 +97,8 @@ data class Layer(
     val alphaLocked: Boolean = false,
     val locked: Boolean = false,
     val depth: Int = 0,
+    /** Left, top, width and height of what is on it. */
+    val bounds: List<Double> = emptyList(),
     val expanded: Boolean = true,
     val labelColor: String = "none",
     /** `{"kind", "params"}` of an adjustment layer. */

@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,6 +140,7 @@ fun Choice(
     size: Int = 14,
     ground: Color = LocalPalette.current.control,
     side: Dp = 8.dp,
+    new: Boolean = false,
     onTap: () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -145,6 +148,7 @@ fun Choice(
     Row(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (on) p.accent else ground)
             .tap(enabled = enabled, onTap = onTap).semantics { selected = on }
+            .drawBehind { if (new) drawCircle(if (p.light) p.text else p.accent, 3.5.dp.toPx(), Offset(this.size.width - 8.5.dp.toPx(), 8.5.dp.toPx())) }
             .alpha(if (enabled) 1f else .4f).padding(horizontal = side, vertical = 6.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
@@ -163,6 +167,7 @@ fun <T> Tabs(
     name: (T) -> String = { it.toString() },
     size: Int = 14,
     ground: Color = LocalPalette.current.control,
+    side: Dp = 8.dp,
     onPick: (T) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -172,7 +177,7 @@ fun <T> Tabs(
             Box(
                 Modifier.widthIn(min = 48.dp).height(48.dp).clip(RoundedCornerShape(24.dp))
                     .background(if (on) p.accent else Color.Transparent)
-                    .tap { onPick(t) }.semantics { selected = on; role = Role.Tab }.padding(horizontal = 8.dp),
+                    .tap { onPick(t) }.semantics { selected = on; role = Role.Tab }.padding(horizontal = side),
                 Alignment.Center,
             ) { Label(name(t), size = size, weight = FontWeight.SemiBold, colour = if (on) p.onAccent else p.secondary) }
         }
@@ -314,3 +319,21 @@ fun Modifier.outline(on: Boolean, radius: Dp) =
     if (on) border(2.dp, LocalPalette.current.accent, RoundedCornerShape(radius)) else this
 
 val Tight: TextStyle.() -> TextStyle = { copy(letterSpacing = (-.3).sp) }
+
+/** A setting that is on or off. */
+@Composable
+fun Toggle(text: String, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        modifier.fillMaxWidth().overlap(4.dp, 4.dp).heightIn(min = 48.dp).tap(enabled = enabled) { onChange(!on) }
+            .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
+            .alpha(if (enabled) 1f else .4f).padding(horizontal = 4.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        Label(text, Modifier.weight(1f), weight = FontWeight.Medium, lines = 2)
+        Box(
+            Modifier.size(46.dp, 28.dp).background(if (on) p.accent else p.track, RoundedCornerShape(14.dp)).padding(3.dp),
+            if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) { Box(Modifier.size(22.dp).background(if (on) p.onAccent else Color(0xFFFDF6E6), CircleShape)) }
+    }
+}
