@@ -191,7 +191,7 @@ class GradientTask(private val e: Editor) : Task("Gradient") {
         val (a, b) = line ?: (from to p)
         when (val h = held) {
             null -> return
-            -1 -> { line = from to p; draw(false) }
+            -1 -> { line = from to e.guide.straight(Tool.Gradient, from, p, e.hand.dp); draw(false) }
             0 -> { line = p to b; draw(false) }
             1 -> { line = a to p; draw(false) }
             else -> {

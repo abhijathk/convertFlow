@@ -285,7 +285,7 @@ private fun BrushPanel(e: Editor, links: EditorLinks) {
 @Composable
 internal fun BrushList(e: Editor) {
     val shelves = BrushShelves + ("Yours" to e.book.own.map { BrushKind(it, it, flat) })
-    val now = e.of(if (e.inHand in WholeBrush) e.inHand else Tool.Brush).brush
+    val now = e.of(if (e.whole(e.inHand) || e.inHand in Borrowing) e.inHand else Tool.Brush).brush
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         for ((name, _) in shelves) Choice(name, on = name == e.shelf, side = 14.dp) { e.shelf = name }
     }
@@ -304,7 +304,7 @@ internal fun BrushCell(b: BrushKind, on: Boolean, modifier: Modifier, onTap: () 
     ) {
         val icon = remember(b.name) { b.art.map { app.brushflow.icons.Mark(it.path) to it } }
         Canvas(Modifier.fillMaxWidth().height(44.dp)) { brushArt(icon, ink) }
-        Label(b.name, Modifier.padding(top = 1.dp, bottom = 1.dp), weight = FontWeight.SemiBold)
+        Label(b.name, Modifier.padding(top = 1.dp, bottom = 1.dp), weight = FontWeight.SemiBold, colour = ink)
     }
 }
 
@@ -323,7 +323,11 @@ internal fun BrushUses(e: Editor, links: EditorLinks, buttons: Boolean = true) {
         Column(
             m.height(58.dp).clip(RoundedCornerShape(14.dp)).background(if (on) p.accent else p.control).tap(name) {
                 if ((t == Tool.QuickMask) != mask) e.command("select.editInQuickMaskMode") { put("on", !mask) }
-                e.pick(if (t == Tool.QuickMask) Tool.Brush else t)
+                when (t) {
+                    Tool.SelectionBrush -> e.pick(t)
+                    Tool.QuickMask -> e.brushTo(Tool.Brush)
+                    else -> e.brushTo(t)
+                }
             }.padding(top = 6.dp),
             Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally,
         ) {

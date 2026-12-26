@@ -14,6 +14,7 @@ mod screen;
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;
 mod studio;
+mod tipped;
 mod warps;
 mod styles;
 

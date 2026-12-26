@@ -295,6 +295,15 @@ class DrawGuides(private val e: Editor) {
         }
     }
 
+    /** The end of a straight line from [from] that is pulled to [at]: along the guide, or on a crossing of it. */
+    fun straight(tool: Tool, from: Offset, at: Offset, dp: Float): Offset {
+        val s = shape ?: return at
+        if (steer(tool, from, dp) == null) return at
+        val to = if (now.snap) s.crossing(at) else at
+        val way = if (now.assist) s.ways(from).maxByOrNull { abs(it.dot(at - from)) } else null
+        return if (way == null) to else from + way * (to - from).dot(way)
+    }
+
     /** For a stroke of [tool] from [start], or null when nothing steers it. */
     fun steer(tool: Tool, start: Offset, dp: Float): Steer? {
         val g = now

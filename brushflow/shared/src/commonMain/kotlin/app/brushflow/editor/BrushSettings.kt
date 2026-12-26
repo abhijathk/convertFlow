@@ -116,10 +116,10 @@ private fun Shape(e: Editor, f: BrushForm) {
     val t = e.inHand
     val s = f.s
     f.Number("Size", s.size, Sizes, ::px, SIZE_CURVE) { v -> f.change { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
-    if (t in WholeBrush && (t != Tool.Eraser || s.brush != null)) f.Part("Hardness", "hardness")
+    if (e.whole(t) && (t != Tool.Eraser || s.brush != null)) f.Part("Hardness", "hardness")
     else f.Number("Hardness", s.hardness, 0f..100f, { "${it.roundToInt()}%" }) { v -> f.change { copy(hardness = v) } }
     f.Part("Spacing", "spacing", 1f, 300f, 2f)
-    if (t in WholeBrush) {
+    if (e.whole(t)) {
         f.Number("Angle", f.v.number("angle"), -180f..180f, degrees) { f.set("angle", it.roundToInt().toFloat()) }
         f.Part("Roundness", "roundness", 1f)
     }
@@ -129,8 +129,8 @@ private fun Shape(e: Editor, f: BrushForm) {
 @Composable
 private fun Dynamics(e: Editor, f: BrushForm) {
     val t = e.inHand
-    if (t !in WholeBrush) {
-        Label("${t.label} paints with a round tip, so it has no dynamics.", colour = LocalPalette.current.secondary, lines = 3)
+    if (!e.whole(t)) {
+        Label("${t.label} paints with a round tip, so it has no dynamics. Pick a brush from the library to give it one.", colour = LocalPalette.current.secondary, lines = 3)
         return
     }
     val v = f.v
@@ -166,7 +166,7 @@ private fun Keeping(e: Editor, links: EditorLinks) {
     Heading("Presets")
     val t = e.inHand
     val s = e.of(t)
-    val lent = if (t in WholeBrush) s else e.of(Tool.Brush)
+    val lent = if (e.whole(t)) s else e.of(Tool.Brush)
     var naming by remember { mutableStateOf<String?>(null) }
     val all = listOf<Triple<String, Boolean, () -> Unit>>(
         Triple("Open in Brush studio", true) { e.studio = BrushStudio(e, if (t in WholeBrush) t else Tool.Brush, lent) },
@@ -233,7 +233,7 @@ private fun Kits(e: Editor) {
 /** Every brush there is, in the engine's groups. */
 @Composable
 private fun Groups(e: Editor) {
-    val now = e.of(if (e.inHand in WholeBrush) e.inHand else Tool.Brush).brush
+    val now = e.of(if (e.whole(e.inHand)) e.inHand else Tool.Brush).brush
     var renaming by remember { mutableStateOf<String?>(null) }
     for ((group, names) in e.book.groups) {
         Heading(group)

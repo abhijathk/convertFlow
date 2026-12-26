@@ -33,6 +33,7 @@ class CropTask(private val e: Editor) : Task("Size") {
     private var ratio by mutableStateOf<Float?>(null)
     private var angle by mutableStateOf(0f)
     private var thirds by mutableStateOf(true)
+    var follows by mutableStateOf(false)
     private var grabbed: Int? = null
     private var last = Offset.Zero
 
@@ -69,7 +70,7 @@ class CropTask(private val e: Editor) : Task("Size") {
     }
 
     override fun move(e: Editor, to: Offset) {
-        val p = e.view.toPicture(to)
+        val p = e.view.toPicture(to).let { if (follows && grabbed != MIDDLE) caught(it) else it }
         val next = when (val g = grabbed) {
             null -> return
             MIDDLE -> frame.moved(p - last)
@@ -90,6 +91,18 @@ class CropTask(private val e: Editor) : Task("Size") {
         last = p
         // The middle of the frame stays on the picture. Beyond the edge the picture grows.
         if (next.middle.x in 0f..size.width && next.middle.y in 0f..size.height && next.width >= 1 && next.height >= 1) frame = next
+    }
+
+    /** On the ruler guide or the crossing of the drawing guide that is near. */
+    private fun caught(p: Offset): Offset {
+        val near = 12 * e.hand.dp / e.view.scale
+        fun Offset.isNear() = (this - p).getDistance() < near
+        val g = e.guide.now
+        e.guide.shape?.takeIf { g.kind != null && g.kind != GuideKind.Symmetry }?.crossing(p)?.takeIf { it.isNear() }?.let { return it }
+        if (!e.rulers.choice.lines) return p
+        fun line(vertical: Boolean, v: Float) =
+            e.rulers.guides.filter { it.vertical == vertical }.map { it.at.toFloat() }.minByOrNull { kotlin.math.abs(it - v) }?.takeIf { kotlin.math.abs(it - v) < near } ?: v
+        return Offset(line(true, p.x), line(false, p.y))
     }
 
     override fun up(e: Editor) {
@@ -153,7 +166,13 @@ class CropTask(private val e: Editor) : Task("Size") {
             "Flip Canvas Horizontal" to "image.imageRotation.flipCanvasHorizontal", "Flip Canvas Vertical" to "image.imageRotation.flipCanvasVertical",
         )
         Heading("While you crop")
-        Toggle("Rule of thirds", thirds) { thirds = it }
+        Grid(listOf("Rule of thirds", "Follow a guide"), 2) { name, m ->
+            if (name == "Rule of thirds") Choice(name, m, on = thirds) { thirds = !thirds }
+            else Choice(name, m, on = follows, new = true) {
+                follows = !follows
+                if (follows && e.guide.shape == null && e.rulers.guides.isEmpty()) e.say("Turn on a guide or drag one from a ruler, and the frame catches on it")
+            }
+        }
     }
 
     private companion object {

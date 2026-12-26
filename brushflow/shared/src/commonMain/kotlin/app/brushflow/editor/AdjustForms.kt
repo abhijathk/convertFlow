@@ -43,6 +43,7 @@ import app.brushflow.ui.tap
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.float
@@ -342,10 +343,12 @@ internal fun Knobs.Body(e: Editor, v: FormView): Boolean {
             Number("Lightness", "lightness", 100f)
         }
         "matchColor" -> {
-            val layers = e.picture?.layers.orEmpty().filter { it.kind != "Group" && it.adjustment == null && it.id != e.picture?.activeLayer }
-            val at = now["sourceLayer"]?.jsonPrimitive?.content
+            val guest = e.guest?.takeIf { now["source"]?.jsonPrimitive?.content == "${it.document}" }
+            PicturePicker(e, "Picture", guest, Modifier.fillMaxWidth(), sized = false) { g -> set("source" to JsonPrimitive(g?.document ?: e.inside.size), "sourceLayer" to JsonNull) }
+            val layers = if (guest != null) emptyList() else e.picture?.layers.orEmpty().filter { it.kind != "Group" && it.adjustment == null && it.id != e.picture?.activeLayer }
+            val at = now["sourceLayer"]?.jsonPrimitive?.content?.takeIf { it != "null" }
             ChoicePicker("Take the colours of", at ?: "all", listOf("all") + layers.map { it.id.toString() }, Modifier.fillMaxWidth(), { n -> layers.firstOrNull { it.id.toString() == n }?.name ?: "The whole picture" }) {
-                if (it == "all") set("source" to JsonPrimitive(0), "sourceLayer" to kotlinx.serialization.json.JsonNull) else set("source" to JsonPrimitive(0), "sourceLayer" to JsonPrimitive(it.toLong()))
+                if (guest == null) set("source" to JsonPrimitive(e.inside.size), "sourceLayer" to (it.toLongOrNull()?.let(::JsonPrimitive) ?: JsonNull))
             }
             Number("Luminance", "luminance", 200f, 1f, start = 100f)
             Number("Colour intensity", "intensity", 200f, 1f, start = 100f)

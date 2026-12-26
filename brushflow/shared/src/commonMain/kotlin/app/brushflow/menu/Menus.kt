@@ -1,5 +1,6 @@
 package app.brushflow.menu
 
+import app.brushflow.editor.newFrame
 import app.brushflow.editor.Cut
 import app.brushflow.editor.FilterTask
 import app.brushflow.editor.FluidTask
@@ -213,6 +214,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("Studio light") { app.theme("light") }
         put("Sync with System") { app.theme("system") }
         put("Alpha lock") { e.picture?.active?.let { l -> e.command("layer.toggleLockTransparency") { put("layer", l.id) } } }
+        put("Animation frame") { e.newFrame() }
+        put("edit.toolbar") { app.settings("Menus and Toolbar") }
         put("Reference") { e.reference = e.picture?.activeLayer }
         put("Paint with any brush") { e.pick(Tool.SelectionBrush) }
         put("view.rulers") { e.rulers.toggle() }

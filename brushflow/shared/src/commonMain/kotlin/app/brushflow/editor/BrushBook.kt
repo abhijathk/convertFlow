@@ -56,6 +56,15 @@ fun JsonObject.merged(other: JsonObject): JsonObject = JsonObject(this + other.m
 /** The tools that paint with a whole brush and not only a round spot. */
 val WholeBrush = setOf(Tool.Brush, Tool.Pencil, Tool.Eraser, Tool.MixerBrush)
 
+/** The tools with a round tip of their own that also work with a brush from the library. */
+val Borrowing = setOf(
+    Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge, Tool.SpotHealing, Tool.Remove, Tool.HealingBrush, Tool.CloneStamp,
+    Tool.PatternStamp, Tool.HistoryBrush, Tool.ColourReplacement, Tool.BackgroundEraser,
+)
+
+/** Whether [t] paints with a whole brush now. */
+fun Editor.whole(t: Tool) = t in WholeBrush || t in Borrowing && of(t).brush != null
+
 /** The tools with a size and a stroke, for which the brush settings say something. */
 val Tool.hasBrush get() = this in WholeBrush || reach == Reach.Stroke
 

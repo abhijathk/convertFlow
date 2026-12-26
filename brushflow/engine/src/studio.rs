@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::channels::{Eyes, Kept, Look, Sheer};
 use crate::screen::Glass;
+use crate::tipped::Tipped;
 use photocraft_doc::{DocId, Document, LayerId};
 use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
 use photocraft_engine::color_cmds::{ColorExt, embedded_profile};
@@ -107,10 +108,17 @@ struct Stroke {
     params: Value,
     points: Vec<StrokePoint>,
     preview: Preview,
+    /// A brush of the library for a tool that has a round tip only.
+    tipped: Option<Box<Tipped>>,
 }
 
 impl Stroke {
     fn doc(&self) -> Option<&Arc<Document>> {
+        self.tipped.as_ref().map(|t| &t.doc).or_else(|| self.made())
+    }
+
+    /// What the tool itself shows.
+    fn made(&self) -> Option<&Arc<Document>> {
         match &self.preview {
             Preview::Stroke(l) => Some(&l.doc),
             Preview::Dab(l) => Some(&l.doc),
@@ -127,9 +135,17 @@ impl Stroke {
             Preview::Dab(l) => l.push(points),
             Preview::Mixer(l) => l.push(points),
             Preview::Retouch(l) => l.push(points),
-            Preview::OnRelease => return Ok(Damage::None),
+            Preview::OnRelease => Ok(Rect::EMPTY),
         };
-        area.map(Damage::area).map_err(text)
+        let mut area = area.map_err(text)?;
+        if let Some(mut t) = self.tipped.take() {
+            area = area.union(&t.push(points)?);
+            if let Some(made) = self.made() {
+                t.show(made, area)?;
+            }
+            self.tipped = Some(t);
+        }
+        Ok(Damage::area(area))
     }
 }
 
@@ -184,12 +200,23 @@ impl Studio {
         }
     }
 
-    /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
+    /// Run one engine command. A stroke that is being drawn goes on when the command only asked something. After one that
+    /// changed the picture or what is in hand it is dropped: a command never lands in the middle of a stroke.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
-        // These change nothing in the picture, so a stroke under the finger goes on.
-        if !matches!(id, "brushflow.brush" | "brushflow.glyphs" | "brushflow.memory" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
+        let before = self.stroke.is_some().then(|| self.ground());
+        let done = self.run(id, params);
+        if before.is_some_and(|b| b != self.ground()) {
             self.stroke_cancel();
         }
+        done
+    }
+
+    /// What a stroke stands on: the picture as it is, its layer and its channel.
+    fn ground(&self) -> impl PartialEq + use<> {
+        self.session.active().map(|s| (self.session.active_index(), s.revision, s.active_layer, s.channel_view.target))
+    }
+
+    fn run(&mut self, id: &str, params: Value) -> Res<Value> {
         match id {
             "brushflow.addGuides" => self.add_guides(&params),
             "brushflow.brush" => crate::brushes::settings(&self.session, &params),
@@ -257,6 +284,7 @@ impl Studio {
                 let names = text.register_font_data(bytes);
                 if names.is_empty() { Err("this file holds no font".into()) } else { Ok(json!(names)) }
             }
+            "brushflow.pour" => self.pour(&params),
             "brushflow.turn" => crate::reel::turn(&mut self.session, &params),
             "brushflow.fitPath" => crate::paths::fitted(&params),
             "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),
@@ -576,13 +604,47 @@ impl Studio {
         Ok(json!({"warnings": warnings, "bytes": bytes.len()}))
     }
 
+    /// The paint bucket on the active layer, with `reference` saying where the colour stops. One step.
+    fn pour(&mut self, params: &Value) -> Res<Value> {
+        let state = self.session.active().ok_or("no document")?;
+        let layer = state.active_layer.ok_or("no layer is picked")?;
+        let (selection, before) = (state.doc.selection.clone(), state.revision);
+        let mode = if selection.is_some() { "intersect" } else { "replace" };
+        let step = format!("pour {before}");
+        let steps = [
+            ("layer.select", json!({"layer": params["reference"]})),
+            ("select.magicWand", json!({"x": params["x"], "y": params["y"], "tolerance": params["tolerance"], "mode": mode, "coalesce": step})),
+            ("layer.select", json!({"layer": layer.0})),
+            ("edit.fill", json!({"color": params["color"], "opacity": params["opacity"], "coalesce": step})),
+        ];
+        let done = steps.into_iter().try_for_each(|(id, p)| self.session.execute(id, p).map(|_| ()).map_err(text));
+        if done.is_err() {
+            if self.session.active().is_some_and(|s| s.revision != before) {
+                self.session.step_back();
+            }
+            self.session.execute("layer.select", json!({"layer": layer.0})).map_err(text)?;
+            return done.map(|()| Value::Null);
+        }
+        let state = self.session.active_mut().ok_or("no document")?;
+        Arc::make_mut(state.doc_mut()).selection = selection;
+        state.revision += 1;
+        state.record_unknown_damage();
+        Ok(Value::Null)
+    }
+
     /// Start drawing with `command` (`paint.stroke`, `paint.smudge`, …). `params` has no points: they come here and
     /// through [`Self::stroke_push`].
     pub fn stroke_begin(&mut self, command: &str, mut params: Value, points: Vec<StrokePoint>) -> Res<Damage> {
         self.stroke_cancel();
         crate::brushes::with_tips(&self.session, &mut params)?;
+        let library = params.as_object_mut().and_then(|o| o.remove("library"));
+        if let (Some(l), Some(size)) = (&library, params["size"].as_f64()) {
+            params["size"] = json!(size * crate::tipped::reach(&self.session, l)?);
+            params["hardness"] = json!(if command == "paint.backgroundEraser" { 1 } else { 100 });
+        }
         let mut start = params.clone();
         start["points"] = point_arrays(&points);
+        let mut tipped = library.map(|l| Tipped::begin(&self.session, &l, &start["points"])).transpose()?.map(Box::new);
         let (preview, damage) = match command {
             "paint.stroke" | "paint.pencil" => match LiveStroke::begin_with(&self.session, command, &start) {
                 Ok(l) => {
@@ -609,7 +671,18 @@ impl Studio {
                 Err(_) => (Preview::OnRelease, Damage::None),
             },
         };
-        self.stroke = Some(Stroke { command: command.to_owned(), params, points, preview });
+        let mut damage = damage;
+        let made = Stroke { command: command.to_owned(), params, points, preview, tipped: None };
+        if let Some(t) = &mut tipped {
+            let mut area = t.first();
+            if let Damage::Area(r) = damage {
+                area = area.union(&r);
+            }
+            if let Some(made) = made.made() {
+                damage = Damage::area(t.show(made, area)?);
+            }
+        }
+        self.stroke = Some(Stroke { tipped, ..made });
         Ok(damage)
     }
 
@@ -622,7 +695,7 @@ impl Studio {
 
     /// Put the stroke into the picture as one history step.
     pub fn stroke_end(&mut self) -> Res<Value> {
-        let Some(Stroke { command, mut params, points, preview }) = self.stroke.take() else { return Ok(Value::Null) };
+        let Some(Stroke { command, mut params, points, preview, tipped }) = self.stroke.take() else { return Ok(Value::Null) };
         params["points"] = point_arrays(&points);
         match preview {
             Preview::Stroke(l) => {
@@ -636,7 +709,11 @@ impl Studio {
             Preview::Retouch(_) | Preview::OnRelease => {}
         }
         // The caller drew the preview, whose pixels the commit keeps; it still redraws the stroke's area once.
-        self.session.execute(&command, params).map_err(text)
+        let done = self.session.execute(&command, params).map_err(text)?;
+        if let Some(t) = tipped {
+            t.finish(&mut self.session)?;
+        }
+        Ok(done)
     }
 
     /// Forget the stroke being drawn. Nothing reaches the picture or its history.

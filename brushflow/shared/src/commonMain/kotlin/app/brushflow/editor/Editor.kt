@@ -66,6 +66,9 @@ data class ToolSettings(
     val more: JsonObject = JsonObject(emptyMap()),
 )
 
+/** A picture open beside the one that is edited, as the engine counts them. */
+data class Guest(val document: Int, val name: String)
+
 /** How a new selection joins the one there is. */
 enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Cut", "subtract"), Intersect("Both", "intersect") }
 
@@ -188,6 +191,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var focus by mutableStateOf(false)
     var habits by mutableStateOf(Habits())
     var ring by mutableStateOf<Offset?>(null)
+
+    /** The place of the ring the finger slides on. */
+    var spoke by mutableStateOf<Int?>(null)
+    val drop = ColourDrop(this)
     var join by mutableStateOf(Join.New)
     var clipboardAsked by mutableStateOf(false)
 
@@ -302,17 +309,66 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     fun finishTask() {
         task?.finish()
-        task = null
+        endTask()
     }
 
     fun leaveTask() {
         task?.leave()
-        task = null
+        endTask()
     }
 
     fun cancelTask() {
         task?.cancel()
+        endTask()
+    }
+
+    private fun endTask() {
         task = null
+        guest?.let { sendHome() }
+    }
+
+    /** Another picture that the settings in hand take from. */
+    var guest by mutableStateOf<Guest?>(null)
+        private set
+
+    /** Asks for a photo to take from. One that is [sized] fills this picture, cut where its shape differs. */
+    fun invite(sized: Boolean, then: (Guest) -> Unit) = links?.pickPhoto?.invoke { path -> receive(path, sized, then) } ?: Unit
+
+    fun receive(path: String, sized: Boolean, then: (Guest) -> Unit) {
+        val host = picture ?: return
+        if (guest != null) sendHome()
+        run {
+            val here = inside.size
+            engine.command("file.openAs", one("path", path))
+            try {
+                val p = engine.inspect() ?: return@run
+                if (sized) {
+                    val k = maxOf(host.width / p.width.toDouble(), host.height / p.height.toDouble())
+                    engine.command("image.imageSize", buildJsonObject {
+                        put("width", (p.width * k).roundToInt())
+                        put("height", (p.height * k).roundToInt())
+                    })
+                    engine.command("image.canvasSize", buildJsonObject { put("width", host.width); put("height", host.height) })
+                }
+                val made = Guest(here + 1, p.name)
+                withContext(Dispatchers.Main) { guest = made; then(made) }
+            } catch (x: EngineError) {
+                engine.command("file.close")
+                throw x
+            } finally {
+                engine.command("document.activate", buildJsonObject { put("document", here) })
+            }
+        }
+    }
+
+    private fun sendHome() {
+        guest = null
+        run {
+            val here = inside.size
+            engine.command("document.activate", buildJsonObject { put("document", here + 1) })
+            engine.command("file.close")
+            engine.command("document.activate", buildJsonObject { put("document", here) })
+        }
     }
 
     val prefs = Prefs(this)
@@ -733,15 +789,27 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     fun useBrush(b: BrushKind) {
-        val t = if (tool in listOf(Tool.Brush, Tool.Eraser, Tool.MixerBrush)) tool else Tool.Brush
+        val t = if (tool in Borrowing || tool in listOf(Tool.Brush, Tool.Eraser, Tool.MixerBrush)) tool else Tool.Brush
         if (t != tool) pick(t)
+        // These tools have a round tip of their own, which comes back with a second tap.
+        if (t in Borrowing && of(t).brush == b.preset) {
+            settings[t] = of(t).copy(brush = null, edits = JsonObject(emptyMap()), taper = Taper())
+            return
+        }
         val s = of(t).copy(brush = b.preset, edits = JsonObject(emptyMap()), taper = book.tapers[b.preset] ?: Taper())
         settings[t] = s
-        if (t != Tool.Brush) settings[Tool.Brush] = of(Tool.Brush).copy(brush = s.brush, edits = s.edits, taper = s.taper)
+        if (t in WholeBrush && t != Tool.Brush) settings[Tool.Brush] = of(Tool.Brush).copy(brush = s.brush, edits = s.edits, taper = s.taper)
         run {
             val size = book.sizeOf(b.preset)
             if (size != null) withContext(Dispatchers.Main) { set(t) { copy(size = size) } }
         }
+    }
+
+    /** Takes [t] in hand with the brush that paints now. */
+    fun brushTo(t: Tool) {
+        val s = of(if (inHand.hasBrush) inHand else Tool.Brush)
+        pick(t)
+        if (s.brush != null) set(t) { copy(brush = s.brush, edits = s.edits, taper = s.taper) }
     }
 
     /** Every tool that paints with [old] goes on with [new]. */

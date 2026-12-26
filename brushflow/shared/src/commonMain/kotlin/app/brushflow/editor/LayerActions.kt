@@ -57,8 +57,13 @@ private fun deed(line: String) = Deed(line.substringBefore('|'), line.substringA
 private fun deeds(vararg lines: String) = lines.map(::deed)
 
 fun Editor.selectPainted(l: Layer) = command("select.loadSelection") { put("channel", "transparency"); put("layer", l.id) }
-fun Editor.fillLayer(l: Layer) = command("edit.fill") { put("layer", l.id); put("color", colour.hex) }
 fun Editor.lockAll(l: Layer, on: Boolean) = props(l.id) { putJsonObject("locks") { put("all", on) } }
+
+/** One more frame of an animation, with the timeline open to show it. */
+fun Editor.newFrame() {
+    reel.open(ReelTab.Frame)
+    reel.add()
+}
 
 /** A new layer that something is done to at once, as one step. */
 private fun Editor.fresh(vararg more: Pair<String, JsonObject>, start: String = "layer.new.layer", then: (Long) -> Unit = {}) = run {
@@ -87,6 +92,7 @@ private fun sections(e: Editor, tab: LayerTab, rename: () -> Unit): List<Pair<St
                 own("Clipped layer") { e.fresh("layer.createClippingMask" to JsonObject(emptyMap())) },
                 own("Reference layer") { e.fresh { e.reference = it } },
                 own("Private layer") { e.fresh { e.hideFromReplay(it, true) } },
+                own("Animation frame") { e.newFrame() },
             ),
             "From outside" to listOf(
                 own("Insert a photo", new = false) { e.links?.pickPhoto?.invoke { path -> e.command("file.placeEmbedded") { put("path", path) } } },

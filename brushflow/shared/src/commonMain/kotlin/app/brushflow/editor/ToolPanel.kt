@@ -102,6 +102,17 @@ private fun FollowGuide(e: Editor, what: Steered, m: Modifier) {
     }
 }
 
+/** The brush a tool borrows from the library, and whether it keeps to the guide. */
+@Composable
+private fun Tip(e: Editor) {
+    val s = e.now
+    Grid(listOf(true, false), 2) { brush, m ->
+        if (brush) Choice(if (s.brush != null) brushName(s.brush) else "Any brush in the library", m, on = s.brush != null, new = true) { e.tab = PanelTab.Brushes; e.toolsOpen = false }
+        else FollowGuide(e, Steered.Brush, m)
+    }
+    if (s.brush != null) Choice("Back to the round tip", Modifier.fillMaxWidth()) { e.set { copy(brush = null, edits = JsonObject(emptyMap()), taper = Taper()) } }
+}
+
 // --- the engine's own settings of a tool ---
 
 internal fun Editor.more(name: String) = now.more[name] as? JsonPrimitive
@@ -129,9 +140,7 @@ private fun SmudgeTools(e: Editor) {
     Tools(e, 3, *Group.Smudge.tools.toTypedArray())
     if (t == Tool.Smudge) {
         Heading("Smudge with")
-        Grid(BrushShelves.first().second, 2) { b, m ->
-            BrushCell(b, b.preset == s.brush, m) { e.set { copy(brush = if (brush == b.preset) null else b.preset) } }
-        }
+        Grid(BrushShelves.first().second, 2) { b, m -> BrushCell(b, b.preset == s.brush, m) { e.useBrush(b) } }
     }
 }
 
@@ -170,7 +179,7 @@ private fun SmudgeMore(e: Editor) {
     }
     Heading("Brush tip")
     if (s.brush == null) ValueSlider("Hardness", s.hardness, 0f..100f) { v -> e.set { copy(hardness = v) } }
-    FollowGuide(e, Steered.Brush, Modifier.fillMaxWidth())
+    Tip(e)
 }
 
 // --- heal, copy and fill ---
@@ -273,7 +282,7 @@ private fun RetouchMore(e: Editor) {
     }
     if (t.reach == Reach.Stroke) {
         Heading("Brush tip")
-        FollowGuide(e, Steered.Brush, Modifier.fillMaxWidth())
+        Tip(e)
     }
     Heading("Fill")
     val can = e.can()

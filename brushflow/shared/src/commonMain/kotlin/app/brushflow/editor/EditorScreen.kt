@@ -22,10 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import app.brushflow.icons.LineIcon
 import app.brushflow.icons.Icon
@@ -91,7 +96,8 @@ fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boo
     androidx.compose.runtime.SideEffect { e.links = links }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     androidx.compose.runtime.SideEffect { e.copyText = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) } }
-    BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(p.background).onGloballyPositioned { origin = it.positionInRoot() }) {
         when {
             e.studio != null -> CompositionLocalProvider(LocalUpright provides (maxWidth <= maxHeight)) { e.studio?.let { StudioScreen(e, it) } }
             e.focus -> Focus(e)
@@ -101,6 +107,7 @@ fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boo
         e.note?.let { Note(it, Modifier.align(Alignment.TopCenter).padding(top = 84.dp)) }
         StrangeProfile(e)
         if (e.clipboardAsked) ClipboardBar(e, Modifier.align(Alignment.Center))
+        Carried(e, origin)
     }
 }
 

@@ -40,6 +40,8 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -77,7 +79,7 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
     }
     Box(
         modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Picture" }
-            .onSizeChanged { e.screen(it.toSize()) }.pointerInput(e) { touches(e) },
+            .onGloballyPositioned { e.drop.picture = it.boundsInRoot() }.onSizeChanged { e.screen(it.toSize()) }.pointerInput(e) { touches(e) },
     ) {
         Canvas(Modifier.fillMaxSize()) { if (e.picture != null) picture(e, shadow, squares, if (light) LIGHT_SHADE else 1f) }
         Canvas(Modifier.fillMaxSize()) { reel(e) }
@@ -270,7 +272,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     val first = awaitFirstDown(requireUnconsumed = false)
     if (e.ring != null) {
         // A touch beside the open ring closes it.
-        e.ring = null
+        e.closeRing()
         do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed })
         return@awaitEachGesture
     }
@@ -327,7 +329,16 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
             e.hand.cancel()
             e.finger = null
             if (e.habits.rest == Rest.Pick) e.pickAt(e.view.toPicture(first.position)) else e.ring = first.position
-            do { val x = awaitPointerEvent(); x.changes.forEach { it.consume() } } while (x.changes.any { it.pressed })
+            do {
+                val x = awaitPointerEvent()
+                x.changes.forEach { it.consume() }
+                x.changes.firstOrNull { it.id == first.id && it.pressed }?.let { c ->
+                    val on = if ((c.position - first.position).getDistance() < slop) null else e.spokeAt(c.position, density)
+                    if (on != e.spoke) { e.spoke = on; if (on != null) e.move.buzz() }
+                }
+            } while (x.changes.any { it.pressed })
+            // Lifted where it began, the ring stays open for a tap.
+            e.spoke?.let(e::useSpoke)
             return@awaitEachGesture
         }
         val down = ev.changes.filter { it.pressed }

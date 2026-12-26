@@ -231,13 +231,14 @@ private fun LayerRow(e: Editor, l: Layer, onSwipe: (left: Boolean) -> Unit) {
     var shift by remember { mutableStateOf(0f) }
     val far = with(LocalDensity.current) { 56.dp.toPx() }
     Row(
-        Modifier.fillMaxWidth().height(ROW)
+        Modifier.catches(e, l.id).fillMaxWidth().height(ROW)
             .draggable(
                 rememberDraggableState { shift = (shift + it).coerceIn(-far * 2, far * 1.5f) }, Orientation.Horizontal,
                 onDragStopped = { if (abs(shift) > far) onSwipe(shift < 0); shift = 0f },
             )
             .graphicsLayer { translationX = shift }
             .clip(RoundedCornerShape(16.dp)).background(if (on || l.selected) p.selectedRow else Color.Transparent)
+            .outline(e.drop.row?.id == l.id, 16.dp)
             .padding(start = 10.dp + 14.dp * l.depth.coerceAtMost(4)),
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {

@@ -576,21 +576,45 @@ fun StrangeProfile(e: Editor) {
 
 // --- channels into one another ---
 
+/** Whether settings take from this picture or from a photo beside it. */
+@Composable
+internal fun PicturePicker(e: Editor, name: String, now: Guest?, m: Modifier, sized: Boolean, pick: (Guest?) -> Unit) {
+    val other = e.guest
+    val all = listOfNotNull("this", other?.let { "other" }, "photo")
+    ChoicePicker(name, if (now == null) "this" else "other", all, m, { mapOf("this" to "This picture", "other" to other?.name.orEmpty(), "photo" to "A photo…")[it]!! }) {
+        when (it) {
+            "photo" -> e.invite(sized, pick)
+            "other" -> pick(other)
+            else -> pick(null)
+        }
+    }
+}
+
 /** One channel of the picture or of a layer. */
 private class Source(layer: String = "merged", channel: String = "composite") {
     var layer by mutableStateOf(layer)
     var channel by mutableStateOf(channel)
     var invert by mutableStateOf(false)
+    private var guest by mutableStateOf<Guest?>(null)
 
     fun json() = buildJsonObject {
+        guest?.let { put("document", it.document) }
         put("layer", layer.toLongOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(layer))
         put("channel", channel.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(channel))
         put("invert", invert)
     }
 
+    /** This picture, or a photo that is made to fit it. */
+    @Composable
+    fun Picture(e: Editor, name: String, m: Modifier) = PicturePicker(e, name, guest, m, sized = true) {
+        guest = it
+        layer = "merged"
+        if (it != null && channel !in listOf("composite", "red", "green", "blue")) channel = "red"
+    }
+
     @Composable
     fun Layer(e: Editor, name: String, m: Modifier) {
-        val all = e.picture?.layers.orEmpty().filter { it.kind != "Group" }
+        val all = if (guest != null) emptyList() else e.picture?.layers.orEmpty().filter { it.kind != "Group" }
         ChoicePicker(name, layer, listOf("merged") + all.map { it.id.toString() }, m, { id -> all.firstOrNull { it.id.toString() == id }?.name ?: "Merged" }) { layer = it }
     }
 
@@ -602,6 +626,7 @@ private class Source(layer: String = "merged", channel: String = "composite") {
         val names = buildMap {
             if (whole) put("composite", list?.word("composite") ?: "RGB")
             for (c in colours) put(c.lowercase(), ours(c))
+            if (guest != null) return@buildMap
             if (layer != "merged") put("transparency", "Transparency")
             if (e.picture?.layers?.firstOrNull { it.id.toString() == layer }?.hasMask == true) put("mask", "Layer mask")
             if (e.picture?.hasSelection == true) put("selection", "Selection")
@@ -611,7 +636,7 @@ private class Source(layer: String = "merged", channel: String = "composite") {
     }
 }
 
-class ApplyImageTask(e: Editor) : LiveOption(e, "Apply Image", "Apply", "Blends a layer or channel of the picture into this layer", "image.applyImage") {
+class ApplyImageTask(e: Editor) : LiveOption(e, "Apply Image", "Apply", "Blends a layer or channel into this layer", "image.applyImage") {
     private val source = Source()
     private val mask = Source(channel = "red")
     private var blend by mutableStateOf("Multiply")
@@ -627,6 +652,7 @@ class ApplyImageTask(e: Editor) : LiveOption(e, "Apply Image", "Apply", "Blends 
 
     @Composable
     override fun ColumnScope.Form() {
+        source.Picture(e, "Take from", Modifier.fillMaxWidth())
         Pairs({ source.Layer(e, "Layer", it) }, { source.Channel(e, "Channel", it) })
         Mode(blend, Modifier.fillMaxWidth(), "Blending") { blend = it }
     }
@@ -671,6 +697,7 @@ class CalculationsTask(e: Editor) : OptionTask(e, "Calculations", "Calculate", "
         Percent("Opacity", opacity) { opacity = it }
         Toggle("Invert the first", first.invert) { first.invert = it }
         Toggle("Invert the second", second.invert) { second.invert = it }
+        Pairs({ first.Picture(e, "Picture 1", it) }, { second.Picture(e, "Picture 2", it) })
         Pairs({ first.Layer(e, "Layer 1", it) }, { second.Layer(e, "Layer 2", it) })
     }
 }

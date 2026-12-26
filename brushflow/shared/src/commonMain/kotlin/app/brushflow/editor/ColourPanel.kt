@@ -381,10 +381,10 @@ private fun PaletteWindow(e: Editor, name: String, close: () -> Unit) = Window("
 }
 
 @Composable
-private fun Cells(all: List<Color>, e: Editor, columns: Int = 6, onLong: ((Color) -> Unit)? = null) = ColourCells(all, columns, onLong) { e.pickColour(it) }
+private fun Cells(all: List<Color>, e: Editor, columns: Int = 6, onLong: ((Color) -> Unit)? = null) = ColourCells(all, columns, onLong, { Modifier.carries(e, it) }) { e.pickColour(it) }
 
 @Composable
-internal fun ColourCells(all: List<Color>, columns: Int = 6, onLong: ((Color) -> Unit)? = null, onPick: (Color) -> Unit) = Grid(all, columns, 4.dp) { c, m ->
+internal fun ColourCells(all: List<Color>, columns: Int = 6, onLong: ((Color) -> Unit)? = null, more: (Color) -> Modifier = { Modifier }, onPick: (Color) -> Unit) = Grid(all, columns, 4.dp) { c, m ->
     val shape = RoundedCornerShape(12.dp)
-    Box(m.height(44.dp).clip(shape).background(c).border(1.dp, Color(0x2EFFFFFF), shape).tap(c.hex, onLong = onLong?.let { { it(c) } }) { onPick(c) })
+    Box(m.height(44.dp).clip(shape).background(c).border(1.dp, Color(0x2EFFFFFF), shape).then(more(c)).tap(c.hex, onLong = onLong?.let { { it(c) } }) { onPick(c) })
 }

@@ -119,6 +119,12 @@ private fun RowScope.Options(e: Editor, plain: Boolean) {
     @Composable
     fun everything(name: String) = Choice(name, Modifier.width(190.dp), on = s.allLayers) { e.set(t) { copy(allLayers = !allLayers) } }
 
+    // A brush from the library has its own hardness. Without one it is the tool's.
+    @Composable
+    fun hardness() {
+        val soft = s.brush?.let { e.book.look(s)?.number("hardness")?.times(100) }
+        percent("Hardness", soft ?: s.hardness) { if (brush == null) copy(hardness = it) else copy(edits = edits.with("hardness", JsonPrimitive(it / 100))) }
+    }
     when (t) {
         Tool.Brush, Tool.HistoryBrush, Tool.ArtHistoryBrush, Tool.AdjustmentBrush -> {
             size()
@@ -129,20 +135,18 @@ private fun RowScope.Options(e: Editor, plain: Boolean) {
         Tool.Eraser -> {
             size()
             opacity()
-            // A brush from the library has its own hardness. Without one it is the tool's.
-            val soft = s.brush?.let { e.book.look(s)?.number("hardness")?.times(100) }
-            percent("Hardness", soft ?: s.hardness) { if (brush == null) copy(hardness = it) else copy(edits = edits.with("hardness", JsonPrimitive(it / 100))) }
+            hardness()
         }
         Tool.ColourReplacement, Tool.BackgroundEraser -> { size(); percent("Threshold", s.tolerance) { copy(tolerance = it) } }
         Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge -> {
             size()
             percent("Strength", s.strength) { copy(strength = it.coerceAtLeast(1f)) }
-            if (plain) percent("Hardness", s.hardness) { copy(hardness = it) }
+            if (plain) hardness()
             else for (x in if (t in Group.Smudge.tools.take(3)) Group.Smudge.tools.take(3) else Group.Smudge.tools.drop(3)) Choice(x.label, on = x == t, side = 13.dp) { e.pick(x) }
         }
         Tool.SpotHealing, Tool.Remove, Tool.HealingBrush, Tool.CloneStamp -> {
             size()
-            percent("Hardness", s.hardness) { copy(hardness = it) }
+            hardness()
             if (t == Tool.CloneStamp) percent("Flow", if ("flow" in s.edits) s.edits.number("flow") * 100 else 100f) { copy(edits = edits.with("flow", JsonPrimitive(it.coerceAtLeast(1f) / 100))) }
             if (t == Tool.CloneStamp || t == Tool.HealingBrush) Choice("Set source", side = 13.dp, on = e.hand.source == null) {
                 e.hand.newSource()
@@ -223,7 +227,7 @@ private fun RowScope.SelectionActions(e: Editor) = Row(Modifier.weight(.9f), Arr
 private fun Colours(e: Editor) {
     val names = listOf("First", "Second", "Third", "Fourth")
     e.colours.forEachIndexed { i, c ->
-        Swatch(c, i == e.colourAt, "${names[i]} colour") { if (i == e.colourAt) { e.tab = PanelTab.Colour; e.panelShown = true } else e.useColour(i) }
+        Swatch(c, i == e.colourAt, "${names[i]} colour", Modifier.carries(e, c)) { if (i == e.colourAt) { e.tab = PanelTab.Colour; e.panelShown = true } else e.useColour(i) }
     }
 }
 
@@ -240,7 +244,7 @@ fun EdgeSliders(e: Editor, modifier: Modifier) {
         Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
     ) {
         Upright("Size", px(s.size), s.size, Sizes, SIZE_CURVE, tall) { v -> e.set { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
-        Swatch(e.colour, true, "Colour") { e.tab = PanelTab.Colour; e.panelShown = true }
+        Swatch(e.colour, true, "Colour", Modifier.carries(e, e.colour)) { e.tab = PanelTab.Colour; e.panelShown = true }
         Upright("Opacity", "${s.opacity.roundToInt()}%", s.opacity, 1f..100f, 1f, tall) { v -> e.set { copy(opacity = v) } }
     }
 }
@@ -277,53 +281,5 @@ private fun Upright(name: String, text: String, value: Float, range: ClosedFloat
             },
         )
         Label(name, size = 13, colour = p.secondary)
-    }
-}
-
-/** Eight shortcuts around the finger that was held still. */
-@Composable
-fun QuickRing(e: Editor) {
-    val at = e.ring ?: return
-    val p = LocalPalette.current
-    class Item(val x: Int, val y: Int, val name: String, val icon: Icon, val act: () -> Unit)
-    val items = listOf(
-        Item(124, 26, "Undo", Lines.Undo2) { e.undo() },
-        Item(198, 57, "Pick colour", Lines.Pipette) { e.pick(Tool.Eyedropper) },
-        Item(229, 131, "Flip view", Lines.CaretsToAxisDashedHorizontal) { e.flipView() },
-        Item(198, 205, "New layer", Lines.Layers3) { e.command("layer.new.layer") },
-        Item(124, 236, "Last brush", Lines.Paintbrush) { e.toolBefore() },
-        Item(50, 205, "Fit", Lines.Maximize) { e.fit() },
-        Item(19, 131, "Copy layer", Lines.Copy) { e.command("layer.duplicate") },
-        Item(50, 57, "Redo", Lines.Redo2) { e.redo() },
-    )
-    Box(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val screen = e.view.screen
-        val left: Dp
-        val top: Dp
-        with(density) {
-            left = (at.x.toDp() - 160.dp).coerceIn(4.dp, maxOf(4.dp, screen.width.toDp() - 324.dp))
-            top = (at.y.toDp() - 160.dp).coerceIn(4.dp, maxOf(4.dp, screen.height.toDp() - 324.dp))
-        }
-        Box(
-            Modifier.offset(left, top).size(320.dp).shade(30.dp, 12.dp, .55f, androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = "Quick ring" },
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val u = 1.dp.toPx()
-                drawCircle(p.panel.copy(alpha = .97f), 150 * u)
-                flowRing(p.text, 150 * u, 7 * u, from = -20f, sweep = 310f)
-                drawCircle(p.background, 62 * u)
-                flowRing(p.text, 42 * u, 5 * u, from = -20f, sweep = 310f)
-                drawCircle(e.colour, 30 * u)
-            }
-            for (i in items) Column(
-                Modifier.offset(i.x.dp, i.y.dp).size(72.dp, 58.dp).clip(RoundedCornerShape(16.dp)).background(Color.Transparent)
-                    .tap(i.name) { e.ring = null; i.act() },
-                Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-            ) {
-                LineIcon(i.icon, p.text)
-                Label(i.name, size = 12, weight = FontWeight.SemiBold, more = { copy(fontSize = androidx.compose.ui.unit.TextUnit(11.5f, androidx.compose.ui.unit.TextUnitType.Sp)) })
-            }
-        }
     }
 }

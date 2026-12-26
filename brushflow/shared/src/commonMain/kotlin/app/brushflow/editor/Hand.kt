@@ -268,7 +268,7 @@ class Hand(private val e: Editor) {
         val wet = tool == Tool.Smudge && e.of(tool).brush != null
         val params = if (wet) mixing(e.of(tool)) else strokeParams(at)
         val now = e.of(tool)
-        val s = Live(if (wet) Tool.MixerBrush.command else tool.command, params, if (tool in WholeBrush && now.taper.on) Tapering(now.taper, now.size) else null)
+        val s = Live(if (wet) Tool.MixerBrush.command else tool.command, params, if (e.whole(tool) && now.taper.on) Tapering(now.taper, now.size) else null)
         val line = ended?.takeIf { Key.Shift in e.keys }
         if (line != null) s.points += StrokePoint(line.x.toDouble(), line.y.toDouble(), p.time - 100, p.pressure)
         s.points += p
@@ -293,6 +293,14 @@ class Hand(private val e: Editor) {
     private fun strokeParams(at: Offset): JsonObject = buildJsonObject {
         val s = e.of(tool)
         put("size", s.size)
+        // A mask holds no paint for the brush to lie on, and healing on a new layer starts from an empty one.
+        val borrowed = s.brush.takeIf { tool in Borrowing && e.picture?.masking != true && e.picture?.quickMask != true && s.more["newLayer"].toString() != "true" }
+        if (borrowed != null) putJsonObject("library") {
+            put("size", s.size)
+            put("preset", borrowed)
+            put("brush", s.patch())
+            put("zoom", e.view.scale)
+        }
         when (tool) {
             Tool.Brush, Tool.Pencil, Tool.Eraser -> {
                 put("opacity", s.opacity / 100)
@@ -366,13 +374,7 @@ class Hand(private val e: Editor) {
             put("y", p.y)
         }
         when (tool) {
-            Tool.PaintBucket -> e.command(tool.command) {
-                at()
-                put("tolerance", s.tolerance * 2.55f)
-                put("opacity", max(1f, s.opacity))
-                put("sampleAllLayers", s.allLayers)
-                put("color", e.ink)
-            }
+            Tool.PaintBucket -> e.bucket(p, e.ink)
             Tool.MagicEraser -> e.command(tool.command) {
                 at()
                 put("tolerance", s.tolerance * 2.55f)
