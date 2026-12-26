@@ -19,7 +19,10 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
   `HIDDEN` in `src/lib/flavor.ts` with the reason. Screens that need the internet go in `ONLINE_MODES`.
 - **Short names:** a tool whose site name is too long for a phone's page title gets a shorter app name in `TOOL_NAME`
   (`src/lib/flavor-briefs.ts`), next to its short line in `TOOL_BRIEF`.
-- **Settings:** add a section-specific setting only when the section needs one (businessFlow and its region, for example).
+- **Settings:** every Flow app has its own Settings section, named for its field (Units, Invoices, Lab, Electronics,
+  Security), between the shared Calculators and Your data sections. Its settings set the defaults that people in that
+  field change most (their measurement system, payment terms, pressure unit, resistor series, password rules), so the
+  tools open the way they work. Show a new section as a mockup in light and dark and get it approved before building.
 
 ## Shared behaviour (automatic for every app)
 
