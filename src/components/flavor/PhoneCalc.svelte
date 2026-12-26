@@ -104,7 +104,9 @@
     if (calc || showStats || !out.text) return [];
     return out.text.replace(/\r/g, '').split(/\n\s*\n/).map(g => g.split('\n').filter(l => l.trim())).filter(g => g.length).map(g => {
       const b: Block = { lines: [] };
-      if (g.length > 1 && g[0].length <= 40 && !/[:.]\s|[:.]$|\s{3,}/.test(g[0]) && !/^\s/.test(g[0])) b.head = g.shift()!.trim();
+      // a short first line is a heading, unless the group is a list of single values (PINs, codes, hashes)
+      const values = g.every(l => !/\s/.test(l.trim()));
+      if (g.length > 1 && !values && /\p{L}/u.test(g[0]) && g[0].length <= 40 && !/[:.]\s|[:.]$|\s{3,}/.test(g[0]) && !/^\s/.test(g[0])) b.head = g.shift()!.trim();
       for (const l of g) {
         const m = /^(\S[^:]{0,38}?):\s+(\S.*)$/.exec(l) ?? /^(\S.{0,38}?\S)\s{3,}(\S.*)$/.exec(l);
         if (m && m[2].length <= 48 && !/^\s/.test(l)) b.lines.push({ k: 'kv', label: m[1].trim(), value: m[2].trim() });
@@ -340,6 +342,6 @@
   .textout pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; color: var(--ink); user-select: text; }
   .textout pre.code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: calc(13px * var(--ts, 1)); }
   .ttab { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; }
-  .ttab td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; } .ttab tr:last-child td { border-bottom: 0; } .ttab td.num { text-align: right; white-space: nowrap; }
+  .ttab td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; } .ttab td:first-child { white-space: nowrap; padding-right: 10px; } .ttab tr:last-child td { border-bottom: 0; } .ttab td.num { text-align: right; white-space: nowrap; }
   .textout pre.cols { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 </style>
