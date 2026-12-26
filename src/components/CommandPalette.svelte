@@ -25,6 +25,7 @@
     { label: 'Switch to Sheet Editor tab', shortcut: shortcut('4'), handler: () => setTab('sheet') },
     { label: 'Open the Downloader', shortcut: shortcut('5'), handler: () => openTool('downloader') },
     { label: 'Switch to Notepad tab', shortcut: shortcut('6'), handler: () => setTab('notepad') },
+    { label: 'Open Accounts (invoices and books)', shortcut: '', handler: () => setTab('accounts') },
     { label: 'Switch to Tools tab', shortcut: shortcut('7'), handler: () => setTab('tools') },
     { label: 'Open help docs (new tab)', shortcut: '', handler: () => window.open('/help', '_blank') },
     { label: 'Open privacy policy (new tab)', shortcut: '', handler: () => window.open('/privacy', '_blank') },

@@ -1,0 +1,124 @@
+---
+import { ELEMENTS } from '../../lib/toolkit/chem-data';
+interface Props { lab: 'physics' | 'chemistry' | 'math' }
+const {lab} = Astro.props;
+// The first three periods have no elements in groups 3–12.
+const groups = [1, 2, 13, 14, 15, 16, 17, 18];
+const sine = Array.from({length:161}, (_,i) => {
+  const x = i / 80 - 1;
+  return [160 + 128*x, 82 - 44*Math.sin(Math.PI*x)].join(',');
+}).join(' ');
+const titles = {
+  physics:'Simple pendulum and its circular path',
+  chemistry:'Periodic table, first three periods from hydrogen to argon, with atomic numbers and group labels',
+  math:'Graph of y = sin(x) from −π to π'
+};
+---
+<svg viewBox="0 0 320 164" role="img" aria-label={titles[lab]} class="lab-art">
+  <defs>
+    <pattern id={'grid-'+lab} width="16" height="16" patternUnits="userSpaceOnUse" y="2">
+      <circle cx="0.9" cy="0.9" r=".85" fill="var(--ink)" opacity=".16"/>
+    </pattern>
+    <radialGradient id={'orb-'+lab} cx=".32" cy=".25" r=".78">
+      <stop stop-color="color-mix(in srgb, var(--accent) 46%, white)"/>
+      <stop offset=".6" stop-color="var(--accent)"/>
+      <stop offset="1" stop-color="color-mix(in srgb, var(--accent) 72%, black)"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="164" fill={'url(#grid-'+lab+')'}/>
+  {lab==='physics' && <>
+    <g transform="translate(160 24)">
+      <path d="M-30 -5H30" stroke="var(--ink)" stroke-width="4"/>
+      <path d="M-98.73 59.24 A115 115 0 0 0 98.73 59.24" stroke="var(--accent)" stroke-dasharray="4 5" stroke-width="1.8"/>
+      <path d="M0 0V122 M-98.73 59.24L0 0 98.73 59.24" class="guide"/>
+      <circle cx="-98.73" cy="59.24" r="12" class="ghost"/>
+      <circle cx="98.73" cy="59.24" r="12" class="ghost"/>
+      <g id="home-pendulum" transform="rotate(-45)">
+        <path d="M0 0V115" stroke="var(--ink)" stroke-width="2.6"/>
+        <circle cy="115" r="13" fill="url(#orb-physics)"/>
+      </g>
+      <circle r="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.5"/>
+    </g>
+    <path d="M32 29V62m-5-6 5 6 5-6" stroke="var(--accent)" stroke-width="2"/>
+    <text x="44" y="47">g</text>
+  </>}
+  {lab==='chemistry' && <>
+    {groups.map((group,i) => (
+      <text x={27 + i*36 + (i>1 ? 14 : 0)} y="19" class="group-number">{group}</text>
+    ))}
+    <path d="M84 13l-4 7m10-7-4 7" class="break-mark"/>
+    {ELEMENTS.slice(0,18).map(e=>{
+      const column=groups.indexOf(e.group!);
+      const x=11 + column*36 + (column>1 ? 14 : 0);
+      const y=26 + (e.period-1)*43;
+      return (
+        <g transform={`translate(${x} ${y})`} class:list={['tile',{ noble:e.group===18, metal:e.group===1 && e.z!==1, selected:e.sym==='C' }]}>
+          <rect width="32" height="39" rx="4"/>
+          <text x="5" y="12" class="atomic-number">{e.z}</text>
+          <text x="16" y="30" class="symbol">{e.sym}</text>
+        </g>
+      );
+    })}
+  </>}
+  {lab==='math' && <>
+    <path d="M20 82H301m-5-4 5 4-5 4M160 148V15m-4 5 4-5 4 5" stroke="var(--ink-dim)" stroke-width="1.2"/>
+    <path d="M96 82V126H160M224 82V38H160" class="guide"/>
+    <polyline points={sine} stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+    {[[32,82],[96,126],[160,82],[224,38],[288,82]].map(([x,y])=><circle cx={x} cy={y} r="3.7" fill="var(--accent)"/>)}
+    <text x="66" y="31">y = sin(x)</text>
+    <g class="ticks">
+      <text x="32" y="71">−π</text><text x="288" y="101">π</text>
+      <text x="150" y="42">1</text><text x="174" y="130">−1</text>
+      <text x="96" y="71">−π/2</text><text x="224" y="101">π/2</text>
+    </g>
+  </>}
+</svg>
+<style>
+  .lab-art { display:block; width:100%; height:164px; fill:none; background:color-mix(in srgb,var(--accent) 5%,var(--bg)); border-radius: var(--r-m, 6px); stroke-linecap:round }
+  text { fill:var(--ink); font:500 15px var(--font-family-mono); text-anchor:middle }
+  .ticks text { font-size:12px; fill:var(--ink-dim) }
+  .group-number { fill:var(--ink-dim); font-size:11px }
+  .break-mark { stroke:var(--ink-dim); stroke-width:1.5 }
+  .tile rect { fill:color-mix(in srgb,var(--accent) 9%,var(--surface)); stroke:var(--accent); stroke-opacity:.38 }
+  .tile.metal rect { fill:color-mix(in srgb,var(--accent) 26%,var(--surface)) }
+  .tile.noble rect { fill:var(--surface); stroke-opacity:.95 }
+  .tile .atomic-number { text-anchor:start; font-size:10px; fill:var(--ink-dim) }
+  .tile .symbol { font-weight:600; font-size:16px }
+  .tile.selected rect { fill:var(--accent) }
+  .tile.selected text { fill:var(--accent-ink) }
+  .guide { stroke:var(--ink-dim); stroke-dasharray:3 5; opacity:.62 }
+  .ghost { stroke:var(--accent); fill:var(--accent); fill-opacity:.12; opacity:.6 }
+</style>
+<script>
+  const arm=document.getElementById('home-pendulum');
+  if(arm){
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+    let visible=false, frame=0, previous=0;
+    // One metre simple pendulum, integrated with velocity Verlet.
+    let theta=-Math.atan2(5,3), velocity=0;
+    function draw(now:number){
+      let elapsed=previous?Math.min((now-previous)/1000,.05):0;
+      previous=now;
+      while(elapsed>0){
+        const dt=Math.min(elapsed,1/120);
+        velocity-=4.905*Math.sin(theta)*dt;
+        theta+=velocity*dt;
+        velocity-=4.905*Math.sin(theta)*dt;
+        elapsed-=dt;
+      }
+      arm?.setAttribute('transform','rotate('+theta*180/Math.PI+')');
+      frame=requestAnimationFrame(draw);
+    }
+    function sync(){
+      cancelAnimationFrame(frame);
+      previous=0;
+      if(motion.matches || document.documentElement.dataset.a11yMotion==='reduce'){
+        arm?.setAttribute('transform','rotate(-45)');
+      }else if(visible && !document.hidden)frame=requestAnimationFrame(draw);
+    }
+    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(arm.closest('svg') ?? arm);
+    motion.addEventListener('change',sync);
+    document.addEventListener('visibilitychange',sync);
+    new MutationObserver(sync).observe(document.documentElement,{attributeFilter:['data-a11y-motion']});
+  }
+</script>

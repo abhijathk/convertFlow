@@ -1,5 +1,5 @@
 // Figures and indexes shared by the home-page designs, computed at build time from the real registries.
-import { TOOL_META } from '../toolkit/meta.generated';
+import { TOOL_META } from '../toolkit/meta';
 import { SECTIONS } from '../toolkit/sections';
 import { CATEGORY_LABELS, type ToolCategory } from '../toolkit/types';
 import { CATALOG } from '../physics/catalog.generated';
@@ -22,6 +22,7 @@ export const TABS = [
   { id: 'word', key: '3', name: 'Word Editor', line: 'A word processor for documents: styles, tables, images and DOCX files, running on your device.' },
   { id: 'sheet', key: '4', name: 'Sheet Editor', line: 'A spreadsheet with 70+ formulas, formats, and Excel, ODS and CSV files, running on your device.' },
   { id: 'notepad', key: '6', name: 'Notepad', line: 'A tabbed code and text editor with syntax colouring, find and replace, macros and more, running on your device.' },
+  { id: 'accounts', key: '', name: 'Accounts', line: 'Invoices, quotes, bills, payments, stock and books with GST, BAS and sales tax reports, saved on your device.' },
   { id: 'tools', key: '7', name: 'Tools', line: `${TOOL_META.length} focused tools, from token pricing to PDF editing, the Math, Physics and Chemistry labs.` },
 ] as const;
 export const PROVIDERS = ['OpenAI', 'Anthropic', 'Google', 'Meta', 'Mistral', 'xAI', 'DeepSeek', 'Cohere', 'Microsoft', 'Alibaba', 'IBM', 'BigCode', 'TII', '01.AI'];

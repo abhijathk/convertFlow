@@ -51,3 +51,4 @@ __pycache__/
 
 # screen captures from scripts/capture-pages.mjs
 store-assets/*/pages/
+node_modules.vite-worktree/

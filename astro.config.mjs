@@ -19,6 +19,8 @@ export default defineConfig({
   // Section apps (scripts/build-flavor.mjs) build into their own folder.
   outDir: process.env.APP_OUT_DIR || './dist',
   vite: {
+    // A worktree sharing node_modules keeps its own pre-bundle cache, so two dev servers never invalidate each other's deps.
+    ...(process.env.CF_DEV_FS_ALLOW ? { cacheDir: 'node_modules.vite-worktree' } : {}),
     plugins: [
       tailwindcss(),
     ],
@@ -51,6 +53,8 @@ export default defineConfig({
     // Build outputs (flavor bundles, Tauri/Android targets) change constantly during app builds; watching them reloads the dev page.
     server: {
       watch: { ignored: ['**/dist-flavor/**', '**/src-tauri/target/**', '**/src-tauri/gen/**'] },
+      // A git worktree that links node_modules from the main checkout sets CF_DEV_FS_ALLOW to that checkout.
+      ...(process.env.CF_DEV_FS_ALLOW ? { fs: { allow: [process.cwd(), process.env.CF_DEV_FS_ALLOW] } } : {}),
     },
     worker: {
       format: 'es',

@@ -254,3 +254,54 @@ body.home {
 .home #removeFavourite .fconfirm { display:flex; justify-content:flex-end; gap:8px; }
 .home #removeFavourite button { height:36px; padding:0 15px; font-size:14px; }
 .home #removeFavourite button:hover { filter:brightness(.92); }
+
+/* Workspace previews from the newer Home (Accounts invoice, image, document, data flow) */
+.home .sample > .inv { width: 100%; padding: 9px 14px; box-sizing: border-box; font-size: 9.5px; display: flex; flex-direction: column; gap: 3px; }
+.home .inv .ih { display: flex; align-items: center; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.home .inv .logo { width: 18px; height: 18px; border-radius: 5px; background: var(--accent); flex: none; }
+.home .inv .who { display: grid; line-height: 1.25; } .home .inv .who small, .home .inv .title small { color: var(--ink-dim); font-size: 8.5px; font-weight: 400; letter-spacing: 0; }
+.home .inv .title { margin-inline-start: auto; text-align: right; display: grid; font-weight: 700; color: var(--accent); letter-spacing: .06em; line-height: 1.25; }
+.home .inv .il, .home .inv .it { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.home .inv .il.muted { color: var(--ink-dim); }
+.home .inv .it { margin-top: 3px; padding: 5px 7px; border-radius: 4px; background: var(--cf-primary-container); color: var(--accent); }
+.home .pbody { display: grid; grid-template-columns: 22px 1fr 78px; height: calc(100% - 30px); }
+.home .prail { display: grid; align-content: start; gap: 6px; padding: 8px 5px; border-inline-end: 1px solid var(--line); background: var(--bg); }
+.home .prail span { height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); } .home .prail span:first-child { background: var(--accent); }
+.home .pcanvas { padding: 8px; background: repeating-conic-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 0 25%, transparent 0 50%) 0 0/10px 10px; }
+.home .pcanvas svg { width: 100%; height: 100%; display: block; border-radius: 3px; }
+.home .pcanvas .sky { fill: color-mix(in srgb, var(--accent) 30%, var(--surface)); } .home .pcanvas .sun { fill: #f5b947; }
+.home .pcanvas .hill { fill: color-mix(in srgb, var(--accent) 60%, #2a3a48); } .home .pcanvas .front { fill: color-mix(in srgb, var(--accent) 35%, #1d2833); }
+.home .pcanvas .sel { fill: none; stroke: var(--ink); stroke-width: .8; stroke-dasharray: 2 2; }
+.home .players { display: grid; align-content: start; gap: 3px; padding: 8px 6px; border-inline-start: 1px solid var(--line); font-size: 9px; color: var(--ink-dim); background: var(--bg); }
+.home .players span { padding: 3px 5px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .home .players span.on { background: var(--cf-primary-container); color: var(--accent); }
+.home .sample > .pic, .home .sample > .doc { width: 100%; }
+.home .doc .dpage { margin: 10px auto 0; width: 82%; height: calc(100% - 40px); background: var(--surface); border: 1px solid var(--line); border-radius: 3px 3px 0 0; padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.home .doc .dh { font-size: 11px; color: var(--ink); margin-bottom: 2px; }
+.home .doc .dl { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); flex: none; }
+.home .doc .dt { display: grid; gap: 0; font-size: 8.5px; border: 1px solid var(--line); border-radius: 3px; margin: 3px 0; }
+.home .doc .dt div { display: grid; grid-template-columns: 1.4fr 1fr 1fr; } .home .doc .dt div + div { border-top: 1px solid var(--line); }
+.home .doc .dt span { padding: 2px 5px; } .home .doc .dt div:first-child { color: var(--accent); background: var(--cf-primary-container); font-weight: 600; }
+.home .doc .dt span + span { text-align: right; }
+.home .sample > .flow { width: 100%; }
+.home .flow .fbody { display: grid; grid-template-columns: minmax(0,.8fr) 22px minmax(0,1.6fr); align-items: center; gap: 4px; padding: 10px 10px 0; }
+.home .flow pre { margin: 0; font: 9.5px/1.75 var(--font-family-mono); padding: 7px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink-dim); overflow: hidden; white-space: pre; }
+.home .flow .fin span { color: var(--accent); } .home .flow .fout b { color: var(--accent); font-weight: 500; } .home .flow .fout em { color: var(--cf-success); font-style: normal; }
+.home .flow .farrow { display: grid; place-items: center; color: var(--accent); } .home .flow .farrow svg { width: 16px; height: 16px; }
+.home .sample > :is(.inv, .pic, .doc, .flow) { right: 16px; }
+.home .sample > .inv { padding: 10px 14px; }
+
+/* Search opens in place inside the top card */
+.home .launcher { display: flex; flex-direction: column; gap: 10px; max-width: 600px; position: relative; }
+.home .launcher-search { min-width: 0; }
+.home #findTool { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--field); color: var(--muted); font-size: 15px; text-align: left; }
+.home #findTool svg, .home .cmd svg { width: 18px; height: 18px; }
+.home .cmd { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 16px; border-radius: 24px; background: var(--surface); box-shadow: 0 0 0 2px var(--accent) inset; }
+.home #q { flex: 1; min-width: 0; background: none; border: none; font-size: 16px; outline: none; color: var(--ink); }
+.home #hideSearch { width: 34px; height: 34px; border-radius: 50%; font-size: 18px; color: var(--muted); }
+.home #homeSearch { position: absolute; z-index: 20; top: 54px; left: 0; right: 0; background: var(--surface); border-radius: 20px; box-shadow: 0 18px 48px #0000003a; overflow: hidden; }
+.home .hero:has(#homeSearch:not([hidden])) { z-index: 3; }
+.home .hero .home-icon-background { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); opacity: .07; pointer-events: none; border-radius: 24px; }
+.home .hero .home-icon-background pattern g { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.home .hero > :not(.home-icon-background) { position: relative; }
+.home .lab .art .lab-art { width: 100%; height: 150px; }
+@media (max-width: 760px) { .home .hero .home-icon-background { display: none; } }

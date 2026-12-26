@@ -602,12 +602,8 @@ impl NotepadApp {
         {
             let d = &mut self.docs[idx];
             if save_as {
-                let Some(name) = web_sys::window().and_then(|window| {
-                    window.prompt_with_message_and_default("Save as", &d.title).ok().flatten()
-                }) else { return false };
-                let name = name.trim();
-                if name.is_empty() { return false; }
-                d.title = name.to_owned();
+                self.ex.save_as = Some((d.id, d.title.clone()));
+                return false;
             }
             crate::web::download(&d.title, &d.to_bytes());
             d.modified = false;

@@ -26,8 +26,8 @@ export function clampRect(r: Rect, vp: Viewport, min = MIN): Rect {
 }
 /** Where a new window opens: to the right, just under the top bar, sized to the screen. */
 export function defaultRect(vp: Viewport, top = 52): Rect {
-  const w = Math.min(640, vp.w - 24);
-  const h = Math.min(640, vp.h - top - 16);
+  const w = Math.min(884, vp.w - 24);
+  const h = Math.min(732, vp.h - top - 16);
   return clampRect({ x: vp.w - w - 16, y: top, w, h }, vp);
 }
 export function moveBy(r: Rect, dx: number, dy: number, vp: Viewport): Rect {

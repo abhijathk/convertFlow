@@ -82,6 +82,8 @@ pub struct Extras {
     pub hash: HashState,
     pub range: RangeState,
     pub rename: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    pub save_as: Option<(u64, String)>,
     pub view2: Option<u64>,
     pub postit: bool,
     pub postit_text: String,
@@ -116,6 +118,8 @@ impl Default for Extras {
             hash: HashState::default(),
             range: RangeState { open: false, mode: 0, lo: "0".into(), hi: "127".into() },
             rename: None,
+            #[cfg(target_arch = "wasm32")]
+            save_as: None,
             view2: None,
             postit: false,
             postit_text: String::new(),

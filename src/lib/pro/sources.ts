@@ -35,6 +35,7 @@ export const SOURCES: Record<string, string | Record<string, string>> = {
   'auto-finance': 'Standard loan and lease formulas; you supply the rate and fees',
   'finance-calculators': 'Time value of money formulas',
   'debt-calculators': 'Standard amortisation formulas; you supply the rates',
+  'gst-vat-calculator': 'GST and VAT standard rates: CBIC (India), ATO (Australia), IRD (New Zealand), HMRC (UK), CRA (Canada), IRAS (Singapore), FTA (UAE)',
   'business-calculators': FORMULA, 'ad-metrics': FORMULA, 'work-pay-calculators': FORMULA,
   'document-generator': 'Your own details; nothing is looked up', 'podcast-feed-and-invoice': 'Your own details; nothing is looked up',
   // chemistryFlow

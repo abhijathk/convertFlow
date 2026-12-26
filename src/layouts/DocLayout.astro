@@ -366,6 +366,8 @@ const { title, description, publishDate, readMinutes, breadcrumb, toc } = Astro.
     color: var(--ink);
   }
 
+  /* phones: wide tables scroll inside their own box instead of widening the page */
+  @media (max-width: 700px) { .doc-main :global(table) { display: block; overflow-x: auto; max-width: 100%; } }
   .doc-main :global(table) {
     width: 100%;
     border-collapse: collapse;

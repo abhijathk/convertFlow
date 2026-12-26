@@ -10,6 +10,7 @@ import '../styles/tablet.css';
 <!doctype html>
 <html lang="en" class="tablet-ui">
 <head>
+  <script src="../lib/choice-menu.ts"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0e1116" />
@@ -163,7 +164,7 @@ import '../styles/tablet.css';
           : (legacy === 'light' || legacy === 'dark') ? legacy
           : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         el.setAttribute('data-theme', mode);
-        el.dataset.accent=s.accent||'sky'; el.dataset.density=s.density||'normal';
+        el.dataset.accent=s.accent||'sky'; el.dataset.font=s.font||'plex'; el.dataset.density=s.density||'normal';
         if (s.a11yFontScale) el.setAttribute('data-a11y-font', s.a11yFontScale);
         if (s.a11yHighContrast) el.setAttribute('data-a11y-contrast', 'high');
         if (s.a11yReduceMotion) el.setAttribute('data-a11y-motion', 'reduce');

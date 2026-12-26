@@ -3,6 +3,7 @@ cleanLegacy();
 import {appSettings} from './appSettings';
 import { get, writable } from 'svelte/store';
 import { setTab } from './shellState';
+import { RETIRED_ON_WEB } from '../lib/toolkit/meta';
 
 const KEY = 'dataprep:toolkit-selected';
 function initial(): string | null {
@@ -28,6 +29,8 @@ selectedToolkitId.subscribe(v => {
 
 /** Jump to a tool from anywhere in the app (e.g. "analyze this in Token Estimator"). */
 export function openTool(id: string) {
+  // a tool retired on the website opens the app that replaced it (Invoice & Document Generator → Accounts)
+  const app = RETIRED_ON_WEB[id]; if (app && !import.meta.env.PUBLIC_APP_CATEGORY) { setTab(app as Parameters<typeof setTab>[0]); return; }
   selectedToolkitId.set(id);
   setTab('tools');
 }

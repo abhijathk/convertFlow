@@ -22,7 +22,7 @@ import '../styles/aqua.css';
         var mode = (s.themeMode === 'light' || s.themeMode === 'dark') ? s.themeMode
           : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         el.setAttribute('data-theme', mode);
-        el.dataset.accent = s.accent || 'sky'; el.dataset.density = s.density || 'normal';
+        el.dataset.accent = s.accent || 'sky'; el.dataset.font = s.font || 'plex'; el.dataset.density = s.density || 'normal';
         // Android WebViews draw under the status and gesture bars; keep a minimum gap when they report no inset.
         if (/Android/i.test(navigator.userAgent)) { el.style.setProperty('--sat', '28px'); el.style.setProperty('--sab', '14px'); }
       } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }

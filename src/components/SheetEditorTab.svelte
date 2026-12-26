@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appConfirm } from '../lib/app-dialog';
   import {takeFile} from '../lib/home/transfer';
   import {incoming} from '../lib/toolkit/sheet-transfer';
   import {forward,queueAction} from '../lib/toolkit/discovery';
@@ -23,7 +24,7 @@
     if(grid&&data){incoming.set(null);untrack(()=>{grid.load(data,'Table result');close()})}
     else if(grid){
       const file=takeFile('sheet');
-      if(file&&confirm('Open '+file.name+' and replace the current grid?'))void grid.open(file).then(close);
+      if(file) void appConfirm('dialog.openSheet', {file:file.name}).then(ok=>{if(ok && grid===api) void grid.open(file).then(close)});
     }
   });
   async function analyse(id:string,query:string){
@@ -192,6 +193,7 @@
   .side button, .side .nv { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; background: none; border: 1px solid transparent; border-radius: var(--r-s, 5px); color: var(--ink-dim); font: inherit; font-size: 13.5px; padding: 9px 12px; cursor: pointer; text-align: left; }
   .side .back { border-color: var(--border); color: var(--ink); margin-bottom: 14px; } .side button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .side .nv.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+  .side button :global(svg), .side .nv :global(svg) { transition: color .12s; } .side button:hover :global(svg), .side .nv:hover :global(svg) { color: var(--accent); }
   .lab { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px 12px 6px; } .grow { flex: 1; }
   .pg { flex: 1; min-width: 0; overflow-y: auto; padding: 44px max(32px, 6vw); }
   .kick { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 14px; }
@@ -204,5 +206,17 @@
   .card small, .recent small { color: var(--muted); font-size: 12px; } .card b { font-size: 13px; margin-top: 8px; }
   .thumb { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 42px; height: 52px; padding: 8px 6px; box-sizing: border-box; background: #f4f4f0; border-radius: var(--r-s, 3px); border-top: 4px solid var(--accent); } .thumb i { height: 3px; background: #9aa; border-radius: 2px; } .thumb.blank { align-items: center; border-top: 0; color: var(--accent); font-size: 20px; }
   .recent { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 980px; text-align: left; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m, 6px); color: var(--ink); font: inherit; cursor: pointer; } .recent:hover { border-color: var(--accent); } .recent span { display: flex; flex-direction: column; gap: 3px; }
+  /* Phones: the File menu becomes a scrollable row above the page, and the page uses the full width */
+  @media (max-width: 760px) {
+    .file { flex-direction: column; }
+    .side { width: auto; flex-direction: row; align-items: center; gap: 4px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .side::-webkit-scrollbar { display: none; }
+    .side .brand, .side .lab, .side .grow { display: none; }
+    .side button, .side .nv { width: auto; flex: none; white-space: nowrap; min-height: 40px; padding: 0 12px; }
+    .side .back { margin-bottom: 0; }
+    .pg { padding: 22px 16px 40px; } h1 { font-size: 26px; }
+    .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    dl { grid-template-columns: 1fr; gap: 2px 0; } dd { margin-bottom: 8px; }
+  }
   dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; font-size: 14px; } dt { color: var(--muted); } dd { margin: 0; } .msg { color: var(--accent); margin-top: 16px; }
 </style>

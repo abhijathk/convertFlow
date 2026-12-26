@@ -2,9 +2,17 @@
 // added to the app without a place in the window: the tests check that each key of the real defaults is covered.
 import type { AppSettings } from '../stores/appSettings';
 
-export const ORDER=['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','tools','connections','workspace','privacy','desktop','about','support'] as const;
+export const ORDER=['appearance','language','accessibility','editor','syntax','convert','chunk','advanced','word','sheet','photo','notepad','accounts','tools','connections','workspace','privacy','desktop','about','support'] as const;
 export type SectionKey=typeof ORDER[number];
 export const SECTIONS=ORDER.map(key=>({key,desktopOnly:key==='desktop'}));
+// Keep the original section keys for search, permissions and stored preferences.
+const companions: Partial<Record<SectionKey, SectionKey>> = {
+  appearance: 'language', editor: 'syntax', about: 'support',
+};
+export const SETTINGS_PAGES = SECTIONS.filter(s => !Object.values(companions).includes(s.key)).map(s => {
+  const other = companions[s.key];
+  return { ...s, sections: other ? [s.key, other] : [s.key] };
+});
 export type Control = 'toggle' | 'number' | 'select' | 'segmented' | 'text' | 'secret' | 'note' | 'custom' | 'action' | 'link' | 'info';
 export type ActionId = 'exportWorkspace' | 'importWorkspace' | 'clearHfToken' | 'clearAll' | 'checkUpdates' | 'openSupport';
 export interface Option {
@@ -49,7 +57,10 @@ const choose=(section:SectionKey,key:keyof AppSettings,label:string,values:strin
 const flag=(section:SectionKey,key:keyof AppSettings,label:string,hint='')=>toggle(key,section,key,label,{hint});
 const number=(section:SectionKey,key:keyof AppSettings,label:string,min:number,max:number):Def=>({id:key,key,label,section,control:'number',min,max,step:1});
 export const DEFS: Def[] = [
-  choose('appearance','startup','Open on startup',['last|Resume last app','home|Home page','convert|Data · Convert','chunk|Data · Chunk','editor|Data Editor','word|Word Editor','sheet|Sheet Editor','photo|Image Editor','video|Video','notepad|Notepad','tools|Tools'],'Direct links take priority.'),
+  { id: 'themeMode', section: 'appearance', control: 'segmented', key: 'themeMode', i18n: 'set.theme', label: 'Display Mode', keywords: 'theme dark light auto system colour color mode',
+    options: [{ value: 'auto', label: 'auto' }, { value: 'light', label: 'light' }, { value: 'dark', label: 'dark' }] },
+  choose('appearance','startup','Open on startup',['last|Resume last app','home|Home page','convert|Data','word|Word Editor','sheet|Sheet Editor','photo|Image Editor','notepad|Notepad','accounts|Accounts','tools|Tools'],'Direct links take priority.'),
+  choose('appearance','font','Font',['plex|IBM Plex Mono (default)','inter|Inter','plexsans|IBM Plex Sans','atkinson|Atkinson Hyperlegible','lexend|Lexend','jetbrains|JetBrains Mono'],'Atkinson Hyperlegible and Lexend are designed to be easy to read.'),
   choose('appearance','density','Interface density',['normal|Default','compact|Compact','roomy|Comfortable']),
   choose('appearance','accent','Accent colour',['sky|Sky (default)', 'amber|Amber', 'aqua|Aqua', 'blue|Blue', 'blush|Blush', 'butter|Butter', 'clay|Clay', 'green|Green', 'lavender|Lavender', 'lichen|Lichen', 'mint|Mint', 'peach|Peach', 'sage|Sage', 'sand|Sand', 'taupe|Taupe', 'violet|Violet']),
   flag('tools','showRecent','Remember recent tools','Show recent tools on the homepage.'),
@@ -65,6 +76,13 @@ export const DEFS: Def[] = [
   choose('notepad','noteEol','New file line endings',['Native','LF','CRLF']),
   choose('notepad','noteEncoding','New file encoding',['UTF-8','UTF-8 BOM','UTF-16 LE','UTF-16 BE']),
   flag('notepad','noteRestore','Save and reopen tabs','Turning this off leaves the last saved session on this device.'),
+  choose('accounts','acctStart','Open Accounts on',['dashboard|Dashboard','invoice|Invoices','last|Last page used']),
+  choose('accounts','acctDesign','Invoice design for new companies',['minimal|Minimal','classic|Classic','band|Bold band','corporate|Corporate','elegant|Elegant','sidebar|Sidebar','compact|Compact','grid|Tax invoice grid','amountdue|Amount due','mono|Monochrome print'],'Each company can change its own design in Company settings.'),
+  number('accounts','acctTerms','Payment terms for new companies (days)',0,365),
+  flag('accounts','acctRecurring','Create recurring documents when Accounts opens','Turn off to make them only when you choose.'),
+  flag('accounts','acctWarnings','Warn when cash or stock goes below zero'),
+  flag('accounts','acctRail','Start with the menu collapsed','Icons only; hover an icon to see its name.'),
+  flag('accounts','acctCompact','Compact tables','Fits more rows on screen.'),
   flag('word','writerStart','Start on the File page'),flag('word','writerAutosave','Autosave drafts'),
   choose('word','writerDelay','Save after typing stops',['0.5 seconds','1 second','3 seconds','5 seconds','10 seconds']),
   choose('word','writerPaper','New document paper',['A4','Letter','Legal','A3','A5']),
@@ -84,10 +102,8 @@ export const DEFS: Def[] = [
   {id:'diagnostics',section:'about',control:'custom',label:'Download diagnostics',keywords:'report version browser'},
 
   // ── Appearance ──
-  { id: 'themeMode', section: 'appearance', control: 'segmented', key: 'themeMode', i18n: 'set.theme', label: 'Theme', keywords: 'dark light auto system colour color mode',
-    options: [{ value: 'auto', label: 'auto' }, { value: 'light', label: 'light' }, { value: 'dark', label: 'dark' }] },
-  toggle('showSupportPanel', 'appearance', 'showSupportPanel', 'Show support panel', { i18n: 'set.showSupport', keywords: 'ad sponsor card' }),
-  toggle('supportPanelCompact', 'appearance', 'supportPanelCompact', 'Compact support bar', { keywords: 'ad sponsor single line' }),
+  toggle('showSupportPanel', 'appearance', 'showSupportPanel', 'Show the sponsor bar', { hint: 'The “Free, no signup, no tracking” bar with a sponsor link at the bottom of the app.', keywords: 'ad sponsor card support panel retro-box footer banner' }),
+  toggle('supportPanelCompact', 'appearance', 'supportPanelCompact', 'Sponsor bar on one line', { keywords: 'ad sponsor single line compact support bar' }),
 
   // ── Language ──
   { id: 'locale', section: 'language', control: 'select', key: 'locale', i18n: 'lang.ui', label: 'Interface language', keywords: 'locale english español français 中文 العربية हिन्दी' },
@@ -132,7 +148,7 @@ export const DEFS: Def[] = [
 
   // ── Accessibility ──
   { id: 'a11yFontScale', section: 'accessibility', control: 'select', key: 'a11yFontScale', i18n: 'set.uiTextSize', label: 'UI text size', keywords: 'font larger smaller zoom',
-    options: [{ value: 'sm', label: 'Small (13px)', i18n: 'set.fontScaleSmall' }, { value: 'md', label: 'Default (14px)', i18n: 'set.fontScaleDefault' }, { value: 'lg', label: 'Large (16px)', i18n: 'set.fontScaleLarge' }] },
+    options: [{ value: 'sm', label: 'Small', i18n: 'set.fontScaleSmall' }, { value: 'md', label: 'Medium (default)', i18n: 'set.fontScaleDefault' }, { value: 'lg', label: 'Large', i18n: 'set.fontScaleLarge' }, { value: 'xl', label: 'Extra Large', i18n: 'set.fontScaleExtraLarge' }] },
   toggle('a11yHighContrast', 'accessibility', 'a11yHighContrast', 'High contrast', { i18n: 'set.highContrast', hintI18n: 'set.highContrastHint', keywords: 'low vision contrast' }),
   toggle('a11yReduceMotion', 'accessibility', 'a11yReduceMotion', 'Reduce motion', { i18n: 'set.reduceMotion', hintI18n: 'set.reduceMotionHint', keywords: 'animation transitions' }),
 

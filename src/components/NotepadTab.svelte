@@ -10,7 +10,7 @@
   onMount(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = shellState.subscribe(s => {
-      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=earth-9&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
+      if (s.activeTab === 'notepad' && !src) { src = `/notepad/index.html?v=controls-10&theme=${mode()}`; timer = setTimeout(() => (slow = true), 8000); }
     });
     return () => { unsub(); clearTimeout(timer); };
   });

@@ -4,7 +4,7 @@
 
   import { loaders } from './workspace-loaders';
   let {name}:{name:keyof typeof loaders}=$props();
-  const labels={convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad',palette:'Search'};
+  const labels={convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad',accounts:'Accounts',palette:'Search'};
   let Panel=$state<Component>(),failed=$state(false),started=false;
   function load(){
     if(started)return;

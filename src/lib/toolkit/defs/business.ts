@@ -58,4 +58,35 @@ const bizCalcs = combine({ id: 'business-calculators', name: 'Margin, Break-even
 const adMetrics = combine({ id: 'ad-metrics', name: 'Ad & Marketing Metrics', description: 'ROAS, CTR, CPC, CPM and conversion rate.', icon: 'chart', keywords: ['roas', 'ctr', 'cpc', 'cpm', 'conversion rate', 'click through rate'], ...B0 }, [member('roas', 'ROAS', roas), member('ctr', 'Click-through rate (CTR)', ctr), member('cpc', 'Cost per click (CPC)', cpc), member('cpm', 'Cost per 1000 views (CPM)', cpm), member('conversion', 'Conversion rate', conversion)]);
 const payTools = combine({ id: 'work-pay-calculators', name: 'Salary, Freelance Rate & Billable Hours', description: 'Convert pay between hourly and yearly, work out a freelance rate, or bill time with rounding.', icon: 'briefcase', keywords: ['salary', 'hourly rate', 'freelance rate', 'invoice hours'], ...B0 }, [member('salary', 'Salary converter', salary), member('freelance', 'Freelance rate', freelance), member('hours', 'Billable hours', invoiceHours)]);
 
-export const businessTools: ToolDef[] = [documents, bizCalcs, adMetrics, payTools];
+// GST and VAT: add tax to a price or take it out, with country presets. India splits GST into CGST + SGST within a
+// state and charges IGST between states; each part is rounded to the cent, as on a tax invoice.
+const GST_FIXED: Record<string, [number, string]> = { au: [10, 'GST'], nz: [15, 'GST'], sg: [9, 'GST'], ae: [5, 'VAT'], my: [8, 'SST'] };
+const gstVat = c(B, { id: 'gst-vat-calculator', name: 'GST & VAT Calculator', icon: 'percent', ...NONE,
+  description: 'Add GST or VAT to a price, or take it out of a tax-inclusive one. Presets for India (CGST + SGST or IGST), Australia, New Zealand, the UK, Canada, Singapore and the UAE.',
+  keywords: ['gst', 'vat', 'cgst', 'sgst', 'igst', 'hst', 'tax inclusive', 'tax exclusive', 'remove gst', 'add vat', 'reverse gst', 'bas', 'tax invoice'],
+  options: [
+    sel('country', 'Country', [['in', 'India GST'], ['au', 'Australia GST 10%'], ['nz', 'New Zealand GST 15%'], ['gb', 'United Kingdom VAT'], ['ca', 'Canada GST/HST'], ['sg', 'Singapore GST 9%'], ['ae', 'UAE VAT 5%'], ['my', 'Malaysia SST 8%'], ['other', 'Other rate']]),
+    sel('mode', 'I have the price', [['add', 'Before tax (add tax)'], ['remove', 'Including tax (take tax out)']]),
+    num('amount', 'Amount', 1000, 0),
+    num('rate', 'Rate % (India, UK, Canada, other)', 18, 0),
+    sel('supply', 'India: supply', [['intra', 'Within the same state (CGST + SGST)'], ['inter', 'Between states or UTs (IGST)']]),
+  ],
+  run: (_s, o) => {
+    const amount = N(o.amount), country = String(o.country), fixed = GST_FIXED[country];
+    const rate = fixed ? fixed[0] : N(o.rate), name = fixed ? fixed[1] : country === 'in' ? 'GST' : country === 'gb' ? 'VAT' : country === 'ca' ? 'GST/HST' : 'Tax';
+    need(amount, rate); if (rate < 0 || rate > 100) throw new ToolError('The rate must be between 0 and 100%.');
+    const r2 = (x: number) => Math.round((x + Number.EPSILON * Math.sign(x)) * 100) / 100;
+    const net = r2(o.mode === 'remove' ? amount / (1 + rate / 100) : amount);
+    const parts: [string, number][] = country === 'in' && o.supply !== 'inter'
+      ? [[`CGST ${+(rate / 2).toFixed(3)}%`, r2(net * rate / 200)], [`SGST ${+(rate / 2).toFixed(3)}%`, r2(net * rate / 200)]]
+      : [[country === 'in' ? `IGST ${rate}%` : `${name} ${rate}%`, r2(net * rate / 100)]];
+    const tax = r2(parts.reduce((a, [, v]) => a + v, 0)), gross = o.mode === 'remove' ? r2(amount) : r2(net + tax), netOut = o.mode === 'remove' ? r2(gross - tax) : net;
+    return {
+      text: o.mode === 'remove' ? `${money(gross)} includes ${money(tax)} ${country === 'in' ? 'GST' : name}; the price before tax is ${money(netOut)}.` : `${money(netOut)} plus ${money(tax)} ${country === 'in' ? 'GST' : name} is ${money(gross)}.`,
+      stats: [['Price before tax', money(netOut)], ...parts.map(([l, v]) => [l, money(v)] as [string, string]), ['Total tax', money(tax)], ['Price including tax', money(gross)],
+        ['Tax fraction of the total', gross ? pct((tax / gross) * 100) : '—']],
+    };
+  },
+});
+
+export const businessTools: ToolDef[] = [documents, bizCalcs, adMetrics, payTools, gstVat];

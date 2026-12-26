@@ -32,7 +32,10 @@
     const wasOpen = isOpen(cat); openSecs[cat] = !wasOpen;
     if (!wasOpen) pickSection(cat); // opening a group also shows its page; closing just collapses it
   }
+  // Phones: the section menu is a panel opened from a button, closed again after a choice.
+  let secOpen = $state(false);
   function pickSection(cat: string) {
+    secOpen = false;
     selectedSection.set(cat); q = '';
     if ($selectedToolkitId) { selectedToolkitId.set(null); void tick().then(() => scroller?.scrollTo({ top: 0 })); } else scroller?.scrollTo({ top: 0 });
   }
@@ -54,6 +57,7 @@
 
   import { queueAction } from '../lib/toolkit/discovery';
   function open(id: string) {
+    secOpen = false;
     queueAction(id,q,getMeta(id)?.keywords);
     menuScroll = scroller?.scrollTop ?? 0;
     try { history.pushState({ jkTool: id }, ''); } catch { /* ignore */ }
@@ -81,7 +85,7 @@
 
 <svelte:window onpopstate={onPop} onkeydown={onKey} />
 
-<div class="shell" class:periodic={meta?.id==='periodic-table'||meta?.id==='formula-directory'} class:bus-open={meta?.id==='bus-protocol-simulators'}>
+<div class="shell" class:secopen={secOpen} class:periodic={meta?.id==='periodic-table'||meta?.id==='formula-directory'} class:bus-open={meta?.id==='bus-protocol-simulators'}>
   <nav class="side" aria-label="Tool sections">
     <button class="all" class:on={!meta && active === 'all'} aria-current={!meta && active === 'all' ? 'true' : undefined} onclick={() => pickSection('all')}>All tools <b>{q.trim() ? hits.length : ALL_META.length}</b></button>
     {#each sections as s (s.cat)}
@@ -92,6 +96,7 @@
     {/each}
   </nav>
   <div class="main">
+<button class="secbtn" aria-expanded={secOpen} onclick={() => (secOpen = !secOpen)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>{secOpen ? 'Close sections' : (meta ? CATEGORY_LABELS[meta.category] : $selectedSection === 'all' ? 'All sections' : CATEGORY_LABELS[$selectedSection as keyof typeof CATEGORY_LABELS] ?? 'Sections')}<span class="secchev" class:up={secOpen} aria-hidden="true">›</span></button>
 <div class="toolkit" bind:this={scroller}>
   <div class="wrap" class:wide={!!meta && def?.id === meta.id && !!def?.wide}>
     {#if meta}
@@ -144,7 +149,7 @@
   .side button b { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .side button:hover { background: color-mix(in srgb, var(--border) 60%, transparent); color: var(--ink); }
   .side button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-weight: 600; }
-  .side button :global(svg) { color: var(--muted); flex: none; } .side button.on :global(svg) { color: var(--accent); }
+  .side button :global(svg) { color: var(--muted); flex: none; transition: color .12s; } .side button.on :global(svg), .side button:hover :global(svg), .side button:focus-visible :global(svg) { color: var(--accent); }
   .chev { font-style: normal; margin-left: 4px; color: var(--muted); transition: transform .15s; display: inline-block; width: 10px; text-align: center; } .chev.open { transform: rotate(90deg); }
   .side .all { font-weight: 600; margin-bottom: 4px; }
   .side ul { list-style: none; margin: 2px 0 6px 16px; padding: 0 0 0 8px; border-left: 1px solid var(--border); }
@@ -195,4 +200,16 @@
     .bus-open .back { flex-shrink: 0; }
   }
   @media (max-width: 600px) { .wrap { padding: 16px 14px 48px; } .list { columns: 1; } }
+  /* Phones: one column. The section menu opens from a button above the content and covers it until a choice is made. */
+  .secbtn { display: none; }
+  @media (max-width: 760px) {
+    .shell { position: relative; }
+    .side { display: none; }
+    .shell.secopen .side { display: flex; position: absolute; inset: 44px 0 0 0; width: auto; z-index: 20; padding: 8px 10px 24px; border-right: 0; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+    .side button { min-height: 44px; font-size: 14px; }
+    .main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .secbtn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--surface); border: 0; border-bottom: 1px solid var(--border); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; flex: none; }
+    .secbtn svg { color: var(--accent); } .secchev { margin-left: auto; color: var(--muted); transform: rotate(90deg); transition: transform .15s; } .secchev.up { transform: rotate(-90deg); }
+    .back, .favbtn { min-height: 40px; }
+  }
 </style>

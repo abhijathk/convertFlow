@@ -139,6 +139,7 @@ html[data-a11y-contrast="high"][data-theme="light"] {
 /* ── Accessibility: UI text scale (Perceivable, 1.4.4) ── */
 html[data-a11y-font="sm"] { font-size: 13px; }
 html[data-a11y-font="lg"] { font-size: 16px; }
+html[data-a11y-font="xl"] { font-size: 18px; }
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -147,7 +148,7 @@ html[data-a11y-font="lg"] { font-size: 16px; }
 html {
   background-color: var(--bg);
   color: var(--ink);
-  font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-family-mono); /* follows Settings → Appearance → Font */
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -279,6 +280,8 @@ html[data-a11y-motion="reduce"] *::after {
     min-height: 44px;
     min-width: 44px;
   }
+  /* on/off switches keep their shape (the 44px rule would turn them into squares); their label row is the target */
+  button[role="switch"] { min-height: 0; min-width: 0; }
 
   /* Editor: file tabs scroll horizontally */
   .file-tabs {
@@ -380,3 +383,16 @@ html[data-density="compact"] :is(#settings-window .row,#settings-window .nav-btn
 html[data-density="roomy"] :is(#settings-window .row,#settings-window .nav-btn,.toolkit .list button) {padding-block:11px}
 html[data-a11y-font] :is(.tabstrip .settings-btn,.tabstrip .tabs-group button,.toolkit .list button,.toolkit .side button){font-size:.93rem}
 html[data-a11y-contrast] :focus-visible{outline:3px solid var(--accent)!important;outline-offset:2px}
+
+/* Font choice (Settings → Appearance → Font). IBM Plex Mono is the default; the others are self-hosted latin subsets
+   (SIL Open Font License, see public/fonts/OFL-fonts.txt). Each swaps the app's main font variables. */
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; font-style: normal; font-display: swap; src: url('/fonts/IBMPlexSans.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/AtkinsonHyperlegible-400.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 500 700; font-style: normal; font-display: swap; src: url('/fonts/AtkinsonHyperlegible-700.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend'; font-weight: 400 600; font-style: normal; font-display: swap; src: url('/fonts/Lexend.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 600; font-style: normal; font-display: swap; src: url('/fonts/JetBrainsMono.woff2') format('woff2'); }
+html[data-font="inter"] { --font-family-mono: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --cf-font: var(--font-family-mono); }
+html[data-font="plexsans"] { --font-family-mono: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --cf-font: var(--font-family-mono); }
+html[data-font="atkinson"] { --font-family-mono: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif; --cf-font: var(--font-family-mono); }
+html[data-font="lexend"] { --font-family-mono: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif; --cf-font: var(--font-family-mono); }
+html[data-font="jetbrains"] { --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; --cf-font: var(--font-family-mono); }

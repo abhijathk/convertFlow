@@ -1,7 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { appSettings, setSyntaxTheme } from './appSettings';
 
-export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad';
+export type Tab = 'convert' | 'chunk' | 'editor' | 'tools' | 'photo' | 'word' | 'sheet' | 'notepad' | 'accounts';
 export type Theme = 'dark' | 'light';
 
 export interface PaletteAction {
@@ -35,8 +35,10 @@ function loadActiveTab(): Tab {
     const v=direct||(startup==='last'||startup==='home'?localStorage.getItem(TAB_KEY):startup);
     if (v === 'utilities') return 'tools'; // the Utilities tab was merged into Tools
     // the Downloader moved from its own tab into Tools; old links, shortcuts and saved tabs open it there
+    // a tool retired on the website (the Invoice & Document Generator) opens the app that replaced it
+    if (v === 'tools') { try { const sel = new URLSearchParams(location.search).get('tool') || localStorage.getItem('dataprep:toolkit-selected'); if (sel === 'document-generator') { localStorage.removeItem('dataprep:toolkit-selected'); if (!import.meta.env.PUBLIC_APP_CATEGORY) return 'accounts'; } } catch { /* storage unavailable */ } }
     if (v === 'video') { try { localStorage.setItem('dataprep:toolkit-selected', 'downloader'); } catch { /* storage unavailable */ } return 'tools'; }
-    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad') return v;
+    if (v === 'convert' || v === 'chunk' || v === 'editor' || v === 'tools' || v === 'photo' || v === 'word' || v === 'sheet' || v === 'notepad' || v === 'accounts') return v;
   } catch { /* ignore */ }
   return 'convert';
 }

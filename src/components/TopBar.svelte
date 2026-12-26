@@ -191,7 +191,9 @@
   .fconfirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); padding-right: 4px; white-space: nowrap; }
   .favmenu .fconfirm button { width: auto; height: 26px; padding: 0 9px; border-radius: var(--r-s, 4px); font-size: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); } .favmenu .fconfirm .yes { background: var(--err, #e5484d); border-color: var(--err, #e5484d); color: #fff; } .favmenu .fconfirm .yes:hover { color: #fff; background: var(--err, #e5484d); filter: brightness(1.1); }
   .fe { margin: 0; padding: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
-  .actions button.support-link { color: var(--accent); }
+  /* the coffee icon is always amber (as on the home page), whatever the accent colour */
+  .actions button.support-link { color: #e0a84e; }
+  :global(html[data-theme="light"]) .actions button.support-link { color: #996000; }
   .actions .support-link svg { stroke-width: 1.25; }
   @media (max-width: 950px) {
     .topbar { grid-template-columns: 1fr auto; grid-template-rows: 46px 40px; padding: 0 10px; }

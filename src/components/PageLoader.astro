@@ -1,3 +1,8 @@
+---
+import { TOOL_META } from '../lib/toolkit/meta';
+// tool id → name, so the loader can say which tool is opening
+const toolNames = JSON.stringify(Object.fromEntries(TOOL_META.map(t => [t.id, t.name])));
+---
 <style is:inline>
   #cf-startup:not([hidden]), .tab-panel .cf-loading, .tab-panel :is(.cover,.loading):has(.cf-spinner) {
     position:fixed; inset:0; box-sizing:border-box;
@@ -25,14 +30,24 @@
   <div role="status"><span>Loading page…</span> <output aria-live="off">0%</output></div>
   <button type="button" hidden>Retry</button>
 </div>
-<script is:inline>
+<script is:inline define:vars={{ TOOL_NAMES: JSON.parse(toolNames) }}>
   (() => {
     const cover = document.getElementById('cf-startup');
     const status = cover.querySelector('[role=status] span');
     const retry = cover.querySelector('button');
-    const labels = {convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad'};
-    const tab = new URLSearchParams(location.search).get('tab');
-    const title = Object.hasOwn(labels,tab) ? labels[tab] : document.title.split(' — ')[0];
+    const labels = {convert:'Data Converter',chunk:'Chunk',editor:'Data Editor',tools:'Tools',word:'Word Editor',sheet:'Sheet Editor',photo:'Image Editor',notepad:'Notepad',accounts:'Accounts'};
+    // Which app or tool is opening: the link's ?tab= / ?tool=, else the app last used (as the shell restores it).
+    const query = new URLSearchParams(location.search);
+    let tab = query.get('tab');
+    // only the app page restores a workspace; other pages (help, tool pages…) use their own title
+    const inApp = /^\/app\/?$/.test(location.pathname);
+    if (inApp) try { tab = tab || sessionStorage.getItem('cf-explicit-tab') || localStorage.getItem('dataprep-active-tab'); } catch { /* storage unavailable */ }
+    if (tab === 'video' || tab === 'utilities') tab = 'tools';
+    let title = Object.hasOwn(labels, tab) ? labels[tab] : document.title.split(' — ')[0];
+    if (tab === 'tools' && inApp) {
+      let id = query.get('tool'); try { id = id || localStorage.getItem('dataprep:toolkit-selected'); } catch { /* storage unavailable */ }
+      const names = TOOL_NAMES; if (id && Object.hasOwn(names, id)) title = names[id];
+    }
     const percent = cover.querySelector('output');
     const home = document.body.classList.contains('home');
     let openedAt = 0;

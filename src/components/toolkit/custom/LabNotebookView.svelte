@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { saveFile } from '../../../lib/save-file';
+  import { appConfirm } from '../../../lib/app-dialog';
   import { onMount } from 'svelte';
   let { def }: { def: unknown } = $props();
   void def;
@@ -13,8 +13,8 @@
   onMount(() => { try { entries = JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { entries = []; } cur = entries[0]?.id ?? null; });
   function add() { const id = Date.now(); entries.unshift({ id, title: 'New experiment', body: 'Aim:\n\nMaterials:\n\nProcedure:\n\nObservations:\n\nResult:\n', tags: '', date: today(), updated: Date.now() }); cur = id; save(); }
   function touch() { if (e) { e.updated = Date.now(); save(); } }
-  function del() { if (!e || !confirm(`Delete “${e.title}”?`)) return; entries = entries.filter(x => x !== e); cur = entries[0]?.id ?? null; save(); }
-  function download(name: string, data: string, type: string) { void saveFile(name, new Blob([data], { type })); }
+  async function del() { if (!e || !await appConfirm('dialog.deleteEntry', {title:e.title})) return; entries = entries.filter(x => x !== e); cur = entries[0]?.id ?? null; save(); }
+  function download(name: string, data: string, type: string) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   const exportJson = () => download('lab-notebook.json', JSON.stringify(entries, null, 2), 'application/json');
   const exportMd = () => download('lab-notebook.md', entries.map(x => `# ${x.title}\n\n*${x.date}${x.tags ? ' · ' + x.tags : ''}*\n\n${x.body}\n`).join('\n---\n\n'), 'text/markdown');
   async function importJson(ev: Event) { const f = (ev.currentTarget as HTMLInputElement).files?.[0]; if (!f) return; try { const d = JSON.parse(await f.text()) as Entry[]; if (!Array.isArray(d)) throw new Error('x'); const ids = new Set(entries.map(x => x.id)); entries = [...d.filter(x => x && typeof x.title === 'string' && !ids.has(x.id)).map(x => ({ id: Number(x.id) || Date.now() + Math.random(), title: x.title, body: String(x.body ?? ''), tags: String(x.tags ?? ''), date: String(x.date ?? today()), updated: Number(x.updated) || Date.now() })), ...entries]; save(); flash = 'Imported'; } catch { flash = 'That file is not a notebook export.'; } setTimeout(() => (flash = ''), 2500); }

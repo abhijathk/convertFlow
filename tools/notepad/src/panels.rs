@@ -541,6 +541,32 @@ impl NotepadApp {
             }
         }
 
+        #[cfg(target_arch = "wasm32")]
+        if let Some((id, name)) = self.ex.save_as.as_mut() {
+            let mut open = true;
+            let mut save = false;
+            let mut cancel = false;
+            egui::Window::new("Save as").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+                let response = ui.add(TextEdit::singleline(name).desired_width(260.0));
+                if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    save = !name.trim().is_empty();
+                }
+                ui.horizontal(|ui| {
+                    save |= ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Save")).clicked();
+                    cancel = ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                });
+            });
+            if !open || cancel {
+                self.ex.save_as = None;
+            } else if save {
+                if let Some(index) = self.docs.iter().position(|doc| doc.id == *id) {
+                    self.docs[index].title = name.trim().to_owned();
+                    self.save_doc(index, false);
+                }
+                self.ex.save_as = None;
+            }
+        }
+
         // Rename
         if self.ex.rename.is_some() {
             let mut open = true;
