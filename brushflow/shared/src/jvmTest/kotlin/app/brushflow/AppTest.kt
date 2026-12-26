@@ -33,7 +33,7 @@ internal class FakeDevice(private val photo: File?) : Device {
     override fun takePhoto(then: (Picked) -> Unit) = give(then)
     override fun pixels(path: String, side: Int): IntArray? = null
     override fun share(paths: List<String>) = Unit
-    override fun keep(path: String, place: String): String {
+    override fun keep(path: String, place: String, folder: String, replace: Boolean): String {
         val f = File(path)
         kept += f.copyTo(File(f.parentFile, "kept-${f.name}"), true)
         return "Pictures/brushFlow"

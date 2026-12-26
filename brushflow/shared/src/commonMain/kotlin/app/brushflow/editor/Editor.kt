@@ -616,6 +616,13 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         shown()
     }
 
+    /** Shows no picture. What the engine holds is up to the caller. */
+    fun forget() {
+        picture = null
+        pages.clear()
+        thumbnails.clear()
+    }
+
     fun open(path: String, name: String) = run {
         engine.closeAll()
         engine.open(path, name)

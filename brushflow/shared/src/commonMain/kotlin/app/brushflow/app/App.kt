@@ -45,7 +45,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-enum class Screen { Gallery, New, Editor, Settings }
+enum class Screen { Gallery, New, Editor, Settings, Jobs }
 enum class Over { Nothing, Menu, Search }
 
 /** What the user chose for the whole app. */
@@ -399,6 +399,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             busy != null -> busy?.cancel?.invoke()
             over != Over.Nothing -> over = Over.Nothing
             screen == Screen.Settings -> screen = behindSettings
+            screen == Screen.Jobs -> screen = if (editor.picture != null) Screen.Editor else Screen.Gallery
             screen == Screen.New -> screen = Screen.Gallery
             screen == Screen.Editor && editor.studio != null -> editor.studio = null
             screen == Screen.Editor && editor.ring != null -> editor.ring = null
@@ -490,6 +491,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             workspace = { n -> if (n != null) set { copy(workspace = n) }; startWorkspace(true) },
             lock = { habit { copy(locked = !locked) }; editor.say(if (settings.habits.locked) "The panels stay where they are" else "The panels can be minimised again") },
             quickExport = ::quickExport,
+            job = ::job,
+            split = ::split,
             hidden = { it in settings.hiddenMenu },
             theme = { t -> set { copy(theme = t) } },
             pick = { then -> device.pickFile { then(it.path) } },
@@ -596,6 +599,92 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     }
 
     val keys = KeyMap(this)
+    val jobs = Jobs(this)
+
+    fun job(j: FileJob) {
+        over = Over.Nothing
+        editor.leaveTask()
+        saveNow()
+        jobs.job = j
+        screen = Screen.Jobs
+    }
+
+    /** Runs a command that makes new pictures, keeps each in the gallery and opens the first. */
+    fun make(name: String, detail: String, id: String, params: JsonObject) {
+        val before = saveNow()
+        busy = Busy(name, detail) { busy = null }
+        scope.launch {
+            before?.join()
+            open = null
+            editor.forget()
+            var first: Work? = null
+            editor.run {
+                try {
+                    editor.engine.closeAll()
+                    editor.engine.command(id, params)
+                    first = keepAll(name)
+                } finally {
+                    withContext(Dispatchers.Main) { busy = null }
+                }
+            }.join()
+            first?.let(::openWork)
+        }
+    }
+
+    /** Pictures that a command added beside the open one, each as its own in the gallery. */
+    fun split(id: String) {
+        val before = saveNow()
+        scope.launch {
+            before?.join()
+            var made: Work? = null
+            val w = open
+            editor.run {
+                editor.engine.command(id)
+                made = keepAll(editor.picture?.name ?: "Photo", 1)
+            }.join()
+            if (made == null) editor.say("No separate photos were found") else editor.say("Each photo is in the gallery")
+            w?.let(::openWork)
+        }
+    }
+
+    /** Writes every open document from the number [from] on into the gallery. Gives the first. */
+    private suspend fun keepAll(name: String, from: Int = 0): Work? {
+        var first: Work? = null
+        var i = from
+        while (runCatching { editor.engine.command("document.activate", buildJsonObject { put("document", i) }) }.isSuccess) {
+            val w = keepOpen("w${nowMillis()}x$i", if (i == from) name else "$name ${i - from + 1}")
+            if (first == null) first = w
+            i++
+        }
+        return first
+    }
+
+    /** The active document of the engine as a picture of the gallery. */
+    private suspend fun keepOpen(id: String, name: String): Work {
+        val side = 640
+        val bytes = ByteArray(side * side * 4)
+        editor.engine.save(files.path(id))
+        val size = editor.engine.thumbnail(null, side, bytes)
+        val p = editor.engine.inspect()
+        val w = Work(id, name, p?.width ?: 0, p?.height ?: 0, p?.layers?.size ?: 1, changed = nowMillis())
+        files.write(w)
+        if (size != null) files.writeThumbnail(id, size.first, size.second, bytes)
+        val image = files.thumbnail(id)
+        withContext(Dispatchers.Main) {
+            works = listOf(w) + works.orEmpty()
+            if (image != null) thumbnails[id] = image
+        }
+        return w
+    }
+
+    /** Brings a file into the gallery without showing it. Call it on the engine's line. */
+    internal suspend fun adopt(path: String) {
+        editor.engine.closeAll()
+        editor.engine.open(path, path.substringAfterLast('/'))
+        keepOpen("w${nowMillis()}", path.substringAfterLast('/').substringBeforeLast('.'))
+        editor.engine.closeAll()
+        withContext(Dispatchers.Main) { open = null; editor.forget() }
+    }
 
     /** Runs a menu item once the engine has said what it can do now. */
     fun runItem(i: MenuItem) = scope.launch {

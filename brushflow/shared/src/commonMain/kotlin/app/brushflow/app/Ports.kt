@@ -57,12 +57,19 @@ class Picked(val path: String, val name: String)
 interface Device {
     fun pickPhoto(then: (Picked) -> Unit)
     fun pickFile(then: (Picked) -> Unit)
+    /** Several files at once. */
+    fun pickMany(then: (List<Picked>) -> Unit) = pickFile { then(listOf(it)) }
+
+    /** The images of a folder, with those of the folders [inside] it if wanted. */
+    fun pickFolder(inside: Boolean, then: (List<Picked>) -> Unit) = pickMany(then)
     fun takePhoto(then: (Picked) -> Unit)
     /** The pixels of a photo as ARGB, made to fit in [side], or null when it can't be read. */
     fun pixels(path: String, side: Int): IntArray? = photo(path, side)?.first
 
     /** The same with its width and height. */
     fun photo(path: String, side: Int): Triple<IntArray, Int, Int>? = null
+    /** How large the image in a file is, or null when only the engine can read it. */
+    fun size(path: String): Pair<Int, Int>? = null
     fun share(paths: List<String>)
 
     /** Memory in use and at hand, in bytes. */
@@ -71,8 +78,11 @@ interface Device {
     /** Hands a finished PDF to the tablet's print screen. */
     fun print(path: String, name: String) = share(listOf(path))
 
-    /** Puts a finished file where the user's other files are and says where that is. Pictures go to the folder [place]. */
-    fun keep(path: String, place: String = "Pictures"): String
+    /**
+     * Puts a finished file where the user's other files are and says where that is. Pictures go to the folder [place].
+     * With [folder] they get a folder of their own there. [replace] writes over a file of the same name.
+     */
+    fun keep(path: String, place: String = "Pictures", folder: String = "", replace: Boolean = false): String
 
     /** Lets the user say where a finished file goes. */
     fun ask(path: String, done: () -> Unit) {

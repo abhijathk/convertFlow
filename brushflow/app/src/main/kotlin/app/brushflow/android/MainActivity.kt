@@ -20,6 +20,8 @@ class MainActivity : ComponentActivity() {
     private val home get() = application as BrushFlow
     val photos = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { home.tablet.picked(it) }
     val files = registerForActivityResult(ActivityResultContracts.OpenDocument()) { home.tablet.picked(it) }
+    val many = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { home.tablet.pickedMany(it) }
+    val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { home.tablet.pickedFolder(it) }
     val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { home.tablet.taken(it) }
 
     val place = registerForActivityResult(object : ActivityResultContract<Pair<String, String>, Uri?>() {

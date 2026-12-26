@@ -3,6 +3,8 @@ package app.brushflow.android
 import android.content.ActivityNotFoundException
 import android.app.ActivityManager
 import android.content.ClipData
+import android.content.ContentUris
+import android.provider.DocumentsContract
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -47,6 +49,64 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         val f = File(passing.apply { mkdirs() }, "Photo.jpg")
         photo = f
         it.camera.launch(shared(f))
+    }
+
+    private var several: ((List<Picked>) -> Unit)? = null
+    private var deep = false
+
+    override fun pickMany(then: (List<Picked>) -> Unit) {
+        several = then
+        ask({}) { it.many.launch(arrayOf("image/*", "application/octet-stream")) }
+    }
+
+    override fun pickFolder(inside: Boolean, then: (List<Picked>) -> Unit) {
+        several = then
+        deep = inside
+        ask({}) { it.folder.launch(null) }
+    }
+
+    /** Copies all of [uris] to where the engine reads them. Those of the same name get a number. */
+    fun pickedMany(uris: List<Uri>) {
+        val next = several ?: return
+        several = null
+        val main = activity ?: return
+        if (uris.isEmpty()) return
+        thread {
+            val home = File(passing, "chosen").apply { mkdirs() }
+            val all = uris.mapNotNull { uri ->
+                runCatching {
+                    val name = nameOf(uri)
+                    val f = generateSequence(1) { it + 1 }.map { n -> File(home, if (n == 1) name else "${name.substringBeforeLast('.')} $n.${name.substringAfterLast('.')}") }.first { !it.exists() }
+                    (context.contentResolver.openInputStream(uri) ?: throw IOException("no data")).use { i -> f.outputStream().use(i::copyTo) }
+                    val g = if (f.extension.lowercase() in listOf("heic", "heif", "avif")) decoded(f) else f
+                    Picked(g.path, g.name)
+                }.getOrNull()
+            }
+            main.runOnUiThread {
+                next(all)
+                if (all.size < uris.size) main.say("${uris.size - all.size} files couldn't be read")
+            }
+        }
+    }
+
+    fun pickedFolder(tree: Uri?) {
+        if (tree == null) return
+        thread {
+            val found = mutableListOf<Uri>()
+            fun look(id: String, depth: Int) {
+                val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+                val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                context.contentResolver.query(children, columns, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val type = c.getString(1).orEmpty()
+                        if (type == DocumentsContract.Document.MIME_TYPE_DIR) { if (deep && depth < 32) look(c.getString(0), depth + 1) }
+                        else if (type.startsWith("image/") || c.getString(2).orEmpty().substringAfterLast('.').lowercase() in Layered) found += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                    }
+                }
+            }
+            val ok = runCatching { look(DocumentsContract.getTreeDocumentId(tree), 0) }
+            activity?.runOnUiThread { if (ok.isFailure || found.isEmpty()) activity?.say("This folder holds no images") else pickedMany(found) }
+        }
     }
 
     private fun ask(then: (Picked) -> Unit, launch: (MainActivity) -> Unit) {
@@ -187,18 +247,32 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         }
     }
 
-    override fun keep(path: String, place: String): String {
+    override fun size(path: String): Pair<Int, Int>? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, o)
+        return if (o.outWidth > 0) o.outWidth to o.outHeight else null
+    }
+
+    override fun keep(path: String, place: String, folder: String, replace: Boolean): String {
         val f = File(path)
         val type = mime(f)
         // The gallery takes what it can show. The rest goes where files go.
         val image = type in listOf("image/png", "image/jpeg", "image/webp", "image/gif")
-        val folder = if (image && place == "Pictures") "Pictures/brushFlow" else "Download/brushFlow"
-        val table = if (folder.startsWith("Pictures")) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val home = (if (image && place == "Pictures") "Pictures/brushFlow" else "Download/brushFlow") + if (folder.isEmpty()) "" else "/${folder.filter { it !in "\\/:*?\"<>|" }}"
+        val table = if (home.startsWith("Pictures")) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val resolver = context.contentResolver
+        // Only the app's own files are seen here, so nothing of another app is written over.
+        val old = if (!replace) null else resolver.query(
+            table, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?", arrayOf(f.name, "$home/"), null,
+        )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(table, it.getLong(0)) else null }
+        if (old != null) {
+            (resolver.openOutputStream(old, "wt") ?: throw EngineError("The tablet didn't take the file")).use { o -> f.inputStream().use { it.copyTo(o) } }
+            return home
+        }
         val row = resolver.insert(table, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
             put(MediaStore.MediaColumns.MIME_TYPE, type)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, home)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: throw EngineError("The tablet didn't take the file")
         try {
@@ -208,6 +282,11 @@ class Tablet(private val context: Context, private val passing: File) : Device {
             resolver.delete(row, null, null)
             throw EngineError("The tablet couldn't store the file. Is there space left?")
         }
-        return folder
+        return home
+    }
+
+    private companion object {
+        /** Picture files that Android gives no image type. */
+        val Layered = listOf("psd", "psb", "tif", "tiff", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "exr", "hdr", "ora", "kra", "svg", "tga", "pcraft")
     }
 }

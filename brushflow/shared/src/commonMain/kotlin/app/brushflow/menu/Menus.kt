@@ -24,6 +24,7 @@ import app.brushflow.editor.PanelTab
 import app.brushflow.editor.hasBrush
 import app.brushflow.editor.show
 import app.brushflow.editor.StyleTask
+import app.brushflow.app.FileJob
 import app.brushflow.editor.TextTask
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
@@ -99,6 +100,9 @@ class AppActions(
     val workspace: (name: String?) -> Unit,
     val lock: () -> Unit,
     val quickExport: () -> Unit,
+    val job: (FileJob) -> Unit,
+    /** Runs a command that makes several pictures of the open one. */
+    val split: (id: String) -> Unit,
     /** Menu items the user does not want to see. */
     val hidden: (key: String) -> Boolean,
     val theme: (String) -> Unit,
@@ -223,6 +227,10 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         for (w in listOf("Essentials", "Painting", "Photography")) put("window.workspace.${w.lowercase()}") { app.workspace(w) }
         put("workspace.reset") { app.workspace(null) }
         put("workspace.lock", app.lock)
+        for (j in FileJob.entries) put(j.id) { app.job(j) }
+        put("file.automate.createDroplet") { app.job(FileJob.Batch) }
+        put("file.automate.cropAndStraightenPhotos") { app.split("file.automate.cropAndStraightenPhotos") }
+        put("file.scripts.browse") { app.pick { path -> e.command("file.scripts.browse", one("path", path)) } }
     }
 
     /** The text in hand with this part of its panel, or the text tool when no text is picked. */
