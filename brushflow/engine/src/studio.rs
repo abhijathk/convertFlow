@@ -764,44 +764,16 @@ fn put(line: impl Iterator<Item = [f32; 4]>, x: usize, y: usize, side: usize, gl
     }
 }
 
-/// The outline of the selection on a page: 1 where the outline runs, else 0. False when nothing is selected.
+/// The selection on a page: 255 in each cell that is at least half selected, else 0. False when nothing is selected.
 pub fn selection_page(doc: &Document, factor: u32, px: i32, py: i32, side: u32, out: &mut [u8]) -> bool {
     out.fill(0);
     let Some(selection) = &doc.selection else { return false };
     let source = page_source(doc, factor, px, py, side);
-    if source.is_empty() {
-        return true;
-    }
-    let (k, n) = (factor as i32, side as usize);
-    // One more cell on the top and left, to see the edge between this page and its neighbours.
-    let cells = n + 1;
-    let (x0, y0) = (source.x0 - k, source.y0 - k);
-    let bounds = doc.bounds();
-    let mut inside = vec![false; cells * cells];
     let mut row = Vec::new();
-    for cy in 0..cells {
-        let y = y0 + cy as i32 * k;
-        if y < bounds.y0 || y >= bounds.y1 {
-            continue;
-        }
-        let line = Rect::new(x0.max(bounds.x0), y, (x0 + cells as i32 * k).min(bounds.x1), y + 1);
-        if line.is_empty() {
-            continue;
-        }
-        selection.read_region_into(line, &mut row);
-        for cx in 0..cells {
-            let x = x0 + cx as i32 * k;
-            if x >= line.x0 && x < line.x1 {
-                inside[cy * cells + cx] = row.get((x - line.x0) as usize).is_some_and(|v| *v >= 0.5);
-            }
-        }
-    }
-    for y in 0..n {
-        for x in 0..n {
-            let here = inside[(y + 1) * cells + x + 1];
-            if here != inside[(y + 1) * cells + x] || here != inside[y * cells + x + 1] {
-                out[y * n + x] = 1;
-            }
+    for (y, line) in (source.y0..source.y1).step_by(factor as usize).zip(out.chunks_exact_mut(side as usize)) {
+        selection.read_region_into(Rect::new(source.x0, y, source.x1, y + 1), &mut row);
+        for (o, v) in line.iter_mut().zip(row.iter().step_by(factor as usize)) {
+            *o = if *v >= 0.5 { 255 } else { 0 };
         }
     }
     true

@@ -171,7 +171,7 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
                     .padding(start = 22.dp, end = 22.dp, top = if (e.panelShown) 26.dp else 20.dp, bottom = 18.dp),
                 Arrangement.spacedBy(13.dp),
             ) {
-                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(when (e.tab) { PanelTab.Colour -> 356.dp; PanelTab.Brushes -> 404.dp; else -> 334.dp }) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
+                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(when (if (e.pane != null || e.showsTools || e.showsBrush) PanelTab.Layers else e.tab) { PanelTab.Colour -> 356.dp; PanelTab.Brushes -> 404.dp; else -> if (e.showsTools && e.tool.group == Group.Select) 216.dp else 334.dp }) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
                 if (e.barShown || e.task != null) OptionsBar(e, Modifier.fillMaxWidth(), plain = true)
                 Box(Modifier.height(50.dp).fillMaxWidth())
             }

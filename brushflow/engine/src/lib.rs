@@ -14,4 +14,4 @@ mod studio;
 mod warps;
 mod styles;
 
-pub use studio::{Damage, Studio, render_page, render_part, render_seen};
+pub use studio::{Damage, Studio, render_page, render_part, render_seen, selection_page};

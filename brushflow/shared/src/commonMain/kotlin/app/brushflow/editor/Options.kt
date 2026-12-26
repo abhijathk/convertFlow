@@ -96,14 +96,14 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
             Choice("Paint in", on = e.paintsIn, side = 12.dp) { e.paintsIn = true }
             Choice("Paint out", on = !e.paintsIn, side = 12.dp) { e.paintsIn = false }
         }
-        Options(e)
+        Options(e, plain)
         if (e.picture?.quickMask == true) Choice("Done", side = 13.dp) { e.command("select.editInQuickMaskMode") { put("on", false) } }
         if (!plain && !mask && (e.tool.usesColour && e.tool != Tool.PaintBucket || e.tool.group == Group.Guides)) Colours(e)
     }
 }
 
 @Composable
-private fun RowScope.Options(e: Editor) {
+private fun RowScope.Options(e: Editor, plain: Boolean) {
     // The guides have their settings in the panel, so the brush stays at hand here.
     val t = e.inHand
     val s = e.of(t)
@@ -136,13 +136,14 @@ private fun RowScope.Options(e: Editor) {
         Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge -> {
             size()
             percent("Strength", s.strength) { copy(strength = it.coerceAtLeast(1f)) }
-            percent("Hardness", s.hardness) { copy(hardness = it) }
+            if (plain) percent("Hardness", s.hardness) { copy(hardness = it) }
+            else for (x in if (t in Group.Smudge.tools.take(3)) Group.Smudge.tools.take(3) else Group.Smudge.tools.drop(3)) Choice(x.label, on = x == t, side = 13.dp) { e.pick(x) }
         }
         Tool.SpotHealing, Tool.Remove, Tool.HealingBrush, Tool.CloneStamp -> {
             size()
-            if (t == Tool.CloneStamp) opacity()
             percent("Hardness", s.hardness) { copy(hardness = it) }
-            if (t == Tool.CloneStamp || t == Tool.HealingBrush) Choice("Pick source", Modifier.width(140.dp), on = e.hand.source == null) {
+            if (t == Tool.CloneStamp) percent("Flow", if ("flow" in s.edits) s.edits.number("flow") * 100 else 100f) { copy(edits = edits.with("flow", JsonPrimitive(it.coerceAtLeast(1f) / 100))) }
+            if (t == Tool.CloneStamp || t == Tool.HealingBrush) Choice("Set source", side = 13.dp, on = e.hand.source == null) {
                 e.hand.newSource()
                 e.say("Tap where to copy from")
             }
@@ -152,14 +153,22 @@ private fun RowScope.Options(e: Editor) {
             opacity()
             everything(if (t == Tool.PaintBucket) "Fill all layers" else "All layers")
         }
-        Tool.MagicWand -> {
-            percent("Threshold", s.tolerance) { copy(tolerance = it) }
-            everything("All layers")
-            Joins(e)
-        }
         Tool.SelectionBrush, Tool.QuickSelection -> { size(); Joins(e); SelectionActions(e) }
-        Tool.Lasso, Tool.PolygonalLasso, Tool.MagneticLasso, Tool.ObjectSelection, Tool.RectangularMarquee, Tool.EllipticalMarquee,
-        Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> { Joins(e); SelectionActions(e) }
+        Tool.Lasso, Tool.PolygonalLasso, Tool.MagneticLasso, Tool.ObjectSelection, Tool.MagicWand, Tool.RectangularMarquee, Tool.EllipticalMarquee,
+        Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> {
+            @Composable
+            fun tolerance() = ValueSlider("Tolerance", s.tolerance * 2.55f, 0f..255f, part, 2f, { "${it.roundToInt()}" }) { x -> e.set(t) { copy(tolerance = x / 2.55f) } }
+            @Composable
+            fun feather() = ValueSlider("Feather", e.feather, 0f..250f, part, 3f, { "${it.roundToInt()} px" }) { e.feather = it.roundToInt().toFloat() }
+            if (plain) { feather(); tolerance() }
+            else SelectBar(e) {
+                when (t) {
+                    Tool.MagicWand -> { tolerance(); Choice("All layers", side = 13.dp, on = s.allLayers) { e.set(t) { copy(allLayers = !allLayers) } } }
+                    Tool.PolygonalLasso -> { feather(); Choice("Close", side = 13.dp, enabled = e.corners.size > 2) { e.hand.closeCorners() } }
+                    else -> feather()
+                }
+            }
+        }
         Tool.Line -> size()
         Tool.OutlineFill, Tool.Rectangle, Tool.Ellipse, Tool.Triangle, Tool.Polygon, Tool.Star, Tool.CustomShape -> {
             if (t == Tool.OutlineFill) opacity() else Hint("Drag on the picture to draw it")

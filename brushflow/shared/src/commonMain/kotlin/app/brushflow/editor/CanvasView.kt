@@ -195,7 +195,7 @@ private fun squaresImage(light: Boolean, side: Int): ImageBitmap {
 private fun Ants(e: Editor, path: Path, unit: Float) {
     val phase by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing)))
     Canvas(Modifier.fillMaxSize()) {
-        val m = e.view.matrix.apply { scale(unit, unit) }
+        val m = e.view.matrix.apply { translate(e.carry.x, e.carry.y); scale(unit, unit) }
         val line = Path().apply { addPath(path); transform(m) }
         drawPath(line, Color(0xFF292D37), style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
         val dash = 5.dp.toPx()
@@ -233,6 +233,15 @@ private fun DrawScope.trace(e: Editor) {
             }
         }
         both(path)
+    }
+    if (e.corners.isNotEmpty()) {
+        val all = e.corners.map(e.view::toScreen)
+        both(Path().apply { all.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } })
+        all.forEachIndexed { i, p ->
+            drawCircle(dark, 7.dp.toPx(), p)
+            // The first one closes the outline.
+            drawCircle(if (i == 0) Color(0xFFFFC53D) else Color.White, 5.dp.toPx(), p)
+        }
     }
     val finger = e.finger
     if (finger != null && e.inHand.reach == Reach.Stroke) {
@@ -283,7 +292,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     var snap: Snapped? = null
     while (true) {
         val waiting = painting && !many && path < slop && e.ring == null && e.habits.quickRing && (!e.focus || e.habits.ringInFocus)
-        val resting = painting && !many && snap == null && path >= slop * 2 && e.habits.holdToSnap && (e.inHand == Tool.Brush || e.inHand == Tool.Pencil)
+        val resting = painting && !many && snap == null && path >= slop * 2 && e.habits.holdToSnap && (e.inHand == Tool.Brush || e.inHand == Tool.Pencil || e.inHand == Tool.Lasso && e.snapsOutline)
         // On a busy tablet the clock runs out before the moves that are already on their way: give them three frames more.
         val ev = when {
             resting && since > 0 && clock - since >= REST -> null
@@ -293,6 +302,11 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
             else -> withTimeoutOrNull(HOLD - (clock - began)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
         }
         if (ev == null && resting) {
+            if (e.inHand == Tool.Lasso) {
+                since = 0
+                if (e.hand.snapOutline()) e.move.buzz()
+                continue
+            }
             snap = e.hand.snap()
             // Nothing found: not asked again before the finger moves on.
             if (snap == null) since = 0 else { e.snapped = snap; e.finger = null; e.move.buzz() }

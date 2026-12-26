@@ -252,3 +252,15 @@ fn colours_that_cannot_be_printed_are_marked() {
     s.command("view.proofColors", json!({"on": false})).unwrap();
     assert!(s.glass().is_none());
 }
+
+#[test]
+fn what_is_selected_can_be_seen() {
+    let mut s = new_picture(64, 64);
+    s.command("select.rect", json!({"x": 8, "y": 16, "width": 20, "height": 10})).unwrap();
+    let mut out = vec![0; 32 * 32];
+    assert!(brushflow_engine::selection_page(&s.committed().unwrap(), 2, 0, 0, 32, &mut out));
+    for (i, v) in out.iter().enumerate() {
+        let (x, y) = (i % 32 * 2, i / 32 * 2);
+        assert_eq!(*v == 255, (8..28).contains(&x) && (16..26).contains(&y), "{x}, {y}");
+    }
+}

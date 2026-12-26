@@ -90,6 +90,7 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
             BrushSettings(e, links)
             return@Column
         }
+        if (e.showsTools) return@Column ToolSide(e)
         Tabs(tabs, tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(13.dp)) {
             when (tab) {
@@ -129,6 +130,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
         WideBrushSettings(e, links)
         return
     }
+    if (e.showsTools) return WideTools(e)
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(13.dp)) {
         Tabs(PanelTab.entries, e.tab, Modifier.fillMaxWidth(), { it.label }) { if (it == PanelTab.History) e.show(Pane.History) else e.tab = it }
         @Composable

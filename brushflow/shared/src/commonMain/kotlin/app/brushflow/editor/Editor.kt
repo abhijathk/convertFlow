@@ -59,11 +59,15 @@ data class ToolSettings(
     /** What differs from [brush], in the engine's own words for a brush. */
     val edits: JsonObject = JsonObject(emptyMap()),
     val taper: Taper = Taper(),
-    val mode: String = "",
+    /** How much paint a smudging brush brings along, and how wet it is. */
+    val load: Float = 20f,
+    val wet: Float = 60f,
+    /** The engine's own settings of the tool that differ from its defaults. */
+    val more: JsonObject = JsonObject(emptyMap()),
 )
 
 /** How a new selection joins the one there is. */
-enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Subtract", "subtract"), Intersect("Overlap", "intersect") }
+enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Cut", "subtract"), Intersect("Both", "intersect") }
 
 /** Which touches and helpers the user wants. */
 data class Habits(
@@ -328,6 +332,25 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var menu: (String) -> Unit = {}
 
     var brushEditing by mutableStateOf(false)
+
+    /** The panel that some groups of tools share is open. */
+    var toolsOpen by mutableStateOf(false)
+
+    /** How far a new selection fades at its edge in pixels, and whether that edge is smooth. */
+    var feather by mutableStateOf(0f)
+    var softEdge by mutableStateOf(true)
+
+    /** Resting at the end of an outline makes a clean shape of it. */
+    var snapsOutline by mutableStateOf(false)
+
+    /** Sliding after a tap with the Magic Wand changes its threshold. */
+    var wandSlides by mutableStateOf(true)
+
+    /** The corners of an outline that is made by taps. */
+    var corners by mutableStateOf<List<Offset>>(emptyList())
+
+    /** How far what is selected is being dragged, in picture pixels. */
+    var carry by mutableStateOf(Offset.Zero)
     var brushTab by mutableStateOf(BrushTab.Settings)
     var shelf by mutableStateOf("Painting")
     val book = BrushBook(this)
@@ -362,7 +385,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     private fun defaults(t: Tool) = when (t) {
         Tool.Pencil -> ToolSettings(size = 4f, opacity = 100f)
-        Tool.PaintBucket, Tool.OutlineFill, Tool.Gradient -> ToolSettings(opacity = 100f)
+        Tool.PaintBucket, Tool.OutlineFill, Tool.Gradient -> ToolSettings(opacity = 100f, tolerance = 32 / 2.55f)
+        // 32 of 255 levels, as the engine has it.
+        Tool.MagicWand, Tool.MagicEraser -> ToolSettings(tolerance = 32 / 2.55f)
         Tool.Eraser -> ToolSettings(size = 40f, opacity = 100f, smoothing = 20f)
         Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge -> ToolSettings(size = 60f, hardness = 0f, smoothing = 0f)
         Tool.SelectionBrush, Tool.QuickSelection -> ToolSettings(size = 60f, opacity = 100f)
@@ -381,6 +406,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         if (t != tool) lastTool = tool
         tool = t
         lead[t.group] = t
+        toolsOpen = true
+        brushEditing = false
+        corners = emptyList()
         trace = emptyList()
         if (t == Tool.Crop && picture != null) start(CropTask(this))
         if (t == Tool.PerspectiveCrop && picture != null) start(PerspectiveCropTask(this))
