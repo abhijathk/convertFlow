@@ -98,13 +98,16 @@ fun ColourField(e: Editor, name: String, colour: Color, modifier: Modifier = Mod
 data class ColourStop(val at: Float, val colour: Color)
 data class ClearStop(val at: Float, val opacity: Float)
 
-/** The stops of a gradient: colours on the bar's lower edge, how solid they are on the upper one. */
-data class Stops(val colours: List<ColourStop>, val clear: List<ClearStop> = emptyList()) {
+/** The stops of a gradient. [mids] is where the colour between two of them is halfway, .05 to .95; empty is the middle. */
+data class Stops(val colours: List<ColourStop>, val clear: List<ClearStop> = emptyList(), val mids: List<Float> = emptyList()) {
     fun colour(t: Float): Color {
         val all = colours.sortedBy { it.at }
         val b = all.firstOrNull { it.at >= t } ?: return all.last().colour
         val a = all.lastOrNull { it.at <= t } ?: return all.first().colour
-        return if (b.at == a.at) b.colour else lerp(a.colour, b.colour, (t - a.at) / (b.at - a.at))
+        if (b.at == a.at) return b.colour
+        val k = (t - a.at) / (b.at - a.at)
+        val m = mids.getOrElse(all.indexOf(a)) { .5f }
+        return lerp(a.colour, b.colour, if (k < m) k / m / 2 else .5f + (k - m) / (1 - m) / 2)
     }
 
     fun solid(t: Float): Float {
@@ -115,14 +118,25 @@ data class Stops(val colours: List<ColourStop>, val clear: List<ClearStop> = emp
         return if (b.at == a.at) b.opacity else a.opacity + (b.opacity - a.opacity) * (t - a.at) / (b.at - a.at)
     }
 
+    /** True when the opacity changes only where a colour does, so each stop can hold both. */
+    val joined get() = clear.all { c -> colours.any { abs(it.at - c.at) < .002f } }
+
+    /** One opacity for each colour. */
+    fun joint() = copy(clear = if (clear.isEmpty()) clear else colours.map { ClearStop(it.at, solid(it.at)) })
+
     fun brush() = Brush.horizontalGradient(*(0..24).map { i -> i / 24f to (i / 24f).let { colour(it).copy(alpha = solid(it) / 100) } }.toTypedArray())
 }
 
-/** Edits the stops of a gradient: drag one, tap beside them to add one. */
+/**
+ * Edits the stops of a gradient: drag one, tap beside them to add one. A stop holds a colour and its opacity, unless the
+ * opacity has stops of its own.
+ */
 @Composable
-fun StopEditor(e: Editor, stops: Stops, onChange: (Stops) -> Unit) {
+fun StopEditor(e: Editor, stops: Stops, mids: Boolean = false, onChange: (Stops) -> Unit) {
     val p = LocalPalette.current
     var solid by remember { mutableStateOf(false) }
+    var apart by remember { mutableStateOf(!stops.joined) }
+    val separate by rememberUpdatedState(apart || !stops.joined)
     var at by remember { mutableStateOf(0) }
     val now by rememberUpdatedState(stops)
     val change by rememberUpdatedState(onChange)
@@ -132,11 +146,13 @@ fun StopEditor(e: Editor, stops: Stops, onChange: (Stops) -> Unit) {
     fun moved(s: Stops, i: Int, t: Float): Stops {
         val all = places(s)
         val v = t.coerceIn(all.getOrElse(i - 1) { 0f }, all.getOrElse(i + 1) { 1f })
-        return if (clear) s.copy(clear = s.clear.mapIndexed { n, c -> if (n == i) c.copy(at = v) else c })
-        else s.copy(colours = s.colours.mapIndexed { n, c -> if (n == i) c.copy(at = v) else c })
+        if (clear) return s.copy(clear = s.clear.mapIndexed { n, c -> if (n == i) c.copy(at = v) else c })
+        val held = if (separate || s.clear.isEmpty()) s.clear else s.joint().clear.mapIndexed { n, c -> if (n == i) c.copy(at = v) else c }
+        return s.copy(clear = held, colours = s.colours.mapIndexed { n, c -> if (n == i) c.copy(at = v) else c })
     }
     fun add(s: Stops, t: Float): Stops {
-        val next = if (clear) s.copy(clear = (s.clear + ClearStop(t, s.solid(t))).sortedBy { it.at }) else s.copy(colours = (s.colours + ColourStop(t, s.colour(t))).sortedBy { it.at })
+        val next = if (clear) s.copy(clear = (s.clear + ClearStop(t, s.solid(t))).sortedBy { it.at }) else s.copy(colours = (s.colours + ColourStop(t, s.colour(t))).sortedBy { it.at }, mids = emptyList())
+            .let { if (separate) it else it.joint() }
         at = places(next).indexOfFirst { it == t }.coerceAtLeast(0)
         return next
     }
@@ -184,7 +200,7 @@ fun StopEditor(e: Editor, stops: Stops, onChange: (Stops) -> Unit) {
     }
     val all = places(stops)
     at = at.coerceIn(0, (all.size - 1).coerceAtLeast(0))
-    Pairs(
+    if (separate) Pairs(
         { m -> Choice("Colours", m, on = !solid) { solid = false; at = 0 } },
         { m ->
             Choice("Transparency", m, on = solid) {
@@ -195,25 +211,37 @@ fun StopEditor(e: Editor, stops: Stops, onChange: (Stops) -> Unit) {
         },
     )
     if (all.isEmpty()) return
-    Pairs(
-        { m ->
-            if (solid) NumberField("Opacity", stops.clear[at].opacity, m, "%") { v -> onChange(stops.copy(clear = stops.clear.mapIndexed { n, c -> if (n == at) c.copy(opacity = v.coerceIn(0f, 100f)) else c })) }
-            else ColourField(e, "Colour", stops.colours[at].colour, m) { v -> change(now.copy(colours = now.colours.mapIndexed { n, c -> if (n == at) c.copy(colour = v) else c })) }
-        },
-        { m -> NumberField("Location", (all[at] * 100).roundToInt().toFloat(), m, "%") { v -> onChange(moved(stops, at, v / 100)) } },
-        { m ->
+    fun opacity(v: Float) {
+        val s = if (separate) stops else stops.copy(clear = stops.clear.ifEmpty { listOf(ClearStop(0f, 100f)) }).joint()
+        onChange(s.copy(clear = s.clear.mapIndexed { n, c -> if (n == at) c.copy(opacity = v.coerceIn(0f, 100f)) else c }))
+    }
+    val cells = buildList<@Composable (Modifier) -> Unit> {
+        if (!solid) add { m -> ColourField(e, "Colour", stops.colours[at].colour, m) { v -> change(now.copy(colours = now.colours.mapIndexed { n, c -> if (n == at) c.copy(colour = v) else c })) } }
+        add { m -> NumberField("Location", (all[at] * 100).roundToInt().toFloat(), m, "%") { v -> onChange(moved(stops, at, v / 100)) } }
+        if (solid || !separate) add { m -> NumberField("Opacity", stops.solid(all[at]).roundToInt().toFloat(), m, "%", ::opacity) }
+        if (mids && !solid) add { m ->
+            // The last stop has nothing after it, so it shows the way that leads to it.
+            val i = at.coerceAtMost(all.size - 2)
+            NumberField("Midpoint", (stops.mids.getOrElse(i) { .5f } * 100).roundToInt().toFloat(), m, "%") { v ->
+                onChange(stops.copy(mids = List(all.size - 1) { n -> if (n == i) v.coerceIn(5f, 95f) / 100 else stops.mids.getOrElse(n) { .5f } }))
+            }
+        }
+        add { m ->
             Choice("Add stop", m) {
                 // Halfway to the next one, or to the one before for the last.
                 val other = all.getOrNull(at + 1) ?: all.getOrNull(at - 1) ?: 1f
                 onChange(add(stops, (all[at] + other) / 2))
             }
-        },
-        { m ->
+        }
+        add { m ->
             Choice("Delete stop", m, enabled = all.size > 2) {
-                onChange(if (solid) stops.copy(clear = stops.clear.filterIndexed { n, _ -> n != at }) else stops.copy(colours = stops.colours.filterIndexed { n, _ -> n != at }))
+                onChange(if (solid) stops.copy(clear = stops.clear.filterIndexed { n, _ -> n != at }) else stops.copy(colours = stops.colours.filterIndexed { n, _ -> n != at }, mids = emptyList()).let { if (separate) it else it.joint() })
             }
-        },
-    )
+        }
+    }
+    Pairs(*cells.toTypedArray())
+    if (apart) Choice("Join the opacity to the colours", Modifier.fillMaxWidth()) { apart = false; solid = false; at = 0; onChange(stops.joint()) }
+    else if (solid || stops.clear.isNotEmpty()) Choice("Separate stops for opacity", Modifier.fillMaxWidth()) { apart = true }
 }
 
 /** Four numbers 0..255 on a bar from black to white: where dark tones fade in, and where light ones fade out. */

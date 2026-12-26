@@ -136,12 +136,6 @@ private fun RowScope.Options(e: Editor) {
         Tool.SelectionBrush, Tool.QuickSelection -> { size(); Joins(e); SelectionActions(e) }
         Tool.Lasso, Tool.PolygonalLasso, Tool.MagneticLasso, Tool.ObjectSelection, Tool.RectangularMarquee, Tool.EllipticalMarquee,
         Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> { Joins(e); SelectionActions(e) }
-        Tool.Gradient -> {
-            opacity()
-            for ((id, name) in listOf("" to "Linear", "radial" to "Radial", "angle" to "Angle", "reflected" to "Mirror", "diamond" to "Diamond")) {
-                Choice(name, on = s.mode == id) { e.set(t) { copy(mode = id) } }
-            }
-        }
         Tool.Line -> size()
         Tool.OutlineFill, Tool.Rectangle, Tool.Ellipse, Tool.Triangle, Tool.Polygon, Tool.Star, Tool.CustomShape -> {
             if (t == Tool.OutlineFill) opacity() else Hint("Drag on the picture to draw it")

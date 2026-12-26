@@ -149,6 +149,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     val rulers = Rulers(this)
     val move = LayerMove(this)
+    val gradient = GradientChoice()
     val guide = DrawGuides(this)
 
     /** The line of the Ruler tool, in the picture. */
@@ -220,6 +221,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         lead[t.group] = t
         trace = emptyList()
         if (t == Tool.Crop && picture != null) start(CropTask(this))
+        if (t == Tool.Gradient && picture != null) start(GradientTask(this))
         if (t.group == Group.Guides) tab = PanelTab.Guides
     }
 

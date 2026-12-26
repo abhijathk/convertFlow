@@ -103,7 +103,7 @@ class Hand(private val e: Editor) {
         val s = e.guide.shape ?: return at
         val g = e.guide.now
         if (steer == null) return at
-        val straight = tool == Tool.Line || tool == Tool.Gradient
+        val straight = tool == Tool.Line
         val to = if (g.snap) s.crossing(at) else at
         val way = if (straight && g.assist) s.ways(from).maxByOrNull { kotlin.math.abs(it.dot(at - from)) } else null
         return if (way == null) to else from + way * (to - from).dot(way)
@@ -246,16 +246,6 @@ class Hand(private val e: Editor) {
         val small = r.width * e.view.scale < 4 && r.height * e.view.scale < 4
         fun JsonObjectBuilder.box() = putJsonArray("rect") { add(r.left); add(r.top); add(r.width); add(r.height) }
         when (tool) {
-            Tool.Gradient -> if (!small) e.command(tool.command) {
-                putJsonArray("from") { add(a.x); add(a.y) }
-                putJsonArray("to") { add(b.x); add(b.y) }
-                put("opacity", max(1f, e.now.opacity))
-                if (e.now.mode.isNotEmpty()) put("style", e.now.mode)
-                putJsonArray("colors") {
-                    add(e.colour.hex)
-                    add(e.colours[(e.colourAt + 1) % e.colours.size].hex)
-                }
-            }
             Tool.RectangularMarquee, Tool.EllipticalMarquee ->
                 if (small) e.command("select.deselect")
                 else e.command(tool.command) {

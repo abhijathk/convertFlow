@@ -215,7 +215,7 @@ private fun DrawScope.trace(e: Editor) {
         val (a, b) = points
         when {
             e.tool.reach != Reach.Drag -> points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-            e.tool == Tool.Gradient || e.tool == Tool.Line || e.tool == Tool.Ruler -> {
+            e.tool == Tool.Line || e.tool == Tool.Ruler -> {
                 path.moveTo(a.x, a.y)
                 path.lineTo(b.x, b.y)
             }
@@ -231,10 +231,6 @@ private fun DrawScope.trace(e: Editor) {
             }
         }
         both(path)
-        if (e.tool == Tool.Gradient) for (p in listOf(a, b)) {
-            drawCircle(Color.White, 9.dp.toPx(), p)
-            drawCircle(if (p == a) e.colour else e.colours[(e.colourAt + 1) % e.colours.size], 6.5.dp.toPx(), p)
-        }
     }
     val finger = e.finger
     if (finger != null && e.inHand.reach == Reach.Stroke) {
