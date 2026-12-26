@@ -60,7 +60,8 @@
 </div>
 
 <style>
-  .pro { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+  /* kept to a readable width on wide screens, so each value sits near its label */
+  .pro { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; max-width: 760px; }
   .src { margin: 0; font-size: 12px; color: var(--muted); }
   .box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -70,9 +71,12 @@
   code { display: block; background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
   ol { margin: 0; padding-left: 20px; color: var(--ink-dim); font-size: 13px; line-height: 1.6; }
   .sub { display: block; margin: 4px 0; font-size: 12px; color: var(--muted); }
-  .inputs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
-  .inputs li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
-  .inputs li span { color: var(--muted); } .inputs li b { text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+  /* label and value side by side in two tight columns, not pushed to opposite edges */
+  .inputs { list-style: none; margin: 0; padding: 0; font-size: 13px; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); column-gap: 20px; }
+  .inputs li { display: contents; }
+  .inputs li span, .inputs li b { padding: 4px 0; border-bottom: 1px dashed var(--border); }
+  .inputs li:last-child span, .inputs li:last-child b { border-bottom: 0; }
+  .inputs li span { color: var(--muted); } .inputs li b { overflow-wrap: anywhere; font-weight: 600; font-variant-numeric: tabular-nums; }
   .res { margin: 2px 0 0; font-size: 13px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
   th, td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
