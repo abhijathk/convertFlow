@@ -103,6 +103,20 @@ A Flow app should look designed for its job, not like a template. So:
   general-information note; chemistryFlow atomic and molar mass uncertainty, isotopes and CAS numbers; hardwareFlow
   tolerance ranges on LED, divider, RC and 555 results.
 
+### Professional mode on Home
+- With the mode off, Home shows one slim card under search: "Professional mode · Sources and precision", a switch and a
+  close button. It goes away for good once the mode is turned on or the card is closed (`proHint` in storage).
+- With the mode on, a small "Pro" tag sits beside the app name; tapping it turns the mode off. Settings keeps the switch.
+
+### Layout rules from the 26 Dec review
+- Page titles on sub-pages sit left-aligned beside the back arrow at 16 px, so long names take two lines, not three.
+- Popular tool names may use three lines; never cut a tool's name short.
+- The Home banner headline stays within 52% of the width so it never runs into the illustration.
+- Segmented choices must fit their labels with padding to spare (check "Extra large" at the largest text size).
+- Table and column headings are never set in capitals, because that changes units (g/mol, mA, MHz).
+- Percentages listed in a cell keep each symbol with its number (non-breaking space).
+- Custom tool screens on a phone: no title repeated under the page bar, and panel buttons as one scrolling row of pills.
+
 ### Summary cards
 - A picked item's summary card (like the periodic table's element card) shows a header (tile, name, category with a
   colour dot, one muted line of position facts), then a grid of labelled cells, one value per cell, two per row, long
