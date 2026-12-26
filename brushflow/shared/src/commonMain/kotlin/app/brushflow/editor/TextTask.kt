@@ -1,5 +1,24 @@
 package app.brushflow.editor
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.brushflow.engine.fontOf
+import app.brushflow.ui.Label
+import app.brushflow.ui.tap
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.int
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,10 +64,15 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
     private var text by mutableStateOf("")
     private var style by mutableStateOf(JsonObject(emptyMap()))
     private var paragraph by mutableStateOf(JsonObject(emptyMap()))
+    private var warp by mutableStateOf<JsonObject?>(null)
+    private val bendNow get() = ((warp?.get("value") as? JsonPrimitive)?.floatOrNull ?: 0f)
+    private var boxed by mutableStateOf(false)
+    /** Block text the user made here. The engine does not tell it of older ones. */
+    private var dynamic by mutableStateOf(false)
     private var antialias by mutableStateOf("smooth")
     private var upright by mutableStateOf(false)
     private var fonts by mutableStateOf<List<String>>(emptyList())
-    private var tab by mutableStateOf("Type")
+    var tab by mutableStateOf("Type")
     private var frame by mutableStateOf<Corners?>(null)
     private var size by mutableStateOf(0f)
     private var pxPerPt = 1f
@@ -73,6 +97,8 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
             style = i["runs"]?.jsonArray?.firstOrNull()?.jsonObject?.get("style")?.jsonObject ?: style
             paragraph = i["paragraphs"]?.jsonArray?.firstOrNull()?.jsonObject?.get("style")?.jsonObject ?: paragraph
             antialias = i["antialias"]?.jsonPrimitive?.content?.lowercase() ?: "smooth"
+            warp = i["warp"] as? JsonObject
+            boxed = i["shape"]?.let { it !is JsonPrimitive || it.contentOrNull != "Point" } == true
             upright = i["orientation"]?.jsonPrimitive?.content == "Vertical"
             pxPerPt = i["pxPerPt"]?.jsonPrimitive?.floatOrNull ?: 1f
             size = (style["size_pt"]?.jsonPrimitive?.floatOrNull ?: 12f) * pxPerPt
@@ -143,6 +169,13 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
 
     @Composable
     override fun RowScope.Bar(e: Editor) {
+        if (tab == "Paragraph") {
+            for (c in Curves) Choice(c.first, on = lit(c), side = 13.dp) { curve(c) }
+            val now = curve
+            ValueSlider("Bend", if (now == null) 0f else bendNow, -100f..100f, Modifier.weight(1f), text = { "${it.roundToInt()}%" }, onDone = { e.keepLive() }) { bend(now ?: "arc", it, false) }
+            Choice("Done", side = 13.dp) { e.finishTask() }
+            return
+        }
         Choice("Horizontal", on = !upright, side = 13.dp) { e.command("type.orientation.horizontal"); read() }
         Choice("Vertical", on = upright, side = 13.dp) { e.command("type.orientation.vertical"); read() }
         Choice("Type Mask", side = 13.dp) {
@@ -162,12 +195,30 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
 
     @Composable
     override fun ColumnScope.Side(e: Editor) {
-        Tabs(listOf("Type", "Paragraph"), tab, Modifier.fillMaxWidth()) { tab = it }
-        Field(text, "Text", Modifier.fillMaxWidth(), lines = 6, focus = fresh) { t ->
+        Tabs(listOf("Type", "Paragraph", "Styles", "Glyphs"), tab, Modifier.fillMaxWidth(), side = 6.dp) { tab = it }
+        if (tab == "Type" || tab == "Paragraph") Field(text, "Text", Modifier.fillMaxWidth(), lines = 6, focus = fresh) { t ->
             text = t
             if (t.isNotEmpty()) live("type.edit", false) { put("text", t) }
         }
-        if (tab == "Type") Letters() else Lines()
+        when (tab) {
+            "Type" -> Letters()
+            "Paragraph" -> Lines()
+            "Styles" -> {
+                Heading("Character Styles")
+                TextStyles(e, "characterStyle")
+                if (!LocalUpright.current) ParagraphStyles(e)
+            }
+            else -> {
+                Signs()
+                if (!LocalUpright.current) OpenType()
+            }
+        }
+    }
+
+    @Composable
+    private fun ParagraphStyles(e: Editor) {
+        Heading("Paragraph Styles")
+        TextStyles(e, "paragraphStyle")
     }
 
     @Composable
@@ -217,24 +268,165 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
     @Composable
     private fun Lines() {
         val align = paragraph["align"]?.jsonPrimitive?.contentOrNull?.replaceFirstChar(Char::lowercase) ?: "left"
-        Heading("Alignment")
-        Grid(listOf("left" to "Left", "center" to "Centre", "right" to "Right", "justify" to "Justify", "justifyCenter" to "Last centred", "justifyRight" to "Last right", "justifyAll" to "Every line"), 3) { (a, name), m ->
-            Choice(name, m, on = a == align, side = 4.dp) { set("align", a) }
-        }
-        Heading("Spacing (pt)")
-        val all = listOf(
+        Heading("Align")
+        val marks = listOf(Triple("left", "Left", Lines.TextAlignStart), Triple("center", "Centre", Lines.TextAlignCenter), Triple("right", "Right", Lines.TextAlignEnd), Triple("justify", "Justify", Lines.AlignJustify))
+        Grid(marks, 4) { (a, name, icon), m -> IconButton(icon, name, m, on = if (a == "justify") align.startsWith("justify") else a == align, ground = LocalPalette.current.control, iconSize = 20.dp) { set("align", a) } }
+        val spaces = listOf(
             Triple("Left indent", "start_indent_pt", "startIndent"), Triple("Right indent", "end_indent_pt", "endIndent"),
             Triple("First line", "first_line_indent_pt", "firstLineIndent"), Triple("Space before", "space_before_pt", "spaceBefore"),
             Triple("Space after", "space_after_pt", "spaceAfter"),
         )
-        Grid(all, 2) { (name, from, to), m -> NumberField(name, paragraph[from]?.jsonPrimitive?.floatOrNull ?: 0f, m) { set(to, JsonPrimitive(it)) } }
-        Choice("Hyphenate", Modifier.fillMaxWidth(), on = paragraph["hyphenate"]?.jsonPrimitive?.booleanOrNull == true) {
-            set("hyphenate", JsonPrimitive(paragraph["hyphenate"]?.jsonPrimitive?.booleanOrNull != true))
+        val fields = spaces.map { (name, from, to) ->
+            @Composable { m: Modifier -> NumberField(name, (paragraph[from]?.jsonPrimitive?.floatOrNull ?: 0f) * pxPerPt, m, "px") { set(to, JsonPrimitive(it / pxPerPt)) } }
         }
+        Pairs(
+            *fields.toTypedArray(),
+            { ChoicePicker("Hyphenate", if (paragraph["hyphenate"]?.jsonPrimitive?.booleanOrNull == true) "On" else "Off", listOf("Off", "On"), it) { h -> set("hyphenate", JsonPrimitive(h == "On")) } },
+        )
+        val ends = linkedMapOf("justify" to "Left", "justifyCenter" to "Centre", "justifyRight" to "Right", "justifyAll" to "Full width")
+        if (align in ends) ChoicePicker("Last line", align, ends.keys.toList(), Modifier.fillMaxWidth(), ends::getValue) { set("align", it) }
+    }
+
+    private var signs by mutableStateOf(BASIC)
+    private var signFont by mutableStateOf<FontFamily?>(null)
+    private var part by mutableStateOf("Entire font")
+    private var lastSign by mutableStateOf("")
+
+    /** Every sign the font can write. A tapped one goes to the end of the text. */
+    @Composable
+    private fun Signs() {
+        val family = value("font_family")?.contentOrNull.orEmpty()
+        LaunchedEffect(family) {
+            val r = e.ask { e.engine.command("brushflow.glyphs", buildJsonObject { put("family", family); putJsonArray("added") { e.fontFiles.forEach { add(it) } } }) }?.jsonObject
+            val path = r?.get("path")?.jsonPrimitive?.contentOrNull
+            signs = r?.get("signs")?.jsonPrimitive?.contentOrNull?.ifEmpty { null } ?: BASIC
+            signFont = path?.let(::fontOf)
+        }
+        Pairs(
+            { ChoicePicker("Font", family, fonts, it, { f -> f }) { f -> set("font", f) } },
+            { ChoicePicker("Show", part, Parts.keys.toList(), it, { n -> n }) { n -> part = n } },
+        )
+        val shown = remember(signs, part) { signs.codes().sortedBy { "LNPS".indexOf(it.kind.group).let { g -> if (g < 0) 9 else g } }.filterSigns(Parts.getValue(part)) }
+        val p = LocalPalette.current
+        LazyVerticalGrid(
+            GridCells.Fixed(if (LocalUpright.current) 9 else 6), Modifier.fillMaxWidth().height(306.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(shown) { s ->
+                val on = s == lastSign
+                Box(Modifier.height(46.dp).clip(RoundedCornerShape(12.dp)).background(if (on) p.accent else p.control).tap("Write $s") {
+                    lastSign = s
+                    text += s
+                    e.command("type.insertText") { put("layer", layer); put("text", s) }
+                    read()
+                }, Alignment.Center) { Label(s, size = 18, weight = FontWeight.SemiBold, colour = if (on) p.onAccent else p.text, more = { signFont?.let { copy(fontFamily = it) } ?: this }) }
+            }
+        }
+        if (shown.isEmpty()) Label("This font has none of these.", size = 13, colour = p.secondary)
+    }
+
+    /** True when the letters carry the OpenType feature [tag]. */
+    private fun feature(tag: String) = (style["features"] as? JsonArray).orEmpty().any { it.jsonObject["tag"]?.jsonPrimitive?.content == tag && it.jsonObject["value"]?.jsonPrimitive?.content != "0" }
+
+    @Composable
+    private fun OpenType() {
+        fun on(name: String): Boolean = when (name) {
+            "standardLigatures" -> value("ligatures")?.booleanOrNull != false
+            "discretionaryLigatures" -> value("discretionary_ligatures")?.booleanOrNull == true
+            // The font uses it unless it was switched off.
+            "contextualAlternates" -> (style["features"] as? JsonArray).orEmpty().none { it.jsonObject["tag"]?.jsonPrimitive?.content == "calt" && it.jsonObject["value"]?.jsonPrimitive?.content == "0" }
+            else -> feature(Features.getValue(name).second)
+        }
+        Heading("OpenType")
+        Grid(Features.entries.toList(), 2) { (id, how), m -> Choice(how.first, m, on = on(id)) { live("type.openType.$id", true) { put("on", !on(id)) } } }
+        val lining = feature("lnum")
+        val old = feature("onum")
+        val wide = feature("tnum")
+        val slim = feature("pnum")
+        val numerals = when {
+            wide && lining -> "tabularLining"
+            wide && old -> "tabularOldstyle"
+            slim && lining -> "proportionalLining"
+            slim && old -> "proportionalOldstyle"
+            wide -> "tabular"
+            slim -> "proportional"
+            lining -> "lining"
+            old -> "oldstyle"
+            else -> "default"
+        }
+        val sets = (1..20).filter { feature("ss" + it.toString().padStart(2, '0')) }
+        Pairs(
+            { ChoicePicker("Numerals", numerals, listOf("default", "lining", "oldstyle", "proportional", "tabular", "proportionalLining", "tabularLining", "proportionalOldstyle", "tabularOldstyle"), it) { n -> live("type.openType.numerals.$n", true) {} } },
+            { ChoicePicker("Stylistic Sets", if (sets.isEmpty()) "None" else sets.joinToString(), listOf("None") + (1..20).map { n -> n.toString() }, it, { n -> n }) { n ->
+                if (n == "None") for (s in sets) live("type.openType.stylisticSets.set$s", true) { put("on", false) }
+                else live("type.openType.stylisticSets.set$n", true) { put("on", n.toInt() !in sets) }
+            } },
+        )
+    }
+
+    /** Text on a curve. Its bend shows on the bar. */
+    private val curve get() = (warp?.get("style") as? JsonPrimitive)?.contentOrNull?.removePrefix("warp")?.replaceFirstChar(Char::lowercase)?.takeIf { it != "none" }
+    private fun bend(style: String, by: Float, last: Boolean) = live("type.warpText", last) { put("style", style); put("bend", by) }
+
+    private fun lit(c: Triple<String, String, Float>) = if (c.second.isEmpty()) dynamic else curve == c.second && (c.second != "arc" || (bendNow > 75) == (c.first == "Circle"))
+
+    private fun curve(c: Triple<String, String, Float>) = when {
+        c.second.isEmpty() -> {
+            live(if (dynamic) "type.dynamicText.off" else "type.dynamicText.block", true) {}
+            dynamic = !dynamic
+        }
+        lit(c) -> bend("none", 0f, true)
+        else -> bend(c.second, c.third, true)
     }
 
     @Composable
+    private fun Shapes(e: Editor) {
+        Heading("Convert to Dynamic Text")
+        Grid(Curves, 4, 4.dp) { c, m -> Choice(c.first, m, on = lit(c), side = 4.dp) { curve(c) } }
+        val now = curve
+        if (now != null && LocalUpright.current) ValueSlider("Bend", bendNow, -100f..100f, Modifier.fillMaxWidth(), text = { "${it.roundToInt()}%" }, onDone = { e.keepLive() }) { bend(now, it, false) }
+        Heading("Text box")
+        Pairs(
+            { Choice("Convert to Paragraph Text", it, enabled = !boxed) { live("type.convertToParagraphText", true) {} } },
+            { Choice("Convert to Point Text", it, enabled = boxed) { live("type.convertToPointText", true) {} } },
+            { Choice("Paste Lorem Ipsum", it) { live("type.pasteLoremIpsum", true) {} } },
+            { Choice("Check Spelling", it, on = spelling != null) { if (spelling == null) check() else spelling = null } },
+        )
+        spelling?.let { all ->
+            if (all.isEmpty()) Label("No misspelt words found.", size = 13, colour = LocalPalette.current.secondary)
+            for (w in all.take(12)) {
+                Heading(w.word)
+                Grid(w.better.take(3), 3, 4.dp) { b, m ->
+                    Choice(b, m, side = 4.dp) {
+                        e.command("edit.checkSpelling", { check() }) { put("action", "change"); put("layer", layer); put("start", w.from); put("end", w.to); put("word", w.word); put("replace", b) }
+                        read()
+                    }
+                }
+            }
+        }
+        Pairs(
+            { ChoicePicker("Orientation", if (upright) "Vertical" else "Horizontal", listOf("Horizontal", "Vertical"), it) { o -> e.command("type.orientation.${o.lowercase()}"); read() } },
+            { ChoicePicker("Language", value("language")?.contentOrNull ?: "", Languages.keys.toList(), it, { l -> Languages[l] ?: l }) { l -> set("language", l.ifEmpty { null }.let { t -> if (t == null) kotlinx.serialization.json.JsonNull else JsonPrimitive(t) }) } },
+        )
+    }
+
+    private class Misspelt(val word: String, val from: Int, val to: Int, val better: List<String>)
+
+    private var spelling by mutableStateOf<List<Misspelt>?>(null)
+
+    private fun check() = e.run {
+        val r = e.engine.command("edit.checkSpelling", buildJsonObject { put("layer", layer) }).jsonObject["misspellings"]?.jsonArray.orEmpty().map { it.jsonObject }
+        val all = r.map { w -> Misspelt(w.getValue("word").jsonPrimitive.content, w.getValue("start").jsonPrimitive.int, w.getValue("end").jsonPrimitive.int, w["suggestions"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }) }
+        withContext(Dispatchers.Main) { spelling = all }
+    }.let {}
+
+    @Composable
     override fun ColumnScope.More(e: Editor) {
+        if (tab == "Styles" || tab == "Glyphs") {
+            if (LocalUpright.current) if (tab == "Styles") ParagraphStyles(e) else OpenType()
+            return
+        }
+        if (tab == "Paragraph") return Shapes(e)
         if (LocalUpright.current) {
             Marks()
             Pairs(
@@ -259,9 +451,48 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
 
     private companion object {
         const val INSIDE = -1
+
+        /** What nearly every font has, for one whose file is not known. */
+        val BASIC = "ÀÁÂÄÃÅÆÇÉÑÖØŠŽ&@©®™€£¥§¶†•…«»½¼¾→↑∞" + (33..126).map(Int::toChar).joinToString("") + (161..383).map(Int::toChar).joinToString("") + "–—‘’“”‹›·←↓≈≠≤≥−×÷√∑∏µπΩ°‰№"
+        val Parts: Map<String, (Int) -> Boolean> = linkedMapOf(
+            "Entire font" to { _ -> true },
+            "Letters" to { c -> c.kind.isLetter },
+            "Accented letters" to { c -> c.kind.isLetter && c in 0xC0..0x24F },
+            "Numbers" to { c -> c.kind.group == 'N' },
+            "Punctuation" to { c -> c.kind.group == 'P' },
+            "Currency" to { c -> c.kind == CharCategory.CURRENCY_SYMBOL },
+            "Symbols and arrows" to { c -> c.kind.group == 'S' },
+        )
+        val Features = linkedMapOf(
+            "standardLigatures" to ("Standard Ligatures" to "liga"), "contextualAlternates" to ("Contextual Alternates" to "calt"),
+            "discretionaryLigatures" to ("Discretionary Ligatures" to "dlig"), "swash" to ("Swash" to "swsh"),
+            "stylisticAlternates" to ("Stylistic Alternates" to "salt"), "fractions" to ("Fractions" to "frac"),
+            "ordinals" to ("Ordinals" to "ordn"), "titlingAlternates" to ("Titling Alternates" to "titl"),
+        )
+        val Curves = listOf(Triple("Block", "", 0f), Triple("Circle", "arc", 100f), Triple("Arch", "arc", 40f), Triple("Bow", "arcLower", 50f))
+        val Languages = linkedMapOf(
+            "" to "Not set", "en-US" to "English: USA", "en-GB" to "English: UK", "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian", "pt" to "Portuguese", "nl" to "Dutch",
+            "pl" to "Polish", "sv" to "Swedish", "tr" to "Turkish", "ru" to "Russian", "el" to "Greek", "ar" to "Arabic", "he" to "Hebrew", "hi" to "Hindi", "ja" to "Japanese", "zh" to "Chinese", "ko" to "Korean",
+        )
         val Weights = mapOf(
             100 to "Thin", 200 to "Extra light", 300 to "Light", 400 to "Regular", 500 to "Medium", 600 to "Semi bold", 700 to "Bold", 800 to "Extra bold", 900 to "Black",
         )
+    }
+}
+
+/** What a sign is. Those beyond the first 65536 count as symbols. */
+private val Int.kind get() = if (this < 0x10000) toChar().category else CharCategory.OTHER_SYMBOL
+private val CharCategory.group get() = code[0]
+private val CharCategory.isLetter get() = group == 'L'
+
+/** The signs whose code [fits], each as a text of its own. */
+private inline fun List<Int>.filterSigns(fits: (Int) -> Boolean): List<String> = filter(fits).map { c -> if (c < 0x10000) c.toChar().toString() else charArrayOf(((c - 0x10000 shr 10) + 0xD800).toChar(), ((c - 0x10000 and 0x3FF) + 0xDC00).toChar()).concatToString() }
+
+private fun String.codes(): List<Int> = buildList {
+    var i = 0
+    while (i < this@codes.length) {
+        val c = this@codes[i++]
+        add(if (c.isHighSurrogate() && i < this@codes.length) ((c.code - 0xD800 shl 10) + (this@codes[i++].code - 0xDC00) + 0x10000) else c.code)
     }
 }
 

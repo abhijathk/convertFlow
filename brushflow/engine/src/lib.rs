@@ -6,6 +6,8 @@
 mod brushes;
 pub mod channels;
 mod fluid;
+#[cfg(not(target_arch = "wasm32"))]
+mod glyphs;
 mod paths;
 mod screen;
 #[cfg(not(target_arch = "wasm32"))]

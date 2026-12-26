@@ -184,7 +184,7 @@ impl Studio {
     /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
         // These change nothing in the picture, so a stroke under the finger goes on.
-        if !matches!(id, "brushflow.brush" | "brushflow.memory" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
+        if !matches!(id, "brushflow.brush" | "brushflow.glyphs" | "brushflow.memory" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
             self.stroke_cancel();
         }
         match id {
@@ -241,6 +241,11 @@ impl Studio {
             "brushflow.memory" => {
                 let state = self.session.active().ok_or(NOTHING_OPEN)?;
                 Ok(json!(state.memory_bytes()))
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.glyphs" => {
+                let added: Vec<String> = serde_json::from_value(params["added"].clone()).unwrap_or_default();
+                Ok(crate::glyphs::of(params["family"].as_str().ok_or("need `family`")?, &added))
             }
             #[cfg(not(target_arch = "wasm32"))]
             "brushflow.addFont" => {

@@ -484,6 +484,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** Called when something the user waited long for is done. */
     var longDone: () -> Unit = {}
 
+    /** The font files the user added. */
+    var fontFiles: List<String> = emptyList()
+
     /** What Raw Develop begins with. */
     var rawStart: Map<String, JsonElement> = emptyMap()
     var keepRaw: (Map<String, JsonElement>) -> Unit = {}

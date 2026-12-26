@@ -142,6 +142,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     fun set(change: Settings.() -> Settings) {
         settings = settings.change()
         editor.habits = settings.habits
+        editor.fontFiles = settings.fonts
         val text = EngineJson.encodeToString(settings)
         scope.launch(disk) { files.settings = text }
     }
@@ -153,6 +154,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     init {
         editor.habits = settings.habits
+        editor.fontFiles = settings.fonts
         editor.book.tapers = settings.tapers
         editor.book.kits = settings.kits
         editor.book.keep = { set { copy(tapers = editor.book.tapers, kits = editor.book.kits) }; keepLibrary() }

@@ -24,6 +24,7 @@ import app.brushflow.editor.PanelTab
 import app.brushflow.editor.hasBrush
 import app.brushflow.editor.show
 import app.brushflow.editor.StyleTask
+import app.brushflow.editor.TextTask
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
 import app.brushflow.editor.transform
@@ -189,8 +190,10 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("window.panel.toolPresets") { brush(BrushTab.Presets) }
         put("window.panel.shapes") { e.pick(Tool.CustomShape) }
         put("window.panel.gradients") { e.pick(Tool.Gradient) }
-        put("window.panel.character") { e.pick(Tool.HorizontalType) }
-        put("window.panel.paragraph") { e.pick(Tool.HorizontalType) }
+        for ((id, tab) in listOf("character" to "Type", "paragraph" to "Paragraph", "glyphs" to "Glyphs", "characterStyles" to "Styles", "paragraphStyles" to "Styles")) {
+            put("type.panels.$id") { text(tab) }
+            if (tab != "Styles") put("window.panel.$id") { text(tab) }
+        }
         put("Reference picture") { e.show(Pane.Reference) }
         put("window.panel.options") { e.barShown = !e.barShown }
         put("Minimise all panels") { e.panelShown = false; e.barShown = false }
@@ -213,8 +216,6 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         for (fx in Fx.entries) put("layer.layerStyle.${fx.id}") { if (styled()) e.start(StyleTask(e, fx)) }
         put("layer.layerStyle.blendingOptions") { if (styled()) e.start(StyleTask(e, options = true)) }
         put("Drawing guides") { e.tab = PanelTab.Guides }
-        put("type.panels.character") { e.pick(Tool.HorizontalType) }
-        put("type.panels.paragraph") { e.pick(Tool.HorizontalType) }
         for (page in listOf("Pen and touch", "Touch shortcuts", "Quick ring")) put(page) { app.settings(page) }
         for (i in MenuPages.flatMap { it.sections }.flatMap { it.items }) if (i.id.startsWith("edit.preferences.")) put(i.id) { app.settings(i.name) }
         put("edit.keyboardShortcuts") { app.settings("Keyboard Shortcuts") }
@@ -222,6 +223,12 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         for (w in listOf("Essentials", "Painting", "Photography")) put("window.workspace.${w.lowercase()}") { app.workspace(w) }
         put("workspace.reset") { app.workspace(null) }
         put("workspace.lock", app.lock)
+    }
+
+    /** The text in hand with this part of its panel, or the text tool when no text is picked. */
+    private fun text(tab: String) {
+        val l = e.picture?.active?.takeIf { it.kind == "Type" }
+        if (l == null) e.pick(Tool.HorizontalType) else e.start(TextTask(e, l.id, false).also { it.tab = tab })
     }
 
     private fun brush(tab: BrushTab) {
