@@ -962,7 +962,7 @@
       {:else if view.k === 'mode' && mDef}
         {@const md = mDef.modes?.find(x => x.value === (view as { mode: string }).mode)}
         {@const fk = `${(view as { tool: string }).tool}::${(view as { mode: string }).mode}`}
-        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? mDef.name}</h3>
+        <div class="between bar"><button class="circle" aria-label="Back" onclick={back}>{@render ic('back')}</button><h3>{md?.label ?? TOOL_NAME[mDef.id] ?? mDef.name}</h3>
           {#if converters}<span class="circle ghost"></span>{:else}<button class="circle" class:fav={favs.includes(fk)} aria-pressed={favs.includes(fk)} aria-label="Favourite" onclick={() => toggleFav(fk)}>{@render ic('star')}</button>{/if}</div>
         {#if (view as { tool: string }).tool === 'bus-protocol-simulators' && (view as { mode: string }).mode.startsWith('lab-')}
           <!-- the web app's bus simulator: edit frames, replay them, or receive from a USB serial adapter -->
@@ -1012,7 +1012,7 @@
           <!-- marks where the result starts, for the "see the result" button -->
           <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
-          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
+          <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? TOOL_NAME[mDef.id] ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
             pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode, mDef.countryAware ? getCountry(country).code : undefined), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           {#if resBelow && !kp}
