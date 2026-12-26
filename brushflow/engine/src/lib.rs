@@ -3,6 +3,7 @@
 //! Everything here takes and returns plain data (JSON text, numbers and RGBA bytes), so the same
 //! object can later serve an iOS app through a different set of entry points.
 
+mod brushes;
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;
 mod studio;

@@ -72,6 +72,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
             TaskPanel(e, t)
             return@Column
         }
+        if (e.showsBrush) {
+            BrushSettings(e, links)
+            return@Column
+        }
         Tabs(tabs, tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(13.dp)) {
             when (tab) {
@@ -94,6 +98,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
 fun WidePanel(e: Editor, links: EditorLinks) {
     e.task?.let { t ->
         WideTaskPanel(e, t)
+        return
+    }
+    if (e.showsBrush) {
+        WideBrushSettings(e, links)
         return
     }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(13.dp)) {
@@ -314,9 +322,9 @@ private fun BrushPanel(e: Editor, links: EditorLinks) {
 }
 
 @Composable
-private fun BrushList(e: Editor) {
-    val shelves = BrushShelves + ("Yours" to e.ownBrushes.map { BrushKind(it, it, flat) })
-    val now = e.of(Tool.Brush).brush
+internal fun BrushList(e: Editor) {
+    val shelves = BrushShelves + ("Yours" to e.book.own.map { BrushKind(it, it, flat) })
+    val now = e.of(if (e.inHand in WholeBrush) e.inHand else Tool.Brush).brush
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         for ((name, _) in shelves) Choice(name, on = name == e.shelf, side = 14.dp) { e.shelf = name }
     }
@@ -340,7 +348,7 @@ private fun BrushCell(b: BrushKind, on: Boolean, modifier: Modifier, onTap: () -
 }
 
 @Composable
-private fun BrushUses(e: Editor, links: EditorLinks) {
+internal fun BrushUses(e: Editor, links: EditorLinks, buttons: Boolean = true) {
     Heading("Use this brush to")
     val p = LocalPalette.current
     val uses = listOf(
@@ -362,9 +370,13 @@ private fun BrushUses(e: Editor, links: EditorLinks) {
             Label(name, Modifier.wrapContentWidth(unbounded = true), size = 12, weight = FontWeight.SemiBold, colour = ink)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (buttons) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Choice("Import", Modifier.weight(1f), icon = Lines.Download, onTap = links.importBrush)
-        Choice("Edit brush", Modifier.weight(1f), icon = Lines.SlidersHorizontal) { e.brushEditing = true }
+        Choice("Edit brush", Modifier.weight(1f), icon = Lines.SlidersHorizontal) {
+            if (!e.inHand.hasBrush) e.pick(Tool.Brush)
+            e.brushTab = BrushTab.Settings
+            e.brushEditing = true
+        }
     }
 }
 

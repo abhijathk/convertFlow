@@ -60,6 +60,9 @@ interface Engine {
     /** A small picture of a layer, or of everything for null, that fits in [side]. Returns width and height. */
     fun thumbnail(layer: Long?, side: Int, out: ByteArray): Pair<Int, Int>?
     fun colourAt(x: Int, y: Int): Int?
+
+    /** Trial strokes on a sheet of their own, as premultiplied RGBA. [params] are those of a stroke, with `strokes` of `points` and `color`. */
+    fun pad(params: JsonObject, width: Int, height: Int, out: ByteArray)
 }
 
 @Serializable

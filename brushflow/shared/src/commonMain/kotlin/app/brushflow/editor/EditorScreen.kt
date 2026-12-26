@@ -50,6 +50,8 @@ class EditorLinks(
     val export: () -> Unit,
     val importBrush: () -> Unit,
     val photoPalette: () -> Unit,
+    /** Writes the brush of this name to a file. */
+    val exportBrush: (String) -> Unit = {},
 )
 
 /** True on a tablet that stands. */
@@ -61,6 +63,7 @@ fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boo
     val p = LocalPalette.current
     BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
         when {
+            e.studio != null -> CompositionLocalProvider(LocalUpright provides (maxWidth <= maxHeight)) { e.studio?.let { StudioScreen(e, it) } }
             e.focus -> Focus(e)
             maxWidth > maxHeight -> Landscape(e, links, over?.let { { it(false) } })
             else -> CompositionLocalProvider(LocalUpright provides true) { Portrait(e, links, over?.let { { it(true) } }) }

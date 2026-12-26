@@ -14,6 +14,7 @@ import java.util.zip.InflaterInputStream
 /** The gallery as a folder: each picture has a folder of its own with the layered file, a card and a small picture. */
 class FolderFiles(root: File, private val temporary: File) : Files {
     private val pictures = File(root, "pictures")
+    override val library: String = File(root, "library").path
     private val chosen = File(root, "settings.json")
 
     init {

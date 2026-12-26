@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import app.brushflow.editor.Editor
+import app.brushflow.editor.Taper
+import app.brushflow.editor.ToolPreset
 import app.brushflow.editor.RulerChoice
 import app.brushflow.editor.EditorLinks
 import app.brushflow.engine.Engine
@@ -24,7 +26,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 enum class Screen { Gallery, New, Editor, Settings }
 enum class Over { Nothing, Menu, Search }
@@ -48,6 +52,9 @@ data class Settings(
     val savedSizes: List<CanvasSize> = emptyList(),
     /** The rulers of each picture by its id. A picture without an entry has them off. */
     val rulers: Map<String, RulerChoice> = emptyMap(),
+    /** The thinned ends of the user's own brushes. */
+    val tapers: Map<String, Taper> = emptyMap(),
+    val kits: List<ToolPreset> = emptyList(),
 )
 
 /** The app around the editor: which screen is open, the pictures it keeps, and what goes in and out. */
@@ -92,6 +99,13 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     init {
         editor.habits = habits()
+        editor.book.tapers = settings.tapers
+        editor.book.kits = settings.kits
+        editor.book.keep = { set { copy(tapers = editor.book.tapers, kits = editor.book.kits) }; keepLibrary() }
+        editor.run {
+            editor.engine.command("brushflow.library", buildJsonObject { put("dir", files.library) })
+            editor.book.read()
+        }
         editor.rulers.keep = { c -> open?.id?.let { id -> set { copy(rulers = if (c == RulerChoice()) rulers - id else rulers + (id to c)) } } }
         readWorks()
     }
@@ -146,8 +160,12 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         }
     }
 
+    /** Writes the user's brushes, patterns and other presets when one changed. */
+    private fun keepLibrary() = editor.run { editor.engine.command("brushflow.keepLibrary") }
+
     fun saveNow(): Job? {
         watch?.cancel()
+        keepLibrary()
         val w = open ?: return null
         val p = editor.picture ?: return null
         if (editor.saved) return null
@@ -225,6 +243,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             over != Over.Nothing -> over = Over.Nothing
             screen == Screen.Settings -> screen = behindSettings
             screen == Screen.New -> screen = Screen.Gallery
+            screen == Screen.Editor && editor.studio != null -> editor.studio = null
             screen == Screen.Editor && editor.ring != null -> editor.ring = null
             screen == Screen.Editor && editor.focus -> editor.focus = false
             screen == Screen.Editor && editor.task != null -> editor.cancelTask()
@@ -285,12 +304,22 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     val links = EditorLinks(
         back = ::gallery, menu = { over = if (over == Over.Menu) Over.Nothing else Over.Menu },
         search = { over = Over.Search }, timeline = ::later, export = ::export,
-        importBrush = { device.pickFile { p -> editor.command(if (p.name.endsWith(".abr", true)) "brush.presets.importAbr" else "brush.presets.importImage", { editor.readBrushes() }) { put("path", p.path) } } },
+        importBrush = { device.pickFile { p -> editor.command(if (p.name.endsWith(".abr", true)) "brush.presets.importAbr" else "brush.presets.importImage", { editor.book.read(); editor.engine.command("brushflow.keepLibrary") }) { put("path", p.path) } } },
+        exportBrush = { exportBrush(it) },
         photoPalette = { device.pickPhoto { p -> scope.launch(disk) {
             val c = device.pixels(p.path, 96)?.let(::mainColours)
             withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else editor.newPalette(c, p.name.substringBeforeLast('.')) }
         } } },
     )
+
+    private fun exportBrush(name: String) = editor.run {
+        val path = files.passing("$name.abr")
+        editor.engine.command("brush.presets.exportAbr", buildJsonObject {
+            put("path", path)
+            putJsonArray("presets") { add(name) }
+        })
+        withContext(Dispatchers.Main) { device.share(listOf(path)) }
+    }
 
     private fun filesFrom(name: String, id: String) {
         val folder = files.passingFolder("files")

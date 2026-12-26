@@ -125,6 +125,9 @@ pub struct Studio {
     writer: PcraftWriter,
     /// The document and revision the caller last drew.
     drawn: Option<(u64, u64)>,
+    pad: crate::brushes::Pad,
+    #[cfg(not(target_arch = "wasm32"))]
+    library: Option<crate::brushes::Library>,
 }
 
 impl Default for Studio {
@@ -141,14 +144,34 @@ impl Studio {
             #[cfg(not(target_arch = "wasm32"))]
             writer: PcraftWriter::new(),
             drawn: None,
+            pad: crate::brushes::Pad::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            library: None,
         }
     }
 
     /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
-        self.stroke_cancel();
+        // These two change nothing in the picture, so a stroke under the finger goes on.
+        if !matches!(id, "brushflow.brush" | "brushflow.keepLibrary") {
+            self.stroke_cancel();
+        }
         match id {
             "brushflow.addGuides" => self.add_guides(&params),
+            "brushflow.brush" => crate::brushes::settings(&self.session, &params),
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.library" => {
+                let brush = (*self.session.tools.brush).clone();
+                let (library, warnings) = crate::brushes::Library::open(&mut self.session, params["dir"].as_str().ok_or("need `dir`")?)?;
+                *self.session.tools.brush = brush;
+                self.library = Some(library);
+                Ok(json!({"warnings": warnings}))
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.keepLibrary" => match &mut self.library {
+                Some(l) => l.keep(&mut self.session).map(|()| Value::Null),
+                None => Ok(Value::Null),
+            },
             "brushflow.style" => Ok(crate::styles::read(&self.session).unwrap_or_default()),
             "brushflow.setStyle" => {
                 let mut params = params;
@@ -162,8 +185,27 @@ impl Studio {
                 let l = photocraft_engine::guide_layout::calculate(&self.session, &params).map_err(text)?;
                 Ok(json!({"vertical": l.added.vertical, "horizontal": l.added.horizontal}))
             }
+            "brushflow.saveBrush" => {
+                let brush = crate::brushes::whole(&self.session, &params)?;
+                self.with_brush_kept(|s| s.execute("brush.presets.save", json!({"name": params["name"], "brush": brush})))
+            }
+            _ if id.starts_with("brush.presets.") || id == "edit.defineBrushPreset" => self.with_brush_kept(|s| s.execute(id, params)),
             _ => self.session.execute(id, params).map_err(text),
         }
+    }
+
+    /// The engine takes a brush in hand when it saves one. Here every tool names its own brush for each stroke, and the
+    /// one in the engine's hand stays the plain one those settings start from.
+    fn with_brush_kept(&mut self, work: impl FnOnce(&mut Session) -> photocraft_engine::Result<Value>) -> Res<Value> {
+        let brush = (*self.session.tools.brush).clone();
+        let done = work(&mut self.session).map_err(text);
+        *self.session.tools.brush = brush;
+        done
+    }
+
+    /// Trial strokes with a brush on a sheet of their own. See [`crate::brushes::Pad::draw`].
+    pub fn pad(&mut self, params: &Value, width: u32, height: u32, out: &mut [u8]) -> Res<()> {
+        self.pad.draw(&self.session, params, width, height, out)
     }
 
     /// Repeats strokes on the other side of the line through `points`. A tool setting: no step and no path in the picture.
@@ -361,8 +403,9 @@ impl Studio {
 
     /// Start drawing with `command` (`paint.stroke`, `paint.smudge`, …). `params` has no points: they come here and
     /// through [`Self::stroke_push`].
-    pub fn stroke_begin(&mut self, command: &str, params: Value, points: Vec<StrokePoint>) -> Res<Damage> {
+    pub fn stroke_begin(&mut self, command: &str, mut params: Value, points: Vec<StrokePoint>) -> Res<Damage> {
         self.stroke_cancel();
+        crate::brushes::with_tips(&self.session, &mut params)?;
         let mut start = params.clone();
         start["points"] = point_arrays(&points);
         let (preview, damage) = match command {
@@ -514,6 +557,13 @@ pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, par
         top = strip.y1;
     }
     Ok(())
+}
+
+/// The colours of `part` into a picture of this width, premultiplied.
+pub(crate) fn put_part(px: &[[f32; 4]], part: Rect, width: usize, out: &mut [u8]) {
+    for (y, line) in px.chunks_exact(part.width() as usize).enumerate() {
+        put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, width, out);
+    }
 }
 
 /// One row of colours into a page, premultiplied.

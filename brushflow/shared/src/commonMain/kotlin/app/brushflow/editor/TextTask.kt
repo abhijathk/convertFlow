@@ -150,12 +150,12 @@ class TextTask(private val e: Editor, private val layer: Long, private val fresh
             e.command("type.createSelection")
         }
         Choice("Warp Text", side = 13.dp) { e.finishTask(); e.menu("type.warpText") }
-        ValueSlider("Size", size, 1f..2000f, Modifier.weight(1f), 3f, { "${it.roundToInt()} px" }, { e.keepLive() }) { size(it, false) }
+        ValueSlider("Size", size, 1f..2000f, Modifier.weight(1f), 3f, { "${it.roundToInt()} px" }, onDone = { e.keepLive() }) { size(it, false) }
         Choice("Done", side = 13.dp) { e.finishTask() }
     }
 
     @Composable
-    override fun ColumnScope.Under(e: Editor) = ValueSlider("Size", size, 1f..2000f, Modifier.fillMaxWidth(), 3f, { "${it.roundToInt()} px" }, { e.keepLive() }) { size(it, false) }
+    override fun ColumnScope.Under(e: Editor) = ValueSlider("Size", size, 1f..2000f, Modifier.fillMaxWidth(), 3f, { "${it.roundToInt()} px" }, onDone = { e.keepLive() }) { size(it, false) }
 
     private fun value(name: String) = style[name]?.let { it as? JsonPrimitive }
     private fun on(name: String) = value(name)?.booleanOrNull == true

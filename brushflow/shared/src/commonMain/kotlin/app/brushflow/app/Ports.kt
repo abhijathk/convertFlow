@@ -28,6 +28,9 @@ interface Files {
     fun duplicate(from: String, to: String)
     fun delete(id: String)
 
+    /** The folder of the user's own brushes and other presets. */
+    val library: String
+
     /** A file for passing something on, emptied at the next start. */
     fun passing(name: String): String
 

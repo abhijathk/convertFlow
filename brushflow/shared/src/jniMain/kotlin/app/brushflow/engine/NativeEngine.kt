@@ -63,6 +63,10 @@ class RustEngine : Engine, AutoCloseable {
         (a.toInt() and 255 shl 24) or (r.toInt() and 255 shl 16) or (g.toInt() and 255 shl 8) or (b.toInt() and 255)
     }
 
+    override fun pad(params: JsonObject, width: Int, height: Int, out: ByteArray) {
+        answer(NativeEngine.pad(handle, params.toString(), width, height, out))
+    }
+
     override fun close() {
         NativeEngine.destroy(handle)
         handle = 0
@@ -108,5 +112,6 @@ internal object NativeEngine {
     ): Boolean
     @JvmStatic external fun selectionPage(handle: Long, factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
     @JvmStatic external fun thumbnail(handle: Long, layer: Long, side: Int, out: ByteArray): Int
+    @JvmStatic external fun pad(handle: Long, params: String, width: Int, height: Int, out: ByteArray): String
     @JvmStatic external fun colourAt(handle: Long, x: Int, y: Int): ByteArray?
 }

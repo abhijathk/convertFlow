@@ -97,13 +97,14 @@ fun IconButton(
     shape: Shape = RoundedCornerShape(16.dp),
     ground: Color = Color.Transparent,
     iconSize: Dp = 22.dp,
+    ink: Color? = null,
     onTap: () -> Unit,
 ) {
     val p = LocalPalette.current
     Box(
         modifier.size(48.dp).clip(shape).background(if (on) p.accent else ground).tap(name, enabled, onTap = onTap),
         Alignment.Center,
-    ) { LineIcon(icon, if (on) p.onAccent else p.text, iconSize, Modifier.alpha(if (enabled) 1f else .4f)) }
+    ) { LineIcon(icon, ink ?: if (on) p.onAccent else p.text, iconSize, Modifier.alpha(if (enabled) 1f else .4f)) }
 }
 
 /** The rounded group behind header buttons. */
@@ -210,11 +211,12 @@ fun ValueSlider(
     modifier: Modifier = Modifier,
     curve: Float = 1f,
     text: (Float) -> String = { "${it.roundToInt()}%" },
+    side: Dp = 12.dp,
     onDone: () -> Unit = {},
     onChange: (Float) -> Unit,
 ) {
     val p = LocalPalette.current
-    Column(modifier.padding(horizontal = 12.dp)) {
+    Column(modifier.padding(horizontal = side)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Label(label, size = 13, colour = p.secondary)
             Label(text(value), size = 13, weight = FontWeight.SemiBold)

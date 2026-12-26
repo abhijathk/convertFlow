@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -44,6 +45,7 @@ enum class PanelTab(val label: String) {
 }
 
 /** What the sliders of a tool say. Opacity, smoothing, hardness, strength and tolerance are percentages. */
+@Serializable
 data class ToolSettings(
     val size: Float = 24f,
     val opacity: Float = 90f,
@@ -53,6 +55,9 @@ data class ToolSettings(
     val tolerance: Float = 32f,
     val allLayers: Boolean = false,
     val brush: String? = null,
+    /** What differs from [brush], in the engine's own words for a brush. */
+    val edits: JsonObject = JsonObject(emptyMap()),
+    val taper: Taper = Taper(),
     val mode: String = "",
 )
 
@@ -173,8 +178,12 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var menu: (String) -> Unit = {}
 
     var brushEditing by mutableStateOf(false)
+    var brushTab by mutableStateOf(BrushTab.Settings)
     var shelf by mutableStateOf("Painting")
-    var ownBrushes by mutableStateOf<List<String>>(emptyList())
+    val book = BrushBook(this)
+
+    /** The brush studio, while it is open. */
+    var studio by mutableStateOf<BrushStudio?>(null)
     var paletteName by mutableStateOf("brushFlow palette")
         private set
     var palette by mutableStateOf(StartPalette)
@@ -248,6 +257,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     // --- the engine's line ---
+
+    /** The answer of the engine to [work], after everything before it, or null when it refuses. */
+    suspend fun <T> ask(work: () -> T): T? = withContext(line) { runCatching(work).getOrNull() }
 
     /** Runs [work] after everything before it and tells the user when the engine refuses. */
     fun run(work: suspend () -> Unit): Job = scope.launch(line) {
@@ -446,25 +458,25 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     fun useBrush(b: BrushKind) {
         val t = if (tool in listOf(Tool.Brush, Tool.Eraser, Tool.MixerBrush)) tool else Tool.Brush
         if (t != tool) pick(t)
-        set { copy(brush = b.preset) }
-        if (t != Tool.Brush) settings[Tool.Brush] = of(Tool.Brush).copy(brush = b.preset)
+        val s = of(t).copy(brush = b.preset, edits = JsonObject(emptyMap()), taper = book.tapers[b.preset] ?: Taper())
+        settings[t] = s
+        if (t != Tool.Brush) settings[Tool.Brush] = of(Tool.Brush).copy(brush = s.brush, edits = s.edits, taper = s.taper)
         run {
-            val at = engine.command("brush.presets.list").jsonObject["presets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { it["name"]?.jsonPrimitive?.content == b.preset }
-            val size = at?.get("size")?.jsonPrimitive?.float
-            if (size != null) withContext(Dispatchers.Main) { set { copy(size = size) } }
+            val size = book.sizeOf(b.preset)
+            if (size != null) withContext(Dispatchers.Main) { set(t) { copy(size = size) } }
         }
     }
 
-    /** Reads the names of the brushes the user brought in or made. */
-    suspend fun readBrushes() {
-        val known = BrushShelves.flatMap { it.second }.map { it.preset }.toSet()
-        val all = engine.command("brush.presets.list").jsonObject["presets"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-        val start = startBrushes ?: all.map { it.getValue("name").jsonPrimitive.content }.toSet().also { startBrushes = it }
-        val own = all.map { it.getValue("name").jsonPrimitive.content }.filter { it !in known && it !in start }
-        withContext(Dispatchers.Main) { ownBrushes = own }
+    /** Every tool that paints with [old] goes on with [new]. */
+    fun swapBrush(old: String, new: String?) {
+        for ((t, s) in settings.toMap()) if (s.brush == old) settings[t] = s.copy(brush = new)
     }
 
-    private var startBrushes: Set<String>? = null
+    /** Takes a tool in hand the way the user kept it. */
+    fun useKit(k: ToolPreset) {
+        pick(k.tool)
+        settings[k.tool] = k.settings
+    }
 
     fun newPalette(from: List<Color>? = null, name: String = "New palette") {
         palette = from ?: colours.toList()
@@ -486,7 +498,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     /** Reads the commands again: which of them can be used now depends on the picture. */
     fun readCommands() = run {
-        if (startBrushes == null) readBrushes()
+        if (book.groups.isEmpty()) book.read()
         val all = engine.commands()
         withContext(Dispatchers.Main) { commands = all }
     }

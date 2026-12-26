@@ -47,14 +47,15 @@ import app.brushflow.ui.ValueSlider
 import app.brushflow.ui.flowRing
 import app.brushflow.ui.shade
 import app.brushflow.ui.tap
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.roundToInt
 
-private val Sizes = 1f..5000f
+internal val Sizes = 1f..5000f
 
 /** Gives the sizes used most the longest part of the slider. */
-private const val SIZE_CURVE = 4.4f
+internal const val SIZE_CURVE = 4.4f
 
-private fun px(v: Float) = "${if (v < 10) number(v).toString().removeSuffix(".0") else v.roundToInt().toString()} px"
+internal fun px(v: Float) = "${if (v < 10) number(v).toString().removeSuffix(".0") else v.roundToInt().toString()} px"
 
 /** The settings of the tool in use, below the picture. */
 @Composable
@@ -106,7 +107,9 @@ private fun RowScope.Options(e: Editor) {
         Tool.Eraser -> {
             size()
             opacity()
-            percent("Hardness", s.hardness) { copy(hardness = it) }
+            // A brush from the library has its own hardness. Without one it is the tool's.
+            val soft = s.brush?.let { e.book.look(s)?.number("hardness")?.times(100) }
+            percent("Hardness", soft ?: s.hardness) { if (brush == null) copy(hardness = it) else copy(edits = edits.with("hardness", JsonPrimitive(it / 100))) }
         }
         Tool.ColourReplacement, Tool.BackgroundEraser -> { size(); percent("Threshold", s.tolerance) { copy(tolerance = it) } }
         Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge -> {

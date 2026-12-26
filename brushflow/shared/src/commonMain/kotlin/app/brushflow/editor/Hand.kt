@@ -12,7 +12,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.max
@@ -28,7 +27,7 @@ class Hand(private val e: Editor) {
     /** The stroke under the finger. The one before it may still be on its way into the picture. */
     private var stroke: Live? = null
 
-    private class Live {
+    private class Live(val command: String, val params: JsonObject, val taper: Tapering?) {
         /** The engine refused it. */
         @Volatile var failed = false
     }
@@ -59,7 +58,7 @@ class Hand(private val e: Editor) {
         val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
-                val line = steer?.move(points) ?: points
+                val line = (steer?.move(points) ?: points).let { s.taper?.next(it) ?: it }
                 if (line.isNotEmpty()) e.run { if (!s.failed) e.strokeChanged(e.engine.strokePush(line)) }
             }
             Reach.Drag -> e.trace = listOf(from, guided(at))
@@ -73,10 +72,17 @@ class Hand(private val e: Editor) {
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
                 stroke = null
-                val end = steer?.end()
+                val end = steer?.end()?.let { s.taper?.next(listOf(it)) ?: listOf(it) }
+                val whole = s.taper?.whole()
                 e.run {
                     try {
-                        if (!s.failed && end != null) e.strokeChanged(e.engine.strokePush(listOf(end)))
+                        if (!s.failed && end != null) e.strokeChanged(e.engine.strokePush(end))
+                        if (!s.failed && whole != null) {
+                            // Only now it is known where the stroke ends, so it is drawn again with that end thinned.
+                            e.engine.strokeCancel()
+                            e.engine.strokeBegin(s.command, s.params, whole.take(1))
+                            e.engine.strokePush(whole.drop(1))
+                        }
                         if (!s.failed) e.engine.strokeEnd()
                     } finally {
                         e.strokeDone()
@@ -131,11 +137,13 @@ class Hand(private val e: Editor) {
             return
         }
         val params = strokeParams(at)
-        val s = Live()
+        val now = e.of(tool)
+        val s = Live(tool.command, params, if (tool in WholeBrush && now.taper.on) Tapering(now.taper, now.size) else null)
+        val first = s.taper?.next(listOf(p)) ?: listOf(p)
         stroke = s
         e.run {
             try {
-                e.strokeChanged(e.engine.strokeBegin(tool.command, params, listOf(p)))
+                e.strokeChanged(e.engine.strokeBegin(s.command, params, first))
             } catch (x: EngineError) {
                 s.failed = true
                 throw x
@@ -156,8 +164,7 @@ class Hand(private val e: Editor) {
             Tool.Brush, Tool.Pencil, Tool.Eraser -> {
                 put("opacity", s.opacity / 100)
                 if (tool != Tool.Pencil) put("smoothing", s.smoothing / 100)
-                // The line ends where the finger does.
-                putJsonObject("brush") { putJsonObject("smoothing") { put("catchUpOnEnd", true) } }
+                put("brush", s.patch())
                 s.brush?.let { put("preset", it) }
                 put("zoom", e.view.scale)
                 if (tool == Tool.Eraser) put("erase", true) else put("color", e.colour.hex)
@@ -166,6 +173,7 @@ class Hand(private val e: Editor) {
             Tool.MixerBrush -> {
                 put("color", e.colour.hex)
                 put("flow", s.opacity)
+                put("brush", s.patch())
                 s.brush?.let { put("preset", it) }
             }
             Tool.ColourReplacement -> {
@@ -180,6 +188,8 @@ class Hand(private val e: Editor) {
                 put("hardness", s.hardness)
                 // The live picture and the finished stroke match only without the engine's own smoothing here.
                 put("smoothing", false)
+                s.edits["spacing"]?.let { put("spacing", s.edits.number("spacing") * 100) }
+                if (tool != Tool.Sponge) s.edits["flow"]?.let { put("flow", max(1f, s.edits.number("flow") * 100)) }
                 when (tool) {
                     Tool.Smudge, Tool.Blur, Tool.Sharpen -> put("strength", s.strength)
                     Tool.Dodge, Tool.Burn -> put("exposure", s.strength)
