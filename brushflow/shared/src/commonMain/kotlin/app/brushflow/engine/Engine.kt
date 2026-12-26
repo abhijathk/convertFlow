@@ -1,0 +1,120 @@
+package app.brushflow.engine
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** What the engine says when an action can't be done, in words for the user. */
+class EngineError(message: String) : Exception(message)
+
+/** The part of the picture that has to be drawn again. */
+sealed interface Damage {
+    data object None : Damage
+    data object All : Damage
+    data class Area(val x0: Int, val y0: Int, val x1: Int, val y1: Int) : Damage
+}
+
+/** A place on a stroke, in picture pixels. */
+class StrokePoint(
+    val x: Double,
+    val y: Double,
+    val time: Double,
+    /** Null for a finger: it has no pressure to speak of. */
+    val pressure: Double? = null,
+    val tiltX: Double = 0.0,
+    val tiltY: Double = 0.0,
+    val rotation: Double = 0.0,
+)
+
+/**
+ * The picture engine, one open picture at a time. Android and the computer reach it through JNI; an iOS or web version
+ * brings its own implementation. Calls that change something must come from one thread at a time.
+ */
+interface Engine {
+    fun command(id: String, params: JsonObject = JsonObject(emptyMap())): JsonElement
+    fun inspect(): Picture?
+    fun commands(): List<Command>
+    fun open(path: String, name: String)
+    fun closeAll()
+    fun save(path: String)
+    fun export(path: String, format: String, quality: Int)
+
+    fun strokeBegin(command: String, params: JsonObject, points: List<StrokePoint>): Damage
+    fun strokePush(points: List<StrokePoint>): Damage
+    fun strokeEnd(): JsonElement
+    fun strokeCancel()
+    fun takeDamage(): Damage
+
+    /** A square of the shown picture as premultiplied RGBA. One pixel stands for [factor] picture pixels. */
+    fun renderPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
+
+    /** How far each pixel of a page is selected, 0..255. False without a selection. */
+    fun selectionPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
+
+    /** A small picture of a layer, or of everything for null, that fits in [side]. Returns width and height. */
+    fun thumbnail(layer: Long?, side: Int, out: ByteArray): Pair<Int, Int>?
+    fun colourAt(x: Int, y: Int): Int?
+}
+
+@Serializable
+data class Picture(
+    val name: String,
+    val width: Int,
+    val height: Int,
+    val mode: String = "Rgb",
+    val depth: Int = 8,
+    val resolution: Double = 72.0,
+    val layers: List<Layer> = emptyList(),
+    val activeLayer: Long? = null,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val history: List<String> = emptyList(),
+    val hasSelection: Boolean = false,
+    val selectionBounds: List<Double>? = null,
+    val quickMask: Boolean = false,
+    val revision: Long = 0,
+) {
+    val active get() = layers.firstOrNull { it.id == activeLayer }
+}
+
+@Serializable
+data class Layer(
+    val id: Long,
+    val name: String,
+    val kind: String,
+    val visible: Boolean = true,
+    val opacity: Float = 1f,
+    val fill: Float = 1f,
+    val blend: String = "Normal",
+    val clipped: Boolean = false,
+    val hasMask: Boolean = false,
+    val selected: Boolean = false,
+    val alphaLocked: Boolean = false,
+    val locked: Boolean = false,
+    val depth: Int = 0,
+    val expanded: Boolean = true,
+    val labelColor: String = "none",
+    /** `{"kind", "params"}` of an adjustment layer. */
+    val adjustment: JsonObject? = null,
+)
+
+@Serializable
+data class Command(
+    val id: String,
+    val label: String,
+    val menu: List<String> = emptyList(),
+    val enabled: Boolean = true,
+    val params: String = "",
+)
+
+val EngineJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+/** Unwraps `{"ok": …}` and `{"error": …}`. */
+fun answer(text: String): JsonElement {
+    val o = EngineJson.parseToJsonElement(text).jsonObject
+    o["error"]?.let { throw EngineError(it.jsonPrimitive.content) }
+    return o.getValue("ok")
+}

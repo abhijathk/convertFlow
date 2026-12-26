@@ -1,0 +1,459 @@
+package app.brushflow.editor
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import app.brushflow.engine.Damage
+import app.brushflow.engine.Engine
+import app.brushflow.engine.EngineError
+import app.brushflow.engine.Picture
+import app.brushflow.engine.imageOf
+import app.brushflow.util.nowMillis
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class PanelTab(val label: String) {
+    Layers("Layers"), Colour("Colour"), Brushes("Brushes"), Adjust("Adjust"), Guides("Guides"), History("History")
+}
+
+/** What the sliders of a tool say. Opacity, smoothing, hardness, strength and tolerance are percentages. */
+data class ToolSettings(
+    val size: Float = 24f,
+    val opacity: Float = 90f,
+    val smoothing: Float = 40f,
+    val hardness: Float = 100f,
+    val strength: Float = 50f,
+    val tolerance: Float = 32f,
+    val allLayers: Boolean = false,
+    val brush: String? = null,
+    val mode: String = "",
+)
+
+/** How a new selection joins the one there is. */
+enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Subtract", "subtract"), Intersect("Overlap", "intersect") }
+
+/** One open picture and everything the screen around it shows. */
+@Stable
+class Editor(val engine: Engine, private val scope: CoroutineScope) {
+    /** The engine takes one call at a time, in the order of the user's actions. */
+    private val line = Dispatchers.Default.limitedParallelism(1)
+
+    var picture by mutableStateOf<Picture?>(null)
+        private set
+    var view by mutableStateOf(Viewport(Size(1f, 1f), Size(1f, 1f)))
+    val pages = Pages(engine, scope)
+    val thumbnails = mutableStateMapOf<Long, ImageBitmap>()
+
+    /** The edge of the selection in mask pixels, and how many picture pixels one of them stands for. */
+    var ants by mutableStateOf<Pair<Path, Float>?>(null)
+        private set
+
+    var tool by mutableStateOf(Tool.Brush)
+        private set
+    private var lastTool = Tool.Brush
+
+    /** The tool each group opens with: the one used last. */
+    val lead = mutableStateMapOf<Group, Tool>()
+    private val settings = mutableStateMapOf<Tool, ToolSettings>()
+
+    val colours = mutableStateListOf(Color(0xFFFFC53D), Color(0xFFF0643F), Color(0xFF2F8F94), Color(0xFF5B62B8))
+    var colourAt by mutableStateOf(0)
+    var hsb by mutableStateOf(colours[0].hsb())
+        private set
+    val colour get() = colours[colourAt]
+
+    var tab by mutableStateOf(PanelTab.Layers)
+    var panelShown by mutableStateOf(true)
+    var barShown by mutableStateOf(true)
+    var focus by mutableStateOf(false)
+    var ring by mutableStateOf<Offset?>(null)
+    var join by mutableStateOf(Join.New)
+    var clipboardAsked by mutableStateOf(false)
+
+    /** What the finger draws over the picture while a tool is at work: a box, a line or an outline, in the picture. */
+    var trace by mutableStateOf<List<Offset>>(emptyList())
+    var finger by mutableStateOf<Offset?>(null)
+
+    var note by mutableStateOf<String?>(null)
+        private set
+    private var noteJob: Job? = null
+    private var antsJob: Job? = null
+    private var thumbsJob: Job? = null
+
+    /** The layer Fill looks at for its edges, whatever layer it paints on. */
+    var reference by mutableStateOf<Long?>(null)
+    var stylesAsked by mutableStateOf(false)
+    var brushEditing by mutableStateOf(false)
+    var shelf by mutableStateOf("Painting")
+    var ownBrushes by mutableStateOf<List<String>>(emptyList())
+    var symmetry by mutableStateOf("Off")
+        private set
+    var paletteName by mutableStateOf("brushFlow palette")
+        private set
+    var palette by mutableStateOf(StartPalette)
+        private set
+
+    /** How many pixels of the picture have each brightness, 0..255, for the curve's background. */
+    var histogram by mutableStateOf(IntArray(256))
+        private set
+
+    /** Whether everything drawn is on the tablet's storage. */
+    var saved by mutableStateOf(true)
+
+    /** Counts changes, for autosave. */
+    var changes by mutableStateOf(0L)
+        private set
+
+    fun of(t: Tool): ToolSettings = settings[t] ?: defaults(t)
+    val now get() = of(tool)
+
+    fun set(change: ToolSettings.() -> ToolSettings) {
+        settings[tool] = now.change()
+    }
+
+    private fun defaults(t: Tool) = when (t) {
+        Tool.Pencil -> ToolSettings(size = 4f, opacity = 100f)
+        Tool.PaintBucket, Tool.OutlineFill, Tool.Gradient -> ToolSettings(opacity = 100f)
+        Tool.Eraser -> ToolSettings(size = 40f, opacity = 100f, smoothing = 20f)
+        Tool.Smudge, Tool.Blur, Tool.Sharpen, Tool.Dodge, Tool.Burn, Tool.Sponge -> ToolSettings(size = 60f, hardness = 0f, smoothing = 0f)
+        Tool.SelectionBrush, Tool.QuickSelection -> ToolSettings(size = 60f, opacity = 100f)
+        Tool.SpotHealing, Tool.Remove, Tool.HealingBrush, Tool.CloneStamp, Tool.PatternStamp ->
+            ToolSettings(size = 60f, opacity = 100f, hardness = 50f, smoothing = 0f)
+        Tool.Rectangle, Tool.Ellipse, Tool.Triangle, Tool.Polygon, Tool.Star, Tool.Line, Tool.CustomShape -> ToolSettings(size = 5f, opacity = 100f)
+        Tool.HorizontalType, Tool.VerticalType, Tool.HorizontalTypeMask, Tool.VerticalTypeMask -> ToolSettings(size = 120f, opacity = 100f)
+        else -> ToolSettings()
+    }
+
+    fun pick(t: Tool) {
+        if (t != tool) lastTool = tool
+        tool = t
+        lead[t.group] = t
+        trace = emptyList()
+    }
+
+    fun toolBefore() = pick(lastTool)
+
+    fun pickColour(c: Color, keep: Hsb? = null) {
+        hsb = keep ?: c.hsb(hsb)
+        colours[colourAt] = c
+        run { engine.command("tools.setColors", buildJsonObject { put("foreground", c.hex) }) }
+    }
+
+    fun useColour(i: Int) {
+        colourAt = i
+        pickColour(colours[i])
+    }
+
+    fun say(text: String) {
+        note = text
+        noteJob?.cancel()
+        noteJob = scope.launch {
+            delay(1600L + text.length * 30L)
+            note = null
+        }
+    }
+
+    // --- the engine's line ---
+
+    /** Runs [work] after everything before it and tells the user when the engine refuses. */
+    fun run(work: suspend () -> Unit): Job = scope.launch(line) {
+        try {
+            work()
+        } catch (e: EngineError) {
+            withContext(Dispatchers.Main) { say(sentence(e.message.orEmpty())) }
+        }
+    }
+
+    /** One engine command, then the picture and panels as they are after it. */
+    fun command(id: String, then: (suspend (JsonElement) -> Unit)? = null, params: JsonObjectBuilder.() -> Unit = {}): Job =
+        command(id, buildJsonObject(params), then)
+
+    fun command(id: String, params: JsonObject, then: (suspend (JsonElement) -> Unit)? = null): Job = run {
+        try {
+            val r = engine.command(id, params)
+            then?.invoke(r)
+        } finally {
+            refresh()
+        }
+    }
+
+    private suspend fun refresh() {
+        pages.damage(engine.takeDamage())
+        val p = engine.inspect()
+        withContext(Dispatchers.Main) {
+            val before = picture
+            picture = p
+            if (p != null) {
+                if (before != null && p.revision != before.revision) {
+                    changes++
+                    saved = false
+                }
+                val size = Size(p.width.toFloat(), p.height.toFloat())
+                if (size != view.picture) {
+                    view = view.copy(picture = size).fitted(margin)
+                    look()
+                }
+                if (p.revision != before?.revision) {
+                    drawThumbnails(p)
+                    drawAnts()
+                }
+            }
+        }
+    }
+
+    private fun drawThumbnails(p: Picture) {
+        thumbsJob?.cancel()
+        thumbsJob = scope.launch(line) {
+            delay(150)
+            val made = p.layers.filter { it.kind == "Pixel" || it.kind == "Shape" || it.kind == "Smart" }.mapNotNull { l ->
+                val bytes = ByteArray(THUMB * THUMB * 4)
+                engine.thumbnail(l.id, THUMB, bytes)?.takeIf { (w, h) -> (0 until w * h).any { bytes[it * 4 + 3].toInt() != 0 } }?.let { (w, h) -> l.id to imageOf(bytes, w, h) }
+            }
+            val whole = ByteArray(256 * 256 * 4)
+            val counts = IntArray(256)
+            engine.thumbnail(null, 256, whole)?.let { (w, h) ->
+                for (i in 0 until w * h) {
+                    fun v(c: Int) = whole[i * 4 + c].toInt() and 255
+                    if (v(3) > 0) counts[(v(0) * 54 + v(1) * 183 + v(2) * 19) shr 8]++
+                }
+            }
+            withContext(Dispatchers.Main) {
+                histogram = counts
+                thumbnails.keys.retainAll(made.map { it.first }.toSet())
+                thumbnails.putAll(made)
+            }
+        }
+    }
+
+    /** Finds the selection's edge again: after it changed, and after the zoom did, so it stays sharp. */
+    private fun drawAnts() {
+        antsJob?.cancel()
+        val p = picture
+        if (p == null || !p.hasSelection) {
+            ants = null
+            return
+        }
+        antsJob = scope.launch(Dispatchers.Default) {
+            val f = view.factor
+            val side = max(p.width, p.height).ceilDiv(f)
+            val bytes = ByteArray(side * side)
+            // A page starts at a multiple of its size, so page 0 of the whole picture's size covers it all.
+            val path = if (engine.selectionPage(f, 0, 0, side, bytes)) outline(bytes, side, side) else null
+            withContext(Dispatchers.Main) { ants = path?.let { it to f.toFloat() } }
+        }
+    }
+
+    // --- opening and closing ---
+
+    var margin = 25f
+
+    fun create(name: String, width: Int, height: Int, resolution: Int = 72, background: String = "white", mode: String = "rgb") = run {
+        engine.closeAll()
+        engine.command("file.new", buildJsonObject {
+            put("name", name)
+            put("width", width)
+            put("height", height)
+            put("resolution", resolution)
+            put("background", background)
+            put("mode", mode)
+        })
+        shown()
+    }
+
+    fun open(path: String, name: String) = run {
+        engine.closeAll()
+        engine.open(path, name)
+        shown()
+    }
+
+    private suspend fun shown() {
+        withContext(Dispatchers.Main) {
+            pages.clear()
+            thumbnails.clear()
+            ants = null
+            picture = null
+        }
+        engine.command("tools.setColors", buildJsonObject { put("foreground", colour.hex) })
+        engine.takeDamage()
+        pages.damage(Damage.All)
+        refresh()
+    }
+
+    // --- the view ---
+
+    fun look() = pages.look(view)
+
+    fun screen(size: Size) {
+        if (size == view.screen || size.width <= 0) return
+        val fits = view.screen.width <= 1 || view.scale == view.copy().fitted(margin).scale
+        view = view.copy(screen = size).let { if (fits) it.fitted(margin).copy(flipped = it.flipped) else it }
+        look()
+    }
+
+    fun fit() {
+        view = view.fitted(margin)
+        look()
+        drawAnts()
+    }
+
+    fun flipView() {
+        view = view.copy(flipped = !view.flipped)
+        look()
+    }
+
+    fun viewSettled() {
+        view = view.settled()
+        look()
+        drawAnts()
+    }
+
+    // --- common actions ---
+
+    fun undo() = command("edit.undo").also { trace = emptyList() }
+    fun redo() = command("edit.redo")
+
+    fun props(layer: Long, change: JsonObjectBuilder.() -> Unit) = command("layer.setProps") {
+        put("layer", layer)
+        change()
+    }
+
+    fun useBrush(b: BrushKind) {
+        val t = if (tool in listOf(Tool.Brush, Tool.Eraser, Tool.MixerBrush)) tool else Tool.Brush
+        if (t != tool) pick(t)
+        set { copy(brush = b.preset) }
+        if (t != Tool.Brush) settings[Tool.Brush] = of(Tool.Brush).copy(brush = b.preset)
+        run {
+            val at = engine.command("brush.presets.list").jsonObject["presets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { it["name"]?.jsonPrimitive?.content == b.preset }
+            val size = at?.get("size")?.jsonPrimitive?.float
+            if (size != null) withContext(Dispatchers.Main) { set { copy(size = size) } }
+        }
+    }
+
+    fun symmetry(kind: String) {
+        symmetry = kind
+        if (kind == "Off") command("paint.symmetryDisable") else command("paint.setSymmetry") { put("mode", kind) }
+    }
+
+    fun newPalette(from: List<Color>? = null, name: String = "New palette") {
+        palette = from ?: colours.toList()
+        paletteName = name
+    }
+
+    /** Keeps the colour in use in the palette. */
+    fun keepColour() {
+        if (colour !in palette) palette = palette + colour
+    }
+
+    /** Every command of the engine, read once. */
+    var commands by mutableStateOf<List<app.brushflow.engine.Command>>(emptyList())
+        private set
+
+    init {
+        run {
+            val all = engine.commands()
+            withContext(Dispatchers.Main) { commands = all }
+        }
+    }
+
+    fun describe(id: String) = commands.firstOrNull { it.id == id }?.params.orEmpty()
+
+    private var liveJob: Job? = null
+    private var liveOpen = false
+
+    /**
+     * A command whose settings follow the finger. Each new value takes back the one before, so one undo is enough for
+     * all of them. [last] marks the value that stays.
+     */
+    fun live(id: String, params: JsonObject, last: Boolean = false) {
+        liveJob?.cancel()
+        liveJob = scope.launch(line) {
+            try {
+                if (liveOpen) engine.command("edit.undo")
+                liveOpen = false
+                engine.command(id, params)
+                liveOpen = !last
+            } catch (e: EngineError) {
+                withContext(Dispatchers.Main) { say(sentence(e.message.orEmpty())) }
+            } finally {
+                refresh()
+            }
+        }
+    }
+
+    /** Takes back what [live] last showed. */
+    fun dropLive() = run {
+        if (liveOpen) {
+            engine.command("edit.undo")
+            liveOpen = false
+            refresh()
+        }
+    }
+
+    fun keepLive() = run { liveOpen = false }
+
+    fun copy() = command("edit.copy", { withContext(Dispatchers.Main) { say("Copied") } })
+    fun cut() = command("edit.cut", { withContext(Dispatchers.Main) { say("Cut") } })
+    fun paste() = command("edit.paste")
+
+    fun pickAt(p: Offset) = run {
+        val c = engine.command("document.sampleColor", buildJsonObject {
+            put("x", p.x)
+            put("y", p.y)
+            put("size", 1)
+        }).jsonArray.map { it.jsonPrimitive.float }
+        if (c.size >= 4 && c[3] > 0f) withContext(Dispatchers.Main) { pickColour(Color(c[0].coerceIn(0f, 1f), c[1].coerceIn(0f, 1f), c[2].coerceIn(0f, 1f))) }
+    }
+
+    /** The strokes of the tool in hand. */
+    val hand = Hand(this)
+
+    internal fun strokeChanged(d: Damage) = pages.damage(d)
+    internal suspend fun strokeDone() = refresh()
+
+    companion object {
+        const val THUMB = 112
+
+        fun sentence(s: String): String {
+            val t = s.trim().removePrefix("error: ")
+            return if (t.isEmpty()) "That didn't work" else t.replaceFirstChar(Char::uppercase)
+        }
+    }
+}
+
+private val StartPalette = listOf(
+    0xFF24365E, 0xFF3C4F82, 0xFF7A6F9E, 0xFFD98B84, 0xFFF4B27C, 0xFFFBF0CF,
+    0xFFFFC53D, 0xFFE0483E, 0xFF1F5F74, 0xFF2F8F94, 0xFF3FA6A4, 0xFF4D6B57,
+).map { Color(it) }
+
+internal fun Int.ceilDiv(n: Int) = (this + n - 1) / n
+
+fun boxOf(a: Offset, b: Offset) = Rect(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
+
+fun number(v: Float): Float = (v * 10).roundToInt() / 10f
+
+internal val clock get() = nowMillis()

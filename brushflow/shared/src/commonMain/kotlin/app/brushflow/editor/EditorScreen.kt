@@ -1,0 +1,188 @@
+package app.brushflow.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import app.brushflow.icons.LineIcon
+import app.brushflow.icons.Lines
+import app.brushflow.ui.Handle
+import app.brushflow.ui.IconButton
+import app.brushflow.ui.Label
+import app.brushflow.ui.LocalPalette
+import app.brushflow.ui.MainButton
+import app.brushflow.ui.Note
+import app.brushflow.ui.Pill
+import app.brushflow.ui.Strong
+import app.brushflow.ui.Tight
+import app.brushflow.ui.shade
+import app.brushflow.ui.tap
+
+/** Where the header's buttons lead. */
+class EditorLinks(
+    val back: () -> Unit,
+    val menu: () -> Unit,
+    val search: () -> Unit,
+    val timeline: () -> Unit,
+    val export: () -> Unit,
+    val importBrush: () -> Unit,
+    val photoPalette: () -> Unit,
+)
+
+/** The whole editor. Lying down it has its tools on the left and its panel on the right, upright both are below. */
+@Composable
+fun EditorScreen(e: Editor, links: EditorLinks) {
+    val p = LocalPalette.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
+        when {
+            e.focus -> Focus(e)
+            maxWidth > maxHeight -> Landscape(e, links)
+            else -> Portrait(e, links)
+        }
+        e.note?.let { Note(it, Modifier.align(Alignment.TopCenter).padding(top = 84.dp)) }
+        if (e.clipboardAsked) ClipboardBar(e, Modifier.align(Alignment.Center))
+    }
+}
+
+@Composable
+private fun Focus(e: Editor) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxSize().background(p.surround)) {
+        CanvasView(e)
+        QuickRing(e)
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(24.dp).size(60.dp).shade(18.dp, 4.dp, .5f, CircleShape)
+                .clip(CircleShape).background(p.panel).tap("Back to the normal view") { e.focus = false },
+            Alignment.Center,
+        ) { LineIcon(Lines.Minimize, p.text, 26.dp) }
+    }
+}
+
+@Composable
+private fun Landscape(e: Editor, links: EditorLinks) {
+    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp), Arrangement.spacedBy(18.dp)) {
+        Header(e, links, short = false)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.width(84.dp).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Sheet(e, Modifier.fillMaxSize())
+                        if (!e.barShown) {
+                            if (e.tool.reach == Reach.Stroke) EdgeSliders(e, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
+                            Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
+                        }
+                    }
+                    if (e.barShown) Box {
+                        OptionsBar(e, Modifier.fillMaxWidth())
+                        Handle("Minimise the bottom bar", Lines.ChevronDown, false, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp)) { e.barShown = false }
+                    }
+                }
+                if (e.panelShown) SidePanel(e, links, Modifier.width(320.dp).fillMaxHeight())
+            }
+            Handle(
+                if (e.panelShown) "Minimise the right panel" else "Show the right panel",
+                if (e.panelShown) Lines.ChevronRight else Lines.ChevronLeft, true,
+                Modifier.align(Alignment.CenterEnd).offset(x = if (e.panelShown) (-317).dp else 14.dp),
+            ) { e.panelShown = !e.panelShown }
+            ToolBar(e, upright = true, Modifier.fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun Portrait(e: Editor, links: EditorLinks) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 18.dp)) { Header(e, links, short = true) }
+        Sheet(e, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
+        Box {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.panel)
+                    .padding(start = 22.dp, end = 22.dp, top = if (e.panelShown) 26.dp else 20.dp, bottom = 18.dp),
+                Arrangement.spacedBy(13.dp),
+            ) {
+                if (e.panelShown) Box(Modifier.fillMaxWidth().height(334.dp)) { WidePanel(e, links) }
+                if (e.barShown) OptionsBar(e, Modifier.fillMaxWidth(), plain = true)
+                Box(Modifier.height(50.dp).fillMaxWidth())
+            }
+            Handle(
+                if (e.panelShown) "Minimise the panel" else "Show the panel", if (e.panelShown) Lines.ChevronDown else Lines.ChevronUp, false,
+                Modifier.align(Alignment.TopCenter).offset(y = 4.dp), 28.dp,
+            ) { e.panelShown = !e.panelShown }
+            ToolBar(e, upright = false, Modifier.align(Alignment.BottomCenter).padding(start = 22.dp, end = 22.dp, bottom = 18.dp).fillMaxWidth())
+        }
+    }
+}
+
+/** The grey area with the picture. */
+@Composable
+private fun Sheet(e: Editor, modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(23.dp)).background(LocalPalette.current.surround)) {
+    CanvasView(e)
+    QuickRing(e)
+}
+
+@Composable
+private fun Header(e: Editor, links: EditorLinks, short: Boolean) {
+    val p = LocalPalette.current
+    val picture = e.picture
+    Row(Modifier.height(48.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        IconButton(Lines.LayoutGrid, "Back to gallery", shape = CircleShape, ground = p.panel, onTap = links.back)
+        Column(Modifier.weight(1f).padding(start = 4.dp, bottom = 5.dp), Arrangement.spacedBy(1.5.dp)) {
+            Label(picture?.name.orEmpty(), size = 18, weight = Strong, more = Tight)
+            val layers = picture?.layers?.size ?: 0
+            val count = if (layers == 1) "1 layer" else "$layers layers"
+            Label(
+                if (picture == null) "" else if (short) "$count · ${if (e.saved) "saved" else "saving"}" else "${picture.width} × ${picture.height} · $count",
+                size = 13, colour = p.secondary,
+            )
+        }
+        Pill {
+            IconButton(Lines.Menu, "Menu", onTap = links.menu)
+            IconButton(Lines.Search, "Search every tool and command", onTap = links.search)
+            IconButton(Lines.Clapperboard, "Timeline", onTap = links.timeline)
+        }
+        Pill {
+            IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true) { e.undo() }
+            IconButton(Lines.Redo2, "Redo", enabled = picture?.canRedo == true) { e.redo() }
+        }
+        Pill { IconButton(Lines.Maximize, "Focus mode") { e.focus = true } }
+        MainButton("Export", Lines.Share, onTap = links.export)
+    }
+}
+
+/** Three fingers swiped down ask for this. */
+@Composable
+private fun ClipboardBar(e: Editor, modifier: Modifier) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(26.dp)
+    val choices = remember {
+        listOf<Pair<String, (Editor) -> Unit>>(
+            "Cut" to { it.cut() }, "Copy" to { it.copy() }, "Copy all" to { it.command("edit.copyMerged") },
+            "Paste" to { it.paste() }, "Duplicate" to { it.command("layer.duplicate") }, "Close" to {},
+        )
+    }
+    Row(modifier.shade(34.dp, 10.dp, .6f, shape).clip(shape).background(p.panel).padding(horizontal = 6.dp)) {
+        for ((name, act) in choices) Box(
+            Modifier.height(52.dp).clip(shape).tap { e.clipboardAsked = false; act(e) }.padding(horizontal = 16.dp), Alignment.Center,
+        ) { Label(name, weight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+    }
+}

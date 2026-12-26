@@ -45,6 +45,24 @@ fn point_arrays(points: &[StrokePoint]) -> Value {
     Value::Array(points.iter().map(one).collect())
 }
 
+/// Layers with their groups' contents as one list, with what a layer panel shows and the engine's list leaves out.
+fn flatten(layers: Value, depth: u32, doc: &Document, out: &mut Vec<Value>) {
+    let Value::Array(layers) = layers else { return };
+    for mut row in layers {
+        let children = row.as_object_mut().and_then(|o| o.remove("children"));
+        if let Some(l) = row["id"].as_u64().and_then(|id| doc.layer(LayerId(id))) {
+            row["alphaLocked"] = json!(l.locks.transparency);
+            row["locked"] = json!(l.locks.all);
+            row["hasEffects"] = json!(!l.effects.items.is_empty());
+        }
+        row["depth"] = json!(depth);
+        out.push(row);
+        if let Some(children) = children {
+            flatten(children, depth + 1, doc, out);
+        }
+    }
+}
+
 /// The part of the picture a caller has to draw again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Damage {
@@ -132,8 +150,14 @@ impl Studio {
         self.session.execute(id, params).map_err(text)
     }
 
+    /// The state of the open picture, or null. Layers are a flat list, top first, each with its `depth` in groups.
     pub fn inspect(&self) -> Value {
-        self.session.active().map_or(Value::Null, photocraft_engine::inspect::document)
+        let (Some(open), Some(doc)) = (self.session.active(), self.committed()) else { return Value::Null };
+        let mut v = photocraft_engine::inspect::document(open);
+        let mut rows = Vec::new();
+        flatten(v["layers"].take(), 0, &doc, &mut rows);
+        v["layers"] = Value::Array(rows);
+        v
     }
 
     pub fn commands(&self) -> Value {

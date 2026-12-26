@@ -1,0 +1,309 @@
+package app.brushflow.editor
+
+import androidx.compose.ui.geometry.Offset
+import app.brushflow.engine.EngineError
+import app.brushflow.engine.StrokePoint
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** A finger on the picture, turned into what the tool in use does. Positions are in picture pixels. */
+class Hand(private val e: Editor) {
+    private var tool = Tool.Brush
+    private var began = 0L
+    private var live = false
+    private var from = Offset.Zero
+
+    /** Where Clone Stamp and Healing Brush copy from, and how far the source lies from the finger once a stroke began. */
+    var source: Offset? = null
+        private set
+    private var sourceShift: Offset? = null
+
+    fun down(p: StrokePoint) {
+        tool = e.tool
+        from = Offset(p.x.toFloat(), p.y.toFloat())
+        when (tool.reach) {
+            Reach.Stroke -> beginStroke(p)
+            Reach.Drag -> e.trace = listOf(from, from)
+            Reach.Outline -> e.trace = listOf(from)
+            Reach.Tap, Reach.View, Reach.Own -> Unit
+        }
+    }
+
+    fun move(points: List<StrokePoint>) {
+        val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
+        when (tool.reach) {
+            Reach.Stroke -> if (live) e.run { if (live) e.strokeChanged(e.engine.strokePush(points)) }
+            Reach.Drag -> e.trace = listOf(from, at)
+            Reach.Outline -> e.trace += points.map { Offset(it.x.toFloat(), it.y.toFloat()) }
+            Reach.Tap, Reach.View, Reach.Own -> Unit
+        }
+    }
+
+    fun up(at: Offset) {
+        when (tool.reach) {
+            Reach.Stroke -> if (live) {
+                e.run {
+                    try {
+                        if (live) e.engine.strokeEnd()
+                    } finally {
+                        live = false
+                        e.strokeDone()
+                    }
+                }
+            }
+            Reach.Tap -> tap(at)
+            Reach.Drag -> {
+                e.trace = emptyList()
+                drag(from, at)
+            }
+            Reach.Outline -> {
+                val line = e.trace
+                e.trace = emptyList()
+                outline(line)
+            }
+            Reach.View, Reach.Own -> Unit
+        }
+    }
+
+    fun cancel() {
+        e.trace = emptyList()
+        if (live) {
+            e.run {
+                e.engine.strokeCancel()
+                live = false
+                e.strokeDone()
+            }
+        }
+    }
+
+    // --- strokes ---
+
+    private fun beginStroke(p: StrokePoint) {
+        val at = Offset(p.x.toFloat(), p.y.toFloat())
+        if ((tool == Tool.CloneStamp || tool == Tool.HealingBrush) && source == null) {
+            source = at
+            e.say("Copying from here. Now paint where you want it.")
+            return
+        }
+        val params = strokeParams(at)
+        live = true
+        e.run {
+            try {
+                e.strokeChanged(e.engine.strokeBegin(tool.command, params, listOf(p)))
+            } catch (x: EngineError) {
+                live = false
+                throw x
+            }
+        }
+    }
+
+    /** Take the next touch as the place to copy from. */
+    fun newSource() {
+        source = null
+        sourceShift = null
+    }
+
+    private fun strokeParams(at: Offset): JsonObject = buildJsonObject {
+        val s = e.of(tool)
+        put("size", s.size)
+        when (tool) {
+            Tool.Brush, Tool.Pencil, Tool.Eraser -> {
+                put("opacity", s.opacity / 100)
+                if (tool != Tool.Pencil) put("smoothing", s.smoothing / 100)
+                // The line ends where the finger does.
+                putJsonObject("brush") { putJsonObject("smoothing") { put("catchUpOnEnd", true) } }
+                s.brush?.let { put("preset", it) }
+                put("zoom", e.view.scale)
+                if (tool == Tool.Eraser) put("erase", true) else put("color", e.colour.hex)
+                if (tool == Tool.Eraser && s.brush == null) put("hardness", s.hardness / 100)
+            }
+            Tool.MixerBrush -> {
+                put("color", e.colour.hex)
+                put("flow", s.opacity)
+                s.brush?.let { put("preset", it) }
+            }
+            Tool.ColourReplacement -> {
+                put("color", e.colour.hex)
+                put("tolerance", max(1f, s.tolerance))
+            }
+            Tool.BackgroundEraser -> {
+                put("hardness", s.hardness / 100)
+                put("tolerance", max(1f, s.tolerance))
+            }
+            else -> {
+                put("hardness", s.hardness)
+                // The live picture and the finished stroke match only without the engine's own smoothing here.
+                put("smoothing", false)
+                when (tool) {
+                    Tool.Smudge, Tool.Blur, Tool.Sharpen -> put("strength", s.strength)
+                    Tool.Dodge, Tool.Burn -> put("exposure", s.strength)
+                    Tool.Sponge -> put("flow", s.strength)
+                    else -> put("opacity", s.opacity)
+                }
+                if (s.mode.isNotEmpty()) put(if (tool == Tool.Dodge || tool == Tool.Burn) "range" else "mode", s.mode)
+                if (tool == Tool.CloneStamp || tool == Tool.HealingBrush) {
+                    val shift = sourceShift ?: ((source ?: at) - at).also { sourceShift = it }
+                    putJsonArray("offset") { add(shift.x); add(shift.y) }
+                }
+                if (tool == Tool.SpotHealing || tool == Tool.Smudge || tool == Tool.Blur || tool == Tool.Sharpen) put("sampleAllLayers", s.allLayers)
+            }
+        }
+    }
+
+    // --- one touch ---
+
+    private fun tap(p: Offset) {
+        val s = e.now
+        fun JsonObjectBuilder.at() {
+            put("x", p.x)
+            put("y", p.y)
+        }
+        when (tool) {
+            Tool.PaintBucket -> e.command(tool.command) {
+                at()
+                put("tolerance", s.tolerance * 2.55f)
+                put("opacity", max(1f, s.opacity))
+                put("sampleAllLayers", s.allLayers)
+                put("color", e.colour.hex)
+            }
+            Tool.MagicEraser -> e.command(tool.command) {
+                at()
+                put("tolerance", s.tolerance * 2.55f)
+                put("opacity", max(1f, s.opacity))
+                put("sampleAllLayers", s.allLayers)
+            }
+            Tool.Eyedropper -> e.pickAt(p)
+            Tool.MagicWand -> e.command(tool.command) {
+                at()
+                put("tolerance", s.tolerance * 2.55f)
+                put("sampleAllLayers", s.allLayers)
+                put("mode", e.join.id)
+            }
+            Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> e.command(tool.command) {
+                put("x", p.x.toInt())
+                put("y", p.y.toInt())
+                put("width", 1)
+                put("height", 1)
+                put("line", if (tool == Tool.SingleRowMarquee) "row" else "column")
+                put("mode", e.join.id)
+            }
+            Tool.ColourSampler, Tool.Count, Tool.Note, Tool.RedEye -> e.command(tool.command) { at() }
+            else -> Unit
+        }
+    }
+
+    // --- from one place to another ---
+
+    private fun drag(a: Offset, b: Offset) {
+        val r = boxOf(a, b)
+        val small = r.width * e.view.scale < 4 && r.height * e.view.scale < 4
+        fun JsonObjectBuilder.box() = putJsonArray("rect") { add(r.left); add(r.top); add(r.width); add(r.height) }
+        when (tool) {
+            Tool.Move -> {
+                val dx = (b.x - a.x).roundToInt()
+                val dy = (b.y - a.y).roundToInt()
+                if (small) e.command("layer.pickAt") { put("x", a.x); put("y", a.y) }
+                else if (dx != 0 || dy != 0) e.command(tool.command) { put("dx", dx); put("dy", dy) }
+            }
+            Tool.Gradient -> if (!small) e.command(tool.command) {
+                putJsonArray("from") { add(a.x); add(a.y) }
+                putJsonArray("to") { add(b.x); add(b.y) }
+                put("opacity", max(1f, e.now.opacity))
+                if (e.now.mode.isNotEmpty()) put("style", e.now.mode)
+                putJsonArray("colors") {
+                    add(e.colour.hex)
+                    add(e.colours[(e.colourAt + 1) % e.colours.size].hex)
+                }
+            }
+            Tool.RectangularMarquee, Tool.EllipticalMarquee ->
+                if (small) e.command("select.deselect")
+                else e.command(tool.command) {
+                    put("x", r.left.roundToInt())
+                    put("y", r.top.roundToInt())
+                    put("width", max(1, r.width.roundToInt()))
+                    put("height", max(1, r.height.roundToInt()))
+                    put("ellipse", tool == Tool.EllipticalMarquee)
+                    put("mode", e.join.id)
+                }
+            Tool.ObjectSelection -> e.command(tool.command) {
+                if (small) putJsonArray("point") { add(a.x); add(a.y) } else box()
+                put("mode", e.join.id)
+                put("sampleAllLayers", e.now.allLayers)
+            }
+            Tool.Rectangle, Tool.Ellipse, Tool.Triangle, Tool.Polygon, Tool.Star -> if (!small) e.command(tool.command) {
+                box()
+                put("kind", when (tool) {
+                    Tool.Rectangle -> "rect"
+                    Tool.Ellipse -> "ellipse"
+                    Tool.Triangle -> "triangle"
+                    Tool.Polygon -> "polygon"
+                    else -> "star"
+                })
+                put("fill", e.colour.hex)
+            }
+            Tool.Line -> if (!small) e.command(tool.command) {
+                put("kind", "line")
+                putJsonArray("from") { add(a.x); add(a.y) }
+                putJsonArray("to") { add(b.x); add(b.y) }
+                put("weight", e.now.size)
+                put("fill", e.colour.hex)
+            }
+            Tool.Artboard, Tool.Slice -> if (!small) e.command(tool.command) { box() }
+            Tool.Frame -> if (!small) e.command(tool.command) {
+                put("x", r.left.roundToInt())
+                put("y", r.top.roundToInt())
+                put("width", max(1, r.width.roundToInt()))
+                put("height", max(1, r.height.roundToInt()))
+            }
+            else -> Unit
+        }
+    }
+
+    // --- outlines ---
+
+    private fun outline(line: List<Offset>) {
+        val long = line.zipWithNext { a, b -> abs(a.x - b.x) + abs(a.y - b.y) }.sum() * e.view.scale > 12
+        val points = JsonArray(line.map { p -> buildJsonArray { add(p.x); add(p.y) } })
+        when (tool) {
+            Tool.Lasso ->
+                if (!long) e.command("select.deselect")
+                else e.command(tool.command) { put("points", points); put("mode", e.join.id) }
+            Tool.MagneticLasso -> if (long) e.command(tool.command) {
+                put("points", JsonArray(points.filterIndexed { i, _ -> i % max(1, points.size / 24) == 0 }))
+                put("mode", e.join.id)
+            }
+            Tool.OutlineFill -> if (long) e.command(tool.command) {
+                put("points", points)
+                put("color", e.colour.hex)
+                put("opacity", max(1f, e.now.opacity))
+            }
+            Tool.QuickSelection -> e.command(tool.command) {
+                put("points", points)
+                put("size", e.now.size)
+                put("mode", if (e.join == Join.Intersect || e.join == Join.New) "add" else e.join.id)
+                put("sampleAllLayers", e.now.allLayers)
+            }
+            Tool.SelectionBrush -> e.command(tool.command) {
+                put("points", points)
+                put("size", e.now.size)
+                put("hardness", e.now.hardness)
+                put("opacity", max(1f, e.now.opacity))
+                put("mode", if (e.join == Join.Subtract) "subtract" else "add")
+            }
+            else -> Unit
+        }
+    }
+}
+
+internal fun JsonObjectBuilder.flag(name: String, on: Boolean) = put(name, JsonPrimitive(on))
