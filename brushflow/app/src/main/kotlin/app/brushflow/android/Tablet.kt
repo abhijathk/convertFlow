@@ -10,7 +10,15 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Debug
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -122,6 +130,27 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         send.clipData = ClipData.newRawUri(null, all[0]).apply { all.drop(1).forEach { addItem(ClipData.Item(it)) } }
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         a.startActivity(Intent.createChooser(send, null))
+    }
+
+    override fun print(path: String, name: String) {
+        val a = activity ?: return
+        val f = File(path)
+        a.getSystemService(PrintManager::class.java).print(name, object : PrintDocumentAdapter() {
+            override fun onLayout(old: PrintAttributes?, new: PrintAttributes, stop: CancellationSignal, done: LayoutResultCallback, extras: Bundle?) {
+                if (stop.isCanceled) return done.onLayoutCancelled()
+                val info = PrintDocumentInfo.Builder("$name.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO)
+                done.onLayoutFinished(info.setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(), old != new)
+            }
+
+            override fun onWrite(pages: Array<out PageRange>, to: ParcelFileDescriptor, stop: CancellationSignal, done: WriteResultCallback) {
+                try {
+                    f.inputStream().use { i -> ParcelFileDescriptor.AutoCloseOutputStream(to).use(i::copyTo) }
+                    done.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: IOException) {
+                    done.onWriteFailed(e.message)
+                }
+            }
+        }, null)
     }
 
     override fun keep(path: String): String {

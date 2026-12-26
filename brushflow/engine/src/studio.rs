@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use crate::channels::{Eyes, Kept, Look, Sheer};
 use crate::screen::Glass;
-use photocraft_doc::{Document, LayerId};
+use photocraft_doc::{DocId, Document, LayerId};
 use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
 use photocraft_engine::color_cmds::{ColorExt, embedded_profile};
 use photocraft_engine::paint::StrokePoint;
 use photocraft_engine::retouch_cmds::{LiveDab, LiveRetouch, LiveRetouchExt};
-use photocraft_engine::{Session, command_specs};
+use photocraft_engine::{DocState, Session, command_specs};
 #[cfg(not(target_arch = "wasm32"))]
 use photocraft_format::PcraftWriter;
 use photocraft_format::SaveOptions;
@@ -148,6 +148,8 @@ pub struct Studio {
     fluid: Option<crate::fluid::Fluid>,
     /// The selection before it was refined.
     kept: Option<Kept>,
+    /// The name the user gave a picture that is open.
+    name: Option<(DocId, String)>,
     #[cfg(not(target_arch = "wasm32"))]
     library: Option<crate::brushes::Library>,
 }
@@ -173,6 +175,7 @@ impl Studio {
             sheer: None,
             fluid: None,
             kept: None,
+            name: None,
             #[cfg(not(target_arch = "wasm32"))]
             library: None,
         }
@@ -212,6 +215,27 @@ impl Studio {
             "brushflow.guideLayout" => {
                 let l = photocraft_engine::guide_layout::calculate(&self.session, &params).map_err(text)?;
                 Ok(json!({"vertical": l.added.vertical, "horizontal": l.added.horizontal}))
+            }
+            "brushflow.rename" => {
+                let doc = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
+                self.name = Some((doc.id, params["name"].as_str().ok_or("need `name`")?.to_owned()));
+                Ok(Value::Null)
+            }
+            "brushflow.strangeProfile" => Ok(self.strange_profile().unwrap_or_default()),
+            "brushflow.forgetDetails" => self
+                .session
+                .edit("Remove Details", |doc, _| {
+                    doc.metadata.xmp = None;
+                    doc.metadata.exif = None;
+                    doc.metadata.text.clear();
+                    Ok(())
+                })
+                .map(|()| Value::Null)
+                .map_err(text),
+            "brushflow.historyBytes" => {
+                let state = self.session.active().ok_or(NOTHING_OPEN)?;
+                let alone = DocState::new(Document::clone(&state.doc), None).memory_bytes();
+                Ok(json!(state.memory_bytes().saturating_sub(alone)))
             }
             "brushflow.fitPath" => crate::paths::fitted(&params),
             "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),
@@ -341,6 +365,15 @@ impl Studio {
         self.session.execute("layer.translate", params).map_err(text)
     }
 
+    /// The names of the picture's profile and of the working space when they show colours differently and the user wants
+    /// to be asked about it.
+    fn strange_profile(&self) -> Option<Value> {
+        let color = self.session.color();
+        let doc = &self.session.active()?.doc;
+        doc.icc_profile.as_ref().filter(|p| color.settings.ask_on_mismatch && color.differs_from_working(doc.mode, p))?;
+        Some(json!({"profile": embedded_profile(doc)?.description, "working": color.working(doc.mode).description}))
+    }
+
     /// Several guides in one history step called `label`: `vertical` and `horizontal` positions in pixels and a `color`
     /// for all of them. Those that are there already stay as they are.
     fn add_guides(&mut self, params: &Value) -> Res<Value> {
@@ -369,12 +402,22 @@ impl Studio {
     }
 
     /// The state of the open picture, or null. Layers are a flat list, top first, each with its `depth` in groups.
+    /// The open picture under the name the user gave it. Undo takes no part in names, though the history holds some.
+    fn named(&self) -> Option<Arc<Document>> {
+        let mut doc = self.committed()?;
+        if let Some((_, name)) = self.name.as_ref().filter(|(id, name)| *id == doc.id && *name != doc.name) {
+            Arc::make_mut(&mut doc).name = name.clone();
+        }
+        Some(doc)
+    }
+
     pub fn inspect(&self) -> Value {
         let (Some(open), Some(doc)) = (self.session.active(), self.committed()) else { return Value::Null };
         let mut v = photocraft_engine::inspect::document(open);
         let mut rows = Vec::new();
         flatten(v["layers"].take(), 0, &doc, &mut rows);
         v["layers"] = Value::Array(rows);
+        v["name"] = json!(self.named().map(|d| d.name.clone()));
         let guides = |vertical: bool, at: &[f64]| -> Vec<Value> {
             at.iter().map(|p| json!({"at": p, "colour": doc.guides.color(vertical, *p).map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"))})).collect()
         };
@@ -439,7 +482,7 @@ impl Studio {
     /// Save the layered picture in the engine's own format. Writes only what changed since the last save.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn save(&mut self, path: &str) -> Res<Value> {
-        let doc = self.session.active().ok_or(NOTHING_OPEN)?.doc.clone();
+        let doc = self.named().ok_or(NOTHING_OPEN)?;
         self.writer.save_path(&doc, Path::new(path), &previews(&doc)).map_err(text)?;
         self.session.saved_to(path.to_owned());
         // The session names a document after its file. Here the file's name is the app's own business.
@@ -451,8 +494,8 @@ impl Studio {
 
     /// The layered picture in the engine's own format, for a caller that stores it.
     pub fn save_bytes(&self) -> Res<Vec<u8>> {
-        let doc = &self.session.active().ok_or(NOTHING_OPEN)?.doc;
-        photocraft_format::save_to_bytes(doc, &previews(doc)).map_err(text)
+        let doc = self.named().ok_or(NOTHING_OPEN)?;
+        photocraft_format::save_to_bytes(&doc, &previews(&doc)).map_err(text)
     }
 
     /// A copy in `format` (an extension, such as `png` or `psd`) and what that format could not keep. `how` may hold
@@ -468,7 +511,7 @@ impl Studio {
         {
             steps.push(("image.imageSize", json!({"width": w, "height": h, "resample": how["resample"].as_str().unwrap_or("automatic")})));
         }
-        if !on("transparency", true) && flat {
+        if !on("transparency", true) && flat || !on("layers", true) && !flat {
             steps.push(("layer.flattenImage", json!({})));
         }
         if on("srgb", false) {

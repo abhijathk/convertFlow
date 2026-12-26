@@ -60,6 +60,9 @@ interface Device {
     /** Memory in use and at hand, in bytes. */
     fun memory(): Pair<Long, Long>? = null
 
+    /** Hands a finished PDF to the tablet's print screen. */
+    fun print(path: String, name: String) = share(listOf(path))
+
     /** Puts a finished file where the user's other files are and says where that is. */
     fun keep(path: String): String
 }

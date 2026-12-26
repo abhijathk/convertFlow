@@ -63,6 +63,8 @@ class EditorLinks(
     val pickPhoto: ((path: String) -> Unit) -> Unit = {},
     /** Runs a command that writes a file of this name, then keeps the file where the user's files are. */
     val keep: (name: String, id: String, params: JsonObject) -> Unit = { _, _, _ -> },
+    /** Puts the picture on paper with these settings of `file.print`. */
+    val print: (JsonObject) -> Unit = {},
     /** Asks for a photo and gives it small, as ARGB. */
     val photo: ((width: Int, height: Int, argb: IntArray) -> Unit) -> Unit = {},
     /** Memory in use and at hand, in bytes. */
@@ -87,6 +89,7 @@ fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boo
             else -> CompositionLocalProvider(LocalUpright provides true) { Portrait(e, links, over?.let { { it(true) } }) }
         }
         e.note?.let { Note(it, Modifier.align(Alignment.TopCenter).padding(top = 84.dp)) }
+        StrangeProfile(e)
         if (e.clipboardAsked) ClipboardBar(e, Modifier.align(Alignment.Center))
     }
 }

@@ -209,7 +209,7 @@ class RefineTask(e: Editor) : SteppedTask<Pair<Refining, List<Touchup>>>(e, "Sel
         Toggle("Decontaminate Colours", r.clean && layers) { on -> set(true) { copy(clean = on, output = if (on && !layers) "newLayerWithMask" else output) } }
         if (r.clean && layers) Percent("Amount", r.amount) { copy(amount = it) }
         Pairs(
-            { ChoicePicker("Output to", r.output, Outputs.keys.toList(), it, { n -> Outputs.getValue(n) }) { n -> set(true) { copy(output = n) } } },
+            { ChoicePicker("Output to", r.output, SelectionOutputs.keys.toList(), it, SelectionOutputs::getValue) { n -> set(true) { copy(output = n) } } },
             { ChoicePicker("Preset", Presets.entries.firstOrNull { p -> p.value == r.copy(clean = false, amount = 100f, output = "selection") }?.key ?: "Own", Presets.keys.toList(), it, { n -> n }) { n ->
                 val p = Presets.getValue(n)
                 set(true) { p.copy(clean = clean, amount = amount, output = output) }
@@ -225,16 +225,18 @@ class RefineTask(e: Editor) : SteppedTask<Pair<Refining, List<Touchup>>>(e, "Sel
 
     private companion object {
         val Views = linkedMapOf("red" to "Red overlay", "ants" to "Outline only", "black" to "On black", "white" to "On white", "mask" to "Black and white", "layers" to "On the layers below")
-        val Outputs = linkedMapOf(
-            "selection" to "Selection", "layerMask" to "Layer mask", "newLayer" to "New layer", "newLayerWithMask" to "New layer with mask",
-            "newDocument" to "New picture", "newDocumentWithMask" to "New picture with mask",
-        )
         val Presets = linkedMapOf(
             "None" to Refining(), "Hair and fur" to Refining(radius = 12f, smart = true), "Soft edge" to Refining(radius = 1f, feather = 3f),
             "Clean cut" to Refining(smooth = 20f, contrast = 40f), "No fringe" to Refining(radius = 2f, contrast = 20f, shift = -20f),
         )
     }
 }
+
+/** What a finished selection can become. */
+internal val SelectionOutputs = linkedMapOf(
+    "selection" to "Selection", "layerMask" to "Layer mask", "newLayer" to "New layer", "newLayerWithMask" to "New layer with mask",
+    "newDocument" to "New picture", "newDocumentWithMask" to "New picture with mask",
+)
 
 /** The panel while the quick mask is painted. */
 @Composable

@@ -287,6 +287,11 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         task = null
     }
 
+    val prefs = Prefs(this)
+
+    /** The profile of the picture just opened and the working space, when they differ and the user wants to be asked. */
+    var strangeProfile by mutableStateOf<Pair<String, String>?>(null)
+
     val rulers = Rulers(this)
     val move = LayerMove(this)
     val gradient = GradientChoice()
@@ -472,7 +477,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         }
     }
 
-    private suspend fun refresh() {
+    internal suspend fun refresh() {
         pages.damage(engine.takeDamage())
         val p = engine.inspect()
         withContext(Dispatchers.Main) {
@@ -594,7 +599,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         engine.takeDamage()
         pages.damage(Damage.All)
         refresh()
+        val strange = engine.command("brushflow.strangeProfile") as? JsonObject
         withContext(Dispatchers.Main) {
+            strangeProfile = strange?.let { it.word("profile") to it.word("working") }
             fit()
             again()
         }

@@ -157,7 +157,7 @@ private fun RowScope.Options(e: Editor, plain: Boolean) {
         Tool.Lasso, Tool.PolygonalLasso, Tool.MagneticLasso, Tool.ObjectSelection, Tool.MagicWand, Tool.RectangularMarquee, Tool.EllipticalMarquee,
         Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> {
             @Composable
-            fun tolerance() = ValueSlider("Tolerance", s.tolerance * 2.55f, 0f..255f, part, 2f, { "${it.roundToInt()}" }) { x -> e.set(t) { copy(tolerance = x / 2.55f) } }
+            fun tolerance() = ValueSlider("Tolerance", e.of(Tool.MagicWand).tolerance * 2.55f, 0f..255f, part, 2f, { "${it.roundToInt()}" }) { x -> e.set(Tool.MagicWand) { copy(tolerance = x / 2.55f) } }
             @Composable
             fun feather() = ValueSlider("Feather", e.feather, 0f..250f, part, 3f, { "${it.roundToInt()} px" }) { e.feather = it.roundToInt().toFloat() }
             if (plain) { feather(); tolerance() }

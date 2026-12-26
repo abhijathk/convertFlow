@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.Serializable
@@ -63,6 +64,10 @@ data class Settings(
     /** Colours painted with, the last one first, and the palette in use. */
     val colours: List<String> = emptyList(),
     val palette: String? = null,
+    /** The engine's own settings that the user changed, by their path. */
+    val engine: Map<String, JsonElement> = emptyMap(),
+    /** How the last picture was printed. */
+    val print: JsonObject = JsonObject(emptyMap()),
 )
 
 /** The app around the editor: which screen is open, the pictures it keeps, and what goes in and out. */
@@ -115,6 +120,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             editor.book.read()
             editor.startPalette(settings.palette)
         }
+        editor.prefs.keep = { own -> set { copy(engine = own) } }
+        editor.prefs.start(settings.engine)
         editor.lately = settings.colours.mapNotNull(::colourOf)
         editor.keepColours = { library ->
             set { copy(colours = editor.lately.map { it.hex }, palette = editor.paletteName) }
@@ -284,9 +291,9 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     fun takePhoto() = device.takePhoto(::bring)
 
     /** The picture as it is now, as a second one in the gallery. */
-    private fun branch() {
+    fun branch(name: String = "${open?.name} copy") {
         val w = open ?: return
-        val made = w.copy(id = "w${nowMillis()}", name = "${w.name} copy")
+        val made = w.copy(id = "w${nowMillis()}", name = name)
         editor.run {
             editor.engine.save(files.path(made.id))
             val side = 640
@@ -305,6 +312,29 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         }
     }
 
+    /** The picture goes on under a new entry called [name]. The old one stays as it was last saved. */
+    fun goOnAs(name: String) {
+        val w = open ?: return
+        editor.saved = false
+        open = w.copy(id = "w${nowMillis()}", name = name)
+        editor.command("brushflow.rename", { withContext(Dispatchers.Main) { saveNow() } }) { put("name", name) }
+        editor.say("Saved as $name in the gallery")
+    }
+
+    /** Gives the open picture another name. */
+    fun nameOpen(name: String) {
+        open = open?.copy(name = name)
+        editor.command("brushflow.rename") { put("name", name) }
+    }
+
+    /** Lays the picture out as a PDF for the tablet to print. An empty [how] takes the last settings. */
+    private fun print(how: JsonObject) {
+        if (how.isNotEmpty()) set { copy(print = how) }
+        val path = files.passing(fileName("pdf"))
+        val name = editor.picture?.name.orEmpty()
+        editor.command("file.print", JsonObject(PrintStart + settings.print + ("output" to JsonPrimitive(path)))) { withContext(Dispatchers.Main) { device.print(path, name) } }
+    }
+
     private fun later() = editor.say("The timeline comes with a later build")
 
     val menu = MenuRunner(
@@ -318,15 +348,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
                 saveNow()
                 editor.say("Saved in the gallery")
             },
-            saveAs = {
-                open?.let { w ->
-                    editor.saved = false
-                    // The picture goes on under a new entry. The old one stays as it was last saved.
-                    open = w.copy(id = "w${nowMillis()}", name = "${w.name} copy")
-                    saveNow()
-                    editor.say("Saved as a second picture in the gallery")
-                }
-            },
+            saveAs = { if (editor.picture != null) editor.start(SaveAsTask(this)) },
             export = ::export,
             share = { shareAs("jpg") },
             search = { over = Over.Search },
@@ -339,7 +361,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     init {
         val all = MenuPages.flatMap { p -> p.sections.flatMap { it.items } }
-        editor.branch = ::branch
+        editor.branch = { branch() }
         editor.menu = { id -> all.firstOrNull { it.id.ifEmpty { it.name } == id }?.let(menu::run) ?: editor.command(id) }
     }
 
@@ -352,6 +374,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         linked = { files.linked(it) },
         pickPhoto = { then -> device.pickPhoto { then(it.path) } },
         keep = ::keep,
+        print = ::print,
         memory = device::memory,
         photo = { then -> device.pickPhoto { p -> scope.launch(disk) {
             val c = device.photo(p.path, 900)
@@ -402,3 +425,6 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun fileName(format: String) = "${editor.picture?.name.orEmpty().filter { it !in "\\/:*?\"<>|" }.trim().ifEmpty { "Picture" }}.$format"
 }
+
+/** On A4 and as large as the paper takes. */
+private val PrintStart = buildJsonObject { put("paper", "a4"); put("scaleToFit", true) }

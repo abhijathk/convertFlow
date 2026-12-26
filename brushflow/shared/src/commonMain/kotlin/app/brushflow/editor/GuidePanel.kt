@@ -39,6 +39,7 @@ import app.brushflow.ui.Toggle
 import app.brushflow.ui.ValueSlider
 import app.brushflow.ui.tap
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
@@ -258,6 +259,8 @@ class ColumnsTask(private val e: Editor) : Task("Columns and margins") {
     private var gap by mutableStateOf(nice(most / 27f))
     private var same by mutableStateOf(true)
     private var margins by mutableStateOf(List(4) { nice(most / 13f) })
+    private var centre by mutableStateOf(false)
+    private var clear by mutableStateOf(false)
     private var place by mutableStateOf("Canvas")
     private var shown by mutableStateOf(true)
 
@@ -294,6 +297,7 @@ class ColumnsTask(private val e: Editor) : Task("Columns and margins") {
         put("rows", if (rows > 1) rows else 0)
         put("gutter", gap)
         putJsonArray("margin") { frame().forEach { add(it) } }
+        put("centerColumns", centre)
         put("target", if (place == "Artboard") "selectedArtboards" else "document")
     }
 
@@ -334,7 +338,7 @@ class ColumnsTask(private val e: Editor) : Task("Columns and margins") {
 
     override fun finish() {
         cancel()
-        if (kind == "Golden") e.rulers.add("Golden Guides", golden()) else e.command("view.newGuideLayout", layout())
+        if (kind == "Golden") e.rulers.add("Golden Guides", golden()) else e.command("view.newGuideLayout", JsonObject(layout() + ("clearExisting" to JsonPrimitive(clear))))
     }
 
     override fun cancel() {
@@ -344,7 +348,7 @@ class ColumnsTask(private val e: Editor) : Task("Columns and margins") {
 
     @Composable
     override fun ColumnScope.Side(e: Editor) {
-        LaunchedEffect(kind, columns, rows, gap, margins, place, shown) { tryOut() }
+        LaunchedEffect(kind, columns, rows, gap, margins, place, centre, shown) { tryOut() }
         Grid(listOf("3 columns", "4 columns", "6 columns", "Thirds", "Golden", "Custom"), 3) { name, m -> Choice(name, m, on = name == kind) { pick(name) } }
         val r = e.rulers
         fun px(v: Float) = r.distanceText(true, v.toDouble())
@@ -368,6 +372,8 @@ class ColumnsTask(private val e: Editor) : Task("Columns and margins") {
         } else for ((i, name) in listOf("Top", "Left", "Bottom", "Right").withIndex()) key(name) {
             ValueSlider(name, margins[i], 0f..most / 3f, curve = 2f, text = ::px) { v -> margins = margins.mapIndexed { j, m -> if (i == j) v.roundToInt().toFloat() else m } }
         }
+        Toggle("Centre the columns", centre) { centre = it }
+        Toggle("Clear old guides", clear) { clear = it }
         Heading("Place on")
         Grid(listOf("Canvas", "Layer", "Artboard"), 3) { name, m -> Choice(name, m, on = name == place) { place = name } }
     }

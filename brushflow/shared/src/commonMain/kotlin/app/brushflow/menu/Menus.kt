@@ -6,6 +6,7 @@ import app.brushflow.editor.FluidTask
 import app.brushflow.editor.GalleryTask
 import app.brushflow.editor.GridTask
 import app.brushflow.editor.LayerTab
+import app.brushflow.editor.OptionTasks
 import app.brushflow.editor.LensTask
 import app.brushflow.editor.RawTask
 import app.brushflow.editor.WideTask
@@ -124,7 +125,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("file.save", app.save)
         put("file.saveAll", app.save)
         put("file.saveAs", app.saveAs)
-        put("file.saveACopy", app.export)
+        put("file.saveACopy", app.saveAs)
+        put("file.printOneCopy") { e.links?.print?.invoke(JsonObject(emptyMap())) }
         put("file.export.exportAs", app.export)
         put("file.export.quickExportAsPng", app.export)
         put("file.export.shareJpg", app.share)
@@ -137,6 +139,7 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("edit.transform.warp") { e.warp() }
         for (c in Cut.entries) put("edit.transform." + c.id.ifEmpty { "convertWarpAnchorPoint" }) { e.warp(c) }
         put("select.selectAndMask") { e.start(RefineTask(e)) }
+        for ((id, make) in OptionTasks) put(id) { e.start(make(e)) }
         val smart = "layer.smartObjects"
         put("$smart.editContents") { e.openContents() }
         put("$smart.replaceContents") { app.pick { path -> e.command("$smart.replaceContents", one("path", path)) } }
