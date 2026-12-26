@@ -1,5 +1,6 @@
 package app.brushflow.engine
 
+import androidx.compose.ui.unit.IntRect
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -47,8 +48,8 @@ class RustEngine : Engine, AutoCloseable {
     override fun strokeCancel() = NativeEngine.strokeCancel(handle)
     override fun takeDamage() = damage(NativeEngine.takeDamage(handle))
 
-    override fun renderPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray) =
-        NativeEngine.renderPage(handle, factor, px, py, side, out)
+    override fun renderPage(factor: Int, px: Int, py: Int, side: Int, part: IntRect, out: ByteArray) =
+        NativeEngine.renderPage(handle, factor, px, py, side, part.left, part.top, part.right, part.bottom, out)
 
     override fun selectionPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray) =
         NativeEngine.selectionPage(handle, factor, px, py, side, out)
@@ -102,7 +103,9 @@ internal object NativeEngine {
     @JvmStatic external fun strokeEnd(handle: Long): String
     @JvmStatic external fun strokeCancel(handle: Long)
     @JvmStatic external fun takeDamage(handle: Long): IntArray?
-    @JvmStatic external fun renderPage(handle: Long, factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
+    @JvmStatic external fun renderPage(
+        handle: Long, factor: Int, px: Int, py: Int, side: Int, x0: Int, y0: Int, x1: Int, y1: Int, out: ByteArray,
+    ): Boolean
     @JvmStatic external fun selectionPage(handle: Long, factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
     @JvmStatic external fun thumbnail(handle: Long, layer: Long, side: Int, out: ByteArray): Int
     @JvmStatic external fun colourAt(handle: Long, x: Int, y: Int): ByteArray?

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -20,8 +21,15 @@ import kotlin.math.roundToInt
 /** A finger on the picture, turned into what the tool in use does. Positions are in picture pixels. */
 class Hand(private val e: Editor) {
     private var tool = Tool.Brush
-    private var began = 0L
-    private var live = false
+
+    /** The stroke under the finger. The one before it may still be on its way into the picture. */
+    private var stroke: Live? = null
+
+    private class Live {
+        /** The engine refused it. */
+        @Volatile var failed = false
+    }
+
     private var from = Offset.Zero
 
     /** Where Clone Stamp and Healing Brush copy from, and how far the source lies from the finger once a stroke began. */
@@ -43,7 +51,7 @@ class Hand(private val e: Editor) {
     fun move(points: List<StrokePoint>) {
         val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
         when (tool.reach) {
-            Reach.Stroke -> if (live) e.run { if (live) e.strokeChanged(e.engine.strokePush(points)) }
+            Reach.Stroke -> stroke?.let { s -> e.run { if (!s.failed) e.strokeChanged(e.engine.strokePush(points)) } }
             Reach.Drag -> e.trace = listOf(from, at)
             Reach.Outline -> e.trace += points.map { Offset(it.x.toFloat(), it.y.toFloat()) }
             Reach.Tap, Reach.View, Reach.Own -> Unit
@@ -52,12 +60,12 @@ class Hand(private val e: Editor) {
 
     fun up(at: Offset) {
         when (tool.reach) {
-            Reach.Stroke -> if (live) {
+            Reach.Stroke -> stroke?.let { s ->
+                stroke = null
                 e.run {
                     try {
-                        if (live) e.engine.strokeEnd()
+                        if (!s.failed) e.engine.strokeEnd()
                     } finally {
-                        live = false
                         e.strokeDone()
                     }
                 }
@@ -78,10 +86,10 @@ class Hand(private val e: Editor) {
 
     fun cancel() {
         e.trace = emptyList()
-        if (live) {
+        if (stroke != null) {
+            stroke = null
             e.run {
                 e.engine.strokeCancel()
-                live = false
                 e.strokeDone()
             }
         }
@@ -97,12 +105,13 @@ class Hand(private val e: Editor) {
             return
         }
         val params = strokeParams(at)
-        live = true
+        val s = Live()
+        stroke = s
         e.run {
             try {
                 e.strokeChanged(e.engine.strokeBegin(tool.command, params, listOf(p)))
             } catch (x: EngineError) {
-                live = false
+                s.failed = true
                 throw x
             }
         }

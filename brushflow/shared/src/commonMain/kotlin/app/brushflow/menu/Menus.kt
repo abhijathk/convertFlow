@@ -122,6 +122,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("Alpha lock") { e.picture?.active?.let { l -> e.command("layer.toggleLockTransparency") { put("layer", l.id) } } }
         put("Reference") { e.reference = e.picture?.activeLayer }
         put("Paint with any brush") { e.pick(Tool.SelectionBrush) }
+        put("view.rulers") { e.rulers.toggle() }
+        put("view.lockGuides") { e.rulers.set { copy(lockAll = !lockAll) } }
         put("Symmetry") { e.tab = PanelTab.Guides }
         put("Drawing guides") { e.tab = PanelTab.Guides }
         put("type.panels.character") { e.pick(Tool.HorizontalType) }

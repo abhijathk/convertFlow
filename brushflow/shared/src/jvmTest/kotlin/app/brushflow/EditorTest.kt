@@ -1,6 +1,7 @@
 package app.brushflow
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import app.brushflow.editor.Editor
 import app.brushflow.editor.EditorLinks
 import app.brushflow.editor.EditorScreen
@@ -10,6 +11,7 @@ import app.brushflow.engine.RustEngine
 import app.brushflow.ui.BrushFlowTheme
 import kotlinx.serialization.json.put
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,6 +61,26 @@ class EditorTest {
         tapWith(3)
         until("redo") { !e.picture!!.canRedo }
         assertNotEquals(-1, e.at(300, 200))
+    }
+
+    @Test
+    fun quickStrokesOnABusyTabletAllArrive() = editing { e ->
+        e.set { copy(size = 12f, opacity = 100f, smoothing = 0f) }
+        val before = e.picture!!.history.size
+        // The engine is still at work when the next strokes come.
+        for (i in 0..5) {
+            e.run { delay(150) }
+            val y = -120f + i * 48
+            touch(PointerEventType.Press, middle + Offset(-100f, y) to true)
+            for (x in 1..5) touch(PointerEventType.Move, middle + Offset(-100f + x * 40, y) to true)
+            touch(PointerEventType.Release, middle + Offset(100f, y) to false)
+            run(10)
+        }
+        until("six strokes") { e.picture!!.history.size == before + 6 }
+        for (i in 0..5) {
+            val p = e.view.toPicture(Offset((middle.x - 122.5f) + 60, middle.y - 86 - 120f + i * 48))
+            assertNotEquals(-1, e.at(p.x.toInt(), p.y.toInt()), "stroke $i is whole")
+        }
     }
 
     @Test

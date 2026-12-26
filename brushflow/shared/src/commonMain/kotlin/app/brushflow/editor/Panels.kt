@@ -61,7 +61,8 @@ import kotlin.math.roundToInt
 @Composable
 fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
     val p = LocalPalette.current
-    val tabs = PanelTab.entries.take(4)
+    // With a guide tool in hand the guides come first.
+    val tabs = if (e.tool.group == Group.Guides) listOf(PanelTab.Guides, PanelTab.Layers, PanelTab.Colour) else PanelTab.entries.take(4)
     val tab = if (e.tab in tabs) e.tab else PanelTab.Layers
     Column(
         modifier.clip(RoundedCornerShape(23.dp)).background(p.panel).padding(14.dp),
@@ -77,6 +78,11 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
                 PanelTab.Colour -> ColourPanel(e, links)
                 PanelTab.Brushes -> BrushPanel(e, links)
                 PanelTab.Adjust -> AdjustPanel(e)
+                PanelTab.Guides -> {
+                    GuideSwitches(e)
+                    GuideActions(e)
+                    DrawingGuides(e)
+                }
                 else -> {
                     LayerRows(e)
                     Heading("Selected layer")
@@ -106,7 +112,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
             PanelTab.Colour -> two({ ColourPicker(e) }, { Palettes(e, links) })
             PanelTab.Brushes -> two({ BrushList(e) }, { BrushUses(e, links) })
             PanelTab.Adjust -> two({ AdjustNow(e) }, { AdjustMore(e) })
-            PanelTab.Guides -> two({ GuideList(e) }, {})
+            PanelTab.Guides -> two({ GuideSwitches(e) }, { GuideActions(e); DrawingGuides(e) })
             PanelTab.History -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { HistoryList(e) }
         }
     }
@@ -364,13 +370,7 @@ private fun BrushUses(e: Editor, links: EditorLinks) {
     }
 }
 
-// --- guides and history ---
-
-@Composable
-private fun GuideList(e: Editor) = Grid(listOf("Off", "vertical", "horizontal", "dual", "radial", "mandala"), 2) { m, mod ->
-    val names = mapOf("Off" to "No symmetry", "vertical" to "Left and right", "horizontal" to "Top and bottom", "dual" to "Quarters", "radial" to "Turning", "mandala" to "Mandala")
-    Choice(names.getValue(m), mod, on = e.symmetry == m) { e.symmetry(m) }
-}
+// --- history ---
 
 @Composable
 private fun HistoryList(e: Editor) {

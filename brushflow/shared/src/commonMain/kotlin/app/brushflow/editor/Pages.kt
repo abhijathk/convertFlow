@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntRect
 import app.brushflow.engine.Damage
 import app.brushflow.engine.Engine
 import app.brushflow.engine.imageOf
@@ -19,6 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 
 /** A square of the picture at one of the zoom steps. */
 data class PageKey(val factor: Int, val x: Int, val y: Int)
@@ -28,15 +30,15 @@ data class PageKey(val factor: Int, val x: Int, val y: Int)
  * under them.
  */
 class Pages(private val engine: Engine, scope: CoroutineScope) {
-    private class Page(val image: ImageBitmap, val version: Long)
+    private class Page(val image: ImageBitmap, val bytes: ByteArray)
 
     private val pages = mutableStateMapOf<PageKey, Page>()
     private val lock = Any()
 
-    // Guarded by `lock`: the version each page must at least have, and the pages the screen shows.
-    private var version = 0L
-    private var allSince = 0L
-    private val since = HashMap<PageKey, Long>()
+    // Guarded by `lock`: the part of each page that must be drawn again, the pages being drawn, and what the screen shows.
+    private val dirty = HashMap<PageKey, IntRect>()
+    private var drawing: List<PageKey> = emptyList()
+    private var cleared = 0
     private var wanted: List<PageKey> = emptyList()
     private var overview: List<PageKey> = emptyList()
     private val work = Channel<Unit>(Channel.CONFLATED)
@@ -55,16 +57,19 @@ class Pages(private val engine: Engine, scope: CoroutineScope) {
 
     fun damage(d: Damage) {
         locked(lock) {
-            version++
-            when (d) {
-                Damage.None -> version--
-                Damage.All -> {
-                    allSince = version
-                    since.clear()
+            if (d != Damage.None) for (key in pages.keys + wanted + overview + drawing) {
+                val f = key.factor
+                val part = when (d) {
+                    is Damage.Area -> IntRect(
+                        (d.x0.floorDiv(f) - key.x * SIDE).coerceIn(0, SIDE), (d.y0.floorDiv(f) - key.y * SIDE).coerceIn(0, SIDE),
+                        ((d.x1 - 1).floorDiv(f) + 1 - key.x * SIDE).coerceIn(0, SIDE), ((d.y1 - 1).floorDiv(f) + 1 - key.y * SIDE).coerceIn(0, SIDE),
+                    )
+                    else -> WHOLE
                 }
-                is Damage.Area -> for (key in pages.keys.toList() + wanted + overview) {
-                    val s = SIDE * key.factor
-                    if (d.x0 < (key.x + 1) * s && d.x1 > key.x * s && d.y0 < (key.y + 1) * s && d.y1 > key.y * s) since[key] = version
+                if (part.width <= 0 || part.height <= 0) continue
+                val old = dirty[key]
+                dirty[key] = if (old == null) part else {
+                    IntRect(min(old.left, part.left), min(old.top, part.top), max(old.right, part.right), max(old.bottom, part.bottom))
                 }
             }
         }
@@ -95,9 +100,8 @@ class Pages(private val engine: Engine, scope: CoroutineScope) {
 
     fun clear() {
         locked(lock) {
-            version++
-            allSince = version
-            since.clear()
+            cleared++
+            dirty.clear()
             wanted = emptyList()
             overview = emptyList()
         }
@@ -108,32 +112,37 @@ class Pages(private val engine: Engine, scope: CoroutineScope) {
         }
     }
 
-    private fun stale(key: PageKey) = (pages[key]?.version ?: -1) < max(allSince, since[key] ?: 0)
-
-    /** Renders the next pages and shows them together. False once nothing is left to do. */
+    /** Draws the next pages and shows them together. False once nothing is left to do. */
     private suspend fun renderSome(): Boolean {
-        val (next, at) = locked(lock) {
-            val first = wanted.filter { stale(it) || pages[it] == null }
-            val rest = overview.filter { stale(it) || pages[it] == null }
-            // What changed under the finger comes first and lands in one frame. The overview waits until the rest is done.
-            (if (first.isNotEmpty()) first.take(BATCH) else rest.take(BATCH)) to version
+        var at = 0
+        val next = locked(lock) {
+            at = cleared
+            fun missing(list: List<PageKey>) = list.filter { it in dirty || pages[it] == null }
+            val first = missing(wanted)
+            val rest = missing(overview)
+            // A picture that has just opened shows coarse first. Later, what changed under the finger comes first and
+            // lands in one frame, and the overview waits until the rest is done.
+            val list = if (rest.isNotEmpty() && (first.isEmpty() || overviewFactor == 0)) rest else first
+            list.take(BATCH).map { it to (dirty.remove(it).takeIf { _ -> pages[it] != null } ?: WHOLE) }.also { l -> drawing = l.map { it.first } }
         }
         if (next.isEmpty()) {
             tidy()
             return false
         }
         val done = coroutineScope {
-            next.map { key ->
+            next.map { (key, part) ->
                 async {
-                    val bytes = ByteArray(SIDE * SIDE * 4)
-                    if (engine.renderPage(key.factor, key.x, key.y, SIDE, bytes)) key to Page(imageOf(bytes, SIDE, SIDE), at) else null
+                    val bytes = pages[key]?.bytes ?: ByteArray(SIDE * SIDE * 4)
+                    if (engine.renderPage(key.factor, key.x, key.y, SIDE, part, bytes)) key to Page(imageOf(bytes, SIDE, SIDE), bytes) else null
                 }
             }.awaitAll().filterNotNull()
         }
-        Snapshot.withMutableSnapshot {
-            pages.putAll(done)
-            tidy()
+        locked(lock) {
+            drawing = emptyList()
+            // Another picture may have opened meanwhile.
+            if (at == cleared) Snapshot.withMutableSnapshot { pages.putAll(done) }
         }
+        Snapshot.withMutableSnapshot { tidy() }
         return done.isNotEmpty()
     }
 
@@ -147,12 +156,13 @@ class Pages(private val engine: Engine, scope: CoroutineScope) {
                 pages.keys.filter { it !in keep && it.factor != shownFactor }.forEach(pages::remove)
                 if (pages.size > KEPT * 2) pages.keys.filter { it !in keep }.forEach(pages::remove)
             }
-            since.keys.retainAll(pages.keys + wanted + overview)
+            dirty.keys.retainAll(pages.keys + wanted + overview)
         }
     }
 
     companion object {
         const val SIDE = 256
+        private val WHOLE = IntRect(0, 0, SIDE, SIDE)
         private const val BATCH = 24
         private const val KEPT = 160
     }

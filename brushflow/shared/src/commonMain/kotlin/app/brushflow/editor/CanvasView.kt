@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -59,8 +60,9 @@ import kotlin.math.roundToInt
 fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
     val light = LocalPalette.current.light
     val shadow = remember { shadowImage() }
-    e.margin = with(androidx.compose.ui.platform.LocalDensity.current) { 25.dp.toPx() }
-    val squares = remember(light) { squaresImage(light) }
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { (if (e.rulers.choice.rulers) 40.dp else 25.dp).toPx() }
+    SideEffect { e.margin = margin }
+    val squares = with(androidx.compose.ui.platform.LocalDensity.current) { remember(light, density) { squaresImage(light, 8.dp.roundToPx()) } }
     Box(
         modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Picture" }
             .onSizeChanged { e.screen(it.toSize()) }.pointerInput(e) { touches(e) },
@@ -71,6 +73,7 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
             val t = e.task
             if (t != null) with(t) { over(e) } else trace(e)
         }
+        RulerView(e)
     }
 }
 
@@ -91,10 +94,7 @@ private fun DrawScope.picture(e: Editor, shadow: ImageBitmap, squares: ImageBitm
         close()
     }
     clipPath(sheet) {
-        val k = 8.dp.toPx()
-        withTransform({ scale(k, k, Offset.Zero) }) {
-            drawRect(ShaderBrush(ImageShader(squares, TileMode.Repeated, TileMode.Repeated)), size = this@picture.size / k)
-        }
+        drawRect(ShaderBrush(ImageShader(squares, TileMode.Repeated, TileMode.Repeated)))
     }
     val f = e.pages.shownFactor
     val coarse = e.pages.overviewFactor
@@ -173,9 +173,10 @@ private fun shadowImage(): ImageBitmap {
 }
 
 /** Squares that show through where the picture is clear. */
-private fun squaresImage(light: Boolean): ImageBitmap {
+private fun squaresImage(light: Boolean, side: Int): ImageBitmap {
     val (a, b) = if (light) 255 to 226 else 236 to 208
-    return imageOf(ByteArray(16) { i -> if (i % 4 == 3) -1 else (if ((i / 4) % 3 == 0) a else b).toByte() }, 2, 2)
+    val n = side * 2
+    return imageOf(ByteArray(n * n * 4) { i -> if (i % 4 == 3) -1 else (if ((i / 4 % n < side) == (i / 4 / n < side)) a else b).toByte() }, n, n)
 }
 
 @Composable
@@ -246,6 +247,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
         do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed })
         return@awaitEachGesture
     }
+    if (rulerTouch(e, first)) return@awaitEachGesture
     val began = first.uptimeMillis
     var path = 0f
     val task = e.task
@@ -268,7 +270,12 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     var clock = began
     while (true) {
         val waiting = painting && !many && path < slop && e.ring == null && e.habits.quickRing && (!e.focus || e.habits.ringInFocus)
-        val ev = if (waiting) withTimeoutOrNull((HOLD - (clock - began)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
+        // On a busy tablet the clock runs out before the moves that are already on their way: give them three frames more.
+        val ev = when {
+            !waiting -> awaitPointerEvent()
+            clock - began >= HOLD -> null
+            else -> withTimeoutOrNull(HOLD - (clock - began)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
+        }
         if (ev == null) {
             e.hand.cancel()
             e.finger = null
@@ -373,6 +380,7 @@ private fun angle(a: Offset, b: Offset): Float {
     return (atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y) * 180 / PI).toFloat()
 }
 
-private const val HOLD = 550L
+private const val HOLD = 500L
+private const val FRAMES = 50L
 private const val EARLY = 160L
 private const val TAP = 200L

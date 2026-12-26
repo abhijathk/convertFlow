@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import app.brushflow.editor.Editor
+import app.brushflow.editor.RulerChoice
 import app.brushflow.editor.EditorLinks
 import app.brushflow.engine.Engine
 import app.brushflow.engine.EngineJson
@@ -45,6 +46,8 @@ data class Settings(
     val lately: List<String> = emptyList(),
     val sizes: List<CanvasSize> = emptyList(),
     val savedSizes: List<CanvasSize> = emptyList(),
+    /** The rulers of each picture by its id. A picture without an entry has them off. */
+    val rulers: Map<String, RulerChoice> = emptyMap(),
 )
 
 /** The app around the editor: which screen is open, the pictures it keeps, and what goes in and out. */
@@ -89,6 +92,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     init {
         editor.habits = habits()
+        editor.rulers.keep = { c -> open?.id?.let { id -> set { copy(rulers = if (c == RulerChoice()) rulers - id else rulers + (id to c)) } } }
         readWorks()
     }
 
@@ -115,6 +119,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         scope.launch {
             before?.join()
             open = null
+            editor.rulers.load(w?.let { settings.rulers[it.id] } ?: RulerChoice())
             screen = Screen.Editor
             start().join()
             val p = editor.picture
@@ -186,6 +191,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         works = works?.filter { it.id != w.id }
         thumbnails.remove(w.id)
         scope.launch(disk) { files.delete(w.id) }
+        if (w.id in settings.rulers) set { copy(rulers = rulers - w.id) }
     }
 
     // --- getting around ---

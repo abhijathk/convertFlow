@@ -1,5 +1,6 @@
 package app.brushflow.engine
 
+import androidx.compose.ui.unit.IntRect
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -51,7 +52,7 @@ interface Engine {
     fun takeDamage(): Damage
 
     /** A square of the shown picture as premultiplied RGBA. One pixel stands for [factor] picture pixels. */
-    fun renderPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
+    fun renderPage(factor: Int, px: Int, py: Int, side: Int, part: IntRect, out: ByteArray): Boolean
 
     /** How far each pixel of a page is selected, 0..255. False without a selection. */
     fun selectionPage(factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
@@ -78,9 +79,18 @@ data class Picture(
     val selectionBounds: List<Double>? = null,
     val quickMask: Boolean = false,
     val revision: Long = 0,
+    val guides: Guides = Guides(),
+    /** Where the rulers start counting, in picture pixels. */
+    val zero: List<Double> = listOf(0.0, 0.0),
 ) {
     val active get() = layers.firstOrNull { it.id == activeLayer }
 }
+
+@Serializable
+data class Guides(val vertical: List<Guide> = emptyList(), val horizontal: List<Guide> = emptyList())
+
+@Serializable
+data class Guide(val at: Double, val colour: String? = null)
 
 @Serializable
 data class Layer(

@@ -3,6 +3,7 @@
 //! Text results are JSON objects, `{"ok": …}` or `{"error": "…"}`. A panic in the engine comes back as an error too:
 //! it must not cross into the Java virtual machine.
 
+use photocraft_geom::Rect;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -176,11 +177,11 @@ export! {
         damage(env, r)
     }
 
-    fn Java_app_brushflow_engine_NativeEngine_renderPage(env, handle: jlong, factor: jint, px: jint, py: jint, side: jint, out: JByteArray<'l>) -> jboolean {
+    fn Java_app_brushflow_engine_NativeEngine_renderPage(env, handle: jlong, factor: jint, px: jint, py: jint, side: jint, x0: jint, y0: jint, x1: jint, y1: jint, out: JByteArray<'l>) -> jboolean {
+        let Ok(mut bytes) = env.convert_byte_array(&out) else { return 0 };
         let done = with(handle, |s| Ok(s.shown())).and_then(|doc| guarded(|| {
             let doc = doc.ok_or("no picture is open")?;
-            let mut bytes = vec![0; (side * side * 4) as usize];
-            studio::render_page(&doc, factor as u32, px, py, side as u32, &mut bytes)?;
+            studio::render_part(&doc, factor as u32, px, py, side as u32, Rect::new(x0, y0, x1, y1), &mut bytes)?;
             Ok(bytes)
         }));
         done.is_ok_and(|b| put(env, &out, &b)).into()

@@ -145,6 +145,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         task = null
     }
 
+    val rulers = Rulers(this)
+
     /** Runs a menu command by its id. The app sets it. */
     var menu: (String) -> Unit = {}
 
@@ -173,8 +175,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     fun of(t: Tool): ToolSettings = settings[t] ?: defaults(t)
     val now get() = of(tool)
 
-    fun set(change: ToolSettings.() -> ToolSettings) {
-        settings[tool] = now.change()
+    fun set(t: Tool = tool, change: ToolSettings.() -> ToolSettings) {
+        settings[t] = of(t).change()
     }
 
     private fun defaults(t: Tool) = when (t) {
@@ -197,6 +199,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         lead[t.group] = t
         trace = emptyList()
         if (t == Tool.Crop && picture != null) start(CropTask(this))
+        if (t.group == Group.Guides) tab = PanelTab.Guides
     }
 
     fun toolBefore() = pick(lastTool)
@@ -313,7 +316,15 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     // --- opening and closing ---
 
+    /** The room around a fitted picture. More of it while the rulers take some. */
     var margin = 25f
+        set(m) {
+            if (m == field) return
+            val fits = view.scale == view.fitted(field).scale && view.turn == 0f && view.shift == Offset.Zero
+            field = m
+            if (fits && picture != null) view = view.fitted(m).copy(flipped = view.flipped)
+            if (fits && picture != null) look()
+        }
 
     fun create(name: String, width: Int, height: Int, how: JsonObject = JsonObject(emptyMap())) = run {
         engine.closeAll()
@@ -340,6 +351,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             picture = null
         }
         engine.command("tools.setColors", buildJsonObject { put("foreground", colour.hex) })
+        // New guides take the design's colour. Those of a file keep theirs.
+        engine.command("prefs.set", buildJsonObject { put("path", "guidesGridAndSlices.guideColor"); put("value", "#45b3b6") })
         engine.takeDamage()
         pages.damage(Damage.All)
         refresh()

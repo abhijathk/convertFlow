@@ -7,4 +7,4 @@
 mod jni_api;
 mod studio;
 
-pub use studio::{Damage, Studio, render_page};
+pub use studio::{Damage, Studio, render_page, render_part};

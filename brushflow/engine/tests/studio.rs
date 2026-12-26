@@ -1,5 +1,5 @@
 //! The object the app draws through, driven the way the app drives it.
-use brushflow_engine::{Damage, Studio, render_page};
+use brushflow_engine::{Damage, Studio, render_page, render_part};
 use photocraft_engine::paint::StrokePoint;
 use serde_json::{Value, json};
 
@@ -129,4 +129,72 @@ fn an_export_can_be_smaller_without_changing_the_open_picture() {
         let v = small.inspect();
         assert_eq!((v["width"].as_u64(), v["height"].as_u64()), (Some(64), Some(32)));
     }
+}
+
+#[test]
+fn small_views_and_parts_of_pages_equal_the_engines_own() {
+    let mut s = new_picture(700, 420);
+    draw(&mut s, "paint.stroke", json!({"color": "#5b62b8", "size": 60, "hardness": 0.3, "opacity": 0.7}), &line(100.0));
+    s.stroke_end().unwrap();
+    s.command("layer.new.layer", json!({})).unwrap();
+    draw(&mut s, "paint.stroke", json!({"color": "#e0483e", "size": 31}), &line(118.0));
+    s.stroke_end().unwrap();
+    let doc = s.shown().unwrap();
+    for factor in [2, 4] {
+        for (x, y) in [(0, 0), (1, 0)] {
+            let mut ours = vec![0; (SIDE * SIDE * 4) as usize];
+            render_page(&doc, factor, x, y, SIDE, &mut ours).unwrap();
+            let span = (SIDE * factor) as i32;
+            let source = photocraft_geom::Rect::new(x * span, y * span, (x + 1) * span, (y + 1) * span).intersect(&doc.bounds());
+            if source.is_empty() {
+                continue;
+            }
+            let engine = photocraft_compose::viewport::render_page(&doc, source, factor, photocraft_raster::Interrupt::NONE).unwrap();
+            for (i, [r, g, b, a]) in engine.px.iter().enumerate() {
+                let w = engine.rect.width() as usize;
+                let at = (i / w * SIDE as usize + i % w) * 4;
+                for (c, v) in [r * a, g * a, b * a, *a].into_iter().enumerate() {
+                    assert!((f32::from(ours[at + c]) - v * 255.0).abs() <= 1.0, "1/{factor}, page {x} {y}, cell {i}, channel {c}: {} and {}", ours[at + c], v * 255.0);
+                }
+            }
+            let mut pieces = vec![0; ours.len()];
+            for part in [(0, 0, 40, 70), (40, 0, 256, 70), (0, 70, 131, 256), (131, 70, 256, 256)] {
+                render_part(&doc, factor, x, y, SIDE, photocraft_geom::Rect::new(part.0, part.1, part.2, part.3), &mut pieces).unwrap();
+            }
+            assert!(pieces == ours, "a page drawn in pieces is the same page");
+        }
+    }
+}
+
+#[test]
+fn guides_and_the_zero_point_are_reported() {
+    let mut s = new_picture(400, 200);
+    s.command("view.newGuide", json!({"orientation": "vertical", "position": "50%"})).unwrap();
+    s.command("view.newGuide", json!({"orientation": "horizontal", "position": 12.5, "color": "#dc6bb0"})).unwrap();
+    s.command("view.setRulerOrigin", json!({"x": 200, "y": 100})).unwrap();
+    let v = s.inspect();
+    assert_eq!(v["guides"]["vertical"][0]["at"], 200.0);
+    assert_eq!(v["guides"]["horizontal"][0]["at"], 12.5);
+    assert_eq!(v["guides"]["horizontal"][0]["colour"], "#dc6bb0");
+    assert_eq!(v["zero"], json!([200.0, 100.0]));
+}
+
+#[test]
+fn several_guides_are_one_step_and_a_layout_can_be_tried_first() {
+    let mut s = new_picture(400, 200);
+    let steps = s.inspect()["history"].as_array().unwrap().len();
+    s.command("brushflow.addGuides", json!({"label": "Repeat Guide", "vertical": [100, 200, 300], "color": "#45b3b6"})).unwrap();
+    s.command("brushflow.addGuides", json!({"label": "Mirror Guide", "vertical": [300, 350]})).unwrap();
+    let v = s.inspect();
+    assert_eq!(v["guides"]["vertical"].as_array().unwrap().len(), 4);
+    assert_eq!(v["history"].as_array().unwrap().len(), steps + 2);
+    s.command("edit.undo", json!({})).unwrap();
+    s.command("edit.undo", json!({})).unwrap();
+    assert_eq!(s.inspect()["guides"]["vertical"], json!([]));
+    let layout = json!({"columns": 4, "gutter": 20, "margin": 30});
+    let tried = s.command("brushflow.guideLayout", layout.clone()).unwrap();
+    assert_eq!(s.inspect()["guides"]["vertical"], json!([]));
+    s.command("view.newGuideLayout", layout).unwrap();
+    let placed: Vec<Value> = s.inspect()["guides"]["vertical"].as_array().unwrap().iter().map(|g| g["at"].clone()).collect();
+    assert_eq!(tried["vertical"], json!(placed));
 }

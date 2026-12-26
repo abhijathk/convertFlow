@@ -21,7 +21,7 @@ import java.io.File
 /** The real screens on a pretend tablet of [wide] × [high] dp, touched by pretend fingers. Positions are in dp. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class Stage(val wide: Int, val high: Int, val density: Float, content: @Composable () -> Unit) {
-    private val scene = ImageComposeScene((wide * density).toInt(), (high * density).toInt(), Density(density), content = content)
+    private val scene = ImageComposeScene((wide * density).toInt(), (high * density).toInt(), Density(density), coroutineContext = Dispatchers.Main, content = content)
     private val start = System.nanoTime()
     private val now get() = System.nanoTime() - start
 

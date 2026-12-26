@@ -147,7 +147,41 @@ impl Studio {
     /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
         self.stroke_cancel();
-        self.session.execute(id, params).map_err(text)
+        match id {
+            "brushflow.addGuides" => self.add_guides(&params),
+            "brushflow.guideLayout" => {
+                let l = photocraft_engine::guide_layout::calculate(&self.session, &params).map_err(text)?;
+                Ok(json!({"vertical": l.added.vertical, "horizontal": l.added.horizontal}))
+            }
+            _ => self.session.execute(id, params).map_err(text),
+        }
+    }
+
+    /// Several guides in one history step called `label`: `vertical` and `horizontal` positions in pixels and a `color`
+    /// for all of them. Those that are there already stay as they are.
+    fn add_guides(&mut self, params: &Value) -> Res<Value> {
+        let list = |key: &str| -> Vec<f64> { params[key].as_array().into_iter().flatten().filter_map(Value::as_f64).filter(|v| v.is_finite()).collect() };
+        let label = params["label"].as_str().unwrap_or("New Guides");
+        let hex = params["color"].as_str().and_then(|c| u32::from_str_radix(c.trim_start_matches('#'), 16).ok());
+        let rgb = hex.map(|v| [(v >> 16) as u8, (v >> 8) as u8, v as u8]);
+        let mut added = 0;
+        self.session
+            .edit(label, |doc, _| {
+                for (vertical, positions) in [(true, list("vertical")), (false, list("horizontal"))] {
+                    for at in positions {
+                        let all = if vertical { &mut doc.guides.vertical } else { &mut doc.guides.horizontal };
+                        if all.iter().any(|g| (g - at).abs() < 0.01) {
+                            continue;
+                        }
+                        all.push(at);
+                        doc.guides.set_color(vertical, at, rgb);
+                        added += 1;
+                    }
+                }
+                Ok(())
+            })
+            .map_err(text)?;
+        Ok(json!({"added": added}))
     }
 
     /// The state of the open picture, or null. Layers are a flat list, top first, each with its `depth` in groups.
@@ -157,6 +191,11 @@ impl Studio {
         let mut rows = Vec::new();
         flatten(v["layers"].take(), 0, &doc, &mut rows);
         v["layers"] = Value::Array(rows);
+        let guides = |vertical: bool, at: &[f64]| -> Vec<Value> {
+            at.iter().map(|p| json!({"at": p, "colour": doc.guides.color(vertical, *p).map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"))})).collect()
+        };
+        v["guides"] = json!({"vertical": guides(true, &doc.guides.vertical), "horizontal": guides(false, &doc.guides.horizontal)});
+        v["zero"] = json!(doc.ruler_origin);
         v
     }
 
@@ -382,24 +421,74 @@ impl Studio {
     }
 }
 
-/// Render the square page (`px`, `py`) of `side` output pixels at one output pixel per `factor` document pixels, as
-/// premultiplied RGBA. Pixels past the picture's edge are left clear.
+/// A page of the picture, `side` × `side` cells of `factor` × `factor` pixels, as premultiplied RGBA for the screen.
+/// Outside the picture it is clear.
 pub fn render_page(doc: &Document, factor: u32, px: i32, py: i32, side: u32, out: &mut [u8]) -> Res<()> {
     out.fill(0);
-    let source = page_source(doc, factor, px, py, side);
+    render_part(doc, factor, px, py, side, Rect::new(0, 0, side as i32, side as i32), out)
+}
+
+/// The cells `part` of a page again, counted from its corner. The rest of `out` stays as it is.
+pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
+    let (k, n) = (factor as i32, side as i32);
+    let part = part.intersect(&Rect::new(0, 0, n, n));
+    if out.len() < (side * side * 4) as usize {
+        return Err("the page does not fit".into());
+    }
+    let corner = (px * n * k, py * n * k);
+    let source = Rect::new(corner.0 + part.x0 * k, corner.1 + part.y0 * k, corner.0 + part.x1 * k, corner.1 + part.y1 * k);
+    let source = source.intersect(&doc.bounds());
     if source.is_empty() {
         return Ok(());
     }
-    let page = photocraft_compose::viewport::render_page(doc, source, factor, Interrupt::NONE)?;
-    let (width, side) = (page.rect.width() as usize, side as usize);
-    for (row, line) in page.px.chunks_exact(width.max(1)).zip(out.chunks_exact_mut(side * 4)) {
-        for ([r, g, b, a], o) in row.iter().zip(line.as_chunks_mut::<4>().0) {
-            let a = a.clamp(0.0, 1.0);
-            let q = |v: &f32| (v.clamp(0.0, 1.0) * a * 255.0 + 0.5) as u8;
-            *o = [q(r), q(g), q(b), (a * 255.0 + 0.5) as u8];
+    // The engine draws whole pixels far faster than small views. Up to a quarter it is quicker to take the mean of those.
+    if k > 4 {
+        let page = photocraft_compose::viewport::render_page(doc, source, factor, Interrupt::NONE)?;
+        for (y, line) in page.px.chunks_exact((page.rect.width() as usize).max(1)).enumerate() {
+            put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, side as usize, out);
         }
+        return Ok(());
+    }
+    let mut top = source.y0;
+    while top < source.y1 {
+        let strip = Rect::new(source.x0, top, source.x1, (top + 32 * k).min(source.y1));
+        let drawn = photocraft_compose::viewport::render_page(doc, strip, 1, Interrupt::NONE)?;
+        let width = strip.width() as usize;
+        for (i, rows) in drawn.px.chunks(width * k as usize).enumerate() {
+            let y = ((top - corner.1) / k) as usize + i;
+            if k == 1 {
+                put(rows.iter().copied(), part.x0 as usize, y, side as usize, out);
+                continue;
+            }
+            let mut sums = vec![[0f32; 4]; width.div_ceil(k as usize)];
+            for row in rows.chunks_exact(width) {
+                for (sum, cell) in sums.iter_mut().zip(row.chunks(k as usize)) {
+                    for [r, g, b, a] in cell {
+                        *sum = [sum[0] + r * a, sum[1] + g * a, sum[2] + b * a, sum[3] + a];
+                    }
+                }
+            }
+            let height = rows.len() / width;
+            let mean = sums.iter().enumerate().map(|(x, s)| {
+                let area = ((width - x * k as usize).min(k as usize) * height) as f32;
+                let a = if s[3] > 0.0 { s[3] } else { 1.0 };
+                [s[0] / a, s[1] / a, s[2] / a, s[3] / area]
+            });
+            put(mean, part.x0 as usize, y, side as usize, out);
+        }
+        top = strip.y1;
     }
     Ok(())
+}
+
+/// One row of colours into a page, premultiplied.
+fn put(line: impl Iterator<Item = [f32; 4]>, x: usize, y: usize, side: usize, out: &mut [u8]) {
+    let row = &mut out[(y * side + x) * 4..(y + 1) * side * 4];
+    for ([r, g, b, a], o) in line.zip(row.as_chunks_mut::<4>().0) {
+        let a = a.clamp(0.0, 1.0);
+        let q = |v: f32| (v.clamp(0.0, 1.0) * a * 255.0 + 0.5) as u8;
+        *o = [q(r), q(g), q(b), (a * 255.0 + 0.5) as u8];
+    }
 }
 
 /// The outline of the selection on a page: 1 where the outline runs, else 0. False when nothing is selected.

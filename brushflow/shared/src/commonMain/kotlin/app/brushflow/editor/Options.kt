@@ -65,6 +65,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
         Column(modifier, Arrangement.spacedBy(13.dp)) { with(t) { Under(e) } }
         return
     }
+    if (plain && e.tool.group == Group.Guides) return
     Row(look, Arrangement.spacedBy(if (plain) 0.dp else 6.dp), Alignment.CenterVertically) {
         e.task?.let { t ->
             with(t) { Bar(e) }
@@ -75,24 +76,25 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
             return@Row
         }
         Options(e)
-        if (!plain && e.tool.usesColour && e.tool != Tool.PaintBucket) Colours(e)
+        if (!plain && (e.tool.usesColour && e.tool != Tool.PaintBucket || e.tool.group == Group.Guides)) Colours(e)
     }
 }
 
 @Composable
 private fun RowScope.Options(e: Editor) {
-    val s = e.now
-    val t = e.tool
+    // The guides have their settings in the panel, so the brush stays at hand here.
+    val t = if (e.tool.group == Group.Guides) Tool.Brush else e.tool
+    val s = e.of(t)
     val part = Modifier.weight(1f)
     @Composable
-    fun size() = ValueSlider("Size", s.size, Sizes, part, SIZE_CURVE, ::px) { v -> e.set { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
+    fun size() = ValueSlider("Size", s.size, Sizes, part, SIZE_CURVE, ::px) { v -> e.set(t) { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
     @Composable
     fun percent(name: String, v: Float, change: ToolSettings.(Float) -> ToolSettings) =
-        ValueSlider(name, v, 0f..100f, part) { x -> e.set { change(x) } }
+        ValueSlider(name, v, 0f..100f, part) { x -> e.set(t) { change(x) } }
     @Composable
     fun opacity() = percent("Opacity", s.opacity) { copy(opacity = it.coerceAtLeast(1f)) }
     @Composable
-    fun everything(name: String) = Choice(name, Modifier.width(190.dp), on = s.allLayers) { e.set { copy(allLayers = !allLayers) } }
+    fun everything(name: String) = Choice(name, Modifier.width(190.dp), on = s.allLayers) { e.set(t) { copy(allLayers = !allLayers) } }
 
     when (t) {
         Tool.Brush, Tool.HistoryBrush, Tool.ArtHistoryBrush, Tool.AdjustmentBrush -> {
@@ -137,7 +139,7 @@ private fun RowScope.Options(e: Editor) {
         Tool.Gradient -> {
             opacity()
             for ((id, name) in listOf("" to "Linear", "radial" to "Radial", "angle" to "Angle", "reflected" to "Mirror", "diamond" to "Diamond")) {
-                Choice(name, on = s.mode == id) { e.set { copy(mode = id) } }
+                Choice(name, on = s.mode == id) { e.set(t) { copy(mode = id) } }
             }
         }
         Tool.Line -> size()
