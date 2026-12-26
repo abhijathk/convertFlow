@@ -32,6 +32,7 @@ data class RulerChoice(
     val lockAll: Boolean = false,
     /** Guides locked one by one, as `v:120.0` or `h:80.0`. */
     val locked: Set<String> = emptySet(),
+    val guide: DrawGuide = DrawGuide(),
 )
 
 /** A guide line: [vertical] ones stand at an x, the others lie at a y, in picture pixels. */
@@ -84,6 +85,7 @@ class Rulers(private val e: Editor) {
         cornerOpen = false
         preview = emptyList()
         zeroAsked = false
+        e.guide.mirror()
     }
 
     /** Rulers come with everything that makes them useful; guide lines may stay when they go. */

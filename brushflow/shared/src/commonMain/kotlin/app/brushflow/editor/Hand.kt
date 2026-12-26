@@ -22,6 +22,9 @@ import kotlin.math.roundToInt
 class Hand(private val e: Editor) {
     private var tool = Tool.Brush
 
+    /** Screen pixels in one dp. */
+    var dp = 1f
+
     /** The stroke under the finger. The one before it may still be on its way into the picture. */
     private var stroke: Live? = null
 
@@ -31,6 +34,7 @@ class Hand(private val e: Editor) {
     }
 
     private var from = Offset.Zero
+    private var steer: Steer? = null
 
     /** Where Clone Stamp and Healing Brush copy from, and how far the source lies from the finger once a stroke began. */
     var source: Offset? = null
@@ -38,12 +42,15 @@ class Hand(private val e: Editor) {
     private var sourceShift: Offset? = null
 
     fun down(p: StrokePoint) {
-        tool = e.tool
-        from = Offset(p.x.toFloat(), p.y.toFloat())
+        tool = e.inHand
+        val at = Offset(p.x.toFloat(), p.y.toFloat())
+        steer = if (tool.reach == Reach.Stroke || tool.reach == Reach.Drag) e.guide.steer(tool, at, dp) else null
+        from = steer?.start ?: at
         when (tool.reach) {
-            Reach.Stroke -> beginStroke(p)
+            Reach.Stroke -> beginStroke(if (from == at) p else StrokePoint(from.x.toDouble(), from.y.toDouble(), p.time, p.pressure, p.tiltX, p.tiltY, p.rotation))
             Reach.Drag -> e.trace = listOf(from, from)
             Reach.Outline -> e.trace = listOf(from)
+            Reach.Move -> e.move.down()
             Reach.Tap, Reach.View, Reach.Own -> Unit
         }
     }
@@ -51,8 +58,12 @@ class Hand(private val e: Editor) {
     fun move(points: List<StrokePoint>) {
         val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
         when (tool.reach) {
-            Reach.Stroke -> stroke?.let { s -> e.run { if (!s.failed) e.strokeChanged(e.engine.strokePush(points)) } }
-            Reach.Drag -> e.trace = listOf(from, at)
+            Reach.Stroke -> stroke?.let { s ->
+                val line = steer?.move(points) ?: points
+                if (line.isNotEmpty()) e.run { if (!s.failed) e.strokeChanged(e.engine.strokePush(line)) }
+            }
+            Reach.Drag -> e.trace = listOf(from, guided(at))
+            Reach.Move -> e.move.move(at - from, dp)
             Reach.Outline -> e.trace += points.map { Offset(it.x.toFloat(), it.y.toFloat()) }
             Reach.Tap, Reach.View, Reach.Own -> Unit
         }
@@ -62,8 +73,10 @@ class Hand(private val e: Editor) {
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
                 stroke = null
+                val end = steer?.end()
                 e.run {
                     try {
+                        if (!s.failed && end != null) e.strokeChanged(e.engine.strokePush(listOf(end)))
                         if (!s.failed) e.engine.strokeEnd()
                     } finally {
                         e.strokeDone()
@@ -71,9 +84,10 @@ class Hand(private val e: Editor) {
                 }
             }
             Reach.Tap -> tap(at)
+            Reach.Move -> if (!e.move.up()) e.command("layer.pickAt") { put("x", from.x); put("y", from.y) }
             Reach.Drag -> {
                 e.trace = emptyList()
-                drag(from, at)
+                drag(from, guided(at))
             }
             Reach.Outline -> {
                 val line = e.trace
@@ -84,8 +98,20 @@ class Hand(private val e: Editor) {
         }
     }
 
+    /** The other end of a line or box with the guide's help: along it for a line, on a crossing for both. */
+    private fun guided(at: Offset): Offset {
+        val s = e.guide.shape ?: return at
+        val g = e.guide.now
+        if (steer == null) return at
+        val straight = tool == Tool.Line || tool == Tool.Gradient
+        val to = if (g.snap) s.crossing(at) else at
+        val way = if (straight && g.assist) s.ways(from).maxByOrNull { kotlin.math.abs(it.dot(at - from)) } else null
+        return if (way == null) to else from + way * (to - from).dot(way)
+    }
+
     fun cancel() {
         e.trace = emptyList()
+        if (tool.reach == Reach.Move) e.move.cancel()
         if (stroke != null) {
             stroke = null
             e.run {
@@ -220,12 +246,6 @@ class Hand(private val e: Editor) {
         val small = r.width * e.view.scale < 4 && r.height * e.view.scale < 4
         fun JsonObjectBuilder.box() = putJsonArray("rect") { add(r.left); add(r.top); add(r.width); add(r.height) }
         when (tool) {
-            Tool.Move -> {
-                val dx = (b.x - a.x).roundToInt()
-                val dy = (b.y - a.y).roundToInt()
-                if (small) e.command("layer.pickAt") { put("x", a.x); put("y", a.y) }
-                else if (dx != 0 || dy != 0) e.command(tool.command) { put("dx", dx); put("dy", dy) }
-            }
             Tool.Gradient -> if (!small) e.command(tool.command) {
                 putJsonArray("from") { add(a.x); add(a.y) }
                 putJsonArray("to") { add(b.x); add(b.y) }
@@ -269,6 +289,7 @@ class Hand(private val e: Editor) {
                 put("weight", e.now.size)
                 put("fill", e.colour.hex)
             }
+            Tool.Ruler -> if (small) e.clearMeasure() else e.measured(a, b)
             Tool.Artboard, Tool.Slice -> if (!small) e.command(tool.command) { box() }
             Tool.Frame -> if (!small) e.command(tool.command) {
                 put("x", r.left.roundToInt())

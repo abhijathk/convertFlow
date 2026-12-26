@@ -2,6 +2,7 @@ package app.brushflow.menu
 
 import app.brushflow.editor.CommandTask
 import app.brushflow.editor.Editor
+import app.brushflow.editor.GuideKind
 import app.brushflow.editor.PanelTab
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
@@ -124,7 +125,14 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("Paint with any brush") { e.pick(Tool.SelectionBrush) }
         put("view.rulers") { e.rulers.toggle() }
         put("view.lockGuides") { e.rulers.set { copy(lockAll = !lockAll) } }
-        put("Symmetry") { e.tab = PanelTab.Guides }
+        for ((name, kind) in listOf("Symmetry" to GuideKind.Symmetry, "Perspective guide" to GuideKind.Perspective, "Isometric grid" to GuideKind.Isometric, "2D grid" to GuideKind.Grid)) put(name) {
+            e.pick(Tool.entries.first { it.guide == kind })
+            e.guide.toggle(kind)
+        }
+        put("Assisted drawing") {
+            e.guide.set { copy(assist = !assist) }
+            e.say(if (e.guide.now.assist) "Strokes follow the guide" else "Strokes go where the finger goes")
+        }
         put("Drawing guides") { e.tab = PanelTab.Guides }
         put("type.panels.character") { e.pick(Tool.HorizontalType) }
         put("type.panels.paragraph") { e.pick(Tool.HorizontalType) }

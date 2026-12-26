@@ -72,10 +72,12 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
     val cells = remember { HashMap<Tool, Rect>() }
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
-    fun take(t: Tool) {
+    fun take(t: Tool, chosen: Boolean = true) {
         open = null
         under = null
         e.pick(t)
+        // The bar's own button only opens the guides. Picking one from the group shows it.
+        if (chosen) t.guide?.let { k -> e.guide.set { copy(kind = k) } }
         e.say(t.label)
     }
 
@@ -97,7 +99,7 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
             if (lifted) {
                 val t = e.lead[group] ?: group.tools.first()
                 // A second tap on the group in use shows what else it holds.
-                if (e.tool.group == group) open = group else take(t)
+                if (e.tool.group == group) open = group else take(t, false)
                 return@awaitEachGesture
             }
             open = group
@@ -108,7 +110,7 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
                 under = cells.entries.firstOrNull { it.key.group == group && it.value.contains(at) }?.key
                 if (!c.pressed) break
             }
-            under?.let(::take)
+            under?.let { take(it) }
         }
     }
     val shape = RoundedCornerShape(23.dp)
@@ -125,7 +127,7 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
                     contentDescription = name
                     role = Role.Button
                     selected = on
-                    onClick { take(lead); true }
+                    onClick { take(lead, false); true }
                     onLongClick("Show the group") { open = g; true }
                 },
             Alignment.Center,
@@ -145,7 +147,7 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
             Arrangement.spacedBy(1.dp),
         ) { buttons(Modifier.weight(1f).fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth().height(50.dp).then(touch), Arrangement.spacedBy(2.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
-        open?.let { g -> HoldWindow(e, g, under, upright, buttons[g], here[0], cells, { open = null; under = null }, ::take) }
+        open?.let { g -> HoldWindow(e, g, under, upright, buttons[g], here[0], cells, { open = null; under = null }) { take(it) } }
     }
 }
 

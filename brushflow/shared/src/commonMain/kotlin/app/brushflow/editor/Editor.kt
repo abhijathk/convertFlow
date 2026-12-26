@@ -32,7 +32,9 @@ import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -146,6 +148,25 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     val rulers = Rulers(this)
+    val move = LayerMove(this)
+    val guide = DrawGuides(this)
+
+    /** The line of the Ruler tool, in the picture. */
+    var measure by mutableStateOf<Pair<Offset, Offset>?>(null)
+        private set
+
+    fun measured(a: Offset, b: Offset) {
+        measure = a to b
+        command("image.analysis.rulerTool") {
+            putJsonArray("start") { add(a.x); add(a.y) }
+            putJsonArray("end") { add(b.x); add(b.y) }
+        }
+    }
+
+    fun clearMeasure() {
+        measure = null
+        command("image.analysis.rulerTool") { put("clear", true) }
+    }
 
     /** Runs a menu command by its id. The app sets it. */
     var menu: (String) -> Unit = {}
@@ -154,8 +175,6 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var brushEditing by mutableStateOf(false)
     var shelf by mutableStateOf("Painting")
     var ownBrushes by mutableStateOf<List<String>>(emptyList())
-    var symmetry by mutableStateOf("Off")
-        private set
     var paletteName by mutableStateOf("brushFlow palette")
         private set
     var palette by mutableStateOf(StartPalette)
@@ -171,6 +190,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** Counts changes, for autosave. */
     var changes by mutableStateOf(0L)
         private set
+
+    /** The tool under the finger. With a guide in hand that is the brush, so the guide can be tried at once. */
+    val inHand get() = if (tool.group == Group.Guides && tool != Tool.Ruler) Tool.Brush else tool
 
     fun of(t: Tool): ToolSettings = settings[t] ?: defaults(t)
     val now get() = of(tool)
@@ -349,6 +371,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             thumbnails.clear()
             ants = null
             picture = null
+            measure = null
         }
         engine.command("tools.setColors", buildJsonObject { put("foreground", colour.hex) })
         // New guides take the design's colour. Those of a file keep theirs.
@@ -356,7 +379,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         engine.takeDamage()
         pages.damage(Damage.All)
         refresh()
-        withContext(Dispatchers.Main) { fit() }
+        withContext(Dispatchers.Main) {
+            fit()
+            again()
+        }
     }
 
     // --- the view ---
@@ -403,8 +429,13 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     // --- common actions ---
 
-    fun undo() = command("edit.undo").also { trace = emptyList() }
-    fun redo() = command("edit.redo")
+    fun undo() = command("edit.undo").also { trace = emptyList(); again() }
+    fun redo() = command("edit.redo").also { again() }
+
+    /** A step back takes the engine's symmetry with it, but the guide is still shown. */
+    private fun again() {
+        if (guide.now.kind == GuideKind.Symmetry) guide.mirror()
+    }
 
     fun props(layer: Long, change: JsonObjectBuilder.() -> Unit) = command("layer.setProps") {
         put("layer", layer)
@@ -433,11 +464,6 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     private var startBrushes: Set<String>? = null
-
-    fun symmetry(kind: String) {
-        symmetry = kind
-        if (kind == "Off") command("paint.symmetryDisable") else command("paint.setSymmetry") { put("mode", kind) }
-    }
 
     fun newPalette(from: List<Color>? = null, name: String = "New palette") {
         palette = from ?: colours.toList()

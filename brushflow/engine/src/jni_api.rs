@@ -5,7 +5,9 @@
 
 use photocraft_geom::Rect;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass, JDoubleArray, JString};
@@ -18,13 +20,17 @@ use crate::studio::{self, Damage, Studio};
 /// Numbers per point in the arrays Kotlin sends: x, y, pressure (negative: none), tilt x, tilt y, rotation, time in ms.
 const POINT: usize = 7;
 
-type Shared = Mutex<Studio>;
+type Shared = Arc<Mutex<Studio>>;
 
-fn studio<'a>(handle: jlong) -> Option<MutexGuard<'a, Studio>> {
-    // SAFETY: a handle is a pointer `create` leaked, and Kotlin stops using it before it calls `destroy`.
-    let shared = unsafe { (handle as *const Shared).as_ref() }?;
-    // A panic mid-command leaves the session usable: commands swap in a whole new document when they succeed.
-    Some(shared.lock().unwrap_or_else(PoisonError::into_inner))
+/// The open sessions by handle. A call that is still at work when its session is closed keeps it alive until it is done,
+/// and one that comes later finds nothing.
+static OPEN: Mutex<BTreeMap<jlong, Shared>> = Mutex::new(BTreeMap::new());
+
+/// Handles are never used twice.
+static NEXT: AtomicI64 = AtomicI64::new(1);
+
+fn sessions() -> MutexGuard<'static, BTreeMap<jlong, Shared>> {
+    OPEN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
@@ -32,7 +38,12 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
 }
 
 fn with<T>(handle: jlong, f: impl FnOnce(&mut Studio) -> Result<T, String>) -> Result<T, String> {
-    guarded(|| f(&mut *studio(handle).ok_or("the engine is closed")?))
+    guarded(|| {
+        let shared = sessions().get(&handle).cloned().ok_or("the engine is closed")?;
+        // A panic mid-command leaves the session usable: commands swap in a whole new document when they succeed.
+        let mut studio = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        f(&mut studio)
+    })
 }
 
 fn reply(env: &mut JNIEnv, result: Result<Value, String>) -> jstring {
@@ -100,14 +111,17 @@ macro_rules! export {
 
 export! {
     fn Java_app_brushflow_engine_NativeEngine_create(_env) -> jlong {
-        guarded(|| Ok(Box::into_raw(Box::new(Shared::new(Studio::new()))) as jlong)).unwrap_or(0)
+        guarded(|| {
+            let studio = Arc::new(Mutex::new(Studio::new()));
+            let handle = NEXT.fetch_add(1, Ordering::Relaxed);
+            sessions().insert(handle, studio);
+            Ok(handle)
+        }).unwrap_or(0)
     }
 
     fn Java_app_brushflow_engine_NativeEngine_destroy(_env, handle: jlong) {
-        if handle != 0 {
-            // SAFETY: `create` made this pointer with `Box::into_raw`, and Kotlin calls `destroy` once per handle.
-            drop(unsafe { Box::from_raw(handle as *mut Shared) });
-        }
+        let closed = sessions().remove(&handle);
+        let _ = guarded(|| { drop(closed); Ok(()) });
     }
 
     fn Java_app_brushflow_engine_NativeEngine_command(env, handle: jlong, id: JString<'l>, params: JString<'l>) -> jstring {

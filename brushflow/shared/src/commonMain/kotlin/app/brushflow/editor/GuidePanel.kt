@@ -89,15 +89,24 @@ internal fun GuideActions(e: Editor) {
 
 @Composable
 internal fun DrawingGuides(e: Editor) {
+    if (e.rulers.choice.lines && e.rulers.guides.isNotEmpty()) Toggle("Paint along guide lines", e.guide.now.alongLines) { on -> e.guide.set { copy(alongLines = on) } }
     Heading("Drawing guides")
-    var open by remember { mutableStateOf(false) }
-    val on = open || e.symmetry != "Off"
-    Grid(listOf(Tool.Symmetry, Tool.Perspective, Tool.Isometric, Tool.Grid2d), 2) { t, m ->
-        Choice(t.label, m, on = t == Tool.Symmetry && on, enabled = t == Tool.Symmetry) { open = !open }
-    }
-    if (on) Grid(listOf("Off", "vertical", "horizontal", "dual", "radial", "mandala"), 2) { m, mod ->
-        val names = mapOf("Off" to "No symmetry", "vertical" to "Left and right", "horizontal" to "Top and bottom", "dual" to "Quarters", "radial" to "Turning", "mandala" to "Mandala")
-        Choice(names.getValue(m), mod, on = e.symmetry == m) { e.symmetry(m) }
+    GuideKinds(e, GuideKind.entries.reversed())
+    if (e.tool == Tool.Ruler) Measuring(e)
+}
+
+/** Everything about guides in one column. A drawing guide that is shown comes first. */
+@Composable
+internal fun GuidePanel(e: Editor) {
+    if (e.guide.now.kind != null) {
+        GuideKinds(e)
+        GuideSettings(e)
+        GuideSwitches(e)
+        GuideActions(e)
+    } else {
+        GuideSwitches(e)
+        GuideActions(e)
+        DrawingGuides(e)
     }
 }
 
@@ -107,7 +116,7 @@ private const val CANT_READ = "That isn't a length. Try 3000, 20 mm, 50%, 1/3 or
 
 /** A field that keeps what is typed until Done, and says so when it can't be read. */
 @Composable
-private fun PlaceField(e: Editor, name: String, value: String, modifier: Modifier, onPlace: (String) -> Boolean) {
+internal fun PlaceField(e: Editor, name: String, value: String, modifier: Modifier, onPlace: (String) -> Boolean) {
     var typed by remember(value) { mutableStateOf<String?>(null) }
     fun done() {
         val t = typed ?: return

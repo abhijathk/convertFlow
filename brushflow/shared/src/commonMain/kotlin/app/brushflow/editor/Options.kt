@@ -66,7 +66,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
         return
     }
     if (plain && e.tool.group == Group.Guides) return
-    Row(look, Arrangement.spacedBy(if (plain) 0.dp else 6.dp), Alignment.CenterVertically) {
+    Row(look, Arrangement.spacedBy(if (plain && e.tool.reach == Reach.Stroke) 0.dp else 6.dp), Alignment.CenterVertically) {
         e.task?.let { t ->
             with(t) { Bar(e) }
             if (t.buttons && !e.panelShown) {
@@ -83,7 +83,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
 @Composable
 private fun RowScope.Options(e: Editor) {
     // The guides have their settings in the panel, so the brush stays at hand here.
-    val t = if (e.tool.group == Group.Guides) Tool.Brush else e.tool
+    val t = e.inHand
     val s = e.of(t)
     val part = Modifier.weight(1f)
     @Composable
@@ -147,9 +147,20 @@ private fun RowScope.Options(e: Editor) {
             if (t == Tool.OutlineFill) opacity() else Hint("Drag on the picture to draw it")
         }
         Tool.Move -> {
-            Hint("Drag to move the layer, tap to pick one")
-            for ((name, id) in listOf("Flip" to "edit.transform.flipHorizontal", "Turn" to "edit.transform.rotate90Cw")) Choice(name, Modifier.width(96.dp)) { e.command(id) }
+            val m = e.move
+            Choice("Snap", on = m.snap, side = 13.dp) { m.snap = !m.snap }
+            Choice("Free", on = m.free, side = 13.dp) { m.free = !m.free; if (m.free) e.say("The next move lines up with nothing") }
+            val box = m.shown?.box ?: m.boxNow()
+            for (vertical in listOf(true, false)) {
+                val at = box?.let { if (vertical) it.left else it.top }?.toDouble()
+                PlaceField(e, if (vertical) "X" else "Y", at?.let { e.rulers.placeText(vertical, it) } ?: "–", Modifier.width(128.dp)) { typed ->
+                    e.rulers.place(vertical, typed)?.let { m.place(vertical, it) } != null
+                }
+            }
+            Hint("")
+            for ((name, id) in listOf("Flip" to "edit.transform.flipHorizontal", "Turn" to "edit.transform.rotate90Cw")) Choice(name, side = 13.dp) { e.command(id) }
         }
+        Tool.Ruler -> Hint("Drag from one place to another to measure")
         Tool.Hand, Tool.RotateView, Tool.Zoom -> {
             Hint(if (t == Tool.Hand) "Drag to move the view" else if (t == Tool.Zoom) "Slide up to zoom in, down to zoom out" else "Drag around the middle to turn the view")
             Choice("Fit", Modifier.width(96.dp)) { e.fit() }

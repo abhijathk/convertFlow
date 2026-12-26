@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
 fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
     val p = LocalPalette.current
     // With a guide tool in hand the guides come first.
-    val tabs = if (e.tool.group == Group.Guides) listOf(PanelTab.Guides, PanelTab.Layers, PanelTab.Colour) else PanelTab.entries.take(4)
+    val tabs = if (e.tool.group == Group.Guides || e.tool == Tool.Move && e.rulers.choice.rulers) listOf(PanelTab.Guides, PanelTab.Layers, PanelTab.Colour) else PanelTab.entries.take(4)
     val tab = if (e.tab in tabs) e.tab else PanelTab.Layers
     Column(
         modifier.clip(RoundedCornerShape(23.dp)).background(p.panel).padding(14.dp),
@@ -78,11 +78,7 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
                 PanelTab.Colour -> ColourPanel(e, links)
                 PanelTab.Brushes -> BrushPanel(e, links)
                 PanelTab.Adjust -> AdjustPanel(e)
-                PanelTab.Guides -> {
-                    GuideSwitches(e)
-                    GuideActions(e)
-                    DrawingGuides(e)
-                }
+                PanelTab.Guides -> GuidePanel(e)
                 else -> {
                     LayerRows(e)
                     Heading("Selected layer")
@@ -112,7 +108,9 @@ fun WidePanel(e: Editor, links: EditorLinks) {
             PanelTab.Colour -> two({ ColourPicker(e) }, { Palettes(e, links) })
             PanelTab.Brushes -> two({ BrushList(e) }, { BrushUses(e, links) })
             PanelTab.Adjust -> two({ AdjustNow(e) }, { AdjustMore(e) })
-            PanelTab.Guides -> two({ GuideSwitches(e) }, { GuideActions(e); DrawingGuides(e) })
+            PanelTab.Guides ->
+                if (e.guide.now.kind != null) two({ GuideKinds(e); GuideSettings(e) }, { GuideSwitches(e); GuideActions(e) })
+                else two({ GuideSwitches(e) }, { GuideActions(e); DrawingGuides(e) })
             PanelTab.History -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { HistoryList(e) }
         }
     }

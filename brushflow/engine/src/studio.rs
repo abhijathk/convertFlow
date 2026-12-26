@@ -149,12 +149,40 @@ impl Studio {
         self.stroke_cancel();
         match id {
             "brushflow.addGuides" => self.add_guides(&params),
+            "brushflow.move" => self.move_layers(params),
+            "brushflow.symmetryLine" => self.symmetry_line(&params),
             "brushflow.guideLayout" => {
                 let l = photocraft_engine::guide_layout::calculate(&self.session, &params).map_err(text)?;
                 Ok(json!({"vertical": l.added.vertical, "horizontal": l.added.horizontal}))
             }
             _ => self.session.execute(id, params).map_err(text),
         }
+    }
+
+    /// Repeats strokes on the other side of the line through `points`. A tool setting: no step and no path in the picture.
+    fn symmetry_line(&mut self, params: &Value) -> Res<Value> {
+        use photocraft_engine::symmetry_cmds::{PaintingSymmetry, SymmetryAxis};
+        let points: Vec<[f64; 2]> = serde_json::from_value(params["points"].clone()).map_err(text)?;
+        let segments: Vec<_> = points.windows(2).map(|w| [w[0], w[1]]).filter(|[a, b]| a != b && [a, b].iter().all(|p| p.iter().all(|v| v.is_finite()))).collect();
+        if segments.is_empty() {
+            return Err("a mirror line needs two points".into());
+        }
+        let open = self.session.active_mut().ok_or(NOTHING_OPEN)?;
+        open.symmetry = Some(PaintingSymmetry::Path(SymmetryAxis { source: "Wave".into(), layer: None, segments }));
+        Ok(Value::Null)
+    }
+
+    /// A drag with the Move tool by `dx`, `dy`, with the settings PhotoCraft's own Move tool gives the command: the
+    /// selection goes along when whole layers move, and a layer dropped on another artboard joins it.
+    fn move_layers(&mut self, mut params: Value) -> Res<Value> {
+        let whole = self.session.active().is_some_and(|open| {
+            let selected = open.selected_layers();
+            open.doc.selection.is_some()
+                && (selected.len() > 1 || selected.iter().filter_map(|id| open.doc.layer(*id)).any(photocraft_engine::transform_cmds::moves_whole))
+        });
+        params["selection"] = json!(whole);
+        params["nest"] = json!(true);
+        self.session.execute("layer.translate", params).map_err(text)
     }
 
     /// Several guides in one history step called `label`: `vertical` and `horizontal` positions in pixels and a `color`

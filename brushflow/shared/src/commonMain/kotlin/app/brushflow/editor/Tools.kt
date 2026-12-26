@@ -17,6 +17,9 @@ enum class Reach {
     /** A free outline that closes when the finger lifts. */
     Outline,
 
+    /** Takes a layer along, which lines up with what is around it. */
+    Move,
+
     /** Moves the view. */
     View,
 
@@ -62,7 +65,7 @@ enum class Tool(val label: String, val icon: Icon, val reach: Reach, val command
     SingleRowMarquee("Single Row Marquee", ToolIcons.SingleRowMarquee, Reach.Tap, "select.rect"),
     SingleColumnMarquee("Single Column Marquee", ToolIcons.SingleColumnMarquee, Reach.Tap, "select.rect"),
 
-    Move("Move", ToolIcons.Move, Reach.Drag, "layer.translate"),
+    Move("Move", ToolIcons.Move, Reach.Move, "brushflow.move"),
     Artboard("Artboard", ToolIcons.Artboard, Reach.Drag, "layer.new.artboard"),
     Frame("Frame", ToolIcons.Frame, Reach.Drag, "layer.new.frame"),
     Hand("Hand", ToolIcons.Hand, Reach.View),
@@ -119,6 +122,15 @@ enum class Tool(val label: String, val icon: Icon, val reach: Reach, val command
     ;
 
     val group get() = Group.entries.first { this in it.tools }
+
+    /** The guide a guide tool shows. */
+    val guide get() = when (this) {
+        Symmetry -> GuideKind.Symmetry
+        Perspective -> GuideKind.Perspective
+        Isometric -> GuideKind.Isometric
+        Grid2d -> GuideKind.Grid
+        else -> null
+    }
 
     /** Tools that leave paint, so the picture's colours sit next to their sliders. */
     val usesColour get() = when (this) {

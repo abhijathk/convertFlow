@@ -35,11 +35,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -61,7 +63,13 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
     val light = LocalPalette.current.light
     val shadow = remember { shadowImage() }
     val margin = with(androidx.compose.ui.platform.LocalDensity.current) { (if (e.rulers.choice.rulers) 40.dp else 25.dp).toPx() }
-    SideEffect { e.margin = margin }
+    val haptic = LocalHapticFeedback.current
+    val dp = with(androidx.compose.ui.platform.LocalDensity.current) { 1.dp.toPx() }
+    SideEffect {
+        e.margin = margin
+        e.hand.dp = dp
+        e.move.buzz = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
     val squares = with(androidx.compose.ui.platform.LocalDensity.current) { remember(light, density) { squaresImage(light, 8.dp.roundToPx()) } }
     Box(
         modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Picture" }
@@ -73,7 +81,9 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
             val t = e.task
             if (t != null) with(t) { over(e) } else trace(e)
         }
+        DrawGuideView(e)
         RulerView(e)
+        MoveView(e)
     }
 }
 
@@ -205,7 +215,7 @@ private fun DrawScope.trace(e: Editor) {
         val (a, b) = points
         when {
             e.tool.reach != Reach.Drag -> points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-            e.tool == Tool.Gradient || e.tool == Tool.Line || e.tool == Tool.Ruler || e.tool == Tool.Move -> {
+            e.tool == Tool.Gradient || e.tool == Tool.Line || e.tool == Tool.Ruler -> {
                 path.moveTo(a.x, a.y)
                 path.lineTo(b.x, b.y)
             }
@@ -227,8 +237,8 @@ private fun DrawScope.trace(e: Editor) {
         }
     }
     val finger = e.finger
-    if (finger != null && e.tool.reach == Reach.Stroke) {
-        val r = (e.now.size * e.view.scale / 2).coerceAtLeast(3.dp.toPx())
+    if (finger != null && e.inHand.reach == Reach.Stroke) {
+        val r = (e.of(e.inHand).size * e.view.scale / 2).coerceAtLeast(3.dp.toPx())
         drawCircle(dark, r + 1.dp.toPx(), finger, style = Stroke(1.dp.toPx()))
         drawCircle(Color.White, r, finger, style = Stroke(1.75.dp.toPx()))
     }
@@ -247,7 +257,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
         do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed })
         return@awaitEachGesture
     }
-    if (rulerTouch(e, first)) return@awaitEachGesture
+    if (rulerTouch(e, first) || guideTouch(e, first)) return@awaitEachGesture
     val began = first.uptimeMillis
     var path = 0f
     val task = e.task

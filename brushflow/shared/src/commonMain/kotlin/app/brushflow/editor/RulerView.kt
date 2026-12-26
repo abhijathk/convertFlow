@@ -55,7 +55,7 @@ private val STRIP = 28.dp
 private val REACH = 48.dp
 
 val GuideColour = Color(0xFF45B3B6)
-private val Distance = Color(0xFFDC6BB0)
+internal val Distance = Color(0xFFDC6BB0)
 private val Cream = Color(0xFFFDF6E6)
 private val Ink = Color(0xFF1B1E25)
 
@@ -224,7 +224,7 @@ private fun DrawScope.corner(e: Editor, strip: Float, p: Palette, texts: TextMea
     drawText(t, topLeft = Offset((strip - t.size.width) / 2 + 1.5.dp.toPx(), (strip - t.size.height) / 2 + 1.5.dp.toPx()))
 }
 
-private fun DrawScope.pill(t: TextLayoutResult, centre: Offset, colour: Color, side: Float, above: Float, round: Float) {
+internal fun DrawScope.pill(t: TextLayoutResult, centre: Offset, colour: Color, side: Float, above: Float, round: Float) {
     val box = Size(t.size.width + side * 2, t.size.height + above * 2)
     // It stays on the screen whole.
     val c = Offset(
@@ -276,8 +276,7 @@ private fun DrawScope.helpers(e: Editor, d: GuideDrag, texts: TextMeasurer, big:
         }
     }
     val c = d.finger
-    drawCircle(Cream.copy(alpha = .35f), 27.dp.toPx(), c)
-    drawCircle(Cream.copy(alpha = .95f), 25.5.dp.toPx(), c, style = Stroke(3.dp.toPx()))
+    fingerMark(c)
     val name = d.caught?.label.orEmpty()
     val text = when {
         d.gone && d.from != null -> "Remove"
@@ -285,10 +284,20 @@ private fun DrawScope.helpers(e: Editor, d: GuideDrag, texts: TextMeasurer, big:
         name.isEmpty() -> r.placeText(d.vertical, d.at)
         else -> r.placeText(d.vertical, d.at) + " · " + name
     }
-    // Above the finger, or below it at the top of the screen.
+    above(texts.measure(text, big), c)
+}
+
+/** The ring around the finger. */
+internal fun DrawScope.fingerMark(c: Offset) {
+    drawCircle(Cream.copy(alpha = .35f), 27.dp.toPx(), c)
+    drawCircle(Cream.copy(alpha = .95f), 25.5.dp.toPx(), c, style = Stroke(3.dp.toPx()))
+}
+
+/** A yellow label above the finger, or below it at the top of the screen. */
+internal fun DrawScope.above(t: TextLayoutResult, finger: Offset) {
     val high = 66.dp.toPx()
-    val y = if (c.y - high < 48.dp.toPx()) c.y + high else c.y - high
-    pill(texts.measure(text, big), Offset(c.x, y), Color(0xFFFFC53D), 15.dp.toPx(), 9.dp.toPx(), 16.dp.toPx())
+    val y = if (finger.y - high < 48.dp.toPx()) finger.y + high else finger.y - high
+    pill(t, Offset(finger.x, y), Color(0xFFFFC53D), 15.dp.toPx(), 9.dp.toPx(), 16.dp.toPx())
 }
 
 // --- the finger ---
