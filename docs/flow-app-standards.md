@@ -164,6 +164,7 @@ on a soft grey page, rounded fields, pill buttons with a dark primary, and Inter
   gets the look with nothing extra. A tool with its own view uses the shared tokens (`--surface`, `--field`, `--tint`,
   `--dark`) instead of fixed colours.
 - The Image Editor and Notepad are compiled apps drawn on a canvas; only the frame around them follows this file.
+- The side panel uses the brushFlow icon (small version, own colours in every state) for the Image Editor; the other side panel icons are plain line icons.
 
 ## Checks that run for every app
 
