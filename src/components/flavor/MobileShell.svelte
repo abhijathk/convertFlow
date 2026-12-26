@@ -4,14 +4,14 @@
   import HtmlOut from './HtmlOut.svelte';
   import Keypad from './Keypad.svelte';
   import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
-  import { TOOL_BRIEF, modeBrief } from '../../lib/flavor-briefs';
+  import { TOOL_BRIEF, TOOL_NAME, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount, tick, untrack } from 'svelte';
-  import { TOOL_META, getMeta, searchMeta } from '../../lib/toolkit/meta';
+  import { TOOL_META, getMeta as metaOf, searchMeta } from '../../lib/toolkit/meta';
   import { loadToolDef } from '../../lib/toolkit/loader';
   import type { ToolDef, ToolOpts, ToolOption, ToolOutput } from '../../lib/toolkit/types';
-  import { defaultOpts, runTool, outOfRange, emptyNumber, rangeProblem } from '../../lib/toolkit/run';
+  import { defaultOpts, runTool, runFileTool, outOfRange, emptyNumber, rangeProblem } from '../../lib/toolkit/run';
   import { FLAVOR, FLAVOR_NAME, APP_VERSION, BRAND, HIDDEN_TOOLS, HIDDEN_MODES, ONLINE_MODES } from '../../lib/flavor';
   import type { Component } from 'svelte';
   import { saveFile } from '../../lib/save-file';
@@ -33,6 +33,16 @@
   // Icon paths are the kit's own.
   const P: Record<string, string> = {
     search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+    // securityFlow
+    key: 'M12 8.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0M10.8 11.6 20.5 21.3M17.5 18.3l2.2-2.2M15 15.8l2-2',
+    token: 'M8 4C6 4 5 5 5 7v2l-2 3 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2l2 3-2 3v2c0 2-1 3-3 3M12 9v6M9.4 10.5l5.2 3M14.6 10.5l-5.2 3',
+    otp: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10.5 18.5h3M9 9.5h.01M12 9.5h.01M15 9.5h.01M9 13h.01M12 13h.01M15 13h.01',
+    hash: 'M9.5 3.5 7.5 20.5M16.5 3.5l-2 17M4.5 9h16M3.5 15h16',
+    filelock: 'M13 3H6v18h5M13 3l5 5v2.5M13 3v5h5M13 15.5h8V21h-8zM15 15.5v-2a2 2 0 0 1 4 0v2',
+    terminal: 'M3 5h18v14H3zM7 10l3 2.2L7 14.4M12.5 15h4.5',
+    cipher: 'M3 17.5 6.5 6.5l3.5 11M4.4 13.5h4.2M14 6.5h6.5l-6.5 11h6.5',
+    shield: 'M12 3 19 6v5.2c0 4.8-3 8.4-7 9.8-4-1.4-7-5-7-9.8V6zM9 12.2l2.2 2.2 4-4.2',
+    mail: 'M3 6h18v12H3zM3.5 6.5 12 13l8.5-6.5',
     arrow: 'M4 12h16m-6-6 6 6-6 6',
     back: 'M20 12H4m6-6-6 6 6 6',
     chev: 'm9 5 7 7-7 7',
@@ -117,7 +127,9 @@
     { id: 'saved', label: 'Saved', icon: 'bookmark' }, { id: 'history', label: 'History', icon: 'clock' }, { id: 'settings', label: 'Settings', icon: 'gear' },
   ];
 
-  const metas = TOOL_META.filter(t => (!FLAVOR || t.category === FLAVOR) && !HIDDEN_TOOLS.includes(t.id));
+  // A tool's name in the apps: the site's name, or a shorter one where the site's is too long for a phone (TOOL_NAME)
+  const getMeta = (id: string) => { const m = metaOf(id); return m && TOOL_NAME[id] ? { ...m, name: TOOL_NAME[id] } : m; };
+  const metas = TOOL_META.filter(t => (!FLAVOR || t.category === FLAVOR) && !HIDDEN_TOOLS.includes(t.id)).map(t => (TOOL_NAME[t.id] ? { ...t, name: TOOL_NAME[t.id] } : t));
   const partsOf = (id: string) => UNIT_PARTS[id];
   const qtyOf = (toolId: string, qid: string): Quantity | undefined => partsOf(toolId)?.flatMap(g => g[1]).find(q => q.id === qid);
   const toolOfQty = (qid: string) => metas.find(m => partsOf(m.id)?.some(g => g[1].some(q => q.id === qid)));
@@ -138,6 +150,8 @@
     'mechanism-animator': 'play', 'plot-studio': 'trend', 'lab-timer': 'timer', 'lab-notebook': 'note', 'chromatography-lab': 'bands',
     'digital-embedded': 'chip', 'circuit-design': 'sine', 'components-wiring': 'resistor', 'power-batteries': 'battery', 'rf-signals': 'antenna',
     'pc-hardware': 'monitor', 'hardware-reference': 'pins', 'bus-protocol-simulators': 'bus',
+    'password-generator': 'key', 'password-strength': 'gauge', 'token-generator': 'token', 'totp-generator': 'otp', 'file-hash': 'hash',
+    'file-encryption': 'filelock', 'key-pair-generator': 'terminal', 'classic-ciphers': 'cipher', 'security-analysis': 'shield', 'pgp-tools': 'mail',
   };
   const iconOf = (id: string) => TOOL_ICON[id] ?? 'ruler';
   // Interactive tool screens a section app can show. Listed one by one (not customViews.ts) so each app's bundle keeps only its own.
@@ -305,7 +319,7 @@
     if (tab !== 'tools' && (v.k === 'tool' || v.k === 'conv' || v.k === 'mode')) {
       const id = v.k === 'tool' ? v.id : v.tool;
       switchTab('tools', true);
-      trail = v.k === 'tool' ? [{ k: 'tools' }, v] : [{ k: 'tools' }, { k: 'tool', id }, v];
+      trail = v.k === 'tool' || (v.k === 'mode' && isSingle(id)) ? [{ k: 'tools' }, v] : [{ k: 'tools' }, { k: 'tool', id }, v];
       return;
     }
     trail = [...trail.slice(0, -1), { ...view, y: scroller?.scrollTop ?? 0 }, v];
@@ -459,7 +473,13 @@
     recent = [qid, ...recent.filter(x => x !== qid)].slice(0, 12); store('recent', recent);
     if (view.k === 'conv') trail = [...trail.slice(0, -1), { k: 'conv', tool: toolId, qty: qid }]; else go({ k: 'conv', tool: toolId, qty: qid });
   }
-  function openTool(id: string) { go({ k: 'tool', id }); }
+  // A tool with one screen (no screens to pick from and no custom view) opens straight on that screen; Back leads to All tools.
+  const isSingle = (id: string) => { const d = loaded[id]; return !!d && !d.modes?.length && !(d.custom && CUSTOM_VIEWS[d.custom]) && !partsOf(id); };
+  function openTool(id: string) {
+    if (isSingle(id)) { openMode(id, ''); return; }
+    go({ k: 'tool', id });
+    if (!loaded[id]) loadToolDef(id).then(d => { loaded[id] = d; if (isSingle(id) && view.k === 'tool' && view.id === id) { trail = trail.slice(0, -1); openMode(id, ''); } }).catch(() => {});
+  }
   function swap() { buzz(); [from, to] = [to, from]; }
   // Picker: a scrollable in-app sheet instead of the browser's drop-down (units and size options).
   type Sheet = { title: string; items: { value: string; label: string; sub?: string }[]; current: string; set: (v: string) => void };
@@ -483,18 +503,25 @@
 
   // ── size tools: one live form per mode ──
   let mOpts = $state<ToolOpts>({}), mOut = $state<ToolOutput | null>(null), mErr = $state('');
+  // A tool still waiting for what it works on ("Paste a PGP key") says so as a plain prompt, not as an error
+  let mPrompt = $state(false);
+  const failed = (e: unknown, fallback: string) => { const m = e instanceof Error ? e.message : fallback; mOut = null; mErr = m; mPrompt = /^(Enter|Type|Paste|Choose|Pick|Select|Add) /.test(m); };
   // Calculators that read a list (cash flows, debts, expenses) take it in a text box, prefilled with the tool's example.
   let mInput = $state(''), mInput2 = $state('');
+  // Tools that work on a file (hash, encrypt) read the file picked here; it never leaves the phone.
+  let mFiles = $state<File[]>([]);
   const mDef = $derived(view.k === 'mode' ? loaded[view.tool] : undefined);
   const mFields = $derived.by((): ToolOption[] => {
     if (!mDef || view.k !== 'mode') return [];
-    const pre = view.mode + '.';
-    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.proOnly || pro.on) && (!o.showIf?.and || ([] as string[]).concat(o.showIf.and.is).includes(String(mOpts[o.showIf.and.key]))));
+    // A tool with screens prefixes each option with its screen; a single-screen tool's options have no prefix
+    const pre = view.mode ? view.mode + '.' : '';
+    const holds = (c?: { key: string; is: string | string[] }) => !c || ([] as string[]).concat(c.is).includes(String(mOpts[c.key]));
+    return (mDef.options ?? []).filter(o => o.key.startsWith(pre) && (!o.proOnly || pro.on) && (o.showIf?.key === 'mode' || holds(o.showIf)) && holds(o.showIf?.and));
   });
   function openMode(toolId: string, mode: string) {
     const d = loaded[toolId]; if (!d) return;
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
-    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? ''; typed = {};
+    mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? ''; typed = {}; mFiles = [];
     if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
@@ -503,19 +530,25 @@
   const inLabel = (n: 1 | 2) => { if (!mDef || view.k !== 'mode') return ''; return (n === 1 ? (mDef.inputLabelByMode?.[view.mode] ?? mDef.inputLabel) : (mDef.input2LabelByMode?.[view.mode] ?? mDef.input2Label)) ?? (n === 1 ? 'Input' : 'Second input'); };
   const fieldLabel = (o: ToolOption) => (mDef?.countryAware ? localise(o.label, getCountry(country)) : o.label);
   $effect(() => {
-    const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2; if (!d) return;
+    const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2, files = mFiles; if (!d) return;
     const v = view as { tool: string; mode: string };
     if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
-    if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
+    if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mPrompt = false; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
     // an emptied number box asks for a value instead of drawing a result from a blank
     const blank = emptyNumber(mFields, o);
-    if (blank) { mOut = null; mErr = `Enter a value for ${fieldLabel(blank)}.`; return; }
+    if (blank) { mOut = null; mPrompt = false; mErr = `Enter a value for ${fieldLabel(blank)}.`; return; }
     // a value past a box's limits shows why instead of a result worked out from a different value
     const over = rangeProblem(mFields, o, fieldLabel);
-    if (over) { mOut = null; mErr = over; return; }
+    if (over) { mOut = null; mPrompt = false; mErr = over; return; }
     let live = true;
     if (pro.on) o.__pro = true;
-    runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; } }).catch(e => { if (live) { mOut = null; mErr = e instanceof Error ? e.message : 'Check the values'; } });
+    if (mKind === 'files') {
+      if (!files.length) { mOut = null; mPrompt = false; mErr = ''; return; }
+      // a short pause so typing a password or a hash does not rework a large file on every key
+      const t = setTimeout(() => runFileTool(d, files, o).then(r => { if (live) { mOut = r; mErr = ''; mPrompt = false; } }).catch(e => { if (live) failed(e, 'Check the file'); }), 350);
+      return () => { live = false; clearTimeout(t); };
+    }
+    runTool(d, mKind === 'text' || mKind === 'two' ? i1 : '', o, mKind === 'two' ? i2 : undefined).then(r => { if (live) { mOut = r; mErr = ''; mPrompt = false; } }).catch(e => { if (live) failed(e, 'Check the values'); });
     return () => { live = false; };
   });
   const choiceLabel = (o: ToolOption) => o.choices?.find(c => c.value === String(mOpts[o.key]))?.label ?? String(mOpts[o.key]);
@@ -937,6 +970,16 @@
             {#await import('../toolkit/BusLab.svelte')}<div class="loadrow" aria-busy="true"><span class="cf-spinner" aria-hidden="true"></span><small>Opening the simulator…</small></div>{:then lab}<lab.default initial={(view as { mode: string }).mode.slice(4)} />{:catch}<div class="formula err" role="alert">The simulator could not load.</div>{/await}
           </div>
         {:else}
+        {#if mKind === 'files'}
+          {@const many = mDef.multipleByMode?.[(view as { mode: string }).mode] ?? mDef.multiple ?? false}
+          <div class="card form filepick" data-files>
+            <small>{many ? 'Files' : 'File'}</small>
+            <label class="btn pickbtn">{@render ic('file')}<span>{mFiles.length ? (many ? 'Choose other files' : 'Choose another file') : (many ? 'Choose files' : 'Choose a file')}</span>
+              <input type="file" class="vh" accept={mDef.acceptByMode?.[(view as { mode: string }).mode] ?? mDef.accept ?? undefined} multiple={many} onchange={(e) => { mFiles = [...(e.currentTarget.files ?? [])]; }} /></label>
+            {#each mFiles as f (f.name + f.size)}<div class="between fileline"><span>{f.name}</span><small>{f.size < 1024 ? `${f.size} B` : f.size < 1048576 ? `${(f.size / 1024).toFixed(1)} KB` : `${(f.size / 1048576).toFixed(1)} MB`}</small></div>{/each}
+            {#if !mFiles.length}<small class="hint">The file stays on your phone. Nothing is uploaded.</small>{/if}
+          </div>
+        {/if}
         {#if mKind === 'text' || mKind === 'two'}
           <div class="card form">
             <small>{inLabel(1)}</small>
@@ -963,7 +1006,8 @@
           {/each}
         </div>{/if}
         {#if ONLINE_MODES[(view as { tool: string }).tool]?.includes((view as { mode: string }).mode)}<div class="formula">Uses live data, so it needs an internet connection.</div>{/if}
-        {#if mErr}<div class="formula err" role="alert">{mErr}</div>
+        {#if mErr && mPrompt}<div class="formula prompt" role="status">{mErr}</div>
+        {:else if mErr}<div class="formula err" role="alert">{mErr}</div>
         {:else if mOut}
           <!-- marks where the result starts, for the "see the result" button -->
           <div class="resmark" bind:this={resEl}></div>
@@ -1096,6 +1140,10 @@
   /* no fill behind the graphic: the banner sits on the page's own colour in light and dark */
   .hero .bg.lt { background-color: transparent; } .hero .bg.dk { background-color: transparent; opacity: 0; }
   .dark .hero .bg.lt { opacity: 0; } .dark .hero .bg.dk { opacity: 1; }
+  .filepick .pickbtn { position: relative; margin-top: 10px; background: var(--bg); color: var(--ink); }
+  .filepick .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .filepick .fileline { margin-top: 10px; gap: 10px; } .filepick .fileline span { min-width: 0; overflow-wrap: anywhere; font-weight: 550; }
+  .filepick .hint { display: block; margin-top: 10px; }
   .btn { background: var(--primary); color: var(--on); border-radius: 25px; display: flex; justify-content: center; align-items: center; gap: 9px; font-weight: 600; padding: 15px 18px; min-height: 49px; width: 100%; }
   .btn svg { width: 18px; height: 18px; }
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
@@ -1177,6 +1225,7 @@
   .result .amount { overflow-wrap: anywhere; }
   .formula { font-size: calc(12px * var(--ts, 1)); text-align: center; margin: 17px 0; color: var(--muted); }
   .formula.err { color: #c34640; }
+  .formula.prompt { font-size: calc(14px * var(--ts, 1)); text-align: left; background: var(--card); border-radius: 18px; padding: 14px 16px; margin: 0 0 12px; }
   .actionrow { display: flex; gap: 9px; }
   .actionrow .circle { width: 50px; height: 50px; border-radius: 17px; }
   .nav { display: flex; align-items: center; background: var(--card); margin: 0 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); padding: 8px; justify-content: space-around; border-radius: 26px; box-shadow: var(--shadow); }

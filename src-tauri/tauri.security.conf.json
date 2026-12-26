@@ -1,0 +1,12 @@
+{
+  "productName": "securityFlow",
+  "identifier": "live.convertflow.security",
+  "build": {
+    "frontendDist": "../dist-flavor/security",
+    "beforeBuildCommand": "node scripts/build-flavor.mjs security"
+  },
+  "bundle": {
+    "shortDescription": "Password, passphrase and token generators, 2FA codes, file encryption, key pairs, PGP and security analysis that work offline.",
+    "longDescription": "securityFlow brings password and passphrase generators, a strength checker, random tokens, 2FA codes, file hashing and encryption, RSA, ECDSA and Ed25519 key pairs, PGP and security analysis tools to your phone. Everything runs on your device, and nothing you type or make is sent anywhere."
+  }
+}

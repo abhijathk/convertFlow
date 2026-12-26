@@ -57,6 +57,17 @@ export const SOURCES: Record<string, string | Record<string, string>> = {
   'pc-hardware': FORMULA,
   'hardware-reference': 'USB Type-C: USB-IF Type-C specification; Raspberry Pi: raspberrypi.com documentation; RJ45: TIA-568',
   'bus-protocol-simulators': 'I²C, SPI and UART timing from the protocol specifications',
+  // securityFlow
+  'password-generator': { _: 'Randomness: Web Crypto API (crypto.getRandomValues), unbiased sampling', passphrase: 'Words: EFF large wordlist (7,776 words); randomness: Web Crypto API', bip39: 'BIP-0039 English wordlist and checksum (bitcoin/bips)' },
+  'password-strength': 'Entropy estimate log₂(poolᴸ) with pattern penalties; guidance: NIST SP 800-63B',
+  'token-generator': 'Randomness: Web Crypto API (crypto.getRandomValues)',
+  'totp-generator': 'TOTP: RFC 6238; HOTP: RFC 4226; Base32: RFC 4648',
+  'file-hash': 'SHA-1 and SHA-2: FIPS 180-4; MD5: RFC 1321',
+  'file-encryption': 'AES-256-GCM: NIST SP 800-38D; key from password: PBKDF2-SHA-256, 250,000 rounds (RFC 8018)',
+  'key-pair-generator': 'Web Crypto key generation; PEM: PKCS #8 and SPKI (RFC 5208, RFC 5280); OpenSSH public keys: RFC 4253 and RFC 8709',
+  'classic-ciphers': 'Historical ciphers; not for protecting real secrets',
+  'security-analysis': { _: FORMULA, hash: 'Hash formats: published formats of common hash and crypt schemes', headers: 'OWASP Secure Headers Project and MDN', cvss: 'CVSS v3.1 specification (FIRST)', packet: 'IPv4: RFC 791; TCP: RFC 9293; UDP: RFC 768; ICMP: RFC 792', xor: 'Frequency analysis of English text', lookalike: 'Look-alike mapping modelled on Unicode TR #39 skeletons' },
+  'pgp-tools': 'OpenPGP: RFC 9580, through OpenPGP.js',
 };
 /** A tool's source line; a screen's line wins over the tool's, and a country's (for tax rules) over the screen's. */
 export function sourceFor(tool: string, mode?: string, country?: string): string {
@@ -71,6 +82,7 @@ export const APP_DATA: Partial<Record<ToolCategory, string[]>> = {
   units: ['Unit factors: NIST SP 811 and the SI Brochure (BIPM, 9th ed.)', 'Sizes: ISO 8653 (rings) and ISO 216 (paper)'],
   business: ['US federal tax 2025–2027: IRS', 'Australia 2025–26 and 2026–27: ATO', 'UK 2026–27: HMRC', 'India FY 2026–27: Income-tax Act', 'Social Security 2026: SSA'],
   chemistry: ['Atomic weights: IUPAC 2021', 'Ionisation energies: NIST ASD', 'Melting, boiling and Ksp: CRC Handbook', 'Constants: CODATA 2022', 'CAS numbers: CAS Common Chemistry, via PubChem', 'Hazard labels: EU CLP Annex VI or ECHA C&L notifications, via PubChem'],
+  security: ['TOTP: RFC 6238', 'CVSS v3.1: FIRST', 'Passphrase words: EFF large wordlist', 'BIP39 wordlist: bitcoin/bips', 'OpenPGP: RFC 9580'],
   hardware: ['E-series: IEC 60063', 'Wire gauge: ASTM B258', 'CRC catalogue: CRC RevEng', 'USB Type-C: USB-IF'],
 };
 
@@ -79,5 +91,6 @@ export const APP_EXTRAS: Partial<Record<ToolCategory, string[]>> = {
   units: ['Batch conversion: turn it on above to convert a list of values at once', 'Custom units: add your own unit to any converter'],
   business: ['Tax year picker on the income tax calculator', 'Side-by-side scenarios: keep one result and compare', 'A reminder that results are general information'],
   chemistry: ['Uncertainty (±) on atomic masses and molar masses', 'Isotope abundances (as percentages) on each element', 'CAS numbers for elements and compounds, checked against CAS Common Chemistry', 'GHS hazard labels from the EU harmonised list or ECHA notifications'],
+  security: ['Each result lists the standard it follows, like RFC 6238 for 2FA codes'],
   hardware: ['Tolerance ranges on resistor, divider and timing results'],
 };

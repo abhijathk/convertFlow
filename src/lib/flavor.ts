@@ -21,6 +21,7 @@ const BRANDS: Partial<Record<ToolCategory, FlavorBrand>> = {
   units: { accent: ['#2f7fc4', '#7cc0f2'], tint: ['#d9edf9', '#263f50'], focus: ['#55b3fa', '#55b3fa'], cta: 'Open converter', countLabel: 'Converters · units' },
   business: { accent: ['#1d7a58', '#7ddcb4'], tint: ['#ebf8f1', '#24443a'], focus: ['#1d7a58', '#7ddcb4'], cta: 'Open calculator', countLabel: 'Tools · calculators' },
   chemistry: { accent: ['#6a4bc4', '#c2b3ff'], tint: ['#f5f3fd', '#33294d'], focus: ['#6a4bc4', '#c2b3ff'], cta: 'Open a tool', countLabel: 'Tools · calculators' },
+  security: { accent: ['#b4234f', '#ff94b2'], tint: ['#fdf0f3', '#4a2532'], focus: ['#b4234f', '#ff94b2'], cta: 'Open a tool', countLabel: 'Tools · generators' },
   hardware: { accent: ['#a65200', '#ffb877'], tint: ['#fdf3e8', '#4a3422'], focus: ['#a65200', '#ffb877'], cta: 'Open a tool', countLabel: 'Tools · calculators' },
 };
 export const BRAND: FlavorBrand = BRANDS[FLAVOR ?? 'units'] ?? BRANDS.units!;

@@ -89,7 +89,7 @@ const encryptFile = fileTool('encrypt-file', 'Encrypt File', 'lock', 'Protect an
 }, { options: [txt('password', 'Password')] });
 const decryptFile = fileTool('decrypt-file', 'Decrypt File', 'lock', 'Decrypt a .jkenc file made by Encrypt File.', async (files, o) => {
   const b = await readBytes(files[0]), m = MAGIC.length;
-  if (b.length < m + 29 || [...MAGIC].some((x, i) => b[i] !== x)) throw new ToolError('This is not a file made by Encrypt File.');
+  if (b.length < m + 29 || [...MAGIC].some((x, i) => b[i] !== x)) throw new ToolError('This is not an encrypted .jkenc file. Pick a file made with Encrypt.');
   try {
     const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(m + 16, m + 28) }, await deriveAesKey(String(o.password), b.slice(m, m + 16), ['decrypt']), b.slice(m + 28)));
     const n = (pt[0] << 8) | pt[1], name = new TextDecoder().decode(pt.slice(2, 2 + n)) || 'decrypted';

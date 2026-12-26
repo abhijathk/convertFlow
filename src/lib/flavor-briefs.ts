@@ -1,11 +1,21 @@
 // Short lines under each tool and each calculator in the section apps, kept to a few words the way unitsFlow
 // lists its converters ("Length · 115 units"). The full About text still shows on each calculator's screen.
+// A shorter name in the apps where the site's tool name is too long for a phone's page title.
+export const TOOL_NAME: Record<string, string> = {
+  'security-analysis': 'Security Analysis', 'pgp-tools': 'PGP Keys & Messages', 'key-pair-generator': 'Key Pairs & SSH Keys',
+  'file-encryption': 'Encrypt or Decrypt a File', 'totp-generator': '2FA Codes (TOTP)',
+};
 export const TOOL_BRIEF: Record<string, string> = {
   // businessFlow
   'home-finance': 'Payment, affordability, refinance', 'auto-finance': 'Loan, lease, cash back', 'finance-calculators': 'Interest, savings, bonds, returns',
   'retirement-calculators': '401(k), pension, Social Security', 'tax-calculators': 'Income, paycheck, sales tax', 'debt-calculators': 'Credit cards, loans, payoff',
   'money-tools': 'Depreciation, budget, currency', 'document-generator': 'Invoices, receipts, quotes', 'business-calculators': 'Margin, break-even, commission',
   'ad-metrics': 'ROAS, CTR, CPC, CPM', 'work-pay-calculators': 'Salary, rates, billable hours', 'podcast-feed-and-invoice': 'RSS feeds and invoices',
+  // securityFlow
+  'password-generator': 'Passwords, passphrases, PINs', 'password-strength': 'How long to crack', 'token-generator': 'API keys, secrets, hex',
+  'totp-generator': '2FA codes and new secrets', 'file-hash': 'Check a download', 'file-encryption': 'Lock a file with a password',
+  'key-pair-generator': 'RSA, ECDSA, Ed25519, SSH', 'classic-ciphers': 'Vigenère, Atbash, Rail fence', 'security-analysis': 'Hashes, headers, CVSS, packets',
+  'pgp-tools': 'Keys, encrypt, sign, verify',
   // chemistryFlow
   'periodic-table': 'All 118 elements', 'formula-directory': 'Compounds and structures', 'stoichiometry-tools': 'Moles, equations, names',
   'solutions-lab': 'Solutions, dilutions, recipes', 'acids-titration': 'pH, buffers, titration', 'physical-chemistry': 'Energy, gases, cells, units',
@@ -46,6 +56,12 @@ const M: Record<string, Record<string, string>> = {
   'pc-hardware': { 'computer-hardware-calculators--raid': 'Usable space by level', 'computer-hardware-calculators--transfer': 'Time to copy data', 'computer-hardware-calculators--cache': 'Sets, ways and lines', 'computer-hardware-calculators--video': 'Uncompressed bit rate', 'computer-hardware-calculators--cpu': 'Cycles, CPI and time', 'pc-display-memory--disp': 'Pixels per inch', 'pc-display-memory--mem': 'Bandwidth, SSD life, cost' },
   'hardware-reference': { ref: 'Search all tables' },
   'bus-protocol-simulators': { canload: 'Bus load from frames', canframe: 'Build a CAN frame', j1939: 'Decode a J1939 frame', j1939build: 'Build a 29-bit ID', obd: 'Decode a PID reply', modbus: 'Frame and CRC', uart: 'Timing and baud error', i2c: 'Timing and pull-ups', spi: 'Timing and modes', 'lab-can': 'Simulate or receive', 'lab-fd': 'Simulate or receive', 'lab-j1939': 'Simulate or receive', 'lab-obd': 'Simulate or receive', 'lab-lin': 'Simulate or receive', 'lab-tp': 'Simulate or receive', 'lab-uds': 'Simulate or receive', 'lab-j1708': 'Simulate or receive', 'lab-kline': 'Simulate or receive', 'lab-n2k': 'Simulate or receive', 'lab-rtu': 'Simulate or receive', 'lab-ascii': 'Simulate or receive', 'lab-tcp': 'Simulate frames', 'lab-uart': 'Simulate or receive', 'lab-232': 'Simulate or receive', 'lab-485': 'Simulate or receive', 'lab-nmea': 'Simulate or receive', 'lab-i2c': 'Simulate or receive', 'lab-spi': 'Simulate or receive', 'lab-one': 'Simulate or receive' },
+  'password-generator': { password: 'Random characters', passphrase: 'Words you can remember', pin: 'Digits only', bip39: 'Wallet recovery words' },
+  'totp-generator': { code: 'Code from a secret', new: 'New secret and QR link' },
+  'file-encryption': { encrypt: 'Lock with a password', decrypt: 'Open a locked file' },
+  'classic-ciphers': { vigenere: 'Keyword shift cipher', atbash: 'A to Z mirror', affine: 'ax + b cipher', rail: 'Zigzag lines', bacon: 'A and B groups' },
+  'security-analysis': { hash: 'What kind of hash', headers: 'Missing protections', cvss: 'Score a vulnerability', packet: 'IPv4, TCP, UDP, ICMP', xor: 'CTF puzzles', lookalike: 'Phishing domains' },
+  'pgp-tools': { generate: 'New key pair', encrypt: 'For a public key', decrypt: 'With your private key', sign: 'Sign a message', verify: 'Check a signature', info: 'Fingerprint and expiry' },
   'size-converter': { shoes: 'US, UK, EU, AU, JP', womens: 'Dress and top sizes', mens: 'Suits, shirts, trousers', rings: 'US, UK, EU, JP', paper: 'A, B, C and US sizes' },
 };
 export const modeBrief = (tool: string, mode: string): string | undefined => M[tool]?.[mode];

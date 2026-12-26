@@ -65,6 +65,32 @@ export async function sweep(flavor: string): Promise<SweepReport> {
     const icons = new Map<string, string>();
     for (const b of rows(container)) { const svg = b.querySelector('.icon')?.innerHTML ?? ''; const t = title(b); if (icons.has(svg)) report.problems.push(`${t}: same icon as ${icons.get(svg)}`); else icons.set(svg, t); }
     if (!toolNames.length) report.problems.push(`${flavor}: Tools tab lists no tools`);
+    // converters show a result card at once; calculators run their tool and fill a card or an error
+    const result = async (name: string, item: string, at: string) => {
+      // a tool that works on a file gets a small text file, as if picked from the phone
+      const pick = container.querySelector<HTMLInputElement>('[data-files] input[type=file]');
+      if (pick && !pick.files?.length) { Object.defineProperty(pick, 'files', { configurable: true, value: [new File(['hello world'], 'hello.txt', { type: 'text/plain' })] }); await fireEvent.change(pick); await sleep(500); }
+          const ok = await waitFor(() => {
+            if (container.querySelector('.formula.prompt')) return ''; // waiting for its input, said as a prompt
+            const err = container.querySelector('.formula.err');
+            // the sweep's test file is plain text, so Decrypt rightly refuses it; OpenPGP.js can't make keys under jsdom (checked in Chromium instead)
+            if (err && /not an encrypted \.jkenc file|concatUint8Array/.test(err.textContent ?? '')) return '';
+            if (err) return `error: ${err.textContent?.trim()}`;
+            const conv = container.querySelector('.result .amount')?.textContent?.trim();
+            if (conv !== undefined) return conv && conv !== '—' ? '' : 'converter shows no result';
+            const cards = [...container.querySelectorAll('.content > .card:not(.form)')];
+            const res = cards.length ? cards[cards.length - 1].textContent?.trim() : '';
+            if (res) return '';
+            throw new Error('waiting');
+          }, { timeout: 10000 }).catch(() => 'no result after 10 s');
+          await waitFor(() => { if (container.querySelector('[aria-busy]')) throw new Error('loading'); }, { timeout: 10000 }).catch(() => report.problems.push(`${at}: did not finish loading`));
+          await sleep(150);
+          check(at);
+          for (const [k, sel] of [['headline', '.headline'], ['table', '.content > .card .row, .content > .card table, .content > .card .blockrow'], ['donut', '.donut svg'], ['chart', '.chart svg'], ['schedule', '.sched table'], ['about', '.about'], ['notes', '.note']] as const) if (container.querySelector(sel)) shown[k]++;
+          if (ok && /internet connection/i.test(ok)) report.offline.push(at);
+          else if (ok) report.problems.push(`${at}: ${ok}`);
+      if (process.env.TEXTTOO_LOG && container.querySelector('[data-text-result]')) appendFileSync(process.env.TEXTTOO_LOG, `${flavor}: ${at}\n`);
+    };
     for (const name of toolNames) {
       await tools();
       const row = rows(container).find(b => title(b) === name);
@@ -72,8 +98,10 @@ export async function sweep(flavor: string): Promise<SweepReport> {
       await fireEvent.click(row); await tick();
       let items: string[] = [];
       // a tool with its own interactive view (the invoice generator) renders it in place of a list
-      const custom = await waitFor(() => { const c = container.querySelector('.custom'); if (c) return c; if (rows(container).length) return null; throw new Error('wait'); }, { timeout: 8000 }).catch(() => null);
-      if (custom) {
+      const custom = await waitFor(() => { const c = container.querySelector('.custom'); if (c) return c; if (rows(container).length) return null; if (container.querySelector('.content .bar button[aria-label="Favourite"]')) return 'single'; throw new Error('wait'); }, { timeout: 8000 }).catch(() => null);
+      // a tool with one screen opens straight on it
+      if (custom === 'single') { report.screens++; await result(name, '', name); continue; }
+      if (custom && typeof custom !== 'string') {
         report.screens++;
         await waitFor(() => { if (custom.querySelector('[aria-busy]')) throw new Error('loading'); }, { timeout: 10000 }).catch(() => report.problems.push(`${name}: its screen did not finish loading`));
         await sleep(300); check(name);
@@ -93,23 +121,7 @@ export async function sweep(flavor: string): Promise<SweepReport> {
         await fireEvent.click(target); await tick();
         report.screens++;
         if (process.env.SWEEP_LOG) appendFileSync(process.env.SWEEP_LOG, `  ${report.screens} ${name} › ${item} ${Date.now() % 100000}\n`);
-        // converters show a result card at once; calculators run their tool and fill a card or an error
-        const ok = await waitFor(() => {
-          const err = container.querySelector('.formula.err');
-          if (err) return `error: ${err.textContent?.trim()}`;
-          const conv = container.querySelector('.result .amount')?.textContent?.trim();
-          if (conv !== undefined) return conv && conv !== '—' ? '' : 'converter shows no result';
-          const cards = [...container.querySelectorAll('.content > .card:not(.form)')];
-          const res = cards.length ? cards[cards.length - 1].textContent?.trim() : '';
-          if (res) return '';
-          throw new Error('waiting');
-        }, { timeout: 10000 }).catch(() => 'no result after 10 s');
-        await waitFor(() => { if (container.querySelector('[aria-busy]')) throw new Error('loading'); }, { timeout: 10000 }).catch(() => report.problems.push(`${name} › ${item}: did not finish loading`));
-        await sleep(150);
-        check(`${name} › ${item}`);
-        for (const [k, sel] of [['headline', '.headline'], ['table', '.content > .card .row, .content > .card table, .content > .card .blockrow'], ['donut', '.donut svg'], ['chart', '.chart svg'], ['schedule', '.sched table'], ['about', '.about'], ['notes', '.note']] as const) if (container.querySelector(sel)) shown[k]++;
-        if (ok && /internet connection/i.test(ok)) report.offline.push(`${name} › ${item}`);
-        else if (ok) report.problems.push(`${name} › ${item}: ${ok}`);
+        await result(name, item, `${name} › ${item}`);
       }
     }
     for (const tab of ['Saved', 'History', 'Settings']) { const b = btn(container, tab); if (b) { await fireEvent.click(b); await tick(); await sleep(100); check(tab); } }

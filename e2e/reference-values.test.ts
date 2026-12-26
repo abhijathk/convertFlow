@@ -61,6 +61,20 @@ const CASES: Record<string, Case[]> = {
     // 0.01 M HCl: pH 2.00
     { name: 'strong acid pH', tool: 'acids-titration', mode: 'ph-buffer-tools--ph', opts: { 'ph-buffer-tools--ph.kind': 'sa', 'ph-buffer-tools--ph.c': 0.01 }, expect: [/pH\s+2\.000?\b/] },
   ],
+  security: [
+    // Vigenère, key LEMON: ATTACK AT DAWN → LXFOPV EF RNHR (the textbook example)
+    { name: 'Vigenère', tool: 'classic-ciphers', mode: 'vigenere', input: 'Attack at dawn', expect: ['Lxfopv ef rnhr'] },
+    // Atbash mirrors the alphabet: HELLO → SVOOL
+    { name: 'Atbash', tool: 'classic-ciphers', mode: 'atbash', input: 'HELLO', expect: ['SVOOL'] },
+    // CVSS 3.1 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H scores 9.8, Critical (FIRST's own example)
+    { name: 'CVSS 3.1 base score', tool: 'security-analysis', mode: 'cvss', opts: { 'cvss.AV': 'N', 'cvss.AC': 'L', 'cvss.PR': 'N', 'cvss.UI': 'N', 'cvss.S': 'U', 'cvss.C': 'H', 'cvss.I': 'H', 'cvss.A': 'H' }, expect: ['9.8', /Critical/] },
+    // MD5 of "password" is 32 hex digits, identified as MD5
+    { name: 'hash identifier', tool: 'security-analysis', mode: 'hash', input: '5f4dcc3b5aa765d61d8327deb882cf99', expect: ['MD5'] },
+    // Cryptopals set 1, challenge 3: single-byte XOR with key 'X' (0x58)
+    { name: 'single-byte XOR', tool: 'security-analysis', mode: 'xor', expect: [/Cooking MC's like a pound of bacon/] },
+    // IPv4 192.168.0.1 → 192.168.0.199, UDP 8080 → 53
+    { name: 'packet decoder', tool: 'security-analysis', mode: 'packet', expect: ['192.168.0.1', '192.168.0.199', /8080/, /\b53\b/] },
+  ],
   hardware: [
     { name: 'LM317 output', tool: 'power-batteries', mode: 'power-design--regs', expect: ['13.870 V'] },
     { name: 'linear regulator needs Vin above Vout', tool: 'power-batteries', mode: 'power-design--regs', opts: { 'power-design--regs.type': 'lin', 'power-design--regs.vin': '4', 'power-design--regs.vout': '5' }, expect: [/input voltage above the output/] },

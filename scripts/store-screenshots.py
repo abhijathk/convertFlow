@@ -6,7 +6,7 @@ import asyncio, json, os, subprocess, sys, time, urllib.request
 from PIL import Image, ImageDraw
 
 flavor = sys.argv[1] if len(sys.argv) > 1 else 'units'
-PKG = {'units': 'live.convertflow.units', 'business': 'live.convertflow.business', 'chemistry': 'live.convertflow.chemistry', 'hardware': 'live.convertflow.hardware'}[flavor]
+PKG = {'units': 'live.convertflow.units', 'business': 'live.convertflow.business', 'chemistry': 'live.convertflow.chemistry', 'hardware': 'live.convertflow.hardware', 'security': 'live.convertflow.security'}[flavor]
 ADB = os.path.expanduser('~/Library/Android/sdk/platform-tools/adb')
 DIR = f'store-assets/{flavor}'; RAW = f'{DIR}/raw'; OUT = f'{DIR}/out'
 os.makedirs(RAW, exist_ok=True); os.makedirs(OUT, exist_ok=True)

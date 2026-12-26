@@ -14,6 +14,7 @@ const PLAN: Record<string, { tool: string; screen?: string; input?: string }> = 
   business: { tool: 'Income Tax, Paycheck', screen: 'Income tax' },
   chemistry: { tool: 'Stoichiometry, Formulas', screen: 'Molar mass & composition' },
   hardware: { tool: 'Circuits, Filters & Sensors', screen: '555 timer' },
+  security: { tool: 'Classic Ciphers', screen: 'Vigenère' },
 };
 
 describe(`${flavor}Flow Professional mode`, () => {
@@ -62,7 +63,7 @@ describe(`${flavor}Flow Professional mode`, () => {
     // the copy icon copies the shown result, its unit and the source with the date
     await fireEvent.click(working!.querySelector('button.cpy')!); await settle();
     const c = copied.at(-1)!; expect(c).toBeTruthy();
-    const head = container.querySelector('.headline strong')?.textContent?.trim() ?? container.querySelector('.result .amount')?.textContent?.trim();
+    const head = container.querySelector('.headline strong')?.textContent?.trim() ?? container.querySelector('.result .amount')?.textContent?.trim() ?? container.querySelector('.ptext, [data-text-result] pre')?.textContent?.trim();
     expect(c).toContain(head!); expect(c).toContain(`checked ${checkedText()}`);
 
     if (flavor === 'units') {

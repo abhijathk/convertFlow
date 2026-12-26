@@ -18,10 +18,12 @@
   const workingText = $derived.by(() => {
     if (!pro) return '';
     const w = calc?.working, lines = [name, calc?.headline ? `${calc.headline.label}: ${pv(calc.headline.value)}` : ''];
+    // a result without a calculator layout (stats, or text such as a cipher's output) is copied as shown
+    if (!calc) { if (showStats) lines.push(...(out.stats ?? []).map(([k, v]) => `${k}: ${pv(v)}`)); if (out.text?.trim() && (textToo || !showStats)) lines.push('', out.text.trim()); }
     if (w?.formula) lines.push('', w.formula); if (w?.steps?.length) lines.push(...w.steps.map((x, i) => `${i + 1}. ${x}`));
     if (!w && proInfo?.inputs.length) lines.push('', 'Inputs used', ...proInfo.inputs.map(([k, v]) => `${k}: ${v}`));
     if (pro.sources && proInfo?.source) lines.push('', `Source: ${proInfo.source} (checked ${checkedText()})`);
-    return lines.filter((x, i) => x !== '' || i > 0).join('\n');
+    return lines.filter((x, i) => x !== '' || i > 0).join('\n').replace(/\n{3,}/g, '\n\n');
   });
   // side-by-side scenarios: keep one result as A, then change the values and compare
   type Snap = { head?: string; rows: [string, string][] };
@@ -36,6 +38,24 @@
   const wide = (t: { head?: string[]; rows: { cells: string[] }[] }) => Math.max(t.head?.length ?? 0, ...t.rows.map(r => r.cells.length)) > 3;
   const cols = (t: { head?: string[]; rows: { cells: string[] }[] }) => Math.max(t.head?.length ?? 0, ...t.rows.map(r => r.cells.length));
   const showStats = $derived(!!out.stats?.length && (!calc || !calcLayout));
+  // When the summary rows don't already say what the text says (generated passwords, hashes, keys), the text shows too.
+  const textToo = $derived.by(() => {
+    if (calc || !showStats || !out.text?.trim()) return false;
+    const said = (out.stats ?? []).flatMap(([k, v]) => [String(k).trim(), String(v).trim()]).filter(x => x.length > 1);
+    return out.text.split('\n').some(l => l.trim() && !said.some(x => l.includes(x)));
+  });
+  // Columns (two or more spaces between values) keep their alignment and scroll sideways; codes, keys and hex use a fixed-width font
+  const textCols = $derived(!!out.text && out.text.split('\n').some(l => /\S {2,}\S/.test(l.trim())));
+  // Column text with the same number of columns on every line reads as a table
+  const textRows = $derived.by(() => {
+    if (!textCols || !out.text) return null;
+    let r = out.text.split('\n').filter(l => l.trim()).map(l => l.trim().split(/ {2,}/));
+    // a label padded on some lines ("Month  1" beside "Month 10") counts as one column
+    const n = Math.min(...r.map(x => x.length)), most = Math.max(...r.map(x => x.length));
+    if (most - n <= 1) r = r.map(x => (x.length > n ? [x.slice(0, x.length - n + 1).join(' '), ...x.slice(x.length - n + 1)] : x));
+    return r.length > 1 && n > 1 && r.every(x => x.length === n) ? r : null;
+  });
+  const textCode = $derived(!!out.text && (textCols || /-----BEGIN|^[0-9A-Fa-f:\s]{16,}$|\S{28,}/m.test(out.text)));
 
   // donut
   const total = $derived((calc?.donut?.slices ?? []).reduce((s, x) => s + Math.max(0, x.value), 0));
@@ -139,6 +159,8 @@
     {#if ti === 0 && calc.donut && total > 0}{@render donut()}{/if}
   {/each}
 {/if}
+{#if textToo && textRows}<div class="card textout" data-text-result><table class="ttab"><tbody>{#each textRows as r}<tr>{#each r as c, i}<td class:num={i > 0 && /^[-+−$€£¥₹]?[\d.,]/.test(c)}>{c}</td>{/each}</tr>{/each}</tbody></table></div>
+{:else if textToo}<div class="card textout" data-text-result><pre class:code={textCode} class:cols={textCols} data-table-scroll={textCols ? '' : undefined}>{out.text}</pre></div>{/if}
 {#if showStats}
   <div class="card">
     {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{pv(v)}</span></div>{/each}
@@ -158,7 +180,7 @@
 
 {#snippet val(v: string)}{#each steps(v) ?? [pv(v)] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
 
-{#if pro && (calc || showStats)}
+{#if pro && (calc || showStats || out.text?.trim())}
   {#if !calc?.headline && pro.sources && proInfo?.source}<p class="srcline">{proInfo.source} · checked {checkedText()}</p>{/if}
   <div class="card working" data-pro="working">
     <div class="whead"><b>How this was worked out</b>
@@ -315,4 +337,9 @@
   .cmp tr.strong td { font-weight: 700; }
   .scen .link { background: none; border: 0; color: var(--key-accent, var(--accent)); font-weight: 600; font-size: calc(13px * var(--ts, 1)); }
   .advice { font-size: calc(12px * var(--ts, 1)); }
+  .textout pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; color: var(--ink); user-select: text; }
+  .textout pre.code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: calc(13px * var(--ts, 1)); }
+  .ttab { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ts, 1)); font-variant-numeric: tabular-nums; }
+  .ttab td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; } .ttab tr:last-child td { border-bottom: 0; } .ttab td.num { text-align: right; white-space: nowrap; }
+  .textout pre.cols { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 </style>

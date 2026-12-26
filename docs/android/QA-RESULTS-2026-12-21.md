@@ -161,3 +161,39 @@ an adapter streams), Your data, About.
 | Shell sweep with phone check (`FLAVOR=hardware npm run test:flavor`) | 8 tools, 90 screens, 0 problems; every tool has its own icon; every line under a screen is 40 characters or fewer |
 | Other apps after the change | unitsFlow 94, businessFlow 69, chemistryFlow 71 screens: 0 problems |
 | Android build, USB adapter test, phone test, screenshots | yours |
+
+## securityFlow, 26 Dec 2026 (branch feat/securityflow-kit)
+
+**Scope:** all 10 tools of the Security section, with all 29 of their screens. Nothing is left out, and nothing needs the internet.
+
+| Tool | Screens | Notes |
+|---|---|---|
+| Password Generator | 4 | password, passphrase (EFF word list), PIN, BIP39 words |
+| Password Strength Checker | 1 | opens straight on its one screen |
+| Random Token Generator | 1 | |
+| 2FA Codes (TOTP) | 2 | short app name; the site calls it TOTP / 2FA Codes |
+| File Hash | 1 | file picked with Android's file picker |
+| Encrypt or Decrypt a File | 2 | file picker; the encrypted file saves through the share sheet |
+| Key Pairs & SSH Keys | 1 | |
+| Classic Ciphers | 5 | |
+| Security Analysis | 6 | short app name; the site's name lists all six screens |
+| PGP Keys & Messages | 6 | |
+
+**Added to the shared app shell for this section (every Flow app gets them):**
+- A tool with one screen opens straight on it; Back leads to All tools.
+- A file picker for tools that work on a file. The file stays on the phone.
+- A result whose summary rows don't already say what its text says now shows the text too (generated passwords,
+  hashes, keys). This also brought back output that was hidden in hardwareFlow (Intel HEX, hex dump, byte arrays)
+  and businessFlow (the podcast feed and the revenue projection, which now reads as a table).
+- A tool still waiting for its input ("Paste a PGP key") says so as a plain prompt, not in red.
+- Professional mode's source line and "How this was worked out" also show under text results.
+- `TOOL_NAME` gives a long tool a shorter app name.
+
+| Check | Result |
+|---|---|
+| Unit tests | 2,584 of 2,585 pass (the one WOFF2 font test that fails on this machine, as before) |
+| All app checks (`npm run test:flavors`) | securityFlow, unitsFlow, businessFlow, chemistryFlow and hardwareFlow pass |
+| Every box typed in a real browser, light (mode off) and dark (mode on) | 29 screens, 35 boxes, 0 problems |
+| Settings, text sizes, Professional mode tip and Pro tag, navigation | 90 checks, 0 problems |
+| Reference values | Vigenère, Atbash, CVSS 3.1 (9.8), MD5 identification, single-byte XOR and packet decoding match published examples |
+| Android build, file picker and share sheet on a phone, screenshots | yours |

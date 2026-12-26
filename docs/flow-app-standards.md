@@ -17,6 +17,8 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
 - **Listing pack:** Play title, short and full description, privacy text and tester invite (`docs/android/`).
 - **Tools:** every tool of the section is included unless it can't work on a phone; anything left out is listed in
   `HIDDEN` in `src/lib/flavor.ts` with the reason. Screens that need the internet go in `ONLINE_MODES`.
+- **Short names:** a tool whose site name is too long for a phone's page title gets a shorter app name in `TOOL_NAME`
+  (`src/lib/flavor-briefs.ts`), next to its short line in `TOOL_BRIEF`.
 - **Settings:** add a section-specific setting only when the section needs one (businessFlow and its region, for example).
 
 ## Shared behaviour (automatic for every app)
