@@ -193,9 +193,9 @@ export! {
 
     fn Java_app_brushflow_engine_NativeEngine_renderPage(env, handle: jlong, factor: jint, px: jint, py: jint, side: jint, x0: jint, y0: jint, x1: jint, y1: jint, out: JByteArray<'l>) -> jboolean {
         let Ok(mut bytes) = env.convert_byte_array(&out) else { return 0 };
-        let done = with(handle, |s| Ok(s.shown())).and_then(|doc| guarded(|| {
+        let done = with(handle, |s| Ok((s.shown(), s.eyes()))).and_then(|(doc, eyes)| guarded(|| {
             let doc = doc.ok_or("no picture is open")?;
-            studio::render_part(&doc, factor as u32, px, py, side as u32, Rect::new(x0, y0, x1, y1), &mut bytes)?;
+            studio::render_seen(&doc, eyes.as_ref(), factor as u32, px, py, side as u32, Rect::new(x0, y0, x1, y1), &mut bytes)?;
             Ok(bytes)
         }));
         done.is_ok_and(|b| put(env, &out, &b)).into()

@@ -74,6 +74,9 @@ class ShapeChoice {
     var path by mutableStateOf<String?>(null)
     var saved by mutableStateOf(false)
     var taper by mutableStateOf(true)
+
+    /** The path in hand isn't drawn over the picture. */
+    var hidden by mutableStateOf(false)
 }
 
 /** The path that is being edited and where it belongs. */
@@ -209,8 +212,8 @@ class ShapeTask(internal val e: Editor) : Task("Shape") {
 
     private fun Offset.to(o: Offset): Rect {
         var d = o - this
-        if (c.even && tool != Tool.Line) max(abs(d.x), abs(d.y)).let { d = Offset(if (d.x < 0) -it else it, if (d.y < 0) -it else it) }
-        return if (c.centred) boxOf(this - d, this + d) else boxOf(this, this + d)
+        if ((c.even || Key.Shift in e.keys) && tool != Tool.Line) max(abs(d.x), abs(d.y)).let { d = Offset(if (d.x < 0) -it else it, if (d.y < 0) -it else it) }
+        return if (c.centred || Key.Alt in e.keys) boxOf(this - d, this + d) else boxOf(this, this + d)
     }
 
     private val count get() = if (tool == Tool.Star) c.points else c.sides
@@ -664,7 +667,7 @@ class ShapeTask(internal val e: Editor) : Task("Shape") {
         }
         val pens = tool.reach == Reach.Own
         val now = shown ?: hand?.outline
-        if (now != null && pens) {
+        if (now != null && pens && !c.hidden) {
             both(now)
             if (tool != Tool.PathSelection) for (s in picked) now.getOrNull(s.line)?.knots?.getOrNull(s.knot)?.let { handles(it) }
             now.forEachIndexed { i, l -> l.knots.forEachIndexed { n, k -> knob(k.at, KnotAt(i, n) in picked) } }

@@ -1,5 +1,6 @@
 package app.brushflow.editor
 
+import kotlinx.serialization.json.JsonObject
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,15 @@ class EditorLinks(
     val photoPalette: () -> Unit,
     /** Writes the brush of this name to a file. */
     val exportBrush: (String) -> Unit = {},
+    /** Asks for a file and gives its path. */
+    val pick: ((path: String) -> Unit) -> Unit = {},
+    val pickPhoto: ((path: String) -> Unit) -> Unit = {},
+    /** Runs a command that writes a file of this name, then keeps the file where the user's files are. */
+    val keep: (name: String, id: String, params: JsonObject) -> Unit = { _, _, _ -> },
+    /** Asks for a photo and gives it small, as ARGB. */
+    val photo: ((width: Int, height: Int, argb: IntArray) -> Unit) -> Unit = {},
+    /** Memory in use and at hand, in bytes. */
+    val memory: () -> Pair<Long, Long>? = { null },
 )
 
 /** True on a tablet that stands. */
@@ -80,6 +90,7 @@ private fun Focus(e: Editor) {
         CanvasView(e)
         QuickRing(e)
         SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
+    Beside(e)
         Box(
             Modifier.align(Alignment.BottomEnd).padding(24.dp).size(60.dp).shade(18.dp, 4.dp, .5f, CircleShape)
                 .clip(CircleShape).background(p.panel).tap("Back to the normal view") { e.focus = false },
@@ -160,6 +171,7 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
 @Composable
 private fun Sheet(e: Editor, modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(23.dp)).background(LocalPalette.current.surround)) {
     CanvasView(e)
+    MarksOver(e)
     QuickRing(e)
     SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
 }

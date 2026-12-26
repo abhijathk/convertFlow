@@ -23,6 +23,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
@@ -265,6 +267,28 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     fun openFile() = device.pickFile(::bring)
     fun takePhoto() = device.takePhoto(::bring)
 
+    /** The picture as it is now, as a second one in the gallery. */
+    private fun branch() {
+        val w = open ?: return
+        val made = w.copy(id = "w${nowMillis()}", name = "${w.name} copy")
+        editor.run {
+            editor.engine.save(files.path(made.id))
+            val side = 640
+            val bytes = ByteArray(side * side * 4)
+            val size = editor.engine.thumbnail(null, side, bytes)
+            val p = editor.engine.inspect()
+            val now = made.copy(width = p?.width ?: w.width, height = p?.height ?: w.height, layers = p?.layers?.size ?: w.layers, changed = nowMillis())
+            files.write(now)
+            if (size != null) files.writeThumbnail(now.id, size.first, size.second, bytes)
+            val image = files.thumbnail(now.id)
+            withContext(Dispatchers.Main) {
+                works = listOf(now) + works.orEmpty()
+                if (image != null) thumbnails[now.id] = image
+                editor.say("${now.name} is in the gallery")
+            }
+        }
+    }
+
     private fun later() = editor.say("The timeline comes with a later build")
 
     val menu = MenuRunner(
@@ -299,6 +323,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     init {
         val all = MenuPages.flatMap { p -> p.sections.flatMap { it.items } }
+        editor.branch = ::branch
         editor.menu = { id -> all.firstOrNull { it.id == id }?.let(menu::run) ?: editor.command(id) }
     }
 
@@ -307,6 +332,14 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         search = { over = Over.Search }, timeline = ::later, export = ::export,
         importBrush = { device.pickFile { p -> editor.command(if (p.name.endsWith(".abr", true)) "brush.presets.importAbr" else "brush.presets.importImage", { editor.book.read(); editor.engine.command("brushflow.keepLibrary") }) { put("path", p.path) } } },
         exportBrush = { exportBrush(it) },
+        pick = { then -> device.pickFile { then(it.path) } },
+        pickPhoto = { then -> device.pickPhoto { then(it.path) } },
+        keep = ::keep,
+        memory = device::memory,
+        photo = { then -> device.pickPhoto { p -> scope.launch(disk) {
+            val c = device.photo(p.path, 900)
+            withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else then(c.second, c.third, c.first) }
+        } } },
         photoPalette = { device.pickPhoto { p -> scope.launch(disk) {
             val c = device.pixels(p.path, 96)?.let(::mainColours)
             withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else editor.newPalette(c, p.name.substringBeforeLast('.')) }
@@ -320,6 +353,14 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             putJsonArray("presets") { add(name) }
         })
         withContext(Dispatchers.Main) { device.share(listOf(path)) }
+    }
+
+    private fun keep(name: String, id: String, params: JsonObject) {
+        val path = files.passing(name)
+        editor.command(id, JsonObject(params + ("path" to JsonPrimitive(path)))) {
+            val where = device.keep(path)
+            withContext(Dispatchers.Main) { editor.say("Saved $name in $where") }
+        }
     }
 
     private fun filesFrom(name: String, id: String) {

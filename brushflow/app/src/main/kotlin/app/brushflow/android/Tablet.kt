@@ -1,6 +1,7 @@
 package app.brushflow.android
 
 import android.content.ActivityNotFoundException
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -9,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Debug
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -92,14 +94,20 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         return File(f.path.substringBeforeLast('.') + ".png").also { o -> o.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
-    override fun pixels(path: String, side: Int): IntArray? {
+    override fun photo(path: String, side: Int): Triple<IntArray, Int, Int>? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, o)
         if (o.outWidth <= 0) return null
         o.inJustDecodeBounds = false
         while (maxOf(o.outWidth, o.outHeight) / (o.inSampleSize.coerceAtLeast(1) * 2) >= side) o.inSampleSize = o.inSampleSize.coerceAtLeast(1) * 2
         val b = BitmapFactory.decodeFile(path, o) ?: return null
-        return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        return Triple(IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }, b.width, b.height)
+    }
+
+    override fun memory(): Pair<Long, Long> {
+        val all = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
+        // The pictures lie outside the part Java counts.
+        return Debug.getNativeHeapAllocatedSize() + Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() } to all
     }
 
     private fun shared(f: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.passing", f)

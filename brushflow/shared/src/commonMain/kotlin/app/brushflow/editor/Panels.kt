@@ -68,6 +68,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
         modifier.clip(RoundedCornerShape(23.dp)).background(p.panel).padding(14.dp),
         Arrangement.spacedBy(12.dp),
     ) {
+        if (e.pane != null) {
+            PaneSide(e, links)
+            return@Column
+        }
         e.task?.let { t ->
             TaskPanel(e, t)
             return@Column
@@ -96,6 +100,10 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
 /** The panel below the picture of an upright tablet: two columns. */
 @Composable
 fun WidePanel(e: Editor, links: EditorLinks) {
+    if (e.pane != null) {
+        WidePane(e, links)
+        return
+    }
     e.task?.let { t ->
         WideTaskPanel(e, t)
         return
@@ -105,7 +113,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
         return
     }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(13.dp)) {
-        Tabs(PanelTab.entries, e.tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
+        Tabs(PanelTab.entries, e.tab, Modifier.fillMaxWidth(), { it.label }) { if (it == PanelTab.History) e.show(Pane.History) else e.tab = it }
         @Composable
         fun two(a: @Composable ColumnScope.() -> Unit, b: @Composable ColumnScope.() -> Unit) = Row(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp), content = a)
@@ -119,7 +127,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
             PanelTab.Guides ->
                 if (e.guide.now.kind != null) two({ GuideKinds(e); GuideSettings(e) }, { GuideSwitches(e); GuideActions(e) })
                 else two({ GuideSwitches(e) }, { GuideActions(e); DrawingGuides(e) })
-            PanelTab.History -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { HistoryList(e) }
+            PanelTab.History -> Unit
         }
     }
 }
@@ -378,12 +386,4 @@ internal fun BrushUses(e: Editor, links: EditorLinks, buttons: Boolean = true) {
             e.brushEditing = true
         }
     }
-}
-
-// --- history ---
-
-@Composable
-private fun HistoryList(e: Editor) {
-    val history = e.picture?.history.orEmpty()
-    for (i in history.indices.reversed()) Choice(history[i], Modifier.fillMaxWidth(), on = i == history.lastIndex) { e.command("history.selectState") { put("state", i) } }
 }

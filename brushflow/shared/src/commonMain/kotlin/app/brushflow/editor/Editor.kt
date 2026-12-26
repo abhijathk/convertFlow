@@ -108,6 +108,40 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     val colour get() = colours[colourAt]
 
     var tab by mutableStateOf(PanelTab.Layers)
+
+    /** A panel that stands in for the everyday ones. */
+    var pane by mutableStateOf<Pane?>(null)
+
+    /** Whether the bottom bar is the panel's or the tool's. The one touched last has it. */
+    var paneBar by mutableStateOf(false)
+
+    /** Counts answers of the engine, so panels know when to ask again. */
+    var asked by mutableStateOf(0L)
+        private set
+    internal val samples = HashMap<String, ImageBitmap>()
+
+    /** The whole picture, small. */
+    var overview by mutableStateOf<ImageBitmap?>(null)
+        private set
+    internal var small: Triple<ByteArray, Int, Int>? = null
+        private set
+
+    /** Where the finger touched the picture last. */
+    var touched by mutableStateOf<Offset?>(null)
+    /** Whether strokes in a mask or a saved selection add to it or take away. */
+    var paintsIn by mutableStateOf(true)
+
+    /** The colour of a stroke. */
+    val ink get() = if (picture?.masking == true) (if (paintsIn) "#ffffff" else "#000000") else colour.hex
+
+    /** Puts the picture as it is now into the gallery as another one. The app sets it. */
+    var branch: () -> Unit = {}
+
+    /** The snapshots of this session by the engine's number. */
+    val snapshots = mutableStateMapOf<Long, String>()
+    val keys = HeldKeys()
+    val steps = NextStepsChoice()
+    val besides = BesidePicture()
     var panelShown by mutableStateOf(true)
     var barShown by mutableStateOf(true)
     var focus by mutableStateOf(false)
@@ -136,6 +170,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         task?.cancel()
         task = t
         if (!show) return
+        pane = null
         panelShown = true
         barShown = true
     }
@@ -247,6 +282,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     fun pick(t: Tool) {
         leaveTask()
+        paneBar = false
         if (t != tool) lastTool = tool
         tool = t
         lead[t.group] = t
@@ -315,6 +351,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         withContext(Dispatchers.Main) {
             val before = picture
             picture = p
+            asked++
             if (p != null) {
                 if (before != null && p.revision != before.revision) {
                     changes++
@@ -343,13 +380,16 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             }
             val whole = ByteArray(256 * 256 * 4)
             val counts = IntArray(256)
-            engine.thumbnail(null, 256, whole)?.let { (w, h) ->
+            val size = engine.thumbnail(null, 256, whole)
+            size?.let { (w, h) ->
                 for (i in 0 until w * h) {
                     fun v(c: Int) = whole[i * 4 + c].toInt() and 255
                     if (v(3) > 0) counts[(v(0) * 54 + v(1) * 183 + v(2) * 19) shr 8]++
                 }
             }
             withContext(Dispatchers.Main) {
+                small = size?.let { (w, h) -> Triple(whole, w, h) }
+                overview = size?.let { (w, h) -> imageOf(whole, w, h) }
                 histogram = counts
                 thumbnails.keys.retainAll(made.map { it.first }.toSet())
                 thumbnails.putAll(made)
@@ -411,6 +451,8 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             ants = null
             picture = null
             measure = null
+            touched = null
+            snapshots.clear()
         }
         engine.command("tools.setColors", buildJsonObject { put("foreground", colour.hex) })
         // New guides take the design's colour. Those of a file keep theirs.
@@ -453,6 +495,12 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         val middle = Offset(view.screen.width / 2, view.screen.height / 2)
         view = view.pinched(middle, middle, 1f, by)
         viewSettled()
+    }
+
+    /** Brings a place of the picture to the middle of the screen. */
+    fun centreOn(p: Offset) {
+        view = view.copy(shift = view.shift + Offset(view.screen.width / 2, view.screen.height / 2) - view.toScreen(p))
+        look()
     }
 
     fun flipView() {

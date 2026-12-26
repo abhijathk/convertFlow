@@ -3,6 +3,7 @@
 
 use photocraft_engine::Session;
 use photocraft_engine::brush_cmds::resolve_brush;
+use photocraft_engine::presets::PresetsExt;
 use photocraft_geom::Rect;
 use photocraft_raster::Interrupt;
 use serde_json::{Value, json};
@@ -52,14 +53,22 @@ pub struct Pad(Option<Session>);
 
 impl Pad {
     /// Paints `strokes` (`points`, `color` and, when it differs, `size`) on an empty sheet with the brush of `params` and writes the sheet to
-    /// `out` as premultiplied RGBA.
+    /// `out` as premultiplied RGBA. With `commands` (`[[id, params], …]`) it shows what those make instead, with the
+    /// patterns and layer styles of `session` at hand.
     pub fn draw(&mut self, session: &Session, params: &Value, width: u32, height: u32, out: &mut [u8]) -> Result<(), String> {
-        let brush = whole(session, params)?;
         let pad = self.0.get_or_insert_with(Session::new);
         while !pad.documents().is_empty() {
             pad.close(0);
         }
         pad.execute("file.new", json!({"width": width, "height": height, "background": "transparent"})).map_err(|e| e.to_string())?;
+        if let Some(all) = params["commands"].as_array() {
+            pad.patterns = session.patterns.clone();
+            pad.presets_mut().styles = session.presets().styles.clone();
+            for c in all {
+                pad.execute(c[0].as_str().unwrap_or_default(), c[1].clone()).map_err(|e| e.to_string())?;
+            }
+        }
+        let brush = if params["strokes"].is_null() { Value::Null } else { whole(session, params)? };
         for s in params["strokes"].as_array().into_iter().flatten() {
             let stroke = json!({"brush": brush, "points": s["points"], "color": s["color"], "size": s["size"], "seed": 7});
             pad.execute("paint.stroke", stroke).map_err(|e| e.to_string())?;

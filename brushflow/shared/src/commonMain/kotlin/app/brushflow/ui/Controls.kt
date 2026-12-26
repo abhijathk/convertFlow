@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -86,6 +87,9 @@ fun Modifier.tap(name: String? = null, enabled: Boolean = true, onLong: (() -> U
     else named.combined(source, enabled, onLong, onTap)
 }
 
+/** Pale while it can't be used. The layer stays when it can: Compose loses what is drawn behind one that comes and goes. */
+fun Modifier.pale(on: Boolean) = graphicsLayer { alpha = if (on) .4f else 1f }
+
 /** 48 × 48, an icon in the middle. */
 @Composable
 fun IconButton(
@@ -104,7 +108,7 @@ fun IconButton(
     Box(
         modifier.size(48.dp).clip(shape).background(if (on) p.accent else ground).tap(name, enabled, onTap = onTap),
         Alignment.Center,
-    ) { LineIcon(icon, ink ?: if (on) p.onAccent else p.text, iconSize, Modifier.alpha(if (enabled) 1f else .4f)) }
+    ) { LineIcon(icon, ink ?: if (on) p.onAccent else p.text, iconSize, Modifier.pale(!enabled)) }
 }
 
 /** The rounded group behind header buttons. */
@@ -150,7 +154,7 @@ fun Choice(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (on) p.accent else ground)
             .tap(enabled = enabled, onTap = onTap).semantics { selected = on }
             .drawBehind { if (new) drawCircle(if (p.light) p.text else p.accent, 3.5.dp.toPx(), Offset(this.size.width - 8.5.dp.toPx(), 8.5.dp.toPx())) }
-            .alpha(if (enabled) 1f else .4f).padding(horizontal = side, vertical = 6.dp),
+            .pale(!enabled).padding(horizontal = side, vertical = 6.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
@@ -338,7 +342,7 @@ fun Toggle(text: String, on: Boolean, modifier: Modifier = Modifier, enabled: Bo
     Row(
         modifier.fillMaxWidth().overlap(4.dp, 4.dp).heightIn(min = 48.dp).tap(enabled = enabled) { onChange(!on) }
             .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
-            .alpha(if (enabled) 1f else .4f).padding(horizontal = 4.dp),
+            .pale(!enabled).padding(horizontal = 4.dp),
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         Label(text, Modifier.weight(1f), weight = FontWeight.Medium, lines = 2)

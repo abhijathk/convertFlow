@@ -4,7 +4,11 @@ import app.brushflow.editor.CommandTask
 import app.brushflow.editor.Editor
 import app.brushflow.editor.Fx
 import app.brushflow.editor.GuideKind
+import app.brushflow.editor.BrushTab
+import app.brushflow.editor.Pane
 import app.brushflow.editor.PanelTab
+import app.brushflow.editor.hasBrush
+import app.brushflow.editor.show
 import app.brushflow.editor.StyleTask
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
@@ -81,7 +85,14 @@ class AppActions(
 class MenuRunner(private val e: Editor, private val app: AppActions) {
     private val panels = mapOf(
         "layers" to PanelTab.Layers, "color" to PanelTab.Colour, "swatches" to PanelTab.Colour, "brushes" to PanelTab.Brushes,
-        "brushSettings" to PanelTab.Brushes, "adjustments" to PanelTab.Adjust, "history" to PanelTab.History,
+        "adjustments" to PanelTab.Adjust,
+    )
+    private val panes = mapOf(
+        "channels" to Pane.Channels, "paths" to Pane.Paths, "info" to Pane.Info, "navigator" to Pane.Navigator, "history" to Pane.History,
+        "actions" to Pane.Actions, "layerComps" to Pane.Comps, "patterns" to Pane.Patterns, "styles" to Pane.Styles,
+        "characterStyles" to Pane.CharacterStyles, "paragraphStyles" to Pane.ParagraphStyles, "cloneSource" to Pane.CloneSource,
+        "properties" to Pane.Properties, "histogram" to Pane.Histogram, "notes" to Pane.Notes, "measurementLog" to Pane.Measures,
+        "modifierKeys" to Pane.Keys, "contextualTaskBar" to Pane.NextSteps,
     )
 
     private val own: Map<String, () -> Unit> = buildMap {
@@ -116,7 +127,15 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("view.screenMode.standard") { e.focus = false }
         put("view.screenMode.fullScreen") { e.focus = true }
         put("view.screenMode.fullScreenWithMenuBar") { e.panelShown = false; e.barShown = false }
-        for ((id, tab) in panels) put("window.panel.$id") { e.tab = tab; e.panelShown = true }
+        for ((id, tab) in panels) put("window.panel.$id") { e.pane = null; e.tab = tab; e.panelShown = true }
+        for ((id, pane) in panes) put("window.panel.$id") { e.show(pane) }
+        put("window.panel.brushSettings") { brush(BrushTab.Settings) }
+        put("window.panel.toolPresets") { brush(BrushTab.Presets) }
+        put("window.panel.shapes") { e.pick(Tool.CustomShape) }
+        put("window.panel.gradients") { e.pick(Tool.Gradient) }
+        put("window.panel.character") { e.pick(Tool.HorizontalType) }
+        put("window.panel.paragraph") { e.pick(Tool.HorizontalType) }
+        put("Reference picture") { e.show(Pane.Reference) }
         put("window.panel.options") { e.barShown = !e.barShown }
         put("Minimise all panels") { e.panelShown = false; e.barShown = false }
         put("Studio dark") { app.theme("dark") }
@@ -143,6 +162,14 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         for (page in listOf("Pen and touch", "Touch shortcuts", "Quick ring")) put(page) { app.settings(page) }
         put("edit.preferences.interface") { app.settings("Interface") }
         put("edit.preferences.general") { app.settings("General") }
+    }
+
+    private fun brush(tab: BrushTab) {
+        e.pane = null
+        if (!e.inHand.hasBrush) e.pick(Tool.Brush)
+        e.brushTab = tab
+        e.brushEditing = true
+        e.panelShown = true
     }
 
     private fun styled() = (e.picture?.active != null).also { if (!it) e.say("Pick a layer first") }

@@ -42,9 +42,42 @@ class Hand(private val e: Editor) {
         private set
     private var sourceShift: Offset? = null
 
+    /** The sources of the Clone Source panel. */
+    private val sources = arrayOfNulls<Offset>(5)
+    private var slot = 0
+
+    fun slot(i: Int) {
+        sources[slot] = source
+        slot = i
+        source = sources[i]
+        sourceShift = null
+    }
+
+    /** Copies from here on. */
+    fun from(at: Offset) {
+        source = at
+        sourceShift = null
+    }
+
+    /** Where the last stroke ended, for a straight line from there. */
+    private var ended: Offset? = null
+
+    /** How a new selection joins the one there is, with the keys that are held. */
+    private val join get() = when {
+        Key.Shift in e.keys && Key.Alt in e.keys -> Join.Intersect
+        Key.Shift in e.keys && e.picture?.hasSelection == true -> Join.Add
+        Key.Alt in e.keys -> Join.Subtract
+        else -> e.join
+    }
+
     fun down(p: StrokePoint) {
         tool = e.inHand
+        if (Key.Ctrl in e.keys) tool = Tool.Move
+        if (Key.Alt in e.keys && tool.reach == Reach.Stroke) {
+            if (tool == Tool.CloneStamp || tool == Tool.HealingBrush) newSource() else if (tool.usesColour) tool = Tool.Eyedropper
+        }
         val at = Offset(p.x.toFloat(), p.y.toFloat())
+        e.touched = at
         steer = if (tool.reach == Reach.Stroke || tool.reach == Reach.Drag) e.guide.steer(tool, at, dp) else null
         from = steer?.start ?: at
         when (tool.reach) {
@@ -58,6 +91,7 @@ class Hand(private val e: Editor) {
 
     fun move(points: List<StrokePoint>) {
         val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
+        e.touched = at
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
                 val line = (steer?.move(points) ?: points).also { s.points += it }.let { s.taper?.next(it) ?: it }
@@ -71,9 +105,15 @@ class Hand(private val e: Editor) {
     }
 
     fun up(at: Offset) {
+        finish(at)
+        e.keys.used()
+    }
+
+    private fun finish(at: Offset) {
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
                 stroke = null
+                ended = at
                 val end = steer?.end()?.let { s.taper?.next(listOf(it)) ?: listOf(it) }
                 val whole = s.taper?.whole()
                 e.run {
@@ -146,14 +186,17 @@ class Hand(private val e: Editor) {
         val at = Offset(p.x.toFloat(), p.y.toFloat())
         if ((tool == Tool.CloneStamp || tool == Tool.HealingBrush) && source == null) {
             source = at
+            e.command("cloneSource.set") { putJsonArray("source") { add(at.x); add(at.y) } }
             e.say("Copying from here. Now paint where you want it.")
             return
         }
         val params = strokeParams(at)
         val now = e.of(tool)
         val s = Live(tool.command, params, if (tool in WholeBrush && now.taper.on) Tapering(now.taper, now.size) else null)
+        val line = ended?.takeIf { Key.Shift in e.keys }
+        if (line != null) s.points += StrokePoint(line.x.toDouble(), line.y.toDouble(), p.time - 100, p.pressure)
         s.points += p
-        val first = s.taper?.next(listOf(p)) ?: listOf(p)
+        val first = s.points.toList().let { s.taper?.next(it) ?: it }
         stroke = s
         e.run {
             try {
@@ -181,17 +224,17 @@ class Hand(private val e: Editor) {
                 put("brush", s.patch())
                 s.brush?.let { put("preset", it) }
                 put("zoom", e.view.scale)
-                if (tool == Tool.Eraser) put("erase", true) else put("color", e.colour.hex)
+                if (tool == Tool.Eraser) put("erase", true) else put("color", e.ink)
                 if (tool == Tool.Eraser && s.brush == null) put("hardness", s.hardness / 100)
             }
             Tool.MixerBrush -> {
-                put("color", e.colour.hex)
+                put("color", e.ink)
                 put("flow", s.opacity)
                 put("brush", s.patch())
                 s.brush?.let { put("preset", it) }
             }
             Tool.ColourReplacement -> {
-                put("color", e.colour.hex)
+                put("color", e.ink)
                 put("tolerance", max(1f, s.tolerance))
             }
             Tool.BackgroundEraser -> {
@@ -234,7 +277,7 @@ class Hand(private val e: Editor) {
                 put("tolerance", s.tolerance * 2.55f)
                 put("opacity", max(1f, s.opacity))
                 put("sampleAllLayers", s.allLayers)
-                put("color", e.colour.hex)
+                put("color", e.ink)
             }
             Tool.MagicEraser -> e.command(tool.command) {
                 at()
@@ -247,7 +290,7 @@ class Hand(private val e: Editor) {
                 at()
                 put("tolerance", s.tolerance * 2.55f)
                 put("sampleAllLayers", s.allLayers)
-                put("mode", e.join.id)
+                put("mode", join.id)
             }
             Tool.SingleRowMarquee, Tool.SingleColumnMarquee -> e.command(tool.command) {
                 put("x", p.x.toInt())
@@ -255,7 +298,7 @@ class Hand(private val e: Editor) {
                 put("width", 1)
                 put("height", 1)
                 put("line", if (tool == Tool.SingleRowMarquee) "row" else "column")
-                put("mode", e.join.id)
+                put("mode", join.id)
             }
             Tool.HorizontalType, Tool.VerticalType -> e.writeAt(p, tool == Tool.VerticalType)
             Tool.ColourSampler, Tool.Count, Tool.Note, Tool.RedEye -> e.command(tool.command) { at() }
@@ -266,7 +309,8 @@ class Hand(private val e: Editor) {
     // --- from one place to another ---
 
     private fun drag(a: Offset, b: Offset) {
-        val r = boxOf(a, b)
+        val even = Key.Shift in e.keys && e.picture?.hasSelection != true
+        val r = boxOf(a, if (even) max(abs(b.x - a.x), abs(b.y - a.y)).let { n -> a + Offset(if (b.x < a.x) -n else n, if (b.y < a.y) -n else n) } else b)
         val small = r.width * e.view.scale < 4 && r.height * e.view.scale < 4
         fun JsonObjectBuilder.box() = putJsonArray("rect") { add(r.left); add(r.top); add(r.width); add(r.height) }
         when (tool) {
@@ -278,11 +322,11 @@ class Hand(private val e: Editor) {
                     put("width", max(1, r.width.roundToInt()))
                     put("height", max(1, r.height.roundToInt()))
                     put("ellipse", tool == Tool.EllipticalMarquee)
-                    put("mode", e.join.id)
+                    put("mode", join.id)
                 }
             Tool.ObjectSelection -> e.command(tool.command) {
                 if (small) putJsonArray("point") { add(a.x); add(a.y) } else box()
-                put("mode", e.join.id)
+                put("mode", join.id)
                 put("sampleAllLayers", e.now.allLayers)
             }
             Tool.Rectangle, Tool.Ellipse, Tool.Triangle, Tool.Polygon, Tool.Star -> if (!small) e.command(tool.command) {
@@ -323,20 +367,20 @@ class Hand(private val e: Editor) {
         when (tool) {
             Tool.Lasso ->
                 if (!long) e.command("select.deselect")
-                else e.command(tool.command) { put("points", points); put("mode", e.join.id) }
+                else e.command(tool.command) { put("points", points); put("mode", join.id) }
             Tool.MagneticLasso -> if (long) e.command(tool.command) {
                 put("points", JsonArray(points.filterIndexed { i, _ -> i % max(1, points.size / 24) == 0 }))
-                put("mode", e.join.id)
+                put("mode", join.id)
             }
             Tool.OutlineFill -> if (long) e.command(tool.command) {
                 put("points", points)
-                put("color", e.colour.hex)
+                put("color", e.ink)
                 put("opacity", max(1f, e.now.opacity))
             }
             Tool.QuickSelection -> e.command(tool.command) {
                 put("points", points)
                 put("size", e.now.size)
-                put("mode", if (e.join == Join.Intersect || e.join == Join.New) "add" else e.join.id)
+                put("mode", if (e.join == Join.Intersect || e.join == Join.New) "add" else join.id)
                 put("sampleAllLayers", e.now.allLayers)
             }
             Tool.SelectionBrush -> e.command(tool.command) {

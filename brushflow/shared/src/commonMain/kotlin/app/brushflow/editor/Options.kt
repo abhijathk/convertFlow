@@ -48,6 +48,7 @@ import app.brushflow.ui.flowRing
 import app.brushflow.ui.shade
 import app.brushflow.ui.tap
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
 
 internal val Sizes = 1f..5000f
@@ -62,12 +63,21 @@ internal fun px(v: Float) = "${if (v < 10) number(v).toString().removeSuffix(".0
 fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
     val p = LocalPalette.current
     val look = if (plain) modifier else modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(23.dp)).background(p.panel).padding(horizontal = 10.dp, vertical = 8.dp)
+    val panes = e.pane?.hasBar == true && e.paneBar
+    if (plain && panes) {
+        Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { PaneBar(e) }
+        return
+    }
     if (plain) e.task?.let { t ->
         Column(modifier, Arrangement.spacedBy(13.dp)) { with(t) { Under(e) } }
         return
     }
     if (plain && e.tool.group == Group.Guides) return
     Row(look, Arrangement.spacedBy(if (plain && e.tool.reach == Reach.Stroke) 0.dp else 6.dp), Alignment.CenterVertically) {
+        if (panes) {
+            PaneBar(e)
+            return@Row
+        }
         e.task?.let { t ->
             with(t) { Bar(e) }
             if (t.buttons && !e.panelShown) {
@@ -76,8 +86,14 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
             }
             return@Row
         }
+        val mask = e.picture?.masking == true && e.tool.usesColour
+        if (mask) {
+            Choice("Paint in", on = e.paintsIn, side = 12.dp) { e.paintsIn = true }
+            Choice("Paint out", on = !e.paintsIn, side = 12.dp) { e.paintsIn = false }
+        }
         Options(e)
-        if (!plain && (e.tool.usesColour && e.tool != Tool.PaintBucket || e.tool.group == Group.Guides)) Colours(e)
+        if (e.picture?.quickMask == true) Choice("Done", on = true, side = 13.dp) { e.command("select.editInQuickMaskMode") { put("on", false) } }
+        if (!plain && !mask && (e.tool.usesColour && e.tool != Tool.PaintBucket || e.tool.group == Group.Guides)) Colours(e)
     }
 }
 

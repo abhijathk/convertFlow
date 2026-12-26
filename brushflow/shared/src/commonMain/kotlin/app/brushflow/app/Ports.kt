@@ -48,8 +48,14 @@ interface Device {
     fun pickFile(then: (Picked) -> Unit)
     fun takePhoto(then: (Picked) -> Unit)
     /** The pixels of a photo as ARGB, made to fit in [side], or null when it can't be read. */
-    fun pixels(path: String, side: Int): IntArray?
+    fun pixels(path: String, side: Int): IntArray? = photo(path, side)?.first
+
+    /** The same with its width and height. */
+    fun photo(path: String, side: Int): Triple<IntArray, Int, Int>? = null
     fun share(paths: List<String>)
+
+    /** Memory in use and at hand, in bytes. */
+    fun memory(): Pair<Long, Long>? = null
 
     /** Puts a finished file where the user's other files are and says where that is. */
     fun keep(path: String): String

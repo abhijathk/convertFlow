@@ -78,16 +78,33 @@ data class Picture(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val history: List<String> = emptyList(),
+    /** The steps with those that were taken back. */
+    val historySelection: Steps = Steps(),
     val hasSelection: Boolean = false,
     val selectionBounds: List<Double>? = null,
     val quickMask: Boolean = false,
+    val channels: ChannelState = ChannelState(),
     val revision: Long = 0,
     val guides: Guides = Guides(),
     /** Where the rulers start counting, in picture pixels. */
     val zero: List<Double> = listOf(0.0, 0.0),
 ) {
+    /** Strokes go into a mask or a saved selection, where only light and dark count. */
+    val masking get() = quickMask || channels.target.kind.let { it != "composite" && it != "color" }
     val active get() = layers.firstOrNull { it.id == activeLayer }
 }
+
+@Serializable
+data class ChannelState(val target: ChannelHeld = ChannelHeld())
+
+@Serializable
+data class ChannelHeld(val kind: String = "composite")
+
+@Serializable
+data class Steps(val rows: List<Step> = emptyList())
+
+@Serializable
+data class Step(val label: String, val current: Boolean = false)
 
 @Serializable
 data class Guides(val vertical: List<Guide> = emptyList(), val horizontal: List<Guide> = emptyList())

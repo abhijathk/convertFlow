@@ -2,6 +2,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::channels::Eyes;
 use photocraft_doc::{Document, LayerId};
 use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
 use photocraft_engine::paint::StrokePoint;
@@ -125,6 +126,7 @@ pub struct Studio {
     writer: PcraftWriter,
     /// The document and revision the caller last drew.
     drawn: Option<(u64, u64)>,
+    eyes: Option<Eyes>,
     pad: crate::brushes::Pad,
     #[cfg(not(target_arch = "wasm32"))]
     library: Option<crate::brushes::Library>,
@@ -144,6 +146,7 @@ impl Studio {
             #[cfg(not(target_arch = "wasm32"))]
             writer: PcraftWriter::new(),
             drawn: None,
+            eyes: None,
             pad: crate::brushes::Pad::default(),
             #[cfg(not(target_arch = "wasm32"))]
             library: None,
@@ -484,6 +487,11 @@ impl Studio {
 
     /// What changed in the committed picture since the last call.
     pub fn take_damage(&mut self) -> Damage {
+        let eyes = self.eyes();
+        if eyes != self.eyes && self.session.active().is_some() {
+            self.eyes = eyes;
+            self.drawn = None;
+        }
         let Some(d) = self.session.active() else {
             return if self.drawn.take().is_some() { Damage::All } else { Damage::None };
         };
@@ -504,10 +512,47 @@ impl Studio {
         self.session.active().map(|d| d.doc.clone())
     }
 
+    /// What the eyes of the Channels panel show, or `None` when that is just the picture.
+    pub fn eyes(&self) -> Option<Eyes> {
+        let open = self.session.active()?;
+        let doc = self.shown()?;
+        let o = open.mask_overlay;
+        (!open.channel_view.is_plain(&doc)).then(|| Eyes {
+            view: open.channel_view.clone(),
+            mask: o.color.to_rgb(),
+            mask_opacity: o.opacity.clamp(0.0, 1.0),
+            in_color: self.session.prefs().interface.show_channels_in_color,
+        })
+    }
+
     /// The committed picture's selection, whatever is being drawn.
     pub fn committed(&self) -> Option<Arc<Document>> {
         self.session.active().map(|d| d.doc.clone())
     }
+}
+
+/// [`render_part`] as `eyes` show it.
+pub fn render_seen(doc: &Document, eyes: Option<&Eyes>, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
+    render_part(doc, factor, px, py, side, part, out)?;
+    let Some(eyes) = eyes else { return Ok(()) };
+    let (k, n) = (factor as i32, side as i32);
+    let part = part.intersect(&Rect::new(0, 0, n, n));
+    let corner = (px * n * k, py * n * k);
+    let source = Rect::new(corner.0 + part.x0 * k, corner.1 + part.y0 * k, corner.0 + part.x1 * k, corner.1 + part.y1 * k);
+    let source = source.intersect(&doc.bounds());
+    if source.is_empty() {
+        return Ok(());
+    }
+    let (w, h) = (source.width().div_ceil(factor) as usize, source.height().div_ceil(factor) as usize);
+    let at = |y: usize| ((part.y0 as usize + y) * side as usize + part.x0 as usize) * 4;
+    let mut cells: Vec<[f32; 4]> = (0..h).flat_map(|y| out[at(y)..at(y) + w * 4].as_chunks::<4>().0.iter().map(|c| c.map(|v| f32::from(v) / 255.0)).collect::<Vec<_>>()).collect();
+    crate::channels::look(doc, eyes, source, factor, &mut cells);
+    for (y, row) in cells.chunks_exact(w).enumerate() {
+        for (o, c) in out[at(y)..at(y) + w * 4].as_chunks_mut::<4>().0.iter_mut().zip(row) {
+            *o = c.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+        }
+    }
+    Ok(())
 }
 
 /// A page of the picture, `side` × `side` cells of `factor` × `factor` pixels, as premultiplied RGBA for the screen.
