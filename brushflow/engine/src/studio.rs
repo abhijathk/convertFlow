@@ -152,8 +152,8 @@ impl Studio {
 
     /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
-        // These two change nothing in the picture, so a stroke under the finger goes on.
-        if !matches!(id, "brushflow.brush" | "brushflow.keepLibrary") {
+        // These change nothing in the picture, so a stroke under the finger goes on.
+        if !matches!(id, "brushflow.brush" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
             self.stroke_cancel();
         }
         match id {
@@ -184,6 +184,17 @@ impl Studio {
             "brushflow.guideLayout" => {
                 let l = photocraft_engine::guide_layout::calculate(&self.session, &params).map_err(text)?;
                 Ok(json!({"vertical": l.added.vertical, "horizontal": l.added.horizontal}))
+            }
+            "brushflow.fitPath" => crate::paths::fitted(&params),
+            "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),
+            "brushflow.curvature" => crate::paths::curved(&params),
+            "brushflow.strokePath" => {
+                // The engine strokes a path with the brush in its hand.
+                let brush = photocraft_engine::brush_cmds::resolve_brush(&self.session, &params["with"], id).map_err(text)?;
+                self.with_brush_kept(|s| {
+                    *s.tools.brush = brush;
+                    s.execute("path.stroke", params["path"].clone())
+                })
             }
             "brushflow.saveBrush" => {
                 let brush = crate::brushes::whole(&self.session, &params)?;

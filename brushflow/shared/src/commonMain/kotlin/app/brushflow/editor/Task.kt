@@ -70,6 +70,10 @@ abstract class Task(private val name: String) {
     @Composable
     abstract fun ColumnScope.Under(e: Editor)
 
+    /** Takes back a step the picture doesn't know of yet. False leaves undo to the picture. */
+    open fun undo() = false
+    open val canUndo get() = false
+
     open fun DrawScope.over(e: Editor) {}
 
     /** A finger on the picture, in screen pixels. False leaves it to the view. */

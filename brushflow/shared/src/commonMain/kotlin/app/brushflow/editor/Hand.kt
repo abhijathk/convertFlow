@@ -28,6 +28,8 @@ class Hand(private val e: Editor) {
     private var stroke: Live? = null
 
     private class Live(val command: String, val params: JsonObject, val taper: Tapering?) {
+        val points = mutableListOf<StrokePoint>()
+
         /** The engine refused it. */
         @Volatile var failed = false
     }
@@ -58,7 +60,7 @@ class Hand(private val e: Editor) {
         val at = points.last().let { Offset(it.x.toFloat(), it.y.toFloat()) }
         when (tool.reach) {
             Reach.Stroke -> stroke?.let { s ->
-                val line = (steer?.move(points) ?: points).let { s.taper?.next(it) ?: it }
+                val line = (steer?.move(points) ?: points).also { s.points += it }.let { s.taper?.next(it) ?: it }
                 if (line.isNotEmpty()) e.run { if (!s.failed) e.strokeChanged(e.engine.strokePush(line)) }
             }
             Reach.Drag -> e.trace = listOf(from, guided(at))
@@ -127,6 +129,17 @@ class Hand(private val e: Editor) {
         }
     }
 
+    /** The finger rests at the end of a stroke: when a clean shape was meant, it takes the stroke's place. */
+    fun snap(): Snapped? {
+        val s = stroke ?: return null
+        if (tool != Tool.Brush && tool != Tool.Pencil || e.picture?.quickMask == true) return null
+        if (e.of(tool).edits.on("buildUp")) return null
+        val found = recognise(s.points.map { Offset(it.x.toFloat(), it.y.toFloat()) }) ?: return null
+        val snapped = Snapped(e, found, s.points.toList(), s.command, s.params, e.of(tool).size, e.colour)
+        cancel()
+        return snapped
+    }
+
     // --- strokes ---
 
     private fun beginStroke(p: StrokePoint) {
@@ -139,6 +152,7 @@ class Hand(private val e: Editor) {
         val params = strokeParams(at)
         val now = e.of(tool)
         val s = Live(tool.command, params, if (tool in WholeBrush && now.taper.on) Tapering(now.taper, now.size) else null)
+        s.points += p
         val first = s.taper?.next(listOf(p)) ?: listOf(p)
         stroke = s
         e.run {

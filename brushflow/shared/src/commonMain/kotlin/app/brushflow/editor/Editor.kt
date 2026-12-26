@@ -73,6 +73,8 @@ data class Habits(
     val swipeClipboard: Boolean = true,
     val quickRing: Boolean = true,
     val ringInFocus: Boolean = true,
+    /** Resting at the end of a stroke makes a clean shape of it. */
+    val holdToSnap: Boolean = true,
 )
 
 /** One open picture and everything the screen around it shows. */
@@ -130,9 +132,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var task by mutableStateOf<Task?>(null)
         private set
 
-    fun start(t: Task) {
+    fun start(t: Task, show: Boolean = true) {
         task?.cancel()
         task = t
+        if (!show) return
         panelShown = true
         barShown = true
     }
@@ -155,6 +158,25 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     val rulers = Rulers(this)
     val move = LayerMove(this)
     val gradient = GradientChoice()
+    val shape = ShapeChoice()
+
+    /** The stroke that just became a clean shape. */
+    var snapped by mutableStateOf<Snapped?>(null)
+
+    /** Where the shape tools lead back to. */
+    var toolBeforeShapes = Tool.Brush
+        private set
+
+    /** The library of custom shapes by group, with their outlines. */
+    var shapes by mutableStateOf<List<Pair<String, List<Pair<String, Outline>>>>>(emptyList())
+        private set
+
+    fun readShapes() = run {
+        val all = engine.command("brushflow.shapes").jsonArray.map { it.jsonObject }.map { g ->
+            g.word("name") to g.getValue("shapes").jsonArray.map { it.jsonObject }.map { it.word("name") to outlineOf(it["path"]) }
+        }
+        withContext(Dispatchers.Main) { shapes = all }
+    }
     val guide = DrawGuides(this)
 
     /** The line of the Ruler tool, in the picture. */
@@ -230,6 +252,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         lead[t.group] = t
         trace = emptyList()
         if (t == Tool.Crop && picture != null) start(CropTask(this))
+        if (t.group == Group.Shape && picture != null) {
+            if (lastTool.group != Group.Shape) toolBeforeShapes = lastTool
+            start(ShapeTask(this), false)
+        }
         if (t == Tool.Gradient && picture != null) start(GradientTask(this))
         if (t.group == Group.Guides) tab = PanelTab.Guides
     }
@@ -442,7 +468,13 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     // --- common actions ---
 
-    fun undo() = command("edit.undo").also { trace = emptyList(); again() }
+    fun undo() {
+        if (task?.undo() == true) return
+        command("edit.undo")
+        trace = emptyList()
+        again()
+    }
+
     fun redo() = command("edit.redo").also { again() }
 
     /** A step back takes the engine's symmetry with it, but the guide is still shown. */

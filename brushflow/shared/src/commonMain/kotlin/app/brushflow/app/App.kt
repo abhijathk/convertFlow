@@ -46,6 +46,7 @@ data class Settings(
     val swipeClipboard: Boolean = true,
     val quickRing: Boolean = true,
     val ringInFocus: Boolean = true,
+    val holdToSnap: Boolean = true,
     val pinned: List<String> = emptyList(),
     val lately: List<String> = emptyList(),
     val sizes: List<CanvasSize> = emptyList(),
@@ -89,7 +90,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     }
 
     private fun habits() = with(settings) {
-        app.brushflow.editor.Habits(edgeSliders, twoFingerUndo, threeFingerRedo, fourFingerFocus, swipeClipboard, quickRing, ringInFocus)
+        app.brushflow.editor.Habits(edgeSliders, twoFingerUndo, threeFingerRedo, fourFingerFocus, swipeClipboard, quickRing, ringInFocus, holdToSnap)
     }
 
     /** The tablet's screen in pixels, lying down. */

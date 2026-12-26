@@ -19,7 +19,7 @@ carets-to-axis-dashed-horizontal case-lower case-upper check chevron-down chevro
 clapperboard clipboard cloud copy corner-left-down crop download eighth-notes eraser eye eye-off file-type film fish
 flower folder folder-open heart hexagon history image image-plus italic lasso layers-3 layout-grid leaf link list lock
 maximize menu message-circle minimize minus moon more-horizontal paint-bucket paintbrush palette panels-top-left pause
-pen-line pencil pin pipette play play-circle plus puzzle redo-2 repeat search settings share skip-back skip-forward slice
+pen-line pencil pin pipette play play-circle plus puzzle redo-2 repeat search settings share skip-back skip-forward slice triangle
 sliders-horizontal spline star sticky-note strikethrough subscript sun superscript swatch-book text text-align-center
 text-align-end trash type underline undo-2 video waves-horizontal x lock-open scissors rotate-cw flip-horizontal-2
 flip-vertical-2 square drama wand-sparkles grid-3x3 clock info shapes

@@ -80,6 +80,7 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val t = e.task
             if (t != null) with(t) { over(e) } else trace(e)
+            snapped(e)
         }
         DrawGuideView(e)
         RulerView(e)
@@ -254,6 +255,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
         return@awaitEachGesture
     }
     if (rulerTouch(e, first) || guideTouch(e, first)) return@awaitEachGesture
+    e.snapped = null
     val began = first.uptimeMillis
     var path = 0f
     val task = e.task
@@ -274,13 +276,26 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     var viewed = false
     var last = first.position
     var clock = began
+    // Where and since when the finger rests in the middle of a stroke.
+    var rest = first.position
+    var since = began
+    var snap: Snapped? = null
     while (true) {
         val waiting = painting && !many && path < slop && e.ring == null && e.habits.quickRing && (!e.focus || e.habits.ringInFocus)
+        val resting = painting && !many && snap == null && path >= slop * 2 && e.habits.holdToSnap && (e.inHand == Tool.Brush || e.inHand == Tool.Pencil)
         // On a busy tablet the clock runs out before the moves that are already on their way: give them three frames more.
         val ev = when {
+            resting && since > 0 && clock - since >= REST -> null
+            resting && since > 0 -> withTimeoutOrNull(REST - (clock - since)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
             !waiting -> awaitPointerEvent()
             clock - began >= HOLD -> null
             else -> withTimeoutOrNull(HOLD - (clock - began)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
+        }
+        if (ev == null && resting) {
+            snap = e.hand.snap()
+            // Nothing found: not asked again before the finger moves on.
+            if (snap == null) since = 0 else { e.snapped = snap; e.finger = null; e.move.buzz() }
+            continue
         }
         if (ev == null) {
             e.hand.cancel()
@@ -307,6 +322,17 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
                 many = true
             }
         }
+        snap?.let { s ->
+            val c = ev.changes.firstOrNull { it.id == first.id }
+            if (c != null && c.pressed) s.now = if ((c.position - rest).getDistance() < slop) s.found else s.found.pulled(e.view.toPicture(rest), e.view.toPicture(c.position))
+            ev.changes.forEach { it.consume() }
+            if (down.isEmpty()) {
+                s.make()
+                return@awaitEachGesture
+            }
+            return@let
+        }
+        if (snap != null) continue
         if (held && task != null) {
             ev.changes.firstOrNull { it.id == first.id && it.pressed }?.let { task.move(e, it.position) }
             if (down.isEmpty()) task.up(e)
@@ -315,6 +341,10 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
             if (c != null) {
                 path += (c.position - last).getDistance()
                 last = c.position
+                if ((c.position - rest).getDistance() > slop * .4f) {
+                    rest = c.position
+                    since = c.uptimeMillis
+                }
                 if (c.pressed) {
                     if (c.position != c.previousPosition) {
                         e.finger = c.position
@@ -387,6 +417,7 @@ private fun angle(a: Offset, b: Offset): Float {
 }
 
 private const val HOLD = 500L
+private const val REST = 550L
 private const val FRAMES = 50L
 private const val EARLY = 160L
 private const val TAP = 200L

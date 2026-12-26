@@ -155,7 +155,7 @@ fun Choice(
         Alignment.CenterVertically,
     ) {
         if (icon != null) LineIcon(icon, ink, 18.dp)
-        Label(text, size = size, weight = FontWeight.SemiBold, colour = ink, lines = 2, align = TextAlign.Center)
+        Label(text, size = size, weight = FontWeight.SemiBold, colour = ink, lines = 3, align = TextAlign.Center)
     }
 }
 

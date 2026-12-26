@@ -128,6 +128,7 @@ private fun More(app: App) {
     val s = app.settings
     Heading("Holding still")
     Toggle("Hold on the picture: quick ring", s.quickRing) { app.set { copy(quickRing = it) } }
+    Toggle("Draw, then hold: snap to shape", s.holdToSnap) { app.set { copy(holdToSnap = it) } }
 }
 
 @Composable

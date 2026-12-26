@@ -79,6 +79,7 @@ private fun Focus(e: Editor) {
     Box(Modifier.fillMaxSize().background(p.surround)) {
         CanvasView(e)
         QuickRing(e)
+        SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
         Box(
             Modifier.align(Alignment.BottomEnd).padding(24.dp).size(60.dp).shade(18.dp, 4.dp, .5f, CircleShape)
                 .clip(CircleShape).background(p.panel).tap("Back to the normal view") { e.focus = false },
@@ -160,6 +161,7 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
 private fun Sheet(e: Editor, modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(23.dp)).background(LocalPalette.current.surround)) {
     CanvasView(e)
     QuickRing(e)
+    SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
 }
 
 @Composable
@@ -175,7 +177,7 @@ private fun Header(e: Editor, links: EditorLinks, short: Boolean) {
             IconButton(Lines.Clapperboard, "Timeline", onTap = links.timeline)
         }
         Pill {
-            IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true) { e.undo() }
+            IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true || e.task?.canUndo == true) { e.undo() }
             IconButton(Lines.Redo2, "Redo", enabled = picture?.canRedo == true) { e.redo() }
         }
         Pill { IconButton(Lines.Maximize, "Focus mode") { e.focus = true } }
