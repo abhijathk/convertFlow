@@ -110,7 +110,7 @@ A Flow app should look designed for its job, not like a template. So:
 
 ### Layout rules from the 26 Dec review
 - Page titles on sub-pages sit left-aligned beside the back arrow at 16 px, so long names take two lines, not three.
-- Popular tool names may use three lines; never cut a tool's name short.
+- Popular tool names may use up to four lines; never cut a tool's name short.
 - The Home banner headline stays within 52% of the width so it never runs into the illustration.
 - Segmented choices must fit their labels with padding to spare (check "Extra large" at the largest text size).
 - Table and column headings are never set in capitals, because that changes units (g/mol, mA, MHz).

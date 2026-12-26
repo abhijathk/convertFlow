@@ -1101,7 +1101,7 @@
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .tool strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
+  .tool strong { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
   .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
   /* Popular tools: a band of the app's tint across the top of each card, with the tool's icon in the accent */
