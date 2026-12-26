@@ -66,6 +66,11 @@ class FolderFiles(root: File, private val temporary: File) : Files {
         File(pictures, id).deleteRecursively()
     }
 
+    override fun extra(id: String): String? = of(id, EXTRA).takeIf { it.exists() }?.readText()
+    override fun writeExtra(id: String, text: String) = put(of(id, EXTRA)) { it.writeText(text) }
+    override fun lapse(id: String): String = of(id, LAPSE).also { it.mkdirs() }.path
+    override fun remove(path: String) { File(path).delete() }
+
     override fun passing(name: String): String = File(temporary, name).path
     override fun clearPassing(): Long {
         val all = temporary.listFiles().orEmpty()
@@ -89,6 +94,8 @@ class FolderFiles(root: File, private val temporary: File) : Files {
 
     private companion object {
         const val FILE = "picture.pcraft"
+        const val EXTRA = "extra.json"
+        const val LAPSE = "lapse"
         const val CARD = "card.json"
         const val SMALL = "small.bin"
     }

@@ -76,7 +76,7 @@ fun Gallery(app: App, upright: Boolean) {
             Start("Open a photo", "JPG, PNG, HEIC, RAW", Lines.Image, Color(0xFFF5764F)) { app.openPhoto() }
             Start("Open a file", "PSD, TIFF, Krita, SVG", Lines.Folder, Color(0xFF4FA0E0)) { app.openFile() }
             Start("Take a photo", "Opens as a layer", Lines.Camera, Color(0xFFDC6BB0)) { app.takePhoto() }
-            Start("New animation", "Comes with a later build", Lines.Clapperboard, Color(0xFF82C266), Modifier.alpha(.45f)) { app.editor.say("The timeline comes with a later build") }
+            Start("New animation", "Opens with the timeline", Lines.Clapperboard, Color(0xFF82C266)) { app.newAnimation() }
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).tap { app.settings() }.padding(horizontal = 16.dp),

@@ -91,6 +91,7 @@ fun SidePanel(e: Editor, links: EditorLinks, modifier: Modifier) {
             return@Column
         }
         if (e.showsTools) return@Column ToolSide(e)
+        if (e.showsReel) return@Column ReelSide(e)
         Tabs(tabs, tab, Modifier.fillMaxWidth(), { it.label }) { e.tab = it }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(13.dp)) {
             when (tab) {
@@ -131,6 +132,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
         return
     }
     if (e.showsTools) return WideTools(e)
+    if (e.showsReel) return WideReel(e)
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(13.dp)) {
         Tabs(PanelTab.entries, e.tab, Modifier.fillMaxWidth(), { it.label }) { if (it == PanelTab.History) e.show(Pane.History) else e.tab = it }
         @Composable
@@ -163,7 +165,7 @@ val BlendModes = listOf(
 )
 
 @Composable
-private fun LayerSettings(e: Editor) {
+internal fun LayerSettings(e: Editor) {
     val l = e.picture?.active ?: return
     var choosing by remember { mutableStateOf(false) }
     var filling by remember { mutableStateOf(false) }

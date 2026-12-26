@@ -214,6 +214,9 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         }, null)
     }
 
+    override fun film(path: String, width: Int, height: Int, fps: Float, count: Int, picture: (Int) -> IntArray?): Boolean = writeFilm(path, width, height, fps, count, picture)
+    override fun frames(path: String, folder: String, fps: Float, side: Int, most: Int): Int = readFilm(path, File(folder), fps, side, most)
+
     override fun ding() {
         val sound = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) ?: return
         sound.play()
@@ -258,8 +261,9 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         val type = mime(f)
         // The gallery takes what it can show. The rest goes where files go.
         val image = type in listOf("image/png", "image/jpeg", "image/webp", "image/gif")
-        val home = (if (image && place == "Pictures") "Pictures/brushFlow" else "Download/brushFlow") + if (folder.isEmpty()) "" else "/${folder.filter { it !in "\\/:*?\"<>|" }}"
-        val table = if (home.startsWith("Pictures")) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val film = type.startsWith("video/") && place == "Pictures"
+        val home = (if (film) "Movies/brushFlow" else if (image && place == "Pictures") "Pictures/brushFlow" else "Download/brushFlow") + if (folder.isEmpty()) "" else "/${folder.filter { it !in "\\/:*?\"<>|" }}"
+        val table = if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else if (home.startsWith("Pictures")) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val resolver = context.contentResolver
         // Only the app's own files are seen here, so nothing of another app is written over.
         val old = if (!replace) null else resolver.query(

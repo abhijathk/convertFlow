@@ -103,6 +103,8 @@ class AppActions(
     val job: (FileJob) -> Unit,
     /** Runs a command that makes several pictures of the open one. */
     val split: (id: String) -> Unit,
+    val timeline: () -> Unit,
+    val replay: () -> Unit,
     /** Menu items the user does not want to see. */
     val hidden: (key: String) -> Boolean,
     val theme: (String) -> Unit,
@@ -201,6 +203,12 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("Reference picture") { e.show(Pane.Reference) }
         put("window.panel.options") { e.barShown = !e.barShown }
         put("Minimise all panels") { e.panelShown = false; e.barShown = false }
+        fun footage(id: String) = put(id) { e.links?.footage?.invoke { path -> e.command(id, one("path", path)) } }
+        footage("layer.videoLayers.newVideoLayerFromFile")
+        footage("layer.videoLayers.replaceFootage")
+        footage("file.import.videoFramesToLayers")
+        put("window.panel.timeline", app.timeline)
+        put("Time-lapse", app.replay)
         put("Studio dark") { app.theme("dark") }
         put("Studio light") { app.theme("light") }
         put("Sync with System") { app.theme("system") }

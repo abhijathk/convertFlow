@@ -343,6 +343,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         withContext(Dispatchers.Main) { shapes = all }
     }
     val guide = DrawGuides(this)
+    val reel = Reel(this, scope)
 
     /** The line of the Ruler tool, in the picture. */
     var measure by mutableStateOf<Pair<Offset, Offset>?>(null)
@@ -434,6 +435,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     fun pick(t: Tool) {
         everyFilter = false
         layerActions = null
+        reel.stop()
         leaveTask()
         paneBar = false
         if (t != tool) lastTool = tool
@@ -538,8 +540,15 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
                     drawThumbnails(p)
                     drawAnts()
                 }
+                reel.seen(p, before)
             }
         }
+    }
+
+    /** Something kept beside the picture has changed. */
+    internal fun touch() {
+        changes++
+        saved = false
     }
 
     private fun drawThumbnails(p: Picture) {
@@ -848,6 +857,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     private var liveJob: Job? = null
     private var liveOpen = false
+    private var shownLive: List<Pair<String, JsonObject>> = emptyList()
 
     /**
      * A command whose settings follow the finger. Each new value takes back the one before, so one undo is enough for
@@ -862,7 +872,9 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             try {
                 if (liveOpen) engine.command("edit.undo")
                 liveOpen = false
-                together(steps)
+                val all = if (last) reel.spread(steps) else null
+                together(all ?: steps)
+                shownLive = steps
                 liveOpen = !last
             } catch (e: EngineError) {
                 withContext(Dispatchers.Main) { say(sentence(e.message.orEmpty())) }
@@ -926,7 +938,15 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         }
     }
 
-    fun keepLive() = run { liveOpen = false }
+    fun keepLive() = run {
+        val all = if (liveOpen) reel.spread(shownLive) else null
+        if (all != null) {
+            engine.command("edit.undo")
+            together(all)
+            refresh()
+        }
+        liveOpen = false
+    }
 
     /** What strokes go to: the mask of a layer, or the layer itself. */
     fun maskInHand(layer: Long, on: Boolean) = run {

@@ -68,6 +68,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
         Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { PaneBar(e) }
         return
     }
+    if (e.reel.on && e.task == null && !e.paneBar) return ReelBar(e, modifier, plain)
     if (plain) e.task?.let { t ->
         Column(modifier, Arrangement.spacedBy(13.dp)) { with(t) { Under(e) } }
         return
@@ -232,18 +233,22 @@ fun EdgeSliders(e: Editor, modifier: Modifier) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(22.dp)
     val s = e.now
+    // The timeline leaves the picture less room.
+    val tall = if (e.reel.on) 110.dp else 150.dp
     Column(
         modifier.width(60.dp).shade(24.dp, 6.dp, .45f, shape).clip(shape).background(p.panel).padding(top = 14.dp, bottom = 10.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
     ) {
-        Upright("Size", px(s.size), s.size, Sizes, SIZE_CURVE) { v -> e.set { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
+        Upright("Size", px(s.size), s.size, Sizes, SIZE_CURVE, tall) { v -> e.set { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
         Swatch(e.colour, true, "Colour") { e.tab = PanelTab.Colour; e.panelShown = true }
-        Upright("Opacity", "${s.opacity.roundToInt()}%", s.opacity, 1f..100f, 1f) { v -> e.set { copy(opacity = v) } }
+        Upright("Opacity", "${s.opacity.roundToInt()}%", s.opacity, 1f..100f, 1f, tall) { v -> e.set { copy(opacity = v) } }
     }
 }
 
+private val KNOB = 12.dp
+
 @Composable
-private fun Upright(name: String, text: String, value: Float, range: ClosedFloatingPointRange<Float>, curve: Float, onChange: (Float) -> Unit) {
+private fun Upright(name: String, text: String, value: Float, range: ClosedFloatingPointRange<Float>, curve: Float, tall: Dp, onChange: (Float) -> Unit) {
     val p = LocalPalette.current
     val change by rememberUpdatedState(onChange)
     fun up(x: Float, e: Float) = kotlin.math.exp(kotlin.math.ln(x.toDouble().coerceAtLeast(1e-9)) * e).toFloat()
@@ -252,9 +257,9 @@ private fun Upright(name: String, text: String, value: Float, range: ClosedFloat
     Column(Modifier.semantics { contentDescription = name }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Label(text, size = 13, weight = FontWeight.SemiBold)
         Box(
-            Modifier.size(48.dp, 150.dp).pointerInput(range, curve) {
+            Modifier.size(48.dp, tall).pointerInput(range, curve) {
                 awaitEachGesture {
-                    fun put(y: Float) = change(range.start + span * up((1 - y / size.height).coerceIn(0f, 1f), curve))
+                    fun put(y: Float) = change(range.start + span * up((1 - (y - KNOB.toPx()) / (size.height - 2 * KNOB.toPx())).coerceIn(0f, 1f), curve))
                     val down = awaitFirstDown()
                     put(down.position.y)
                     down.consume()
@@ -263,10 +268,11 @@ private fun Upright(name: String, text: String, value: Float, range: ClosedFloat
             }.drawBehind {
                 val w = 6.dp.toPx()
                 val x = (size.width - w) / 2
-                val y = size.height * (1 - part)
+                val r = KNOB.toPx()
+                val y = r + (size.height - 2 * r) * (1 - part)
                 drawRoundRect(p.track, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 2))
                 drawRoundRect(p.fill, Offset(x, y), Size(w, size.height - y), CornerRadius(w / 2))
-                drawCircle(p.knob, 12.dp.toPx(), Offset(size.width / 2, y))
+                drawCircle(p.knob, r, Offset(size.width / 2, y))
                 drawCircle(p.fill, 10.5.dp.toPx(), Offset(size.width / 2, y), style = Stroke(3.dp.toPx()))
             },
         )

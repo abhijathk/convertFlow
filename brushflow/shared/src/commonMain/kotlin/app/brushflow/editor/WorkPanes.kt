@@ -87,6 +87,9 @@ internal fun HistoryWork(e: Editor) {
         }
     }
     val options = e.told("history.options")
+    Heading("Time-lapse")
+    Toggle("Record time-lapse", e.links?.records?.invoke() == true) { e.links?.record?.invoke(it) }
+    Acts(2, Act("Replay", new = true) { e.links?.replay?.invoke() }, Act("Save video", new = true) { e.links?.saveReplay?.invoke() })
     Toggle("Keep steps after going back", options?.on("allowNonLinearHistory") == true) { on -> e.command("history.options") { put("allowNonLinearHistory", on) } }
 }
 

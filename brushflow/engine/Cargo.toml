@@ -23,6 +23,7 @@ photocraft-vector = { git = "https://github.com/storytold/photocraft", rev = "ee
 photocraft-algo = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
 photocraft-color = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
 photocraft-text = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-codecs = { package = "craft-image-codecs", git = "https://github.com/storytold/craft-libs", rev = "bcdf58ee96581c293c18e0da728cfcbaa2a36072" }
 ttf-parser = "0.25.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -80,6 +80,7 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
             .onSizeChanged { e.screen(it.toSize()) }.pointerInput(e) { touches(e) },
     ) {
         Canvas(Modifier.fillMaxSize()) { if (e.picture != null) picture(e, shadow, squares, if (light) LIGHT_SHADE else 1f) }
+        Canvas(Modifier.fillMaxSize()) { reel(e) }
         e.ants?.let { (path, unit) -> Ants(e, path, unit) }
         Canvas(Modifier.fillMaxSize()) {
             val t = e.task

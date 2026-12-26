@@ -59,6 +59,15 @@ interface Engine {
 
     /** A small picture of a layer, or of everything for null, that fits in [side]. Returns width and height. */
     fun thumbnail(layer: Long?, side: Int, out: ByteArray): Pair<Int, Int>?
+
+    /**
+     * A picture that fits in [side], as premultiplied RGBA, of the layers and the frame that [how] names: `show`, `hide`,
+     * `only` and `frame`. May be asked for from any thread. Returns width and height.
+     */
+    fun still(how: JsonObject, side: Int, out: ByteArray): Pair<Int, Int>?
+
+    /** Writes what [still] shows to the file `path`, as PNG or JPEG, or an animated GIF of `frames`. Any thread may ask. */
+    fun make(how: JsonObject): JsonObject
     fun colourAt(x: Int, y: Int): Int?
 
     /** Trial strokes on a sheet of their own, as premultiplied RGBA. [params] are those of a stroke, with `strokes` of `points` and `color`. */
@@ -131,6 +140,12 @@ data class Layer(
     val alphaLocked: Boolean = false,
     val locked: Boolean = false,
     val depth: Int = 0,
+    /** It has a picture for each frame of the timeline. */
+    val video: Boolean = false,
+    /** Its changed pictures show, not the footage as it came. */
+    val altered: Boolean = false,
+    /** The locked sheet at the very back. */
+    val background: Boolean = false,
     /** Left, top, width and height of what is on it. */
     val bounds: List<Double> = emptyList(),
     val expanded: Boolean = true,

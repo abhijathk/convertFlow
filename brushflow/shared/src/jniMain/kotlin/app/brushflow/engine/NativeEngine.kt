@@ -59,6 +59,13 @@ class RustEngine : Engine, AutoCloseable {
         return if (size == 0) null else (size ushr 16) to (size and 0xFFFF)
     }
 
+    override fun still(how: JsonObject, side: Int, out: ByteArray): Pair<Int, Int>? {
+        val size = NativeEngine.still(handle, how.toString(), side, out)
+        return if (size == 0) null else (size ushr 16) to (size and 0xFFFF)
+    }
+
+    override fun make(how: JsonObject): JsonObject = answer(NativeEngine.make(handle, how.toString())).jsonObject
+
     override fun colourAt(x: Int, y: Int): Int? = NativeEngine.colourAt(handle, x, y)?.let { (r, g, b, a) ->
         (a.toInt() and 255 shl 24) or (r.toInt() and 255 shl 16) or (g.toInt() and 255 shl 8) or (b.toInt() and 255)
     }
@@ -111,6 +118,8 @@ internal object NativeEngine {
         handle: Long, factor: Int, px: Int, py: Int, side: Int, x0: Int, y0: Int, x1: Int, y1: Int, out: ByteArray,
     ): Boolean
     @JvmStatic external fun selectionPage(handle: Long, factor: Int, px: Int, py: Int, side: Int, out: ByteArray): Boolean
+    @JvmStatic external fun make(handle: Long, how: String): String
+    @JvmStatic external fun still(handle: Long, how: String, side: Int, out: ByteArray): Int
     @JvmStatic external fun thumbnail(handle: Long, layer: Long, side: Int, out: ByteArray): Int
     @JvmStatic external fun pad(handle: Long, params: String, width: Int, height: Int, out: ByteArray): String
     @JvmStatic external fun colourAt(handle: Long, x: Int, y: Int): ByteArray?

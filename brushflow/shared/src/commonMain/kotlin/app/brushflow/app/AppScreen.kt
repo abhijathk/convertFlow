@@ -62,6 +62,7 @@ fun AppScreen(app: App) {
                 Screen.Gallery -> Gallery(app, upright)
                 Screen.New -> NewImage(app, upright)
                 Screen.Jobs -> JobsScreen(app, upright)
+                Screen.Replay -> ReplayScreen(app, upright)
                 Screen.Settings -> SettingsScreen(app, upright)
                 Screen.Editor -> {
                     val menu: (@Composable (Boolean) -> Unit)? =

@@ -66,6 +66,9 @@ fn flatten(layers: Value, depth: u32, doc: &Document, out: &mut Vec<Value>) {
             if let photocraft_doc::LayerContent::Smart(s) = &l.content {
                 row["stackMode"] = json!(s.stack_mode.map(|m| m.id()));
             }
+            row["video"] = json!(l.video.is_some());
+            row["altered"] = json!(l.video.as_ref().is_some_and(|v| v.show_altered));
+            row["background"] = json!(doc.is_background(l.id));
             row["hasEffects"] = json!(!l.effects.items.is_empty());
         }
         row["depth"] = json!(depth);
@@ -254,6 +257,7 @@ impl Studio {
                 let names = text.register_font_data(bytes);
                 if names.is_empty() { Err("this file holds no font".into()) } else { Ok(json!(names)) }
             }
+            "brushflow.turn" => crate::reel::turn(&mut self.session, &params),
             "brushflow.fitPath" => crate::paths::fitted(&params),
             "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),
             "brushflow.curvature" => crate::paths::curved(&params),

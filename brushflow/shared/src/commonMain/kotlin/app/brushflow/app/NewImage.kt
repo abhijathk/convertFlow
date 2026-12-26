@@ -105,14 +105,14 @@ fun NewImage(app: App, upright: Boolean) {
     val p = LocalPalette.current
     val saved = app.settings.savedSizes
     val recent = app.settings.sizes
-    var tab by remember { mutableStateOf("Photo") }
+    var tab by remember { mutableStateOf(if (app.animates) "Film & Video" else "Photo") }
     fun real(s: CanvasSize) = (if (s.width > 0) s else s.copy(width = app.screenSize.first, height = app.screenSize.second)).let { if (it.resolution == 300) it.copy(resolution = app.settings.printDpi) else it }
     val shown = when (tab) {
         "Recent" -> recent
         "Saved" -> saved
         else -> Presets.getValue(tab).map(::real)
     }
-    var size by remember { mutableStateOf(real(Presets.getValue("Photo").first())) }
+    var size by remember { mutableStateOf(real(Presets.getValue(tab).first())) }
     var name by remember { mutableStateOf("Untitled") }
     var unit by remember { mutableStateOf("Pixels") }
     var mode by remember { mutableStateOf("rgb") }
@@ -176,7 +176,7 @@ fun NewImage(app: App, upright: Boolean) {
     }
 
     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp), Arrangement.spacedBy(18.dp)) {
-        TopBar("New image", "Choose a size", if (upright) Lines.ArrowLeft else Lines.LayoutGrid, "Back to gallery", { app.back() }) {}
+        TopBar(if (app.animates) "New animation" else "New image", "Choose a size", if (upright) Lines.ArrowLeft else Lines.LayoutGrid, "Back to gallery", { app.back() }) {}
         if (upright) {
             list(Modifier.fillMaxWidth().height(467.dp))
             Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(28.dp)).background(p.panel).padding(18.dp), Arrangement.spacedBy(13.dp)) {

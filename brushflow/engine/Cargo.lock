@@ -207,6 +207,7 @@ dependencies = [
 name = "brushflow-engine"
 version = "0.1.0"
 dependencies = [
+ "craft-image-codecs",
  "jni",
  "photocraft-algo",
  "photocraft-color",

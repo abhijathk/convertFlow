@@ -56,6 +56,16 @@ class EditorLinks(
     val exportBrush: (String) -> Unit = {},
     /** Asks for a file and gives its path. */
     val pick: ((path: String) -> Unit) -> Unit = {},
+    /** Makes a film, a GIF or single files of pictures that each stay for so many beats. */
+    val film: (kind: Film, frames: List<Pair<JsonObject, Int>>, rate: Float) -> Unit = { _, _, _ -> },
+    /** Asks for footage and gives a file or folder the engine can read. */
+    val footage: ((path: String) -> Unit) -> Unit = {},
+    /** Opens the time-lapse of this picture. */
+    val replay: () -> Unit = {},
+    val saveReplay: () -> Unit = {},
+    /** Whether each step is kept for the time-lapse. */
+    val records: () -> Boolean = { false },
+    val record: (Boolean) -> Unit = {},
     /** Where a file is kept that a picture links to. */
     val linked: (name: String) -> String = { it },
     /** Takes a photo and makes a palette from it. */
@@ -133,9 +143,9 @@ private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Un
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Sheet(e, Modifier.fillMaxSize())
-                        if (!e.barShown) {
+                        if (!e.barShown || e.reel.on) {
                             if (e.task == null && e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(if (swapped) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 12.dp))
-                            if (!e.habits.locked) Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
+                            if (!e.habits.locked && !e.barShown) Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
                         }
                     }
                     if (e.barShown && e.layerActions == null) Box {
@@ -171,14 +181,17 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
             EveryFilter(e, Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp))
             return@Column
         }
-        Sheet(e, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+            Sheet(e, Modifier.fillMaxSize())
+            if (e.reel.on && e.task == null && e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp))
+        }
         Box {
             Column(
                 Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.panel)
                     .padding(start = 22.dp, end = 22.dp, top = if (e.panelShown) 26.dp else 20.dp, bottom = 18.dp),
                 Arrangement.spacedBy(13.dp),
             ) {
-                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(when (if (e.pane != null || e.showsTools || e.showsBrush) PanelTab.Layers else e.tab) { PanelTab.Colour -> 356.dp; PanelTab.Brushes -> 404.dp; else -> if (e.showsTools && e.tool.group == Group.Select) 216.dp else 334.dp }) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
+                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(when (if (e.pane != null || e.showsTools || e.showsBrush) PanelTab.Layers else e.tab) { PanelTab.Colour -> if (e.showsReel) 230.dp else 356.dp; PanelTab.Brushes -> if (e.showsReel) 230.dp else 404.dp; else -> if (e.showsReel) 230.dp else if (e.showsTools && e.tool.group == Group.Select) 216.dp else 334.dp }) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
                 if (e.barShown || e.task != null) OptionsBar(e, Modifier.fillMaxWidth(), plain = true)
                 Box(Modifier.height(50.dp).fillMaxWidth())
             }
@@ -208,7 +221,8 @@ private fun Sheet(e: Editor, modifier: Modifier) = Box(modifier.clip(RoundedCorn
 private fun Header(e: Editor, links: EditorLinks, short: Boolean) {
     val picture = e.picture
     val layers = picture?.layers?.size ?: 0
-    val count = if (layers == 1) "1 layer" else "$layers layers"
+    val frames = if (e.reel.turning || e.reel.notes.animated) e.reel.frames().size else 0
+    val count = if (frames > 0) (if (frames == 1) "1 frame" else "$frames frames") else if (layers == 1) "1 layer" else "$layers layers"
     val more = if (picture == null) "" else if (short) "$count · ${if (e.saved) "saved" else "saving"}" else "${picture.width} × ${picture.height} · $count"
     if (e.everyFilter && e.task == null) return TopBar("Every filter", "Tap one, then slide on the picture or paint it on", Lines.ChevronLeft, "Back to the picture", { e.everyFilter = false }) { HeaderButtons(e, links) }
     if (e.inside.isNotEmpty()) return TopBar(picture?.name.orEmpty(), "Inside ${e.inside.last()}", Lines.ChevronLeft, "Put the contents back", e::leaveContents) { HeaderButtons(e, links) }
@@ -221,7 +235,7 @@ private fun RowScope.HeaderButtons(e: Editor, links: EditorLinks) {
     Pill {
         IconButton(Lines.Menu, "Menu", onTap = links.menu)
         IconButton(Lines.Search, "Search every tool and command", onTap = links.search)
-        IconButton(Lines.Clapperboard, "Timeline", onTap = links.timeline)
+        IconButton(Lines.Clapperboard, "Timeline", on = e.reel.on, onTap = links.timeline)
     }
     Pill {
         IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true || e.task?.canUndo == true) { e.undo() }

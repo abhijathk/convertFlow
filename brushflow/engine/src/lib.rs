@@ -9,6 +9,7 @@ mod fluid;
 #[cfg(not(target_arch = "wasm32"))]
 mod glyphs;
 mod paths;
+mod reel;
 mod screen;
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;

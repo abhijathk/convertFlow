@@ -227,6 +227,28 @@ export! {
         done.ok().filter(|(_, _, b)| put(env, &out, b)).map_or(0, |(w, h, _)| ((w << 16) | h) as jint)
     }
 
+    fn Java_app_brushflow_engine_NativeEngine_still(env, handle: jlong, how: JString<'l>, side: jint, out: JByteArray<'l>) -> jint {
+        let size = sized(env, &out);
+        let done = object(env, &how).and_then(|how| {
+            let (doc, glass) = with(handle, |s| Ok((s.committed(), s.glass())))?;
+            let doc = doc.ok_or("no picture is open")?;
+            guarded(|| {
+                let mut bytes = vec![0; size];
+                let (w, h) = crate::reel::still(&doc, glass.as_deref(), &how, side as u32, &mut bytes);
+                Ok((w, h, bytes))
+            })
+        });
+        done.ok().filter(|(_, _, b)| put(env, &out, b)).map_or(0, |(w, h, _)| ((w << 16) | h) as jint)
+    }
+
+    fn Java_app_brushflow_engine_NativeEngine_make(env, handle: jlong, how: JString<'l>) -> jstring {
+        let done = object(env, &how).and_then(|how| {
+            let (doc, glass) = with(handle, |s| Ok((s.committed(), s.glass())))?;
+            guarded(|| crate::reel::make(&*doc.ok_or("no picture is open")?, glass.as_deref(), &how))
+        });
+        reply(env, done)
+    }
+
     fn Java_app_brushflow_engine_NativeEngine_pad(env, handle: jlong, params: JString<'l>, width: jint, height: jint, out: JByteArray<'l>) -> jstring {
         let done = string(env, &params).and_then(|p| serde_json::from_str(&p).map_err(|e| e.to_string())).and_then(|p: Value| {
             let mut bytes = vec![0; (width * height * 4) as usize];

@@ -54,7 +54,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private fun iconOf(l: Layer): Icon = when (l.kind) {
+internal fun iconOf(l: Layer): Icon = when (l.kind) {
     "Text", "Type" -> Lines.Type
     "Adjustment" -> Lines.Spline
     "Group", "Artboard" -> if (l.expanded) Lines.FolderOpen else Lines.Folder

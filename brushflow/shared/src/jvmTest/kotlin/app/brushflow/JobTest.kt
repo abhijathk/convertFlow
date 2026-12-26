@@ -17,11 +17,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Reads small pictures of files as a tablet does and collects what is saved. */
-private class Shelf(private val folder: File) : Device {
+internal class Shelf(private val folder: File) : Device {
     val kept = mutableListOf<File>()
     override fun pickPhoto(then: (Picked) -> Unit) = Unit
     override fun pickFile(then: (Picked) -> Unit) = Unit
     override fun takePhoto(then: (Picked) -> Unit) = Unit
+    val films = mutableListOf<List<IntArray>>()
+    override fun film(path: String, width: Int, height: Int, fps: Float, count: Int, picture: (Int) -> IntArray?): Boolean {
+        val all = (0 until count).map { picture(it) ?: return false }
+        check(all.all { it.size == width * height } && width % 2 == 0 && height % 2 == 0)
+        films += all
+        File(path).writeText("film")
+        return true
+    }
     override fun share(paths: List<String>) = Unit
     override fun size(path: String) = ImageIO.read(File(path)).let { it.width to it.height }
     override fun photo(path: String, side: Int): Triple<IntArray, Int, Int> {

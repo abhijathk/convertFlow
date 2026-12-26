@@ -130,7 +130,7 @@ class CommandTask(private val e: Editor, title: String, private val id: String, 
 
     override fun finish() {
         if (!paint) {
-            if (shown) e.keepLive() else e.command(id, params())
+            if (shown) e.keepLive() else e.live(id, params(), true)
             return
         }
         e.dropLive()

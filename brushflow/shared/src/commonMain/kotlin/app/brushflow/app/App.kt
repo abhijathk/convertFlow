@@ -34,7 +34,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
+import app.brushflow.editor.Film
 import app.brushflow.editor.Habits
+import app.brushflow.editor.ReelNotes
+import kotlin.math.roundToInt
 import app.brushflow.editor.ColourWay
 import app.brushflow.editor.PanelTab
 import app.brushflow.editor.RulerUnit
@@ -45,8 +48,12 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-enum class Screen { Gallery, New, Editor, Settings, Jobs }
+enum class Screen { Gallery, New, Editor, Settings, Jobs, Replay }
 enum class Over { Nothing, Menu, Search }
+
+/** What is kept beside a picture. */
+@Serializable
+data class Extras(val reel: ReelNotes = ReelNotes(), val hiddenFromReplay: Set<Long> = emptySet())
 
 /** What the user chose for the whole app. */
 @Serializable
@@ -70,6 +77,9 @@ data class Settings(
     val barShown: Boolean = true,
     /** A sound when a job of more than ten seconds ends. */
     val ding: Boolean = false,
+    /** Each step of the work is kept as a picture for a time-lapse, small or in 4K. */
+    val lapse: Boolean = true,
+    val lapse4k: Boolean = false,
     val warnLow: Boolean = true,
     val warnLayer: Boolean = true,
     val quickFormat: String = "png",
@@ -114,6 +124,16 @@ data class Settings(
 )
 
 /** The app around the editor: which screen is open, the pictures it keeps, and what goes in and out. */
+/** Films that the tablet has to take apart for the engine. */
+private val Films = setOf("mp4", "m4v", "mov", "webm", "mkv", "3gp", "avi")
+
+/** Premultiplied RGBA on white, as ARGB. */
+internal fun onWhite(px: ByteArray, count: Int) = IntArray(count) { i ->
+    val a = 255 - (px[i * 4 + 3].toInt() and 255)
+    fun v(c: Int) = (px[i * 4 + c].toInt() and 255) + a
+    (255 shl 24) or (v(0) shl 16) or (v(1) shl 8) or v(2)
+}
+
 @Stable
 class App(engine: Engine, val files: Files, val device: Device, private val scope: CoroutineScope) {
     val editor = Editor(engine, scope)
@@ -131,6 +151,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     var settings by mutableStateOf(runCatching { EngineJson.decodeFromString<Settings>(files.settings) }.getOrDefault(Settings()))
         private set
+
+    val lapse = Lapse(this, scope)
 
     fun habit(change: Habits.() -> Habits) = set { copy(habits = habits.change()) }
 
@@ -218,10 +240,21 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun create(s: CanvasSize, how: NewCanvas) {
         set { copy(sizes = (listOf(s) + sizes).distinctBy { it.name to (it.width to it.height) }.take(12)) }
-        show(s.name, null) { editor.create(how.name.trim().ifEmpty { "Untitled" }, s.width, s.height, how.params(s)) }
+        val moves = animates
+        animates = false
+        show(s.name, null, moves) { editor.create(how.name.trim().ifEmpty { "Untitled" }, s.width, s.height, how.params(s)) }
     }
 
-    private fun show(name: String, w: Work?, start: () -> Job) {
+    /** The next new canvas is meant for an animation. */
+    var animates by mutableStateOf(false)
+        private set
+
+    fun newAnimation() {
+        new()
+        animates = true
+    }
+
+    private fun show(name: String, w: Work?, moves: Boolean = false, start: () -> Job) {
         val before = saveNow()
         scope.launch {
             before?.join()
@@ -236,6 +269,10 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             }
             open = w ?: Work("w${nowMillis()}", p.name.ifBlank { name }, p.width, p.height, p.layers.size)
             set { copy(lastOpen = open?.id) }
+            val kept = w?.let { withContext(disk) { files.extra(it.id) } }?.let { runCatching { EngineJson.decodeFromString<Extras>(it) }.getOrNull() } ?: Extras()
+            editor.hiddenFromReplay = kept.hiddenFromReplay
+            editor.reel.load(if (moves) ReelNotes(animated = true) else kept.reel)
+            lapse.load(open?.id)
             editor.saved = w != null
             warned = false
             logged = editor.changes.toInt()
@@ -306,6 +343,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     /** Called after each change. Saves once the hand has rested for a moment. */
     fun changed() {
+        lapse.follow()
         look()
         watch?.cancel()
         watch = scope.launch {
@@ -317,12 +355,15 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     /** Writes the user's brushes, patterns and other presets when one changed. */
     private fun keepLibrary() = editor.run { editor.engine.command("brushflow.keepLibrary") }
 
+    private fun extras() = Extras(editor.reel.notes, editor.hiddenFromReplay)
+
     fun saveNow(): Job? {
         watch?.cancel()
         keepLibrary()
         val w = open ?: return null
         if (editor.picture == null || editor.saved) return null
         val at = editor.changes
+        val extras = extras()
         return editor.run {
             val side = 640
             val bytes = ByteArray(side * side * 4)
@@ -331,8 +372,9 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
                 editor.engine.inspect() to editor.engine.thumbnail(null, side, bytes)
             }
             if (p == null) return@run
-            val now = w.copy(name = p.name.ifBlank { w.name }, width = p.width, height = p.height, layers = p.layers.size, changed = nowMillis())
+            val now = w.copy(name = p.name.ifBlank { w.name }, width = p.width, height = p.height, layers = p.layers.size, frames = if (extras.reel.animated) editor.reel.frames(p).size else 0, changed = nowMillis())
             files.write(now)
+            if (extras != Extras() || files.extra(w.id) != null) files.writeExtra(w.id, EngineJson.encodeToString(extras))
             if (size != null) files.writeThumbnail(w.id, size.first, size.second, bytes)
             val image = files.thumbnail(w.id)
             withContext(Dispatchers.Main) {
@@ -381,6 +423,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun new() {
         over = Over.Nothing
+        animates = false
         editor.leaveTask()
         saveNow()
         screen = Screen.New
@@ -399,6 +442,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             busy != null -> busy?.cancel?.invoke()
             over != Over.Nothing -> over = Over.Nothing
             screen == Screen.Settings -> screen = behindSettings
+            screen == Screen.Replay -> screen = Screen.Editor
             screen == Screen.Jobs -> screen = if (editor.picture != null) Screen.Editor else Screen.Gallery
             screen == Screen.New -> screen = Screen.Gallery
             screen == Screen.Editor && editor.studio != null -> editor.studio = null
@@ -407,6 +451,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             screen == Screen.Editor && editor.layerActions != null -> editor.layerActions = null
             screen == Screen.Editor && editor.everyFilter -> editor.everyFilter = false
             screen == Screen.Editor && editor.task != null -> editor.cancelTask()
+            screen == Screen.Editor && editor.reel.playing -> editor.reel.stop()
             screen == Screen.Editor && editor.inside.isNotEmpty() -> editor.leaveContents()
             screen == Screen.Editor -> gallery()
             else -> return false
@@ -428,9 +473,11 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     /** The picture as it is now, as a second one in the gallery. */
     fun branch(name: String = "${open?.name} copy") {
         val w = open ?: return
+        val extras = extras()
         val made = w.copy(id = "w${nowMillis()}", name = name)
         editor.run {
             editor.engine.save(files.path(made.id))
+            if (extras != Extras()) files.writeExtra(made.id, EngineJson.encodeToString(extras))
             val side = 640
             val bytes = ByteArray(side * side * 4)
             val size = editor.engine.thumbnail(null, side, bytes)
@@ -470,12 +517,112 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         editor.command("file.print", JsonObject(PrintStart + settings.print + ("output" to JsonPrimitive(path)))) { withContext(Dispatchers.Main) { device.print(path, name) } }
     }
 
-    private fun later() = editor.say("The timeline comes with a later build")
+    private fun timeline() = editor.reel.run { if (on) close() else open() }
+
+    fun replay() {
+        if (editor.picture == null) return
+        over = Over.Nothing
+        editor.leaveTask()
+        editor.reel.stop()
+        screen = Screen.Replay
+    }
+
+    /** Writes a film of [count] pictures and puts it where the user's films are. */
+    fun film(name: String, w: Int, h: Int, fps: Float, count: Int, picture: (Int) -> IntArray?) {
+        var stopped = false
+        val stop = { stopped = true; busy = null }
+        busy = Busy("Making the video", name, stop)
+        scope.launch(Dispatchers.Default) {
+            val path = files.passing(name)
+            var told = 0
+            val r = runCatching {
+                device.film(path, w, h, fps, count) { i ->
+                    val part = i * 100 / count
+                    if (part != told) { told = part; scope.launch { if (!stopped) busy = Busy("Making the video", "$part% of $name", stop) } }
+                    if (stopped) null else picture(i)
+                }
+            }
+            val where = if (r.getOrDefault(false) && !stopped) store(path) else null
+            withContext(Dispatchers.Main) {
+                busy = null
+                if (where != null) editor.say("Saved $name in $where") else if (!stopped) editor.say("This tablet couldn't make the video")
+            }
+        }
+    }
+
+    private fun film(kind: Film, frames: List<Pair<JsonObject, Int>>, rate: Float) {
+        val p = editor.picture ?: return
+        if (frames.isEmpty()) return
+        val name = fileName(if (kind == Film.Gif) "gif" else "mp4")
+        if (kind == Film.Video) {
+            val (w, h) = Lapse.even(p.width.toFloat() / p.height, minOf(maxOf(p.width, p.height) / 2 * 2, 1920))
+            val beats = frames.flatMapIndexed { i, (_, n) -> List(n) { i } }
+            // A film of a moment would end before it is seen.
+            val rounds = if (editor.reel.video) 1 else kotlin.math.ceil(3 * rate / beats.size).toInt().coerceAtLeast(1)
+            var had: Pair<Int, IntArray>? = null
+            val side = maxOf(w, h)
+            return film(name, w, h, rate, beats.size * rounds) { i ->
+                val f = beats[i % beats.size]
+                had?.takeIf { it.first == f }?.second ?: ByteArray(side * side * 4).let { px ->
+                    editor.engine.still(frames[f].first, side, px)?.let { (sw, sh) -> Lapse.filled(onWhite(px, sw * sh), sw, sh, w, h) }?.also { had = f to it }
+                }
+            }
+        }
+        val title = if (kind == Film.Gif) "Making the GIF" else "Writing the frames"
+        busy = Busy(title, "${frames.size} ${if (frames.size == 1) "frame" else "frames"}") { busy = null }
+        scope.launch(Dispatchers.Default) {
+            val r = runCatching {
+                if (kind == Film.Gif) {
+                    val path = files.passing(name)
+                    editor.engine.make(buildJsonObject {
+                        put("path", path)
+                        put("side", 1080)
+                        putJsonArray("frames") { for ((how, n) in frames) add(JsonObject(how + ("cs" to JsonPrimitive((n * 100 / rate).roundToInt())))) }
+                    })
+                    if (busy == null) null else "Saved $name in ${store(path)}"
+                } else {
+                    val stem = name.substringBeforeLast('.')
+                    val folder = files.passingFolder("frames")
+                    var where = ""
+                    for ((i, f) in frames.withIndex()) {
+                        if (busy == null) return@runCatching null
+                        val path = "$folder/$stem ${(i + 1).toString().padStart(4, '0')}.png"
+                        editor.engine.make(JsonObject(f.first + mapOf("path" to JsonPrimitive(path), "side" to JsonPrimitive(maxOf(p.width, p.height)))))
+                        where = device.keep(path, settings.place, "$stem frames")
+                    }
+                    "Saved ${frames.size} frames in $where"
+                }
+            }
+            withContext(Dispatchers.Main) {
+                val going = busy != null
+                busy = null
+                val text = r.getOrNull()
+                if (text != null) editor.say(text) else if (going) editor.say(Editor.sentence(r.exceptionOrNull()?.message.orEmpty()))
+            }
+        }
+    }
+
+    /** Footage as the engine reads it: animated pictures as they are, films as a folder of frames. */
+    private fun footage(then: (String) -> Unit) = device.pickFile { p ->
+        if (p.name.substringAfterLast('.').lowercase() !in Films) return@pickFile then(p.path)
+        val size = editor.picture?.let { maxOf(it.width, it.height) } ?: 1920
+        val fps = editor.reel.timeline?.fps ?: 30f
+        busy = Busy("Reading the video", p.name) { busy = null }
+        scope.launch(Dispatchers.Default) {
+            val folder = files.linked("${p.name.substringBeforeLast('.')} ${nowMillis()}")
+            val n = runCatching { device.frames(p.path, folder, fps, minOf(size, 1920), 600) }.getOrDefault(0)
+            withContext(Dispatchers.Main) {
+                val going = busy != null
+                busy = null
+                if (n > 0 && going) then(folder) else if (going) editor.say("This video can't be read")
+            }
+        }
+    }
 
     val menu = MenuRunner(
         editor,
         AppActions(
-            new = ::new, newAnimation = ::later, open = ::openFile,
+            new = ::new, newAnimation = ::newAnimation, open = ::openFile,
             takePhoto = { device.takePhoto { p -> editor.command("file.placeEmbedded") { put("path", p.path) } } },
             gallery = ::gallery,
             save = {
@@ -493,6 +640,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             quickExport = ::quickExport,
             job = ::job,
             split = ::split,
+            timeline = ::timeline,
+            replay = ::replay,
             hidden = { it in settings.hiddenMenu },
             theme = { t -> set { copy(theme = t) } },
             pick = { then -> device.pickFile { then(it.path) } },
@@ -508,7 +657,9 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     val links = EditorLinks(
         back = ::gallery, menu = { over = if (over == Over.Menu) Over.Nothing else Over.Menu },
-        search = { over = Over.Search }, timeline = ::later, export = ::export,
+        search = { over = Over.Search }, timeline = ::timeline, export = ::export,
+        film = ::film, footage = ::footage, replay = ::replay, saveReplay = lapse::save,
+        records = { settings.lapse }, record = { on -> set { copy(lapse = on) } },
         importBrush = { device.pickFile { p -> editor.command(if (p.name.endsWith(".abr", true)) "brush.presets.importAbr" else "brush.presets.importImage", { editor.book.read(); editor.engine.command("brushflow.keepLibrary") }) { put("path", p.path) } } },
         exportBrush = { exportBrush(it) },
         pick = { then -> device.pickFile { then(it.path) } },

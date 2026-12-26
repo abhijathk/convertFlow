@@ -241,6 +241,8 @@ private fun Speed(app: App) {
     val light = "performance.lowResolutionPreviews"
     Toggle("Lighter previews of large pictures", PrefsOf(app).on(light)) { PrefsOf(app).put(light, it) }
     Toggle("Warn before adding a layer", app.settings.warnLayer) { app.set { copy(warnLayer = it) } }
+    Heading("While you draw")
+    Toggle("Record time-lapse", app.settings.lapse) { app.set { copy(lapse = it) } }
 }
 
 @Composable

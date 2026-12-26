@@ -427,7 +427,7 @@ internal fun ReferenceView(e: Editor, links: EditorLinks) {
 
 internal fun argbOf(px: ByteArray, count: Int) = IntArray(count) { i -> (255 shl 24) or ((px[i * 4].toInt() and 255) shl 16) or ((px[i * 4 + 1].toInt() and 255) shl 8) or (px[i * 4 + 2].toInt() and 255) }
 
-private fun pictureOf(argb: IntArray, w: Int, h: Int) = imageOf(ByteArray(w * h * 4) { i -> val c = argb[i / 4]; (if (i % 4 == 3) 255 else c shr (16 - i % 4 * 8)).toByte() }, w, h)
+internal fun pictureOf(argb: IntArray, w: Int, h: Int) = imageOf(ByteArray(w * h * 4) { i -> val c = argb[i / 4]; (if (i % 4 == 3) 255 else c shr (16 - i % 4 * 8)).toByte() }, w, h)
 
 /** What floats over the picture: the reference picture, the keys and the next steps. */
 @Composable

@@ -45,6 +45,14 @@ interface Files {
     /** Where a file lives that a picture links to. It stays there. */
     fun linked(name: String): String
 
+    /** What belongs to a picture besides itself, as text. */
+    fun extra(id: String): String?
+    fun writeExtra(id: String, text: String)
+
+    /** The folder with the steps of a picture's time-lapse. */
+    fun lapse(id: String): String
+    fun remove(path: String)
+
     /** An empty folder for passing something on. */
     fun passingFolder(name: String): String
     fun inside(folder: String): List<String>
@@ -89,6 +97,15 @@ interface Device {
         keep(path)
         done()
     }
+
+    /**
+     * Writes an MP4 film of [count] pictures of [width] × [height]. [picture] gives each as ARGB, or null to stop. False
+     * when the tablet can't, or when it was stopped.
+     */
+    fun film(path: String, width: Int, height: Int, fps: Float, count: Int, picture: (Int) -> IntArray?): Boolean = false
+
+    /** Writes the pictures of a film into [folder], [fps] of them for each second, made to fit in [side]. Gives how many. */
+    fun frames(path: String, folder: String, fps: Float, side: Int, most: Int): Int = 0
 
     /** A short sound: something is done. */
     fun ding() = Unit
