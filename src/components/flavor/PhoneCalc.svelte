@@ -251,7 +251,7 @@
   .row span { text-align: right; font-weight: 600; font-size: calc(14px * var(--ts, 1)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 62%; }
   .row.strong small, .blockrow.strong b { color: var(--ink); font-weight: 700; }
   .row.strong { background: color-mix(in srgb, var(--accent) 10%, transparent); margin: -4px -8px; padding: 4px 8px; border-radius: 10px; }
-  .row.thead small { text-transform: uppercase; letter-spacing: .05em; font-weight: 650; font-size: calc(12px * var(--ts, 1)); }
+  .row.thead small { letter-spacing: 0; font-weight: 650; font-size: calc(12px * var(--ts, 1)); }
   .blockrow b { display: block; font-size: calc(14px * var(--ts, 1)); margin-bottom: 4px; overflow-wrap: anywhere; }
   .kv { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 2px 0; }
   .kv small { flex: none; max-width: 45%; }
@@ -263,7 +263,7 @@
      "Molar solubility (mol/L)" can still take two lines */
   .t3 td { padding-left: 10px; }
   .t3 tbody th { overflow-wrap: break-word; hyphens: auto; }
-  .t3 thead th { font-size: calc(12px * var(--ts, 1)); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
+  .t3 thead th { font-size: calc(12px * var(--ts, 1)); letter-spacing: 0; color: var(--muted); font-weight: 650; }
   .t3 tbody th { text-align: left; font-weight: 500; color: var(--muted); }
   .t3 tr.strong th, .t3 tr.strong td { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .t3 thead th:first-child { text-align: left; }
@@ -286,7 +286,7 @@
   .tabs button.on { background: var(--tint, var(--bg)); color: var(--ink); }
   .tbl { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
   .tbl table { width: max-content; min-width: 100%; }
-  .tbl th { position: sticky; top: 0; background: var(--card); font-size: calc(12px * var(--ts, 1)); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; text-align: right; z-index: 1; }
+  .tbl th { position: sticky; top: 0; background: var(--card); font-size: calc(12px * var(--ts, 1)); letter-spacing: 0; color: var(--muted); padding: 8px 10px; text-align: right; z-index: 1; }
   .tbl td { padding: 7px 10px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
   .tbl th:first-child { z-index: 2; }

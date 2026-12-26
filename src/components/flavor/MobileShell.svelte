@@ -226,7 +226,10 @@
   }
   function setKeypad(on: boolean) { useKeypad = on; store('keypad', on); }
   // Professional mode (Settings › Advanced): off by default; tool screens look as they always do until it is on
-  function setPro<K extends keyof ProSettings>(k: K, v: ProSettings[K]) { pro[k] = v; store('pro', { ...pro }); }
+  function setPro<K extends keyof ProSettings>(k: K, v: ProSettings[K]) { pro[k] = v; store('pro', { ...pro }); if (k === 'on' && v) hideProHint(); }
+  // Home's one-line Professional mode hint: gone for good once the mode is turned on or the hint is closed
+  let proHint = $state(true);
+  function hideProHint() { proHint = false; store('proHint', false); }
   // custom units (unitsFlow, Professional mode): "1 <name> = <factor> <unit>" in one converter
   type Custom = { name: string; factor: number; ref: string };
   let customUnits = $state<Record<string, Custom[]>>({});
@@ -587,7 +590,7 @@
 
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
-    useKeypad = load('keypad', true) !== false;
+    useKeypad = load('keypad', true) !== false; proHint = load('proHint', true) !== false;
     { const p = load('pro', {}) as Partial<ProSettings>; Object.assign(pro, PRO_DEFAULTS, { on: p.on === true, sci: p.sci === true, sources: p.sources !== false, batch: p.batch === true, sig: (['auto', '3', '4', '6', '8'] as Sig[]).includes(p.sig as Sig) ? p.sig : 'auto' }); }
     { const c = load('customUnits', {}); customUnits = c && typeof c === 'object' ? c as Record<string, Custom[]> : {}; }
     haptics = load('haptics', true) !== false; hasHaptics = typeof bridge()?.haptic === 'function';
@@ -620,7 +623,7 @@
   <div class="scroll" bind:this={scroller}>
     <div class="content">
       {#if view.k === 'home'}
-        <div class="between"><div class="hello"><h2 class="appname" aria-label={FLAVOR_NAME}>{FLAVOR_NAME.replace(/Flow$/, '')}<span class="flow">Flow</span></h2></div>{@render topEnd()}</div>
+        <div class="between"><div class="hello"><h2 class="appname" aria-label={FLAVOR_NAME}>{FLAVOR_NAME.replace(/Flow$/, '')}<span class="flow">Flow</span></h2>{#if pro.on}<button class="protag" aria-label="Professional mode is on. Turn it off" onclick={() => setPro('on', false)}>Pro</button>{/if}</div>{@render topEnd()}</div>
         <label class="search">{@render ic('search')}<input type="search" placeholder="Search tools" aria-label="Search tools" bind:value={q} /></label>
         {#if q.trim()}
           <div class="card">
@@ -630,6 +633,13 @@
             {:else}<small>No matching tools</small>{/each}
           </div>
         {:else}
+          {#if !pro.on && proHint}
+            <div class="prohint" data-testid="pro-hint">
+              <span><b>Professional mode</b><small>Sources and precision</small></span>
+              <button class="toggle" aria-pressed="false" aria-label="Turn on Professional mode" onclick={() => setPro('on', true)}></button>
+              <button class="phx" aria-label="Hide this tip" onclick={hideProHint}>{@render ic('close')}</button>
+            </div>
+          {/if}
           <div class="hero">
             <div class="bg lt" style:background-image={banner(false) ? `url(${banner(false)})` : undefined}></div>
             <div class="bg dk" style:background-image={banner(true) ? `url(${banner(true)})` : undefined}></div>
@@ -1050,13 +1060,20 @@
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .content { padding: 10px 18px 20px; }
   .between { display: flex; align-items: center; justify-content: space-between; }
-  .bar h3 { flex: 1; text-align: center; padding: 0 8px; }
+  .bar h3 { flex: 1; text-align: left; padding: 0 6px 0 10px; line-height: 1.2; font-size: calc(16px * var(--ts, 1)); }
   .sub { margin: 22px 0 13px; }
   .link { font-size: calc(12px * var(--ts, 1)); font-weight: 550; color: var(--muted); }
   .circle { display: grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; background: var(--card); flex-shrink: 0; }
   .endcap { display: flex; align-items: center; gap: 10px; }
   /* the app's name opens the page, small, with Flow in the app's colour and the rest in the text colour */
-  .hello { min-width: 0; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; color: var(--ink); } .hello h2 .flow { color: var(--key-accent, var(--accent)); }
+  .hello { min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .protag { font-size: calc(11px * var(--ts, 1)); font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; color: var(--key-accent, var(--accent)); background: color-mix(in srgb, var(--key-accent, var(--accent)) 14%, transparent); min-height: 24px; }
+  .prohint { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 18px; padding: 8px 8px 8px 16px; margin: -7px 0 12px; box-shadow: var(--shadow); }
+  .prohint span { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
+  .prohint b { color: var(--ink); font-weight: 600; font-size: calc(14px * var(--ts, 1)); }
+  .prohint small { color: var(--muted); font-size: calc(12px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phx { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); flex-shrink: 0; }
+  .phx :global(svg) { width: 16px; height: 16px; } .hello h2 { font-size: calc(20px * var(--ts, 1)); letter-spacing: -.4px; font-weight: 650; color: var(--ink); } .hello h2 .flow { color: var(--key-accent, var(--accent)); }
   .circle.ghost { background: none; }
   .circle.fav svg { fill: #edb95c; stroke: #edb95c; }
   .icon { display: grid; place-items: center; border-radius: 15px; width: 44px; height: 44px; background: var(--card); flex-shrink: 0; color: #292d37; }
@@ -1070,7 +1087,7 @@
   .search input { min-height: 44px; border: 0; background: transparent; outline: none; min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; color: var(--ink); }
   .search input::placeholder { color: var(--muted); }
   .hero { background: none; padding: 19px; border-radius: 25px; position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
-  .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 54%; line-height: 1.15; position: relative; }
+  .hero h2 { font-size: calc(18px * var(--ts, 1)); max-width: 52%; line-height: 1.15; position: relative; }
   .hero .badge { position: relative; font-size: calc(12px * var(--ts, 1)); font-weight: 600; color: var(--ink); padding: 5px 11px; border-radius: 20px; background: color-mix(in srgb, var(--card) 72%, transparent); }
   /* the counts stay in the left half, clear of the picture: each count keeps its words together and wraps as a whole */
   .hero .btn { position: relative; }
@@ -1084,7 +1101,7 @@
   .btn.mini { font-size: calc(12px * var(--ts, 1)); min-height: 44px; width: auto; padding: 10px 15px; margin-top: 5px; border-radius: 24px; position: relative; }
   .toolgrid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .tool { border-radius: 22px; text-align: left; padding: 14px; background: var(--card); position: relative; min-height: 117px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .tool strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
+  .tool strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(14px * var(--ts, 1)); letter-spacing: -.3px; line-height: 1.25; margin: 12px 0 4px; overflow-wrap: anywhere; }
   .tool small { font-size: calc(11px * var(--ts, 1)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tool .arr { position: absolute; right: 13px; top: 15px; color: var(--muted); }
   /* Popular tools: a band of the app's tint across the top of each card, with the tool's icon in the accent */
@@ -1119,7 +1136,7 @@
   .unitrow.hl { background: var(--tint, var(--blue)); }
   .unitrow small { color: var(--ink); }
   .all .divider { margin: 8px 0; }
-  .thead small { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 650; }
+  .thead small { letter-spacing: 0; font-size: 12px; font-weight: 650; }
   .bar + .card { margin-top: 19px; }
   .form .unit { background: var(--bg); border-radius: 18px; min-height: 50px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: calc(14px * var(--ts, 1)); font-weight: 550; }
   .form small { display: block; margin: 0 0 8px; }
@@ -1134,6 +1151,7 @@
   .form .divider { margin: 16px 0; }
   .res { gap: 16px; padding: 2px 0; } .res small { flex: 1; } .res > div strong { text-align: left; } .amount.copy { cursor: pointer; } .res strong { text-align: right; font-size: calc(14px * var(--ts, 1)); }
   .seg { display: flex; align-items: center; padding: 4px; border-radius: 30px; background: var(--bg); gap: 3px; margin-top: 12px; }
+  .seg.sizes button { padding: 10px 4px; }
   .seg button { flex: 1; padding: 10px 12px; border-radius: 24px; color: var(--muted); font-weight: 550; font-size: calc(13px * var(--ts, 1)); }
   .seg.sizes button { padding: 10px 4px; font-size: calc(12px * var(--ts, 1)); white-space: nowrap; }
   .seg button.active { background: var(--primary); color: var(--on); }

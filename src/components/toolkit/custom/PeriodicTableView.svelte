@@ -709,6 +709,12 @@
   .hz.danger { background: color-mix(in srgb, var(--hz-red) 16%, transparent); color: color-mix(in srgb, var(--hz-red) 78%, var(--ink)); }
   .hz.warn { background: color-mix(in srgb, var(--hz-amber) 18%, transparent); color: color-mix(in srgb, var(--hz-amber) 70%, var(--ink)); }
   .hz.nc { text-transform: none; font-weight: 500; letter-spacing: 0; padding: 0; color: var(--muted); }
+  /* Phone: the page bar already names the tool, and the panel buttons sit in one scrolling row of pills */
+  .ptv.phone .head { display: none; }
+  .ptv.phone .actions { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+  .ptv.phone .actions::-webkit-scrollbar { display: none; }
+  .ptv.phone .actions button { flex: 0 0 auto; grid-column: auto; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; }
+  .ptv.phone .actions button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .ptv.phone .bar input[type='search'], .ptv.phone .bar select, .ptv.phone .bar button { min-height: 44px; font-size: 15px; }
   .ptv.phone .pt-controls :is(button, select, input:not([type=range]):not([type=checkbox])), .ptv.phone .dnav button { min-height: 44px; font-size: 14px; }
   .ptv.phone .legend button, .ptv.phone .legend span { min-height: 40px; font-size: 13px; }

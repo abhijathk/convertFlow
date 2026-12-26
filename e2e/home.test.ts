@@ -43,4 +43,29 @@ describe(`${flavor}Flow Home`, () => {
     await waitFor(() => expect(container.querySelector('.content .bar h3')?.textContent?.trim()).toBe(name));
     cleanup();
   }, 120000);
+  it('offers Professional mode once, and shows a Pro tag while it is on', async () => {
+    polyfill(); localStorage.clear();
+    const { default: Shell } = await import('../src/components/flavor/MobileShell.svelte');
+    const { container } = render(Shell);
+    const settle = async () => { for (let i = 0; i < 5; i++) { await tick(); await sleep(40); } };
+    await settle(); await sleep(800); await settle();
+    const hint = () => container.querySelector('[data-testid="pro-hint"]');
+    const tag = () => container.querySelector<HTMLButtonElement>('.hello .protag');
+    expect(hint()).not.toBeNull(); expect(tag()).toBeNull();
+    // turning it on from the tip hides the tip for good and shows the tag
+    await fireEvent.click(hint()!.querySelector<HTMLButtonElement>('.toggle')!); await settle();
+    expect(hint()).toBeNull(); expect(tag()?.textContent).toBe('Pro');
+    // the tag turns it off again; the tip stays away
+    await fireEvent.click(tag()!); await settle();
+    expect(tag()).toBeNull(); expect(hint()).toBeNull();
+    cleanup();
+    // closing the tip also hides it for good, without turning the mode on
+    localStorage.clear();
+    const r2 = render(Shell); await settle(); await sleep(500); await settle();
+    const h2 = r2.container.querySelector('[data-testid="pro-hint"]')!;
+    await fireEvent.click(h2.querySelector<HTMLButtonElement>('.phx')!); await settle();
+    expect(r2.container.querySelector('[data-testid="pro-hint"]')).toBeNull();
+    expect(r2.container.querySelector('.hello .protag')).toBeNull();
+    cleanup();
+  }, 120000);
 });
