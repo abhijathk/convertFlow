@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.put
 import app.brushflow.engine.imageOf
 import app.brushflow.icons.Icon
 import app.brushflow.icons.LineIcon
@@ -213,14 +214,15 @@ class Act(val name: String, val can: Boolean = true, val on: Boolean = false, va
 @Composable
 fun Acts(columns: Int, vararg all: Act) = Grid(all.toList(), columns) { a, m -> Choice(a.name, m, side = if (columns > 2) 2.dp else 8.dp, on = a.on, enabled = a.can, new = a.new, onTap = a.run) }
 
-/** A small picture of what [commands] make on an empty sheet, with the user's patterns and styles at hand. */
+/** A small picture of what [commands] make on an empty sheet, or of the open picture as it was when [photo] was first used, with the user's patterns and styles at hand. */
 @Composable
-fun Editor.sample(key: String, width: Int, height: Int, vararg commands: Pair<String, JsonObject>): ImageBitmap? {
+fun Editor.sample(key: String, width: Int, height: Int, vararg commands: Pair<String, JsonObject>, photo: String? = null): ImageBitmap? {
     var r by remember(key) { mutableStateOf(samples[key]) }
     if (r == null) LaunchedEffect(key) {
         r = ask {
             val out = ByteArray(width * height * 4)
             engine.pad(buildJsonObject {
+                if (photo != null) put("photo", photo)
                 put("commands", kotlinx.serialization.json.JsonArray(commands.map { (id, p) -> kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(id), p)) }))
             }, width, height, out)
             imageOf(out, width, height)
@@ -228,6 +230,10 @@ fun Editor.sample(key: String, width: Int, height: Int, vararg commands: Pair<St
     }
     return r
 }
+
+/** Lets a column run on past the edge of the screen. */
+@Composable
+fun Modifier.scrolls() = verticalScroll(rememberScrollState())
 
 /** Lines of a list, close together. */
 @Composable

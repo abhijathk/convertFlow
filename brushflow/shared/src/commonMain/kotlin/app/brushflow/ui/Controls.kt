@@ -121,16 +121,17 @@ fun Pill(content: @Composable RowScope.() -> Unit) = Row(
 
 /** The yellow main button. */
 @Composable
-fun MainButton(text: String, icon: Icon? = null, modifier: Modifier = Modifier, enabled: Boolean = true, onTap: () -> Unit) {
+fun MainButton(text: String, icon: Icon? = null, modifier: Modifier = Modifier, enabled: Boolean = true, quiet: Boolean = false, onTap: () -> Unit) {
     val p = LocalPalette.current
+    val ink = if (quiet) p.text else p.onAccent
     Row(
-        modifier.height(48.dp).alpha(if (enabled) 1f else .5f).clip(RoundedCornerShape(24.dp)).background(p.accent)
+        modifier.height(48.dp).alpha(if (enabled) 1f else .5f).clip(RoundedCornerShape(24.dp)).background(if (quiet) p.panel else p.accent)
             .tap(enabled = enabled, onTap = onTap).padding(horizontal = 20.dp),
         Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
-        if (icon != null) LineIcon(icon, p.onAccent, 18.dp)
-        Label(text, size = 15, weight = Strong, colour = p.onAccent)
+        if (icon != null) LineIcon(icon, ink, 18.dp)
+        Label(text, size = 15, weight = Strong, colour = ink)
     }
 }
 

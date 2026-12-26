@@ -151,7 +151,7 @@ class TransformTask(private val e: Editor, how: String, private val start: Corne
             { NumberField("Y", m.y, it, "px") { y -> change(frame.moved(Offset(0f, y - frame.middle.y))) } },
             { NumberField("Width", frame.width / start.width * 100, it, "%") { w -> if (w > 0) (w / 100 * start.width / frame.width).let { k -> scale(k, if (keep) k else 1f) } } },
             { NumberField("Height", frame.height / start.height * 100, it, "%") { h -> if (h > 0) (h / 100 * start.height / frame.height).let { k -> scale(if (keep) k else 1f, k) } } },
-            { NumberField("Angle", frame.angle, it, "°", ::turnTo) },
+            { NumberField("Angle", frame.angle, it, "°", onChange = ::turnTo) },
             { ChoicePicker("Sampling", sampling, listOf("bicubicAutomatic", "bicubic", "bicubicSmoother", "bicubicSharper", "bilinear", "nearest"), it, { n -> if (n == "bicubicAutomatic") "Automatic" else words(n) }) { n -> sampling = n; show(false) } },
         )
         if (LocalUpright.current) {

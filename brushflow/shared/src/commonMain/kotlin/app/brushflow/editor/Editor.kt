@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonArray
@@ -174,6 +175,26 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var task by mutableStateOf<Task?>(null)
         private set
 
+    /** All filters on one page, in place of the picture. */
+    var everyFilter by mutableStateOf(false)
+    var lastFilter by mutableStateOf<String?>(null)
+
+    /** What the app does with files. The screen sets it. */
+    internal var links: EditorLinks? = null
+
+    /** Asks for a text file and gives what is in it. */
+    internal fun readText(then: (String) -> Unit) = links?.pick?.invoke { path ->
+        command("brushflow.readText", one("path", path)) { r -> withContext(Dispatchers.Main) { then(r.jsonPrimitive.content) } }
+    }
+
+    /** Writes a text file to where the user's files are. */
+    internal fun writeText(name: String, text: String) = links?.keep?.invoke(name, "brushflow.writeText", one("text", text))
+
+    /** Puts colours into the palette that are not there yet. */
+    fun addToPalette(all: List<Color>) {
+        palette = (palette + all).distinct()
+    }
+
     fun start(t: Task, show: Boolean = true) {
         task?.cancel()
         task = t
@@ -289,6 +310,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     }
 
     fun pick(t: Tool) {
+        everyFilter = false
         leaveTask()
         paneBar = false
         if (t != tool) lastTool = tool
@@ -611,13 +633,16 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
      * A command whose settings follow the finger. Each new value takes back the one before, so one undo is enough for
      * all of them. [last] marks the value that stays.
      */
-    fun live(id: String, params: JsonObject, last: Boolean = false) {
+    fun live(id: String, params: JsonObject, last: Boolean = false) = live(listOf(id to params), last)
+
+    /** Several commands that count as one step. */
+    fun live(steps: List<Pair<String, JsonObject>>, last: Boolean = false) {
         liveJob?.cancel()
         liveJob = scope.launch(line) {
             try {
                 if (liveOpen) engine.command("edit.undo")
                 liveOpen = false
-                engine.command(id, params)
+                together(steps)
                 liveOpen = !last
             } catch (e: EngineError) {
                 withContext(Dispatchers.Main) { say(sentence(e.message.orEmpty())) }
@@ -626,6 +651,51 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
             }
         }
     }
+
+    private var bundles = 0
+
+    /** Runs all of [steps] as one step of the history, or none of them. Only from the engine's own thread. */
+    fun together(steps: List<Pair<String, JsonObject>>): JsonElement {
+        if (steps.size == 1) return engine.command(steps[0].first, steps[0].second)
+        val key = JsonPrimitive("bundle ${bundles++}")
+        var made = 0
+        try {
+            return steps.map { (id, params) -> engine.command(id, JsonObject(params + ("coalesce" to key))).also { made++ } }.last()
+        } catch (e: EngineError) {
+            if (made > 0) engine.command("edit.undo")
+            throw e
+        }
+    }
+
+    /** What a finger works on now in place of the tool: a place that was asked for, the task, or a slide. */
+    val grip: Finger? get() = wanted ?: task ?: slide
+
+    var wanted by mutableStateOf<Finger?>(null)
+        private set
+
+    /** Asks for a place on the picture. */
+    fun askPlace(text: String, then: (Offset) -> Unit) {
+        say(text)
+        wanted = object : Finger {
+            private var at = Offset.Zero
+            override fun down(e: Editor, at: Offset, reach: Float) = true.also { this.at = at }
+            override fun move(e: Editor, to: Offset) { at = to }
+            override fun up(e: Editor) {
+                wanted = null
+                then(view.toPicture(at))
+            }
+        }
+    }
+
+    /** True while an adjustment layer is in hand and its panel open. */
+    val adjusting get() = task == null && pane == null && panelShown && tab == PanelTab.Adjust && !showsBrush && picture?.quickMask != true && picture?.active?.adjustment != null
+
+    /** With an adjustment in hand a finger sets how strong it is, unless it paints. */
+    var slides by mutableStateOf(true)
+    private val strength = Slide({ picture?.active?.name.orEmpty() }, { (picture?.active?.opacity ?: 1f) * 100 }, 0f..100f) { v, last ->
+        picture?.active?.let { l -> live("layer.setProps", buildJsonObject { put("layer", l.id); put("opacity", v / 100) }, last) }
+    }
+    val slide: Slide? get() = strength.takeIf { adjusting && slides && picture?.masking != true }
 
     /** Takes back what [live] last showed. */
     fun dropLive() = run {
@@ -669,7 +739,12 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
         fun sentence(s: String): String {
             val t = s.trim().removePrefix("error: ")
-            return if (t.isEmpty()) "That didn't work" else t.replaceFirstChar(Char::uppercase)
+            val why = Regex("^Command `[^`]*` is not available right now: ").replace(t, "")
+            return when {
+                t.isEmpty() -> "That didn't work"
+                "need a pixel layer" in why -> "Pick a layer with a picture on it first"
+                else -> why.replaceFirstChar(Char::uppercase)
+            }
         }
     }
 }

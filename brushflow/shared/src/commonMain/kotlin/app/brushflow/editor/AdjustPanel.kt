@@ -1,41 +1,30 @@
 package app.brushflow.editor
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.brushflow.engine.Layer
-import app.brushflow.engine.paramsOf
-import app.brushflow.icons.LineIcon
 import app.brushflow.icons.Lines
 import app.brushflow.ui.Choice
 import app.brushflow.ui.Grid
@@ -43,175 +32,235 @@ import app.brushflow.ui.Heading
 import app.brushflow.ui.IconButton
 import app.brushflow.ui.Label
 import app.brushflow.ui.LocalPalette
-import kotlinx.serialization.json.JsonArray
+import app.brushflow.ui.Strong
+import app.brushflow.ui.Toggle
+import app.brushflow.ui.ValueSlider
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.float
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
 
-/** Adjustment layers under the names of the design, the six on the panel first. */
+/** Adjustment layers under the names of the design. */
 private val Kinds = listOf(
-    "levels" to "Levels", "exposure" to "Exposure", "vibrance" to "Vibrance", "colorBalance" to "Colour balance", "blackWhite" to "Black & white",
-    "photoFilter" to "Photo filter", "curves" to "Curves", "hueSaturation" to "Hue and saturation", "brightnessContrast" to "Brightness", "light" to "Light",
-    "clarityDehaze" to "Clarity", "grain" to "Grain", "channelMixer" to "Channel mixer", "selectiveColor" to "Selective colour", "colorLookup" to "Colour lookup",
-    "gradientMap" to "Gradient map", "posterize" to "Posterise", "threshold" to "Threshold", "invert" to "Invert",
+    "brightnessContrast" to "Brightness/\u200BContrast", "levels" to "Levels", "curves" to "Curves", "exposure" to "Exposure", "vibrance" to "Vibrance",
+    "hueSaturation" to "Hue/\u200BSaturation", "colorBalance" to "Colour Balance", "blackWhite" to "Black & White", "photoFilter" to "Photo Filter",
+    "channelMixer" to "Channel Mixer", "colorLookup" to "Colour Lookup", "invert" to "Invert", "posterize" to "Posterise", "threshold" to "Threshold",
+    "gradientMap" to "Gradient Map", "selectiveColor" to "Selective Colour",
 )
+private val Quicks = listOf("light" to "Light", "clarityDehaze" to "Clarity and Dehaze", "grain" to "Grain")
+private val First = listOf("levels", "exposure", "vibrance", "colorBalance", "hueSaturation")
+
+private val Layer.kindOf get() = adjustment?.get("kind")?.jsonPrimitive?.content.orEmpty()
+
+/** Picks up the adjustment in hand, and what the panel remembers about it. */
+@Composable
+private fun knobs(e: Editor, l: Layer): Pair<Knobs, FormView> {
+    val kind = l.kindOf
+    val params = l.adjustment?.get("params") as? JsonObject ?: JsonObject(emptyMap())
+    val held = remember(l.id, kind) {
+        Knobs(kind, JsonObject(resets(kind) + params)) { changed, last -> e.live("layer.setAdjustment", JsonObject(changed + ("layer" to JsonPrimitive(l.id))), last) } to FormView()
+    }
+    LaunchedEffect(held, params) { held.first.follow(params) }
+    return held
+}
 
 @Composable
 fun AdjustPanel(e: Editor) {
-    AdjustNow(e)
-    AdjustMore(e)
-}
-
-/** The adjustment layer in hand. */
-@Composable
-fun AdjustNow(e: Editor) {
     val l = e.picture?.active?.takeIf { it.adjustment != null }
     if (l == null) {
-        Label("Pick an adjustment. It goes on its own layer, so the picture under it stays as it is.", colour = LocalPalette.current.secondary, lines = 4)
+        QuickAdjust(e)
+        OneTap(e)
+        Heading("Add an adjustment")
+        Kinds(e, null)
         return
     }
-    val p = LocalPalette.current
-    val a = l.adjustment ?: return
-    val kind = a["kind"]?.jsonPrimitive?.content.orEmpty()
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.selectedRow).padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
-        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(p.control), Alignment.Center) { LineIcon(Lines.Spline, p.text, 20.dp) }
-        Column(Modifier.weight(1f).heightIn(min = 48.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-            Label(l.name, weight = FontWeight.SemiBold)
-            Label(if (l.hasMask) "Painting its mask" else "On the whole picture", size = 13, colour = p.secondary)
-        }
-        IconButton(if (l.visible) Lines.Eye else Lines.EyeOff, if (l.visible) "Hide ${l.name}" else "Show ${l.name}") { e.props(l.id) { put("visible", !l.visible) } }
-    }
-    val params = a["params"] as? JsonObject ?: JsonObject(emptyMap())
-    if (kind == "curves") CurveEditor(e, l, params) else {
-        val spec = remember(kind) { paramsOf(e.describe("layer.newAdjustmentLayer.$kind").substringBefore("} + {") + "}") }
-        val state = remember(l.id, kind) { FormState(params) }
-        ParamForm(spec, state) { now, last ->
-            e.live("layer.setAdjustment", buildJsonObject {
-                put("layer", l.id)
-                now.forEach { (k, v) -> put(k, v) }
-            }, last)
-        }
-    }
+    val (k, v) = knobs(e, l)
+    Title(e, l)
+    k.Head(e, v)
+    Settings(e, k, v)
+    Uses(e, l, k)
+    Heading("Add an adjustment")
+    Kinds(e, l.kindOf)
+}
+
+/** The left column of an upright tablet. */
+@Composable
+fun AdjustNow(e: Editor) {
+    val l = e.picture?.active?.takeIf { it.adjustment != null } ?: return QuickAdjust(e)
+    val (k, v) = knobs(e, l)
+    Title(e, l)
+    Settings(e, k, v)
 }
 
 @Composable
 fun AdjustMore(e: Editor) {
-    Heading("More adjustments")
-    Grid(Kinds, 2) { (id, name), m -> Choice(name, m) { e.command("layer.newAdjustmentLayer.$id") } }
+    var all by remember { mutableStateOf(false) }
+    val l = e.picture?.active?.takeIf { it.adjustment != null }
+    if (l == null) OneTap(e) else {
+        val (k, v) = knobs(e, l)
+        k.Head(e, v)
+        Uses(e, l, k, clip = all)
+    }
+    if (all || l == null) Kinds(e, l?.kindOf) else Grid(First.map { id -> Kinds.first { it.first == id } } + ("" to "Every adjustment"), 2) { (id, name), m ->
+        Choice(name, m, on = id == l.kindOf) { if (id.isEmpty()) all = true else add(e, id) }
+    }
 }
 
-/** The tone curve over the picture's histogram. Drag a point, tap the line to add one, drag a point out to remove it. */
+private fun add(e: Editor, kind: String) {
+    if (e.picture?.active?.kindOf == kind) return
+    e.slides = true
+    e.command("layer.newAdjustmentLayer.$kind")
+}
+
 @Composable
-private fun CurveEditor(e: Editor, l: Layer, params: JsonObject) {
+private fun Kinds(e: Editor, now: String?) = Grid(Kinds + Quicks + listOf("" to "Every filter"), 2) { (id, name), m ->
+    Choice(name, m, on = id == now) { if (id.isEmpty()) e.everyFilter = true else add(e, id) }
+}
+
+@Composable
+private fun Title(e: Editor, l: Layer) {
+    if (e.picture?.masking != true) {
+        Label((Kinds + Quicks).firstOrNull { it.first == l.kindOf }?.second?.replace("\u200B", "") ?: l.name, size = 16, weight = Strong)
+        return
+    }
     val p = LocalPalette.current
-    var channel by remember { mutableStateOf("points") }
-    Grid(listOf("points" to "RGB", "red" to "R", "green" to "G", "blue" to "B"), 4) { (id, name), m -> Choice(name, m, on = channel == id) { channel = id } }
-    fun read(): List<Offset> = (params[channel] as? JsonArray)?.map { Offset(it.jsonArray[0].jsonPrimitive.float, it.jsonArray[1].jsonPrimitive.float) }
-        ?.takeIf { it.size >= 2 } ?: listOf(Offset(0f, 0f), Offset(255f, 255f))
-    var points by remember(l.id, channel, params) { mutableStateOf(read()) }
-    val current by rememberUpdatedState(points)
-    val histogram = e.histogram
-    fun send(last: Boolean) = e.live("layer.setAdjustment", buildJsonObject {
-        put("layer", l.id)
-        put(channel, JsonArray(points.map { JsonArray(listOf(JsonPrimitive(it.x.roundToInt()), JsonPrimitive(it.y.roundToInt()))) }))
-    }, last)
-    Canvas(
-        Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp)).background(p.control).semantics { contentDescription = "Tone curve" }
-            .pointerInput(l.id, channel) {
-                val side = 25.dp.toPx()
-                fun value(o: Offset) = Offset((o.x - side) / (size.width - side * 2) * 255, (1 - o.y / size.height) * 255)
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    val at = value(down.position)
-                    val reach = 24.dp.toPx() / (size.width - side * 2) * 255
-                    var i = current.indices.minBy { (current[it] - at).getDistance() }
-                    if ((current[i] - at).getDistance() > reach && current.size < 16) {
-                        points = (current + Offset(at.x.coerceIn(1f, 254f), at.y.coerceIn(0f, 255f))).sortedBy { it.x }
-                        i = points.indices.minBy { (points[it] - at).getDistance() }
-                        send(false)
-                    }
-                    drag(down.id) { c ->
-                        c.consume()
-                        val now = points
-                        if (i !in now.indices) return@drag
-                        val v = value(c.position)
-                        val low = if (i == 0) 0f else now[i - 1].x + 2
-                        val high = if (i == now.lastIndex) 255f else now[i + 1].x - 2
-                        if ((v.y < -40 || v.y > 295) && i != 0 && i != now.lastIndex) {
-                            points = now.filterIndexed { n, _ -> n != i }
-                            i = -1
-                        } else points = now.mapIndexed { n, o -> if (n == i) Offset(v.x.coerceIn(low, maxOf(low, high)), v.y.coerceIn(0f, 255f)) else o }
-                        send(false)
-                    }
-                    send(true)
-                }
-            },
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.selectedRow).padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
-        val side = 25.dp.toPx()
-        val w = size.width - side * 2
-        val h = size.height
-        // Neighbours blended, so single spikes don't hide the rest.
-        val soft = IntArray(256) { i -> (-6..6).sumOf { d -> histogram.getOrElse(i + d) { 0 } * (7 - kotlin.math.abs(d)) } }
-        val most = soft.sorted().getOrElse(250) { 1 }.coerceAtLeast(1)
-        val hill = Path().apply {
-            moveTo(side, h)
-            for (i in 0..255) lineTo(side + w * i / 255, h - h * .72f * (soft[i].toFloat() / most).coerceAtMost(1f))
-            lineTo(side + w, h)
-            close()
+        Box(Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(p.control)) {
+            e.masks[l.id]?.let { Image(it, null, Modifier.size(56.dp, 44.dp), contentScale = ContentScale.Crop) }
         }
-        drawPath(hill, p.track)
-        val f = spline(points)
-        val line = Path().apply {
-            for (x in 0..255) {
-                val o = Offset(side + w * x / 255, h - h * f(x.toFloat()).coerceIn(0f, 255f) / 255)
-                if (x == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+        Column(Modifier.weight(1f).heightIn(min = 48.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+            Label(l.name, weight = FontWeight.SemiBold)
+            Label("Painting its mask", size = 13, colour = p.secondary)
+        }
+        IconButton(if (l.visible) Lines.Eye else Lines.EyeOff, if (l.visible) "Hide ${l.name}" else "Show ${l.name}") { e.props(l.id) { put("visible", !l.visible) } }
+    }
+    Pairs({ Choice("Paint in", it, on = e.paintsIn) { e.paintsIn = true } }, { Choice("Paint out", it, on = !e.paintsIn) { e.paintsIn = false } })
+}
+
+@Composable
+private fun Settings(e: Editor, k: Knobs, v: FormView) {
+    if (!k.Body(e, v)) k.Form(e, v, "layer.newAdjustmentLayer.${k.kind}")
+}
+
+@Composable
+private fun Uses(e: Editor, l: Layer, k: Knobs, clip: Boolean = true) {
+    Acts(
+        3,
+        Act("Auto", can = k.hasAuto) { k.auto(e, l.id) },
+        Act("Reset") { k.set(*resets(k.kind).map { it.key to it.value }.toTypedArray()) },
+        Act("Compare", on = !l.visible) { e.props(l.id) { put("visible", !l.visible) } },
+    )
+    if (k.kind == "levels") {
+        var open by remember { mutableStateOf(false) }
+        Box {
+            Choice("Pick a tone on the picture", Modifier.fillMaxWidth()) { open = true }
+            if (open) ChoiceList(listOf("Black", "Grey", "White"), "", { open = false }) { n ->
+                e.askPlace("Tap what should be ${n.lowercase()}") { at ->
+                    e.command("layer.setAdjustment") {
+                        put("layer", l.id)
+                        put("eyedropper", buildJsonObject { put("point", if (n == "Grey") "gray" else n.lowercase()); put("at", at.json()); put("size", 3) })
+                    }
+                }
             }
         }
-        drawPath(line, p.accent, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        for (o in points) {
-            val c = Offset(side + w * o.x / 255, h - h * o.y / 255)
-            drawCircle(p.knob, 9.dp.toPx(), c)
-            drawCircle(p.accent, 9.dp.toPx(), c, style = Stroke(3.dp.toPx()))
+    }
+    if (clip) Toggle("Clip to layer", l.clipped) { on -> e.props(l.id) { put("clipped", on) } }
+}
+
+/** Below the picture while an adjustment is in hand. */
+@Composable
+fun RowScope.AdjustBar(e: Editor) {
+    val l = e.picture?.active ?: return
+    val paints = e.picture?.masking == true
+    Choice("Slide on the picture", on = !paints && e.slides, side = 13.dp) {
+        e.slides = true
+        if (paints) e.maskInHand(l.id, false)
+    }
+    Choice("Paint it on", on = paints, side = 13.dp) { if (!paints) paintOn(e, l) }
+    if (paints) {
+        val s = e.of(Tool.Brush)
+        ValueSlider("Size", s.size, Sizes, Modifier.weight(1f), SIZE_CURVE, ::px) { v -> e.set(Tool.Brush) { copy(size = if (v < 10) number(v) else v.roundToInt().toFloat()) } }
+        ValueSlider("Strength", s.opacity, 1f..100f, Modifier.weight(1f)) { v -> e.set(Tool.Brush) { copy(opacity = v) } }
+    } else Strength(e, l, Modifier.weight(1f))
+}
+
+@Composable
+fun Strength(e: Editor, l: Layer, modifier: Modifier) {
+    var held by remember(l.id) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(l.opacity) { held = null }
+    fun put(v: Float, last: Boolean) = e.live("layer.setProps", buildJsonObject { put("layer", l.id); put("opacity", v / 100) }, last)
+    ValueSlider("Strength", held ?: (l.opacity * 100), 0f..100f, modifier, onDone = { held?.let { put(it, true) } }) { v -> held = v.roundToInt().toFloat(); put(held!!, false) }
+}
+
+/** Hides the adjustment, then the brush brings it back where it paints. A mask that is there already is kept. */
+private fun paintOn(e: Editor, l: Layer) {
+    e.pick(Tool.Brush)
+    e.paintsIn = true
+    e.run {
+        val px = ByteArray(64 * 64 * 4)
+        val size = if (l.hasMask) e.engine.thumbnail(-1 - l.id, 64, px) else null
+        val none = buildJsonObject { put("layer", l.id) }
+        if (!l.hasMask) e.engine.command("layer.layerMask.hideAll", none)
+        else if (size != null && (0 until size.first * size.second).all { px[it * 4].toInt() == -1 })
+            e.together(listOf("layer.layerMask.delete" to none, "layer.layerMask.hideAll" to none))
+        e.maskInHand(l.id, true)
+    }
+    e.say("Paint where you want it")
+}
+
+// --- the quick ones ---
+
+private class Quick(val name: String, val kind: String, val key: String, val to: Float = 100f, val from: Float = -to, val unit: String = "", val by: Float = 1f)
+
+private val QuickOnes = listOf(
+    "Light" to listOf(Quick("Brightness", "light", "exposure", by = .025f), Quick("Contrast", "light", "contrast"), Quick("Shadows", "light", "shadows"), Quick("Highlights", "light", "highlights")),
+    "Colour and vibrance" to listOf(Quick("Vibrance", "vibrance", "vibrance"), Quick("Warmth", "vibrance", "temperature"), Quick("Tint", "vibrance", "tint")),
+    "Clarity and dehaze" to listOf(Quick("Clarity", "clarityDehaze", "clarity"), Quick("Dehaze", "clarityDehaze", "dehaze")),
+    "Grain" to listOf(Quick("Amount", "grain", "amount", 100f, 0f, "%"), Quick("Size", "grain", "size", 100f, 0f, "%")),
+)
+
+/** A quick slider under the finger: the layer it changes and the one in hand, both as they were when it was touched. */
+private data class Touched(val quick: Quick, val value: Float, val layer: Long?, val active: Long?, val lifted: Boolean = false)
+
+/** The usual sliders at once. Each group keeps its settings on an adjustment layer that comes with the first touch. */
+@Composable
+private fun QuickAdjust(e: Editor) {
+    var held by remember { mutableStateOf<Touched?>(null) }
+    LaunchedEffect(e.picture?.revision) { if (held?.lifted == true) held = null }
+    for ((title, all) in QuickOnes) {
+        Label(title, size = 16, weight = Strong)
+        val l = e.picture?.layers?.firstOrNull { it.kindOf == all[0].kind && !it.locked }
+        val now = l?.adjustment?.get("params")?.jsonObject
+        for (q in all) {
+            val v = held?.takeIf { it.quick === q }?.value ?: (now?.number(q.key, if (q.key == "size") 25f else 0f)?.div(q.by) ?: if (q.key == "size") 25f else 0f)
+            fun put(last: Boolean) {
+                val h = held ?: return
+                val x = JsonPrimitive(h.value * q.by)
+                if (h.layer != null) e.live("layer.setAdjustment", buildJsonObject { put("layer", h.layer); put(q.key, x) }, last)
+                // The layer in hand stays in hand.
+                else e.live(listOf("layer.newAdjustmentLayer.${q.kind}" to buildJsonObject { put(q.key, x) }) + listOfNotNull(h.active?.let { "layer.select" to buildJsonObject { put("layer", it) } }), last)
+            }
+            ValueSlider(q.name, v, q.from..q.to, Modifier.fillMaxWidth(), text = { if (q.from < 0) signed(it) else "${it.roundToInt()}${q.unit}" }, onDone = { put(true); held = held?.copy(lifted = true) }) { x ->
+                val h = held?.takeIf { it.quick === q && !it.lifted } ?: Touched(q, 0f, l?.id, e.picture?.activeLayer)
+                held = h.copy(value = x.roundToInt().toFloat())
+                put(false)
+            }
         }
     }
 }
 
-/** A natural cubic curve through the points, flat before the first and after the last. */
-private fun spline(points: List<Offset>): (Float) -> Float {
-    val n = points.size
-    val second = FloatArray(n)
-    val u = FloatArray(n)
-    for (i in 1 until n - 1) {
-        val s = (points[i].x - points[i - 1].x) / (points[i + 1].x - points[i - 1].x)
-        val q = s * second[i - 1] + 2
-        second[i] = (s - 1) / q
-        val d = (points[i + 1].y - points[i].y) / (points[i + 1].x - points[i].x) - (points[i].y - points[i - 1].y) / (points[i].x - points[i - 1].x)
-        u[i] = (6 * d / (points[i + 1].x - points[i - 1].x) - s * u[i - 1]) / q
-    }
-    for (i in n - 2 downTo 0) second[i] = second[i] * second[i + 1] + u[i]
-    second[n - 1] = 0f
-    return { x ->
-        val k = points.indexOfLast { it.x <= x }
-        when {
-            k < 0 -> points.first().y
-            k >= n - 1 -> points.last().y
-            else -> {
-                val (a, b) = points[k] to points[k + 1]
-                val h = b.x - a.x
-                val s = (b.x - x) / h
-                val t = (x - a.x) / h
-                s * a.y + t * b.y + ((s * s * s - s) * second[k] + (t * t * t - t) * second[k + 1]) * h * h / 6
-            }
-        }
-    }
+@Composable
+private fun OneTap(e: Editor) {
+    Heading("One tap")
+    Commands(
+        e, "Auto Tone" to "image.autoTone", "Auto Contrast" to "image.autoContrast", "Auto Colour" to "image.autoColor", "Desaturate" to "image.adjustments.desaturate",
+        "Match Colour" to "image.adjustments.matchColor", "Replace Colour" to "image.adjustments.replaceColor", "Equalise" to "image.adjustments.equalize",
+        "Shadows/\u200BHighlights" to "image.adjustments.shadowsHighlights", "HDR Toning" to "image.adjustments.hdrToning",
+    )
 }

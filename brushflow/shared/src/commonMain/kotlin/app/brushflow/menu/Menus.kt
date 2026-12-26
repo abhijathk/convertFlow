@@ -1,7 +1,13 @@
 package app.brushflow.menu
 
 import app.brushflow.editor.Cut
+import app.brushflow.editor.FilterTask
+import app.brushflow.editor.FluidTask
+import app.brushflow.editor.GalleryTask
 import app.brushflow.editor.GridTask
+import app.brushflow.editor.LensTask
+import app.brushflow.editor.RawTask
+import app.brushflow.editor.WideTask
 import app.brushflow.editor.RefineTask
 import app.brushflow.editor.perspectiveWarp
 import app.brushflow.editor.puppet
@@ -124,6 +130,11 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("edit.transform.warp") { e.warp() }
         for (c in Cut.entries) put("edit.transform." + c.id.ifEmpty { "convertWarpAnchorPoint" }) { e.warp(c) }
         put("select.selectAndMask") { e.start(RefineTask(e)) }
+        put("filter.filterGallery") { e.start(GalleryTask(e)) }
+        put("filter.liquify") { e.start(FluidTask(e)) }
+        put("filter.lensCorrection") { e.start(LensTask(e)) }
+        put("filter.adaptiveWideAngle") { e.start(WideTask(e)) }
+        put("filter.cameraRaw") { e.start(RawTask(e)) }
         put("filter.vanishingPoint") { e.start(GridTask(e)) }
         put("edit.puppetWarp") { e.puppet() }
         put("edit.perspectiveWarp") { e.perspectiveWarp() }
@@ -189,7 +200,7 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
     private fun key(i: MenuItem) = i.id.ifEmpty { i.name }
 
     /** Commands that ask for one file. */
-    private val file = setOf("file.openAsSmartObject", "file.placeEmbedded", "file.placeLinked", "file.openAs")
+    private val file = setOf("file.openAsSmartObject", "file.placeEmbedded", "file.placeLinked", "file.openAs", "plugin.install")
 
     /** False while nothing in this version can do it. */
     fun works(i: MenuItem) = key(i) in own || (i.id.isNotEmpty() && e.commands.any { it.id == i.id })
@@ -203,7 +214,9 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         when {
             c.id in file -> app.pick { path -> e.command(c.id, one("path", path)) }
             "\"dir\":folder" in c.params -> app.filesFrom(i.name, c.id)
+            c.id.startsWith("layer.newAdjustmentLayer.") -> { e.command(c.id, JsonObject(emptyMap())); e.pane = null; e.tab = PanelTab.Adjust; e.panelShown = true }
             !c.label.endsWith("…") -> e.command(c.id, JsonObject(emptyMap()))
+            FilterTask.takes(c.id) -> { e.lastFilter = c.id; e.start(FilterTask.of(e, i.name, c.id)) }
             else -> CommandTask.of(e, i.name, c.id)?.let(e::start) ?: e.command(c.id, JsonObject(emptyMap()))
         }
     }

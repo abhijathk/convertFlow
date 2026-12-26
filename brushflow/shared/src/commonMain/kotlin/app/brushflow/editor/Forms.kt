@@ -87,11 +87,11 @@ fun Field(value: String, name: String, modifier: Modifier = Modifier, number: Bo
 
 /** A number that can be typed. While it isn't being typed it shows [value]. */
 @Composable
-fun NumberField(name: String, value: Float, modifier: Modifier = Modifier, unit: String = "", onChange: (Float) -> Unit) {
+fun NumberField(name: String, value: Float, modifier: Modifier = Modifier, unit: String = "", digits: Int = 1, onChange: (Float) -> Unit) {
     var typed by remember { mutableStateOf<String?>(null) }
-    fun text(v: Float) = number(v).toString().removeSuffix(".0")
+    fun text(v: Float) = if (digits == 1) number(v).toString().removeSuffix(".0") else fixed(v, digits).replace('−', '-')
     // What the user typed stays as typed while it still says the same number.
-    val shown = typed?.takeIf { t -> t.toFloatOrNull()?.let { kotlin.math.abs(it - value) < .06f } ?: true } ?: text(value)
+    val shown = typed?.takeIf { t -> t.toFloatOrNull()?.let { kotlin.math.abs(it - value) < (if (digits == 1) .06f else .006f) } ?: true } ?: text(value)
     Field(shown, name, modifier, number = true, unit = unit, onDone = { typed = null }) { t ->
         typed = t
         t.toFloatOrNull()?.let(onChange)
@@ -118,6 +118,12 @@ class FormState(val start: JsonObject = JsonObject(emptyMap())) {
     fun now(name: String): JsonPrimitive? = (values[name] ?: start[name]) as? JsonPrimitive
 }
 
+/** Ranges with a very long end get a curve, so small values stay easy to hit. */
+fun curveOf(s: Param.Number) = if (s.from >= 0 && s.to > 400) 3f else 1f
+
+/** A value as the engine takes it. */
+fun Param.Number.value(x: Float) = if (whole) JsonPrimitive(x.roundToInt()) else JsonPrimitive((x * 100).roundToInt() / 100f)
+
 /**
  * Sliders, switches and choices for the settings of a command. [onChange] gets only what differs from the engine's own
  * defaults, and whether the finger has lifted.
@@ -132,11 +138,9 @@ fun ParamForm(all: List<Param>, state: FormState, part: Modifier = Modifier, onC
     for (s in all) when (s) {
         is Param.Number -> {
             val v = now(s.name)?.floatOrNull ?: s.start
-            // Ranges with a very long end get a curve, so small values stay easy to hit.
-            val curve = if (s.from >= 0 && s.to > 400) 3f else 1f
+            val curve = curveOf(s)
             fun text(x: Float) = (if (s.whole) x.roundToInt().toString() else ((x * 100).roundToInt() / 100f).toString().removeSuffix(".0")) + s.unit
-            fun value(x: Float) = if (s.whole) JsonPrimitive(x.roundToInt()) else JsonPrimitive((x * 100).roundToInt() / 100f)
-            ValueSlider(words(s.name), v, s.from..s.to, part, curve = curve, text = ::text, onDone = { onChange(state.values, true) }) { put(s.name, value(it), false) }
+            ValueSlider(words(s.name), v, s.from..s.to, part, curve = curve, text = ::text, onDone = { onChange(state.values, true) }) { put(s.name, s.value(it), false) }
         }
         is Param.Free -> {
             var text by remember(state) { mutableStateOf((now(s.name)?.contentOrNull ?: s.start?.toString()?.removeSuffix(".0")).orEmpty()) }

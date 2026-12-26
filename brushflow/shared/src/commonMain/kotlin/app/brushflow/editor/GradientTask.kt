@@ -88,23 +88,9 @@ class GradientTask(private val e: Editor) : Task("Gradient") {
 
     init {
         e.run {
-            val all = e.engine.command("gradient.presets.list").jsonObject.getValue("groups").jsonArray.map { it.jsonObject }
-            val made = all.map { o -> o.getValue("name").jsonPrimitive.content to o.getValue("presets").jsonArray.map { stopsOf(it.jsonObject) } }.filter { it.second.isNotEmpty() }
+            val made = gradientSets(e).map { (name, all) -> name to all.map { it.second } }
             withContext(Dispatchers.Main) { groups = made }
         }
-    }
-
-    private fun stopsOf(o: JsonObject): Stops {
-        fun colour(s: String) = when (s) {
-            "foreground" -> e.colour
-            "background" -> e.colours[(e.colourAt + 1) % e.colours.size]
-            else -> colourOf(s) ?: Color.Black
-        }
-        return Stops(
-            o.getValue("stops").jsonArray.map { it.jsonArray }.map { (t, c) -> ColourStop(t.jsonPrimitive.float, colour(c.jsonPrimitive.content)) },
-            (o["transparency"] as? JsonArray)?.map { it.jsonArray }?.map { (t, v) -> ClearStop(t.jsonPrimitive.float, v.jsonPrimitive.float) }.orEmpty().takeIf { all -> all.any { it.opacity < 100 } }.orEmpty(),
-            (o["midpoints"] as? JsonArray)?.map { it.jsonPrimitive.float }.orEmpty(),
-        )
     }
 
     /** Takes over the gradient of the layer in hand, if it has one: after undo, and when another layer is picked. */
@@ -120,7 +106,7 @@ class GradientTask(private val e: Editor) : Task("Gradient") {
                 layer = if (o != null) l?.id else null
                 line = o?.let { point(it["from"]) to point(it["to"]) }
                 if (o != null && l != null) {
-                    g.stops = stopsOf(o)
+                    g.stops = e.stopsOf(o)
                     g.style = o["style"]?.jsonPrimitive?.contentOrNull ?: g.style
                     g.method = o["method"]?.jsonPrimitive?.contentOrNull ?: "classic"
                     g.reverse = o["reverse"]?.jsonPrimitive?.booleanOrNull == true
@@ -297,4 +283,18 @@ class GradientTask(private val e: Editor) : Task("Gradient") {
     }
 
     private fun pair(o: Offset) = JsonArray(listOf(JsonPrimitive(o.x), JsonPrimitive(o.y)))
+}
+
+/** A gradient as the engine writes it. */
+internal fun Editor.stopsOf(o: JsonObject): Stops {
+    fun colour(s: String) = when (s) {
+        "foreground" -> this.colour
+        "background" -> colours[(colourAt + 1) % colours.size]
+        else -> colourOf(s) ?: Color.Black
+    }
+    return Stops(
+        o.getValue("stops").jsonArray.map { it.jsonArray }.map { (t, c) -> ColourStop(t.jsonPrimitive.float, colour(c.jsonPrimitive.content)) },
+        (o["transparency"] as? JsonArray)?.map { it.jsonArray }?.map { (t, v) -> ClearStop(t.jsonPrimitive.float, v.jsonPrimitive.float) }.orEmpty().takeIf { all -> all.any { it.opacity < 100 } }.orEmpty(),
+        (o["midpoints"] as? JsonArray)?.map { it.jsonPrimitive.float }.orEmpty(),
+    )
 }

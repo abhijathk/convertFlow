@@ -118,6 +118,8 @@ impl Stroke {
     }
 }
 
+const NO_FLUID: &str = "no Fluid Warp is open";
+
 /// An editing session with at most one stroke being drawn.
 pub struct Studio {
     session: Session,
@@ -130,6 +132,7 @@ pub struct Studio {
     pad: crate::brushes::Pad,
     puppet: Option<crate::warps::Puppet>,
     sheer: Option<Sheer>,
+    fluid: Option<crate::fluid::Fluid>,
     /// The selection before it was refined.
     kept: Option<Kept>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -154,6 +157,7 @@ impl Studio {
             pad: crate::brushes::Pad::default(),
             puppet: None,
             sheer: None,
+            fluid: None,
             kept: None,
             #[cfg(not(target_arch = "wasm32"))]
             library: None,
@@ -224,6 +228,30 @@ impl Studio {
                 self.kept = None;
                 Ok(Value::Null)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.writeText" => {
+                let path = params["path"].as_str().ok_or("need `path`")?;
+                std::fs::write(path, params["text"].as_str().unwrap_or_default()).map_err(text)?;
+                Ok(Value::Null)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.readText" => std::fs::read_to_string(params["path"].as_str().ok_or("need `path`")?).map(Value::String).map_err(text),
+            "brushflow.fluid.begin" => {
+                let state = self.session.active().ok_or(NOTHING_OPEN)?;
+                self.fluid = Some(crate::fluid::Fluid::begin(&state.doc, state.active_layer)?);
+                Ok(Value::Null)
+            }
+            "brushflow.fluid" => self.fluid.as_mut().ok_or(NO_FLUID)?.command(&params),
+            "brushflow.fluid.grid" => Ok(self.fluid.as_ref().ok_or(NO_FLUID)?.grid(&params)),
+            "brushflow.fluid.strokes" => Ok(self.fluid.as_ref().ok_or(NO_FLUID)?.params()),
+            "brushflow.fluid.end" => {
+                self.drawn = None;
+                let done = self.fluid.take();
+                match done {
+                    Some(f) if params["keep"] == true => self.session.execute("filter.liquify", f.params()).map_err(text),
+                    _ => Ok(Value::Null),
+                }
+            }
             "brushflow.puppet.begin" => {
                 self.puppet = Some(crate::warps::Puppet::begin(&self.session)?);
                 Ok(Value::Null)
@@ -261,6 +289,8 @@ impl Studio {
     }
 
     /// Trial strokes with a brush on a sheet of their own. See [`crate::brushes::Pad::draw`].
+    ///
+    /// With `photo` on, what the commands make of the picture itself, in small.
     pub fn pad(&mut self, params: &Value, width: u32, height: u32, out: &mut [u8]) -> Res<()> {
         self.pad.draw(&self.session, params, width, height, out)
     }
@@ -553,6 +583,9 @@ impl Studio {
     pub fn shown(&self) -> Option<Arc<Document>> {
         if let Some(doc) = self.stroke.as_ref().and_then(Stroke::doc) {
             return Some(doc.clone());
+        }
+        if let Some(f) = &self.fluid {
+            return Some(f.doc().clone());
         }
         self.session.active().map(|d| d.doc.clone())
     }

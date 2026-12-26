@@ -62,7 +62,7 @@ private fun one(name: String, text: String): Param? {
             "deg" in rest || (from == -180f && to == 180f) || (from == 0f && to == 360f) -> "°"
             else -> ""
         }
-        return Param.Number(name, from, to, start ?: if (from <= 0 && to >= 0) 0f else from, whole, unit)
+        return Param.Number(name, from, to, start ?: if (from <= 0 && to >= 0) 0f else from, whole, unit.ifEmpty { if (name == "distance" || name.endsWith("radius", true)) " px" else "" })
     }
     if (clean.startsWith("bool")) return Param.Switch(name, clean.endsWith("=true"))
     enum.find(clean)?.let { m ->

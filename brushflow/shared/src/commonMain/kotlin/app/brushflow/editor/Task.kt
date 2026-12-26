@@ -37,7 +37,7 @@ import kotlinx.serialization.json.put
  * Work with its own panel and bottom bar that ends with Cancel or Apply: a filter, an export, a crop. It may draw over
  * the picture and take the finger.
  */
-abstract class Task(private val name: String) {
+abstract class Task(private val name: String) : Finger {
     open val title get() = name
     open val done get() = "Apply"
     open val no get() = "Cancel"
@@ -76,10 +76,6 @@ abstract class Task(private val name: String) {
 
     open fun DrawScope.over(e: Editor) {}
 
-    /** A finger on the picture, in screen pixels. False leaves it to the view. */
-    open fun down(e: Editor, at: Offset, reach: Float) = false
-    open fun move(e: Editor, to: Offset) {}
-    open fun up(e: Editor) {}
 }
 
 @Composable

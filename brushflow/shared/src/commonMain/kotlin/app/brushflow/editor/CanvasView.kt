@@ -85,6 +85,7 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
         DrawGuideView(e)
         RulerView(e)
         MoveView(e)
+        SlidePill(e)
     }
 }
 
@@ -258,7 +259,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     e.snapped = null
     val began = first.uptimeMillis
     var path = 0f
-    val task = e.task
+    val task = e.grip
     var held = task != null && task.down(e, first.position, 26.dp.toPx())
     var painting = task == null && e.tool.reach != Reach.View
     fun point(c: PointerInputChange, at: Offset = c.position, time: Long = c.uptimeMillis): StrokePoint {

@@ -363,7 +363,7 @@ internal fun BrushList(e: Editor) {
 }
 
 @Composable
-private fun BrushCell(b: BrushKind, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+internal fun BrushCell(b: BrushKind, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val p = LocalPalette.current
     val ink = if (on) p.onAccent else p.text
     Column(

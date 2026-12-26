@@ -5,6 +5,7 @@
 
 mod brushes;
 pub mod channels;
+mod fluid;
 mod paths;
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;

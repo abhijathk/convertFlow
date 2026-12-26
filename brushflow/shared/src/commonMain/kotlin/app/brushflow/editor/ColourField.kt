@@ -218,7 +218,7 @@ fun StopEditor(e: Editor, stops: Stops, mids: Boolean = false, onChange: (Stops)
     val cells = buildList<@Composable (Modifier) -> Unit> {
         if (!solid) add { m -> ColourField(e, "Colour", stops.colours[at].colour, m) { v -> change(now.copy(colours = now.colours.mapIndexed { n, c -> if (n == at) c.copy(colour = v) else c })) } }
         add { m -> NumberField("Location", (all[at] * 100).roundToInt().toFloat(), m, "%") { v -> onChange(moved(stops, at, v / 100)) } }
-        if (solid || !separate) add { m -> NumberField("Opacity", stops.solid(all[at]).roundToInt().toFloat(), m, "%", ::opacity) }
+        if (solid || !separate) add { m -> NumberField("Opacity", stops.solid(all[at]).roundToInt().toFloat(), m, "%", onChange = ::opacity) }
         if (mids && !solid) add { m ->
             // The last stop has nothing after it, so it shows the way that leads to it.
             val i = at.coerceAtMost(all.size - 2)

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.brushflow.icons.LineIcon
 import app.brushflow.icons.Icon
 import app.brushflow.icons.Lines
+import app.brushflow.ui.Choice
 import app.brushflow.ui.Handle
 import app.brushflow.ui.IconButton
 import app.brushflow.ui.Label
@@ -71,6 +72,7 @@ val LocalUpright = staticCompositionLocalOf { false }
 @Composable
 fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boolean) -> Unit)? = null) {
     val p = LocalPalette.current
+    androidx.compose.runtime.SideEffect { e.links = links }
     BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
         when {
             e.studio != null -> CompositionLocalProvider(LocalUpright provides (maxWidth <= maxHeight)) { e.studio?.let { StudioScreen(e, it) } }
@@ -90,7 +92,7 @@ private fun Focus(e: Editor) {
         CanvasView(e)
         QuickRing(e)
         SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
-    Beside(e)
+        Beside(e)
         Box(
             Modifier.align(Alignment.BottomEnd).padding(24.dp).size(60.dp).shade(18.dp, 4.dp, .5f, CircleShape)
                 .clip(CircleShape).background(p.panel).tap("Back to the normal view") { e.focus = false },
@@ -110,13 +112,18 @@ private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Un
                 over()
                 return@Box
             }
+            if (e.everyFilter) {
+                ToolBar(e, upright = true, Modifier.fillMaxHeight())
+                EveryFilter(e, Modifier.padding(start = 98.dp).fillMaxSize())
+                return@Box
+            }
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.width(if (left != null) 236.dp else 84.dp).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Sheet(e, Modifier.fillMaxSize())
                         if (!e.barShown) {
-                            if (e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
+                            if (e.task == null && e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
                             Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
                         }
                     }
@@ -145,6 +152,10 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
         Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 18.dp)) { Header(e, links, short = true) }
         if (over != null) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) { over() }
+            return@Column
+        }
+        if (e.everyFilter) {
+            EveryFilter(e, Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp))
             return@Column
         }
         Sheet(e, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
@@ -182,19 +193,29 @@ private fun Header(e: Editor, links: EditorLinks, short: Boolean) {
     val layers = picture?.layers?.size ?: 0
     val count = if (layers == 1) "1 layer" else "$layers layers"
     val more = if (picture == null) "" else if (short) "$count · ${if (e.saved) "saved" else "saving"}" else "${picture.width} × ${picture.height} · $count"
-    TopBar(picture?.name.orEmpty(), more, Lines.LayoutGrid, "Back to gallery", links.back) {
-        Pill {
-            IconButton(Lines.Menu, "Menu", onTap = links.menu)
-            IconButton(Lines.Search, "Search every tool and command", onTap = links.search)
-            IconButton(Lines.Clapperboard, "Timeline", onTap = links.timeline)
-        }
-        Pill {
-            IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true || e.task?.canUndo == true) { e.undo() }
-            IconButton(Lines.Redo2, "Redo", enabled = picture?.canRedo == true) { e.redo() }
-        }
-        Pill { IconButton(Lines.Maximize, "Focus mode") { e.focus = true } }
-        MainButton("Export", Lines.Share, onTap = links.export)
+    if (e.everyFilter && e.task == null) return TopBar("Every filter", "Tap one, then slide on the picture or paint it on", Lines.ChevronLeft, "Back to the picture", { e.everyFilter = false }) { HeaderButtons(e, links) }
+    TopBar(picture?.name.orEmpty(), more, Lines.LayoutGrid, "Back to gallery", links.back) { HeaderButtons(e, links) }
+}
+
+@Composable
+private fun RowScope.HeaderButtons(e: Editor, links: EditorLinks) {
+    val picture = e.picture
+    Pill {
+        IconButton(Lines.Menu, "Menu", onTap = links.menu)
+        IconButton(Lines.Search, "Search every tool and command", onTap = links.search)
+        IconButton(Lines.Clapperboard, "Timeline", onTap = links.timeline)
     }
+    Pill {
+        IconButton(Lines.Undo2, "Undo", enabled = picture?.canUndo == true || e.task?.canUndo == true) { e.undo() }
+        IconButton(Lines.Redo2, "Redo", enabled = picture?.canRedo == true) { e.redo() }
+    }
+    Pill { IconButton(Lines.Maximize, "Focus mode") { e.focus = true } }
+    val task = e.task
+    // With both bars out of the way, the way out of a task moves up here.
+    if (task != null && task.buttons && !LocalUpright.current && !e.panelShown && !e.barShown) {
+        MainButton(task.no, quiet = true) { e.cancelTask() }
+        MainButton(task.done) { e.finishTask() }
+    } else MainButton("Export", Lines.Share, onTap = links.export)
 }
 
 /** The bar at the top of every screen: a round button that leads back, a title with a line below it, and [more]. */

@@ -73,6 +73,10 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
         return
     }
     if (plain && e.tool.group == Group.Guides) return
+    if (plain && e.adjusting) {
+        e.picture?.active?.let { Strength(e, it, modifier) }
+        return
+    }
     Row(look, Arrangement.spacedBy(if (plain && e.tool.reach == Reach.Stroke) 0.dp else 6.dp), Alignment.CenterVertically) {
         if (panes) {
             PaneBar(e)
@@ -86,6 +90,7 @@ fun OptionsBar(e: Editor, modifier: Modifier, plain: Boolean = false) {
             }
             return@Row
         }
+        if (e.adjusting) return@Row AdjustBar(e)
         val mask = e.picture?.masking == true && e.tool.usesColour
         if (mask) {
             Choice("Paint in", on = e.paintsIn, side = 12.dp) { e.paintsIn = true }

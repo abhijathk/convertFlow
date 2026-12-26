@@ -664,7 +664,7 @@ Cloud Contrast|filter.render.differenceClouds
 Fibre Texture|filter.render.fibers
 Light Flare|filter.render.lensFlare
 Light Studio|filter.render.lightingEffects
-Relight|
+Relight|filter.render.relight
 # Sharpen
 Sharpen Detail|filter.sharpen.sharpen
 Edge Crisp|filter.sharpen.sharpenEdges
@@ -690,9 +690,9 @@ Detail Pass|filter.other.highPass
 Expand Lights|filter.other.maximum
 Expand Darks|filter.other.minimum
 Offset|filter.other.offset
-Colour to Alpha|
-Fade|
-Install Plug-in|
+Colour to Alpha|filter.other.colorToAlpha
+Fade|edit.fade
+Install Plug-in|plugin.install
 = View/Zoom, proof and pixels
 # Zoom, colour and extras
 Proof Colours|view.proofColors
