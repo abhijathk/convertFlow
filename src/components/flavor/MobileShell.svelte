@@ -6,6 +6,7 @@
   import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
   import { TOOL_BRIEF, TOOL_NAME, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
+  import { readAppSettings, unitPair, numberFormat, inchFraction, applyAppDefaults, tidyValue, secretResult, secretInput, type AppSettings } from '../../lib/app-settings';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount, tick, untrack } from 'svelte';
   import { TOOL_META, getMeta as metaOf, searchMeta } from '../../lib/toolkit/meta';
@@ -311,7 +312,19 @@
     const a = document.createElement('a'); a.href = card.url; a.download = 'conversion.png'; a.click(); closeCard();
   }
   function notify(t: string) { toast = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 2200); }
-  async function copyText(t: string) { try { await navigator.clipboard.writeText(t); buzz(); notify('Copied · ' + t); } catch { notify('Copy is not available here'); } }
+  // securityFlow: copied secrets are wiped from the clipboard after a while (on return to the app if it was in the background)
+  let clipAt = 0, clipTimer: ReturnType<typeof setTimeout> | undefined;
+  const afterLabel = (n: number) => (n < 60 ? `${n} s` : `${n / 60} min`);
+  async function clearClip() { if (!clipAt) return; clipAt = 0; clearTimeout(clipTimer); try { await navigator.clipboard.writeText(''); } catch { /* clipboard unavailable */ } }
+  async function copyText(t: string) {
+    try {
+      await navigator.clipboard.writeText(t); buzz();
+      if (FLAVOR === 'security') {
+        if (app.clearClip) { clipAt = Date.now() + app.clearAfter * 1000; clearTimeout(clipTimer); clipTimer = setTimeout(clearClip, app.clearAfter * 1000); notify(`Copied. The clipboard clears in ${afterLabel(app.clearAfter)}.`); }
+        else notify('Copied');
+      } else notify('Copied · ' + t);
+    } catch { notify('Copy is not available here'); }
+  }
 
   function go(v: View) {
     // Every tool opens in the Tools tab, wherever it was opened from (Home, Saved, History), so its back arrow
@@ -418,12 +431,14 @@
 
   // Result precision (a setting): Auto keeps up to 10 significant digits.
   let precision = $state<'auto' | '4' | '6' | '8'>('auto');
-  const fmt = (v: number) => {
+  const fmt0 = (v: number) => {
     if (pro.on && (pro.sig !== 'auto' || pro.sci) && Number.isFinite(v)) return proNumber(v, pro);
     if (precision === 'auto' || !Number.isFinite(v) || v === 0) return fmtNum(v);
     const a = Math.abs(v); if (a >= 1e15 || a < 1e-6) return fmtNum(v);
     return Number(v.toPrecision(Number(precision))).toLocaleString('en-US', { maximumSignificantDigits: Number(precision), useGrouping: a >= 1e4 });
   };
+  // written the way the person reads numbers (a unitsFlow setting)
+  const fmt = (v: number) => numberFormat(fmt0(v), app.numberFormat);
 
   // ── converter ──
   let amount = $state('1'), from = $state(''), to = $state('');
@@ -440,6 +455,11 @@
       const r = convert(conv, v, from, to);
       return Number.isFinite(r) ? { text: fmt(r) } : { err: 'No equivalent in this unit' };
     } catch { return { err: 'Unknown unit' }; }
+  });
+  // 0.375 in also as 3/8 in (a unitsFlow setting)
+  const frac = $derived.by(() => {
+    if (!conv || !app.fractions || to !== 'in' || result.text === undefined) return null;
+    try { return inchFraction(convert(conv, Number(readNum(amount)), from, to)); } catch { return null; }
   });
   const formula = $derived.by(() => { if (!conv) return ''; try { return `1 ${from} = ${fmt(convert(conv, 1, from, to))} ${to}`; } catch { return ''; } });
   // The same value in every unit of the quantity (the "All units" list under each converter).
@@ -469,7 +489,7 @@
     const qty = qtyOf(toolId, qid); if (!qty) return;
     // the tool's About text lives in its definition, which converters otherwise never load
     if (!loaded[toolId]) loadToolDef(toolId).then(d => { loaded[toolId] = d; }).catch(() => { /* About is optional */ });
-    from = qty.def[0]; to = qty.def[1]; amount = '1';
+    [from, to] = unitPair(qty, app); amount = '1';
     recent = [qid, ...recent.filter(x => x !== qid)].slice(0, 12); store('recent', recent);
     if (view.k === 'conv') trail = [...trail.slice(0, -1), { k: 'conv', tool: toolId, qty: qid }]; else go({ k: 'conv', tool: toolId, qty: qid });
   }
@@ -523,6 +543,7 @@
     mOpts = { ...defaultOpts(d), mode, ...(d.countryAware ? { country } : {}) }; mOut = null; mErr = '';
     mInput = d.examples?.[mode] ?? d.example ?? ''; mInput2 = d.examples2?.[mode] ?? d.example2 ?? ''; typed = {}; mFiles = [];
     if (remember) { const v = load(`vals:${toolId}::${mode}`, null) as { o?: ToolOpts; i?: string; i2?: string } | null; if (v) { for (const [k, x] of Object.entries(v.o ?? {})) if (k in mOpts && k !== 'mode' && k !== 'country') mOpts[k] = x; if (typeof v.i === 'string') mInput = v.i; if (typeof v.i2 === 'string') mInput2 = v.i2; } }
+    applyAppDefaults(toolId, mode, mOpts, app, d.options ?? []);
     const key = `${toolId}::${mode}`; recent = [key, ...recent.filter(x => x !== key)].slice(0, 12); store('recent', recent);
     go({ k: 'mode', tool: toolId, mode });
   }
@@ -532,7 +553,7 @@
   $effect(() => {
     const d = mDef, o = { ...mOpts }, i1 = mInput, i2 = mInput2, files = mFiles; if (!d) return;
     const v = view as { tool: string; mode: string };
-    if (remember) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
+    if (remember && !(FLAVOR === 'security' && app.forgetSecrets && secretInput(v.tool))) store(`vals:${v.tool}::${v.mode}`, { o, i: i1, i2 });
     if (!liveRates && ONLINE_MODES[v.tool]?.includes(v.mode)) { mOut = null; mPrompt = false; mErr = 'Live exchange rates are turned off. You can turn them on in Settings.'; return; }
     // an emptied number box asks for a value instead of drawing a result from a blank
     const blank = emptyNumber(mFields, o);
@@ -605,6 +626,12 @@
   const hasTool = (id: string) => metas.some(m => m.id === id);
   function setRemember(on: boolean) { remember = on; store('remember', on); if (!on) for (const k of Object.keys(localStorage)) if (k.startsWith(`${KEY}:vals:`)) localStorage.removeItem(k); }
   function setLiveRates(on: boolean) { liveRates = on; store('liveRates', on); }
+  // Each app's own Settings section
+  let app = $state<AppSettings>(readAppSettings());
+  function setApp<K extends keyof AppSettings>(k: K, v: AppSettings[K]) {
+    app = { ...app, [k]: v }; setPref('app', $state.snapshot(app));
+    if (k === 'forgetSecrets' && v) for (const key of Object.keys(localStorage)) { const m = key.match(/:vals:([^:]+)::/); if (key.startsWith(`${KEY}:vals:`) && m && secretInput(m[1])) localStorage.removeItem(key); }
+  }
   function setTempUnit(u: string) { tempUnit = u; setPref('tempUnit', u); }
   function setTimerSound(on: boolean) { timerSound = on; setPref('timerSound', on); }
   // hardwareFlow: the bus simulator's USB receive starts at this baud rate and can hold the screen on
@@ -621,6 +648,11 @@
   function setTheme(t: 'system' | 'dark' | 'light') { fade(); theme = t; store('theme', t); applyTheme(); }
   const onSystemTheme = () => { fade(); applyTheme(); };
 
+  onMount(() => {
+    const back = () => { if (document.visibilityState === 'visible' && clipAt && Date.now() >= clipAt) clearClip(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  });
   onMount(() => {
     favs = load('favs', []); recent = load('recent', []); saved = load('saved', []);
     useKeypad = load('keypad', true) !== false; proHint = load('proHint', true) !== false;
@@ -760,6 +792,27 @@
               <button class="toggle" class:on={liveRates} aria-pressed={liveRates} aria-label="Live exchange rates" onclick={() => setLiveRates(!liveRates)}></button></div>
           </div>
         {/if}
+        {#if hasTool('podcast-feed-and-invoice') || FLAVOR === 'business'}
+          <div class="between sub"><h3>Invoices</h3></div>
+          <div class="card form" data-app-settings="invoices">
+            {#if hasTool('podcast-feed-and-invoice')}
+              <small>Business name</small>
+              <input class="entry" type="text" autocomplete="organization" aria-label="Business name" placeholder="Your business name" value={app.bizName} onchange={(e) => setApp('bizName', e.currentTarget.value)} />
+              <small style="margin-top:10px;display:block">Tax number (ABN, VAT or EIN)</small>
+              <input class="entry" type="text" autocomplete="off" aria-label="Tax number" placeholder="Optional" value={app.taxNumber} onchange={(e) => setApp('taxNumber', e.currentTarget.value)} />
+              <div class="divider"></div>
+              <strong>Payment terms</strong><small>Filled in on each new invoice</small>
+              <div class="seg" role="group" aria-label="Payment terms">
+                {#each [[7, '7 days'], [14, '14 days'], [30, '30 days']] as [v, l] (v)}<button class:active={String(app.terms) === String(v)} aria-pressed={String(app.terms) === String(v)} onclick={() => setApp('terms', v as never)}>{l}</button>{/each}
+              </div>
+              <div class="divider"></div>
+            {/if}
+            <strong>Show money to</strong><small>In calculator results</small>
+            <div class="seg" role="group" aria-label="Show money to">
+                {#each [['cents', 'Cents'], ['whole', 'Whole dollars']] as [v, l] (v)}<button class:active={String(app.money) === String(v)} aria-pressed={String(app.money) === String(v)} onclick={() => setApp('money', v as never)}>{l}</button>{/each}
+              </div>
+          </div>
+        {/if}
         {#if hasTool('periodic-table') || hasTool('lab-timer')}
           <div class="between sub"><h3>Lab</h3></div>
           <div class="card">
@@ -774,6 +827,42 @@
               <div class="between res"><div><strong>Lab timer sound</strong><small>A tone when each timer finishes</small></div>
                 <button class="toggle" class:on={timerSound} aria-pressed={timerSound} aria-label="Lab timer sound" onclick={() => setTimerSound(!timerSound)}></button></div>
             {/if}
+            {#if hasTool('gas-laws')}
+              <div class="divider"></div>
+              <strong>Pressure unit</strong><small>For the gas law calculators</small>
+              <div class="seg" role="group" aria-label="Pressure unit">
+                {#each [['atm', 'atm'], ['kPa', 'kPa'], ['bar', 'bar'], ['mmHg', 'mmHg']] as [v, l] (v)}<button class:active={String(app.pressureUnit) === String(v)} aria-pressed={String(app.pressureUnit) === String(v)} onclick={() => setApp('pressureUnit', v as never)}>{l}</button>{/each}
+              </div>
+            {/if}
+            {#if FLAVOR === 'chemistry'}
+              <div class="divider"></div>
+              <strong>Molar mass decimals</strong><small>Decimal places in g/mol results. Professional mode shows the full value.</small>
+              <div class="seg" role="group" aria-label="Molar mass decimals">
+                {#each [[2, '2'], [3, '3'], [4, '4']] as [v, l] (v)}<button class:active={String(app.molarDecimals) === String(v)} aria-pressed={String(app.molarDecimals) === String(v)} onclick={() => setApp('molarDecimals', v as never)}>{l}</button>{/each}
+              </div>
+              <div class="divider"></div>
+              <div class="between res"><div><strong>Hazard labels</strong><small>GHS hazard labels on element and compound pages, in Professional mode</small></div>
+              <button class="toggle" class:on={app.hazards} aria-pressed={app.hazards} aria-label="Hazard labels" onclick={() => setApp('hazards', !app.hazards)}></button></div>
+            {/if}
+          </div>
+        {/if}
+        {#if FLAVOR === 'hardware'}
+          <div class="between sub"><h3>Electronics</h3></div>
+          <div class="card" data-app-settings="electronics">
+            <strong>Resistor series</strong><small>For the resistor and divider finders</small>
+            <div class="seg" role="group" aria-label="Resistor series">
+                {#each [['E12', 'E12'], ['E24', 'E24'], ['E96', 'E96']] as [v, l] (v)}<button class:active={String(app.series) === String(v)} aria-pressed={String(app.series) === String(v)} onclick={() => setApp('series', v as never)}>{l}</button>{/each}
+              </div>
+            <div class="divider"></div>
+            <strong>Hex style</strong><small>How hex values are written in results</small>
+            <div class="seg" role="group" aria-label="Hex style">
+                {#each [['0x', '0x1F'], ['h', '1Fh'], ['plain', '1F']] as [v, l] (v)}<button class:active={String(app.hexStyle) === String(v)} aria-pressed={String(app.hexStyle) === String(v)} onclick={() => setApp('hexStyle', v as never)}>{l}</button>{/each}
+              </div>
+            <div class="divider"></div>
+            <strong>Wire size</strong><small>How the wire gauge calculator starts</small>
+            <div class="seg" role="group" aria-label="Wire size">
+                {#each [['awg', 'AWG'], ['mm2', 'mm²']] as [v, l] (v)}<button class:active={String(app.wire) === String(v)} aria-pressed={String(app.wire) === String(v)} onclick={() => setApp('wire', v as never)}>{l}</button>{/each}
+              </div>
           </div>
         {/if}
         {#if hasTool('bus-protocol-simulators')}
@@ -784,6 +873,63 @@
             <div class="divider"></div>
             <div class="between res"><div><strong>Keep the screen on</strong><small>While an adapter is streaming, so the trace keeps updating</small></div>
               <button class="toggle" class:on={keepAwake} aria-pressed={keepAwake} aria-label="Keep the screen on" onclick={() => setKeepAwake(!keepAwake)}></button></div>
+          </div>
+        {/if}
+        {#if converters}
+          <div class="between sub"><h3>Units</h3></div>
+          <div class="card" data-app-settings="units">
+            <strong>Measurement system</strong><small>Which units each converter opens with</small>
+            <div class="seg" role="group" aria-label="Measurement system">
+                {#each [['metric', 'Metric'], ['imperial', 'Imperial']] as [v, l] (v)}<button class:active={String(app.system) === String(v)} aria-pressed={String(app.system) === String(v)} onclick={() => setApp('system', v as never)}>{l}</button>{/each}
+              </div>
+            {#if app.system === 'imperial'}
+              <small style="margin-top:14px;display:block">Gallons, pints and fluid ounces</small>
+              <div class="seg" role="group" aria-label="Imperial measures">
+                {#each [['us', 'US'], ['uk', 'UK']] as [v, l] (v)}<button class:active={String(app.imperial) === String(v)} aria-pressed={String(app.imperial) === String(v)} onclick={() => setApp('imperial', v as never)}>{l}</button>{/each}
+              </div>
+              <small style="margin-top:6px;display:block">UK also uses stone for body weight.</small>
+            {/if}
+            <div class="divider"></div>
+            <strong>Number format</strong><small>How results are written</small>
+            <div class="seg" role="group" aria-label="Number format">
+                {#each [['en', '1,234.5'], ['eu', '1.234,5'], ['space', '1 234,5']] as [v, l] (v)}<button class:active={String(app.numberFormat) === String(v)} aria-pressed={String(app.numberFormat) === String(v)} onclick={() => setApp('numberFormat', v as never)}>{l}</button>{/each}
+              </div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Fractions for inches</strong><small>Shows 3/8 in beside 0.375 in</small></div>
+              <button class="toggle" class:on={app.fractions} aria-pressed={app.fractions} aria-label="Fractions for inches" onclick={() => setApp('fractions', !app.fractions)}></button></div>
+          </div>
+        {/if}
+        {#if FLAVOR === 'security'}
+          <div class="between sub"><h3>Security</h3></div>
+          <div class="card" data-app-settings="security">
+            <div class="between res"><div><strong>Clear copied text</strong><small>Wipes the clipboard after you copy a password, key or code</small></div>
+              <button class="toggle" class:on={app.clearClip} aria-pressed={app.clearClip} aria-label="Clear copied text" onclick={() => setApp('clearClip', !app.clearClip)}></button></div>
+            {#if app.clearClip}
+              <div class="seg" role="group" aria-label="Clear after">
+                {#each [[15, '15 s'], [30, '30 s'], [60, '1 min'], [120, '2 min']] as [v, l] (v)}<button class:active={String(app.clearAfter) === String(v)} aria-pressed={String(app.clearAfter) === String(v)} onclick={() => setApp('clearAfter', v as never)}>{l}</button>{/each}
+              </div>
+            {/if}
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Hide secrets</strong><small>Passwords and keys show as dots until you tap them</small></div>
+              <button class="toggle" class:on={app.hideSecrets} aria-pressed={app.hideSecrets} aria-label="Hide secrets" onclick={() => setApp('hideSecrets', !app.hideSecrets)}></button></div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Never remember secrets</strong><small>Passwords, keys and passphrases are left out of Remember my values</small></div>
+              <button class="toggle" class:on={app.forgetSecrets} aria-pressed={app.forgetSecrets} aria-label="Never remember secrets" onclick={() => setApp('forgetSecrets', !app.forgetSecrets)}></button></div>
+          </div>
+          <div class="between sub"><h3>Password defaults</h3></div>
+          <div class="card" data-app-settings="passwords">
+            <strong>Length</strong>
+            <div class="seg" role="group" aria-label="Password length">
+                {#each [[12, '12'], [16, '16'], [20, '20'], [24, '24'], [32, '32']] as [v, l] (v)}<button class:active={String(app.pwLength) === String(v)} aria-pressed={String(app.pwLength) === String(v)} onclick={() => setApp('pwLength', v as never)}>{l}</button>{/each}
+              </div>
+            <div class="divider"></div>
+            <strong>Characters</strong>
+            <div class="seg" role="group" aria-label="Characters">
+              {#each [['pwLower', 'a–z'], ['pwUpper', 'A–Z'], ['pwDigits', '0–9'], ['pwSymbols', '#$&']] as [k, l] (k)}{@const key = k as 'pwLower' | 'pwUpper' | 'pwDigits' | 'pwSymbols'}<button class:active={app[key]} aria-pressed={app[key]} onclick={() => { const on = !app[key]; if (on || ['pwLower', 'pwUpper', 'pwDigits', 'pwSymbols'].filter(x => app[x as typeof key]).length > 1) setApp(key, on); }}>{l}</button>{/each}
+            </div>
+            <div class="divider"></div>
+            <div class="between res"><div><strong>Allow look-alikes</strong><small>Characters like l, I, 1, O and 0</small></div>
+              <button class="toggle" class:on={app.pwLookalikes} aria-pressed={app.pwLookalikes} aria-label="Allow look-alikes" onclick={() => setApp('pwLookalikes', !app.pwLookalikes)}></button></div>
           </div>
         {/if}
         {#if converters && !pro.on}
@@ -900,7 +1046,7 @@
           <div class="amount copy" role="button" tabindex="0" aria-label="Copy result" onclick={() => result.text && copyText(result.text)} onkeydown={(e) => e.key === 'Enter' && result.text && copyText(result.text)}>{(result.text ?? '—')}</div>
           <button class="unit" aria-label="To unit" aria-haspopup="dialog" onclick={() => openPicker('to')}><span>{labelOf(to)}</span>{@render ic('chev')}</button>
         </div>
-        {#if result.err !== undefined}<div class="formula err" role="alert">{result.err}</div>{:else}<div class="formula">{formula}</div>{/if}
+        {#if result.err !== undefined}<div class="formula err" role="alert">{result.err}</div>{:else}<div class="formula">{formula}</div>{#if frac}<div class="formula" data-fraction>About {frac} in, to the nearest 1/16 inch</div>{/if}{/if}
         {#if pro.on}
           {#if pro.sources}<p class="srcline">{sourceFor(tid, conv.id)} · checked {checkedText()}</p>{/if}
           <div class="card working" data-pro="working">
@@ -1013,6 +1159,7 @@
           <div class="resmark" bind:this={resEl}></div>
           {#if mOut.html}<HtmlOut html={mOut.html} />{/if}
           <PhoneCalc out={mOut} about={mDef.aboutByMode?.[(view as { mode: string }).mode]} name={md?.label ?? TOOL_NAME[mDef.id] ?? mDef.name} calcLayout={!!mDef.calcLayout} copy={copyText}
+            tidy={(v: string, label?: string) => tidyValue(v, FLAVOR, app, pro.on, label)} secret={FLAVOR === 'security' && app.hideSecrets && secretResult((view as { tool: string }).tool, (view as { mode: string }).mode)}
             pro={pro.on ? pro : undefined} proInfo={pro.on ? { source: sourceFor((view as { tool: string }).tool, (view as { mode: string }).mode, mDef.countryAware ? getCountry(country).code : undefined), inputs: mFields.filter(o => o.type !== 'checkbox' || mOpts[o.key]).map(o => [fieldLabel(o), o.type === 'select' ? choiceLabel(o) : o.type === 'checkbox' ? 'Yes' : String(mOpts[o.key] ?? '')] as [string, string]).concat(mKind === 'text' && mInput.trim() ? [[inLabel(1), mInput.trim().slice(0, 120) + (mInput.trim().length > 120 ? '…' : '')]] : []), scenarios: FLAVOR === 'business' && !!mOut.calc, advice: FLAVOR === 'business' } : undefined} />
           {#each mOut.files ?? [] as f (f.name)}<button class="btn" style="margin-bottom:10px" onclick={() => { buzz(); void saveFile(f.name, f.blob); }}>{@render ic('download')} Save or share {f.name}</button>{/each}
           {#if resBelow && !kp}

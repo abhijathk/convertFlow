@@ -23,6 +23,8 @@ Check a new app with `npm run test:flavors`, which runs every check below for ev
   Security), between the shared Calculators and Your data sections. Its settings set the defaults that people in that
   field change most (their measurement system, payment terms, pressure unit, resistor series, password rules), so the
   tools open the way they work. Show a new section as a mockup in light and dark and get it approved before building.
+  The settings and what they change live in `src/lib/app-settings.ts` (unit pairs, number format, tool defaults,
+  how values are written, which results are secrets); the section markup is in `MobileShell.svelte`'s Settings tab.
 
 ## Shared behaviour (automatic for every app)
 

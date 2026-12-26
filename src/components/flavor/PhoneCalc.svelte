@@ -7,17 +7,33 @@
   import { formatMoney, currencySymbol } from '../../lib/toolkit/countries';
   import { proValue, type ProSettings } from '../../lib/pro/format';
   import { checkedText } from '../../lib/pro/sources';
-  let { out, about, name, calcLayout = false, copy, pro, proInfo }: {
+  import { publicPart } from '../../lib/app-settings';
+  let { out, about, name, calcLayout = false, copy, pro, proInfo, tidy = (v: string) => v, secret = false }: {
     out: ToolOutput; about?: { title: string; text: string[] }; name: string; calcLayout?: boolean; copy: (t: string) => void;
     /** Professional mode settings, given only while the mode is on. */
     pro?: ProSettings;
     proInfo?: { source: string; inputs: [string, string][]; scenarios?: boolean; advice?: boolean };
+    /** How the app writes a value (its own Settings: money to the dollar, molar mass decimals, hex style). */
+    tidy?: (v: string, label?: string) => string;
+    /** The result is a secret (a password, key or code): show it as dots until tapped. */
+    secret?: boolean;
   } = $props();
+  // Hidden secrets: each password, code or private key shows as dots until tapped, and hides again on a new result
+  let revealed = $state<Record<string, boolean>>({});
+  $effect(() => { void out; revealed = {}; });
+  const secretItems = $derived.by(() => {
+    if (!secret || !out.text?.trim()) return [];
+    const t = out.text.replace(/\r/g, '').trim();
+    return (/\n\s*\n/.test(t) ? t.split(/\n\s*\n/) : t.split('\n')).map(x => x.trim()).filter(Boolean);
+  });
+  const mask = (t: string) => { const first = t.split('\n')[0]; return t.includes('\n') ? (first.startsWith('-----') ? first + '\n' : '') + '•'.repeat(16) : '•'.repeat(Math.min(16, Math.max(8, t.length))); };
+  const secretKey = (k: string) => secret && /secret|password|passphrase|private/i.test(k);
+  const flip = (k: string) => (revealed = { ...revealed, [k]: !revealed[k] });
   // Professional mode reshapes numbers (significant figures, scientific notation); off, values show as the tool gives them
-  const pv = (v: string) => (pro ? proValue(v, pro) : v);
+  const pv = (v: string, label?: string) => tidy(pro ? proValue(v, pro) : v, label);
   const workingText = $derived.by(() => {
     if (!pro) return '';
-    const w = calc?.working, lines = [name, calc?.headline ? `${calc.headline.label}: ${pv(calc.headline.value)}` : ''];
+    const w = calc?.working, lines = [name, calc?.headline ? `${calc.headline.label}: ${pv(calc.headline.value, calc.headline.label)}` : ''];
     // a result without a calculator layout (stats, or text such as a cipher's output) is copied as shown
     if (!calc) { if (showStats) lines.push(...(out.stats ?? []).map(([k, v]) => `${k}: ${pv(v)}`)); if (out.text?.trim() && (textToo || !showStats)) lines.push('', out.text.trim()); }
     if (w?.formula) lines.push('', w.formula); if (w?.steps?.length) lines.push(...w.steps.map((x, i) => `${i + 1}. ${x}`));
@@ -27,7 +43,7 @@
   });
   // side-by-side scenarios: keep one result as A, then change the values and compare
   type Snap = { head?: string; rows: [string, string][] };
-  const snap = (): Snap => ({ head: calc?.headline ? pv(calc.headline.value) : undefined, rows: (calc?.tables?.[0]?.rows ?? []).filter(r => r.cells.length > 1).slice(0, 8).map(r => [r.cells[0], pv(r.cells[1])] as [string, string]).concat(!calc ? (out.stats ?? []).slice(0, 8).map(([k, v]) => [k, pv(v)] as [string, string]) : []) });
+  const snap = (): Snap => ({ head: calc?.headline ? pv(calc.headline.value, calc.headline.label) : undefined, rows: (calc?.tables?.[0]?.rows ?? []).filter(r => r.cells.length > 1).slice(0, 8).map(r => [r.cells[0], pv(r.cells[1])] as [string, string]).concat(!calc ? (out.stats ?? []).slice(0, 8).map(([k, v]) => [k, pv(v)] as [string, string]) : []) });
   let kept = $state<Snap | null>(null);
   $effect(() => { void name; kept = null; });
   const now = $derived(pro && proInfo?.scenarios && kept ? snap() : null);
@@ -127,7 +143,7 @@
 {#if intro}<p class="intro">{intro}</p>{/if}
 
 {#if calc?.headline}
-  <div class="card headline"><small>{calc.headline.label}</small><strong>{pv(calc.headline.value)}</strong>
+  <div class="card headline"><small>{calc.headline.label}</small><strong>{pv(calc.headline.value, calc.headline.label)}</strong>
     {#if pro?.sources && proInfo?.source}<span class="src">{proInfo.source} · checked {checkedText()}</span>{/if}
   </div>
 {/if}
@@ -142,45 +158,53 @@
           {#if i}<div class="divider"></div>{/if}
           <div class="blockrow" class:strong={r.strong}>
             <b>{r.cells[0]}</b>
-            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span class:steps={!!steps(c)}>{@render val(c)}</span></div>{/each}
+            {#each r.cells.slice(1) as c, k}<div class="kv"><small>{t.head?.[k + 1] ?? `Value ${k + 1}`}</small><span class:steps={!!steps(c)}>{@render val(c, t.head?.[k + 1])}</span></div>{/each}
           </div>
         {/each}
       {:else if cols(t) === 3}
         <table class="t3">
           {#if t.head}<thead><tr>{#each t.head as h}<th>{h}</th>{/each}</tr></thead>{/if}
-          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td class:steps={!!steps(c)}>{@render val(c)}</td>{/if}{/each}</tr>{/each}</tbody>
+          <tbody>{#each t.rows as r}<tr class:strong={r.strong}>{#each r.cells as c, i}{#if i === 0}<th scope="row">{c}</th>{:else}<td class:steps={!!steps(c)}>{@render val(c, t.head?.[i])}</td>{/if}{/each}</tr>{/each}</tbody>
         </table>
       {:else}
         {#if t.head}<div class="row thead"><small>{t.head[0]}</small>{#if t.head[1]}<small>{t.head[1]}</small>{/if}</div><div class="divider"></div>{/if}
         {#each t.rows as r, i}
           {#if i}<div class="divider"></div>{/if}
-          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span class:steps={!!steps(r.cells[1])}>{@render val(r.cells[1])}</span>{/if}</div>
+          <div class="row" class:strong={r.strong}><small>{r.cells[0]}</small>{#if r.cells.length > 1}<span class:steps={!!steps(r.cells[1])}>{@render val(r.cells[1], r.cells[0])}</span>{/if}</div>
         {/each}
       {/if}
     </div>
     {#if ti === 0 && calc.donut && total > 0}{@render donut()}{/if}
   {/each}
 {/if}
-{#if textToo && textRows}<div class="card textout" data-text-result><table class="ttab"><tbody>{#each textRows as r}<tr>{#each r as c, i}<td class:num={i > 0 && /^[-+−$€£¥₹]?[\d.,]/.test(c)}>{c}</td>{/each}</tr>{/each}</tbody></table></div>
+{#snippet eye(shown: boolean)}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />{#if shown}<path d="M3 3l18 18" />{:else}<circle cx="12" cy="12" r="3" />{/if}</svg>{/snippet}
+{#if secretItems.length}<div class="card textout" data-text-result data-secret>
+  {#each secretItems as t, i}{#if i}<div class="divider"></div>{/if}
+    {#if publicPart(t)}<pre class="code">{t}</pre>
+    {:else}<button class="secret" aria-pressed={!!revealed['t' + i]} aria-label={revealed['t' + i] ? 'Hide this secret' : 'Show this secret'} onclick={() => flip('t' + i)}><pre class="code">{revealed['t' + i] ? t : mask(t)}</pre>{@render eye(!!revealed['t' + i])}</button>{/if}
+  {/each}
+  <small class="secnote">Tap to show. Tap again to hide.</small>
+</div>
+{:else if textToo && textRows}<div class="card textout" data-text-result><table class="ttab"><tbody>{#each textRows as r}<tr>{#each r as c, i}<td class:num={i > 0 && /^[-+−$€£¥₹]?[\d.,]/.test(c)}>{c}</td>{/each}</tr>{/each}</tbody></table></div>
 {:else if textToo}<div class="card textout" data-text-result><pre class:code={textCode} class:cols={textCols} data-table-scroll={textCols ? '' : undefined}>{out.text}</pre></div>{/if}
 {#if showStats}
   <div class="card">
-    {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}<div class="row"><small>{k}</small><span>{pv(v)}</span></div>{/each}
+    {#each out.stats ?? [] as [k, v], i}{#if i}<div class="divider"></div>{/if}{#if secretKey(k)}<button class="row secret" aria-label={revealed['s' + i] ? `Hide ${k}` : `Show ${k}`} onclick={() => flip('s' + i)}><small>{k}</small><span>{revealed['s' + i] ? pv(v, k) : '•'.repeat(12)}</span>{@render eye(!!revealed['s' + i])}</button>{:else}<div class="row"><small>{k}</small><span>{pv(v, k)}</span></div>{/if}{/each}
   </div>
-{:else if !calc && out.text}
+{:else if !calc && out.text && !secretItems.length}
   {#each blocks as b}
     {#if b.head}<h4 class="sec">{b.head}</h4>{/if}
     <div class="card">
       {#each b.lines as l, i}
         {#if i}<div class="divider"></div>{/if}
-        {#if l.k === 'kv'}<div class="row"><small>{l.label}</small><span>{l.value}</span></div>{:else}<p class="ptext">{l.text}</p>{/if}
+        {#if l.k === 'kv'}<div class="row"><small>{l.label}</small><span>{pv(l.value, l.label)}</span></div>{:else}<p class="ptext">{l.text}</p>{/if}
       {/each}
     </div>
   {/each}
 {/if}
 {#if !calc?.tables?.length && calc?.donut && total > 0}{@render donut()}{/if}
 
-{#snippet val(v: string)}{#each steps(v) ?? [pv(v)] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
+{#snippet val(v: string, label?: string)}{#each steps(v) ?? [pv(v, label)] as x, i}{#if i}<br />{/if}{x}{/each}{/snippet}
 
 {#if pro && (calc || showStats || out.text?.trim())}
   {#if !calc?.headline && pro.sources && proInfo?.source}<p class="srcline">{proInfo.source} · checked {checkedText()}</p>{/if}
@@ -193,7 +217,7 @@
     {:else}
       <small class="wsub">Inputs used</small>
       <ul class="inputs">{#each proInfo?.inputs ?? [] as [k, v]}<li><span>{k}</span><b>{v}</b></li>{/each}</ul>
-      {#if calc?.headline}<small class="wsub">Result</small><p class="wres">{calc.headline.label}: <b>{pv(calc.headline.value)}</b></p>{/if}
+      {#if calc?.headline}<small class="wsub">Result</small><p class="wres">{calc.headline.label}: <b>{pv(calc.headline.value, calc.headline.label)}</b></p>{/if}
     {/if}
   </div>
   {#if proInfo?.scenarios}
@@ -316,6 +340,11 @@
   .tbl th:first-child { z-index: 2; }
   .note { margin: 12px 4px; color: var(--muted); font-size: calc(12px * var(--ts, 1)); line-height: 1.5; text-align: center; }
   .steps { text-align: left !important; }
+  .secret { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; text-align: left; color: var(--ink); background: none; border: 0; }
+  .secret pre { flex: 1; min-width: 0; }
+  .secret svg { flex: none; color: var(--muted); }
+  .row.secret span { flex: none; }
+  .secnote { display: block; margin-top: 8px; color: var(--muted); font-size: calc(12px * var(--ts, 1)); }
   .ptext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; }
   .acts { display: flex; gap: 10px; margin: 6px 0 12px; }
   .act { flex: 1; min-height: 46px; border-radius: 23px; background: var(--card); color: var(--ink); font-weight: 600; font-size: calc(13px * var(--ts, 1)); box-shadow: var(--shadow); padding: 0 12px; }

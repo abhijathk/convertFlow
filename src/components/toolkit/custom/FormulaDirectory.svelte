@@ -1,6 +1,9 @@
 <script lang="ts">
   import { pro } from '../../../lib/pro/state.svelte';
   import { hazardOf, hazardHead, hazardSource, statement, casOf, casCheck } from '../../../lib/pro/ghs';
+  import { readAppSettings } from '../../../lib/app-settings';
+  // chemistryFlow's Hazard labels setting (the website always shows them)
+  const showHazards = readAppSettings().hazards;
   import { pinchZoom } from '../../../lib/pinch';
   import { saveFile } from '../../../lib/save-file';
   import { directory, searchDirectory, structure, centred, pretty, composition } from '../../../lib/toolkit/formula-directory';
@@ -148,8 +151,8 @@
         {/if}
         {#if record && pro.on}
           {@const hz = hazardOf('compounds', record.CID)}
-          <details open data-pro="safety"><summary>Hazard label (GHS) and CAS number</summary>
-            <dl class="safety"><dt>CAS number</dt><dd data-pro="cas">{casOf('compounds', record.CID) ?? 'Not in the app yet'}<small class="hzsrc">Checked: {casCheck('compounds', record.CID)}</small></dd><dt>GHS hazard</dt><dd data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<span class="hz">{statement(x)}</span>{/each}<small class="hzsrc">{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd></dl>
+          <details open data-pro="safety"><summary>{showHazards ? 'Hazard label (GHS) and CAS number' : 'CAS number'}</summary>
+            <dl class="safety"><dt>CAS number</dt><dd data-pro="cas">{casOf('compounds', record.CID) ?? 'Not in the app yet'}<small class="hzsrc">Checked: {casCheck('compounds', record.CID)}</small></dd>{#if showHazards}<dt>GHS hazard</dt><dd data-pro="ghs">{#if hz}<b>{hazardHead(hz)}</b>{#each hz.h as x}<span class="hz">{statement(x)}</span>{/each}<small class="hzsrc">{hazardSource(hz)}</small>{:else}No GHS classification listed by the EU or ECHA{/if}</dd>{/if}</dl>
           </details>
         {/if}
         {#if record}
