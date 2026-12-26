@@ -86,15 +86,17 @@ private fun Focus(e: Editor) {
 
 @Composable
 private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Unit)?) {
+    val p = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp), Arrangement.spacedBy(18.dp)) {
         Header(e, links, short = false)
+        val left = e.task?.takeIf { it.hasLeft }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (over != null) {
                 over()
                 return@Box
             }
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.width(84.dp).fillMaxHeight())
+                Box(Modifier.width(if (left != null) 236.dp else 84.dp).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Sheet(e, Modifier.fillMaxSize())
@@ -115,7 +117,8 @@ private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Un
                 if (e.panelShown) Lines.ChevronRight else Lines.ChevronLeft, true,
                 Modifier.align(Alignment.CenterEnd).offset(x = if (e.panelShown) (-317).dp else 14.dp),
             ) { e.panelShown = !e.panelShown }
-            ToolBar(e, upright = true, Modifier.fillMaxHeight())
+            if (left == null) ToolBar(e, upright = true, Modifier.fillMaxHeight())
+            else Column(Modifier.width(236.dp).fillMaxHeight().clip(RoundedCornerShape(23.dp)).background(p.panel).padding(horizontal = 12.dp, vertical = 14.dp), Arrangement.spacedBy(2.dp)) { with(left) { Left(e) } }
         }
     }
 }

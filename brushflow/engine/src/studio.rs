@@ -149,6 +149,13 @@ impl Studio {
         self.stroke_cancel();
         match id {
             "brushflow.addGuides" => self.add_guides(&params),
+            "brushflow.style" => Ok(crate::styles::read(&self.session).unwrap_or_default()),
+            "brushflow.setStyle" => {
+                let mut params = params;
+                let scale = params.as_object_mut().and_then(|o| o.remove("scale")).and_then(|s| s.as_f64()).unwrap_or(100.0);
+                crate::styles::prepared(&mut params["effects"], scale)?;
+                self.session.execute("layer.layerStyle.replace", params).map_err(text)
+            }
             "brushflow.move" => self.move_layers(params),
             "brushflow.symmetryLine" => self.symmetry_line(&params),
             "brushflow.guideLayout" => {

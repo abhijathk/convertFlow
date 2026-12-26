@@ -320,10 +320,19 @@ fun Modifier.outline(on: Boolean, radius: Dp) =
 
 val Tight: TextStyle.() -> TextStyle = { copy(letterSpacing = (-.3).sp) }
 
+/** The switch alone. What it stands in takes the tap. */
+@Composable
+fun Switch(on: Boolean) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.size(46.dp, 28.dp).background(if (on) p.accent else p.track, RoundedCornerShape(14.dp)).padding(3.dp),
+        if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(22.dp).background(if (on) p.onAccent else Color(0xFFFDF6E6), CircleShape)) }
+}
+
 /** A setting that is on or off. */
 @Composable
 fun Toggle(text: String, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    val p = LocalPalette.current
     Row(
         modifier.fillMaxWidth().overlap(4.dp, 4.dp).heightIn(min = 48.dp).tap(enabled = enabled) { onChange(!on) }
             .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
@@ -331,9 +340,6 @@ fun Toggle(text: String, on: Boolean, modifier: Modifier = Modifier, enabled: Bo
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         Label(text, Modifier.weight(1f), weight = FontWeight.Medium, lines = 2)
-        Box(
-            Modifier.size(46.dp, 28.dp).background(if (on) p.accent else p.track, RoundedCornerShape(14.dp)).padding(3.dp),
-            if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) { Box(Modifier.size(22.dp).background(if (on) p.onAccent else Color(0xFFFDF6E6), CircleShape)) }
+        Switch(on)
     }
 }

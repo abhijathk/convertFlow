@@ -37,13 +37,20 @@ import kotlinx.serialization.json.put
  * Work with its own panel and bottom bar that ends with Cancel or Apply: a filter, an export, a crop. It may draw over
  * the picture and take the finger.
  */
-abstract class Task(val title: String) {
+abstract class Task(private val name: String) {
+    open val title get() = name
     open val done get() = "Apply"
     open val no get() = "Cancel"
     abstract fun finish()
 
     /** False when the bottom bar has its own button to end with, so the panel shows none. */
     open val buttons get() = true
+
+    /** True when [Left] takes the place of the tool bar on a tablet lying down. */
+    open val hasLeft get() = false
+
+    @Composable
+    open fun ColumnScope.Left(e: Editor) {}
 
     /** Another tool was picked. */
     open fun leave() = cancel()
@@ -83,8 +90,13 @@ fun ColumnScope.TaskPanel(e: Editor, t: Task) {
 @Composable
 fun WideTaskPanel(e: Editor, t: Task) = Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
     Row(Modifier.weight(1f, false), Arrangement.spacedBy(18.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp)) { with(t) { Side(e) } }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp)) { with(t) { More(e) } }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(if (t.hasLeft) 2.dp else 11.dp)) { with(t) { if (hasLeft) Left(e) else Side(e) } }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(11.dp)) {
+            with(t) {
+                if (hasLeft) Side(e)
+                More(e)
+            }
+        }
     }
 }
 

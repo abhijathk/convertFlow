@@ -171,7 +171,6 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** Runs a menu command by its id. The app sets it. */
     var menu: (String) -> Unit = {}
 
-    var stylesAsked by mutableStateOf(false)
     var brushEditing by mutableStateOf(false)
     var shelf by mutableStateOf("Painting")
     var ownBrushes by mutableStateOf<List<String>>(emptyList())

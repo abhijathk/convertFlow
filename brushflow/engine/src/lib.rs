@@ -6,5 +6,6 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;
 mod studio;
+mod styles;
 
 pub use studio::{Damage, Studio, render_page, render_part};

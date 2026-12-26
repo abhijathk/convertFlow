@@ -222,7 +222,7 @@ private fun LayerSettings(e: Editor) {
         Triple("Clip below", l.clipped) { e.props(l.id) { put("clipped", !l.clipped) } },
         Triple("Mask", l.hasMask) { e.command(if (l.hasMask) "layer.layerMask.delete" else if (e.picture?.hasSelection == true) "layer.layerMask.revealSelection" else "layer.layerMask.revealAll") { put("layer", l.id) } },
         Triple("Reference", e.reference == l.id) { e.reference = if (e.reference == l.id) null else l.id },
-        Triple("Layer style", false) { e.stylesAsked = true },
+        Triple("Layer style", false) { e.start(StyleTask(e)) },
         Triple("Add layer", false) { e.command("layer.new.layer") },
     )
     Grid(all, 2) { (name, on, act), m -> Choice(name, m, on, icon = if (name == "Add layer") Lines.Plus else null, onTap = act) }

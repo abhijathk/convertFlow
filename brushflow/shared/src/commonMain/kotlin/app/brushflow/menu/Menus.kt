@@ -2,8 +2,10 @@ package app.brushflow.menu
 
 import app.brushflow.editor.CommandTask
 import app.brushflow.editor.Editor
+import app.brushflow.editor.Fx
 import app.brushflow.editor.GuideKind
 import app.brushflow.editor.PanelTab
+import app.brushflow.editor.StyleTask
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
 import app.brushflow.editor.transform
@@ -133,6 +135,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
             e.guide.set { copy(assist = !assist) }
             e.say(if (e.guide.now.assist) "Strokes follow the guide" else "Strokes go where the finger goes")
         }
+        for (fx in Fx.entries) put("layer.layerStyle.${fx.id}") { if (styled()) e.start(StyleTask(e, fx)) }
+        put("layer.layerStyle.blendingOptions") { if (styled()) e.start(StyleTask(e, options = true)) }
         put("Drawing guides") { e.tab = PanelTab.Guides }
         put("type.panels.character") { e.pick(Tool.HorizontalType) }
         put("type.panels.paragraph") { e.pick(Tool.HorizontalType) }
@@ -140,6 +144,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("edit.preferences.interface") { app.settings("Interface") }
         put("edit.preferences.general") { app.settings("General") }
     }
+
+    private fun styled() = (e.picture?.active != null).also { if (!it) e.say("Pick a layer first") }
 
     private fun key(i: MenuItem) = i.id.ifEmpty { i.name }
 

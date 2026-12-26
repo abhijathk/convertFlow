@@ -58,7 +58,7 @@ fun ColourPicker(e: Editor) {
     var kind by remember { mutableStateOf("Wheel") }
     Tabs(listOf("Wheel", "Values", "Harmony"), kind, Modifier.fillMaxWidth()) { kind = it }
     when (kind) {
-        "Wheel" -> Box(Modifier.fillMaxWidth(), Alignment.Center) { Wheel(e) }
+        "Wheel" -> Box(Modifier.fillMaxWidth(), Alignment.Center) { Wheel(e.hsb) { put(e, it) } }
         "Values" -> Values(e)
         else -> Harmony(e)
     }
@@ -76,11 +76,12 @@ private const val HUE_START = 30f
 
 /** The picker from the app icon: an open ring for brightness, the wheel of hues, and saturation against brightness inside. */
 @Composable
-private fun Wheel(e: Editor) {
+internal fun Wheel(value: Hsb, onChange: (Hsb) -> Unit) {
     val p = LocalPalette.current
-    val now by rememberUpdatedState(e.hsb)
+    val now by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
     Canvas(
-        Modifier.size(272.dp).semantics { contentDescription = "Colour wheel" }.pointerInput(e) {
+        Modifier.size(272.dp).semantics { contentDescription = "Colour wheel" }.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 val u = size.width / 280f
@@ -92,12 +93,12 @@ private fun Wheel(e: Editor) {
                 }
                 fun put(q: Offset) {
                     when {
-                        far > 113 -> put(e, now.copy(brightness = turn(q, RING_FROM, RING_SWEEP)))
-                        far > 73 -> put(e, now.copy(hue = (HUE_START + 359.9f * turn(q, HUE_FROM, HUE_SWEEP)).mod(360f)))
+                        far > 113 -> change(now.copy(brightness = turn(q, RING_FROM, RING_SWEEP)))
+                        far > 73 -> change(now.copy(hue = (HUE_START + 359.9f * turn(q, HUE_FROM, HUE_SWEEP)).mod(360f)))
                         else -> {
                             val d = (q - c) / u
                             val k = 68 / maxOf(68f, d.getDistance())
-                            put(e, now.copy(saturation = (d.x * k / 68 + 1) / 2, brightness = 1 - (d.y * k / 68 + 1) / 2))
+                            change(now.copy(saturation = (d.x * k / 68 + 1) / 2, brightness = 1 - (d.y * k / 68 + 1) / 2))
                         }
                     }
                 }
@@ -164,7 +165,7 @@ private fun Harmony(e: Editor) {
         "Opposite" to listOf(0f, 180f), "Split" to listOf(0f, 150f, 210f), "Neighbours" to listOf(-30f, 0f, 30f),
         "Three" to listOf(0f, 120f, 240f), "Four" to listOf(0f, 90f, 180f, 270f),
     )
-    Wheel(e)
+    Wheel(e.hsb) { put(e, it) }
     Grid(turns.keys.toList(), 3) { k, m -> Choice(k, m, on = k == kind) { kind = k } }
     val base = e.hsb
     Cells(turns.getValue(kind).flatMap { t -> listOf(1f, .7f).map { b -> Hsb((base.hue + t).mod(360f), base.saturation, base.brightness * b).colour } }, e)
@@ -182,7 +183,10 @@ fun Palettes(e: Editor, links: EditorLinks) {
 }
 
 @Composable
-private fun Cells(all: List<Color>, e: Editor) = Grid(all, 6, 4.dp) { c, m ->
+private fun Cells(all: List<Color>, e: Editor) = ColourCells(all) { e.pickColour(it) }
+
+@Composable
+internal fun ColourCells(all: List<Color>, onPick: (Color) -> Unit) = Grid(all, 6, 4.dp) { c, m ->
     val shape = RoundedCornerShape(12.dp)
-    Box(m.height(44.dp).clip(shape).background(c).border(1.dp, Color(0x2EFFFFFF), shape).tap(c.hex) { e.pickColour(c) })
+    Box(m.height(44.dp).clip(shape).background(c).border(1.dp, Color(0x2EFFFFFF), shape).tap(c.hex) { onPick(c) })
 }
