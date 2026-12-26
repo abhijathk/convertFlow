@@ -228,7 +228,11 @@ if (usb) {
     const n = t.replace(from, to);
     if (n === t) console.warn(`! could not add ${what} to ${file}: add it by hand`); else writeFileSync(file, n);
   };
-  patch(join(root, 'build.gradle.kts'), 'jitpack.io', /mavenCentral\(\)/, 'mavenCentral()\n        maven { url = uri("https://jitpack.io") }', 'the JitPack repository (maven { url = uri("https://jitpack.io") })');
+  // Libraries resolve from allprojects { repositories }, so JitPack goes there (and in buildscript, for plugins):
+  // replacing only the first mavenCentral() put it in buildscript alone and the USB library was not found.
+  { const f = join(root, 'build.gradle.kts'), t = readFileSync(f, 'utf8');
+    const n = t.replace(/(repositories\s*\{[^}]*?mavenCentral\(\))(?![^}]*jitpack\.io)/g, '$1\n        maven { url = uri("https://jitpack.io") }');
+    if (!/allprojects\s*\{\s*repositories\s*\{[^}]*jitpack\.io/.test(n)) console.warn(`! could not add the JitPack repository to ${f}: add it by hand`); else if (n !== t) writeFileSync(f, n); }
   // Projects that declare repositories in settings.gradle get JitPack there too (optional, so no warning).
   for (const f of ['settings.gradle', 'settings.gradle.kts']) { try { const t = readFileSync(join(root, f), 'utf8'); if (!t.includes('jitpack.io') && /dependencyResolutionManagement\s*\{\s*repositories\s*\{/.test(t)) writeFileSync(join(root, f), t.replace(/dependencyResolutionManagement\s*\{\s*repositories\s*\{/, (x) => x + '\n        maven { url = uri("https://jitpack.io") }')); } catch { /* not there */ } }
   patch(join(root, 'app', 'build.gradle.kts'), 'usb-serial-for-android', /dependencies\s*\{/, 'dependencies {\n    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")', 'implementation("com.github.mik3y:usb-serial-for-android:3.8.1")');
