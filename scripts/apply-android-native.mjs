@@ -6,6 +6,11 @@
 //   - keepScreenOn: holds the screen on while a tool streams live data.
 //   - USB serial (USB_FLAVORS, hardwareFlow): reads a USB serial adapter through Android's USB host API with the
 //     usb-serial-for-android library and streams the bytes to the bus simulator (src/lib/android-serial.ts).
+//   - Clipboard clearing (CLIP_FLAVORS, securityFlow): copySecret copies a secret marked sensitive (Android 13+ hides
+//     it in the clipboard preview) and a WorkManager job clears the clipboard after the set time, also while the app
+//     is in the background, where the web view's timers pause (src/lib/android-native.ts).
+//   - Lab timer alarms (TIMER_FLAVORS, chemistryFlow): timerSchedule shows a countdown notification and sets an alarm
+//     that posts "finished" with a sound at the end time, even with the app in the background or the screen off.
 // usage: node scripts/apply-android-native.mjs units
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +21,9 @@ const id = JSON.parse(readFileSync(join('src-tauri', `tauri.${flavor}.conf.json`
 const main = join('src-tauri', 'gen', 'android', 'app', 'src', 'main');
 const USB_FLAVORS = new Set(['hardware']);
 const usb = USB_FLAVORS.has(flavor);
+const CLIP_FLAVORS = new Set(['security']), TIMER_FLAVORS = new Set(['chemistry']);
+const clip = CLIP_FLAVORS.has(flavor), timers = TIMER_FLAVORS.has(flavor);
+const pkgDir = join(main, 'java', ...id.split('.'));
 // Kotlin for the USB serial bridge. Kept free of string templates so this JS template literal stays plain.
 const usbFields = usb ? `
   // ── USB serial: read an adapter that is already streaming and hand its bytes to the page ──
@@ -75,6 +83,38 @@ const usbFields = usb ? `
     if (had) usbEvent("closed", "")
   }
 ` : '';
+const clipBridge = clip ? `
+    // Copies a secret marked sensitive, then has WorkManager clear the clipboard after the set time (0 = keep it).
+    @JavascriptInterface
+    fun copySecret(text: String, clearAfterSeconds: Int) {
+      runOnUiThread {
+        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val data = android.content.ClipData.newPlainText("${flavor}Flow", text)
+        val key = if (android.os.Build.VERSION.SDK_INT >= 33) android.content.ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
+        data.description.extras = android.os.PersistableBundle().apply { putBoolean(key, true) }
+        cm.setPrimaryClip(data)
+        val wm = androidx.work.WorkManager.getInstance(applicationContext)
+        if (clearAfterSeconds > 0) {
+          val job = androidx.work.OneTimeWorkRequestBuilder<ClipClearWorker>().setInitialDelay(clearAfterSeconds.toLong(), java.util.concurrent.TimeUnit.SECONDS).build()
+          wm.enqueueUniqueWork("clear-clipboard", androidx.work.ExistingWorkPolicy.REPLACE, job)
+        } else wm.cancelUniqueWork("clear-clipboard")
+      }
+    }
+` : '';
+const timerBridge = timers ? `
+    // Lab timers: a countdown notification now, and an alarm that posts "finished" at the end time.
+    @JavascriptInterface
+    fun timerSchedule(id: Int, endEpochMs: Double, title: String, sound: Boolean) {
+      runOnUiThread {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+          requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+        TimerAlarms.schedule(this@MainActivity, id, endEpochMs.toLong(), title, sound)
+      }
+    }
+
+    @JavascriptInterface
+    fun timerCancel(id: Int) { runOnUiThread { TimerAlarms.cancel(this@MainActivity, id) } }
+` : '';
 const usbBridge = usb ? `
     @JavascriptInterface
     fun usbSerialAvailable(): Boolean = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)
@@ -128,7 +168,10 @@ ${usb ? '    usbClose()\n' : ''}    android.os.Process.killProcess(android.os.Pr
     super.onDestroy()
   }
 
-  override fun onWebViewCreate(webView: WebView) {
+${timers ? `  override fun onResume() { super.onResume(); TimerAlarms.foreground = true }
+  override fun onPause() { TimerAlarms.foreground = false; super.onPause() }
+
+` : ''}  override fun onWebViewCreate(webView: WebView) {
     web = webView
     webView.addJavascriptInterface(SystemBars(), "AndroidBars")
   }
@@ -200,7 +243,7 @@ ${usb ? '    usbClose()\n' : ''}    android.os.Process.killProcess(android.os.Pr
     fun keepScreenOn(on: Boolean) {
       runOnUiThread { if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
-${usbBridge}
+${usbBridge}${clipBridge}${timerBridge}
     // A light tick; needs no permission.
     @JavascriptInterface
     fun haptic() {
@@ -233,4 +276,121 @@ if (usb) {
   for (const f of ['settings.gradle', 'settings.gradle.kts']) { try { const t = readFileSync(join(root, f), 'utf8'); if (!t.includes('jitpack.io') && /dependencyResolutionManagement\s*\{\s*repositories\s*\{/.test(t)) writeFileSync(join(root, f), t.replace(/dependencyResolutionManagement\s*\{\s*repositories\s*\{/, (x) => x + '\n        maven { url = uri("https://jitpack.io") }')); } catch { /* not there */ } }
   patch(join(root, 'app', 'build.gradle.kts'), 'usb-serial-for-android', /dependencies\s*\{/, 'dependencies {\n    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")', 'implementation("com.github.mik3y:usb-serial-for-android:3.8.1")');
 }
-console.log(`Android native pieces written for ${id}${usb ? ' (with USB serial)' : ''}`);
+// Gradle and manifest patches shared by the native pieces below.
+const root = join('src-tauri', 'gen', 'android');
+const patchFile = (file, test, from, to, what) => {
+  let t; try { t = readFileSync(file, 'utf8'); } catch { console.warn(`! ${file} not found: add ${what} by hand`); return; }
+  if (t.includes(test)) return;
+  const n = t.replace(from, to);
+  if (n === t) console.warn(`! could not add ${what} to ${file}: add it by hand`); else writeFileSync(file, n);
+};
+const manifestAdd = (test, before, xml) => { let m = readFileSync(mf, 'utf8'); if (!m.includes(test)) { m = before === 'application-end' ? m.replace(/(\s*)<\/application>/, `$1    ${xml}$1</application>`) : m.replace(/(\s*)<application/, `$1${xml}$1<application`); writeFileSync(mf, m); } };
+
+if (clip) {
+  writeFileSync(join(pkgDir, 'ClipClearWorker.kt'), `package ${id}
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// Clears the clipboard once the time set in Settings has passed, on the main thread where ClipboardManager lives.
+class ClipClearWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+  override fun doWork(): Result {
+    val done = CountDownLatch(1)
+    Handler(Looper.getMainLooper()).post {
+      try {
+        val cm = applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+      } catch (_: Exception) {}
+      done.countDown()
+    }
+    done.await(5, TimeUnit.SECONDS)
+    return Result.success()
+  }
+}
+`);
+  patchFile(join(root, 'app', 'build.gradle.kts'), 'androidx.work:work-runtime', /dependencies\s*\{/, 'dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.9.1")', 'implementation("androidx.work:work-runtime-ktx:2.9.1")');
+}
+
+if (timers) {
+  writeFileSync(join(pkgDir, 'TimerAlarms.kt'), `package ${id}
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+
+// Lab timers that ring on time with the app in the background: a countdown notification while a timer runs, and an
+// alarm that replaces it with "finished" (with a sound) at the end time. Without the exact-alarm permission
+// (off by default on Android 14 and later) Android may deliver the alarm a little late while the phone is idle.
+object TimerAlarms {
+  @Volatile var foreground = false
+  private const val RUNNING = "lab_timer_running"
+  private const val DONE = "lab_timer_done"
+
+  private fun channels(c: Context) {
+    if (Build.VERSION.SDK_INT < 26) return
+    val nm = c.getSystemService(NotificationManager::class.java)
+    nm.createNotificationChannel(NotificationChannel(RUNNING, "Running timers", NotificationManager.IMPORTANCE_LOW))
+    nm.createNotificationChannel(NotificationChannel(DONE, "Finished timers", NotificationManager.IMPORTANCE_HIGH))
+  }
+
+  private fun alarmIntent(c: Context, id: Int, title: String, sound: Boolean): PendingIntent {
+    val i = Intent(c, TimerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("sound", sound)
+    return PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
+  private fun openApp(c: Context, id: Int): PendingIntent? {
+    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return null
+    return PendingIntent.getActivity(c, 10000 + id, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
+  fun schedule(c: Context, id: Int, endMs: Long, title: String, sound: Boolean) {
+    channels(c)
+    val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val pi = alarmIntent(c, id, title, sound)
+    val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+    if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endMs, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endMs, pi)
+    val n = NotificationCompat.Builder(c, RUNNING).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText("Timer running")
+      .setWhen(endMs).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setOngoing(true).setSilent(true).setContentIntent(openApp(c, id)).build()
+    try { NotificationManagerCompat.from(c).notify(id, n) } catch (_: SecurityException) {}
+  }
+
+  fun cancel(c: Context, id: Int) {
+    (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(c, id, "", false))
+    NotificationManagerCompat.from(c).cancel(id)
+  }
+
+  fun finished(c: Context, id: Int, title: String, sound: Boolean) {
+    channels(c)
+    val n = NotificationCompat.Builder(c, DONE).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title + " finished").setContentText("Your lab timer is done")
+      .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(openApp(c, id))
+      // the page already plays its own tone while it is on screen
+      .setSilent(!sound || foreground).build()
+    try { NotificationManagerCompat.from(c).notify(id, n) } catch (_: SecurityException) {}
+  }
+}
+
+class TimerAlarmReceiver : BroadcastReceiver() {
+  override fun onReceive(c: Context, i: Intent) {
+    TimerAlarms.finished(c, i.getIntExtra("id", 0), i.getStringExtra("title") ?: "Timer", i.getBooleanExtra("sound", true))
+  }
+}
+`);
+  manifestAdd('POST_NOTIFICATIONS', 'top', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />');
+  manifestAdd('SCHEDULE_EXACT_ALARM', 'top', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />');
+  manifestAdd('TimerAlarmReceiver', 'application-end', '<receiver android:name=".TimerAlarmReceiver" android:exported="false" />');
+}
+console.log(`Android native pieces written for ${id}${usb ? ' (with USB serial)' : ''}${clip ? ' (with clipboard clearing)' : ''}${timers ? ' (with lab timer alarms)' : ''}`);

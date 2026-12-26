@@ -130,6 +130,19 @@ A Flow app should look designed for its job, not like a template. So:
   values full width so no row has a hole. No accent strip on the card. Tags and badges for lists (hazard signal word in
   red or amber), a one-row-each table for long lists, and a full-width "Full details" button at the bottom.
 
+### Timers in the background
+
+Android pauses the web view's timers while an app is in the background, so anything that must happen on time is
+done by Android itself, through the `AndroidBars` bridge (`scripts/apply-android-native.mjs`,
+`src/lib/android-native.ts`), with the web timer kept as the fallback in a browser:
+
+- **Clearing copied secrets** (securityFlow): `copySecret` copies the secret marked sensitive, so Android 13 and
+  later hide it in the clipboard preview, and a WorkManager job clears the clipboard after the set time.
+- **Lab timers** (chemistryFlow): `timerSchedule` shows a countdown notification and sets an alarm that posts
+  "finished" with a sound at the end time; `timerCancel` removes both. Running timers are saved with their end
+  time, so leaving the screen or the app doesn't stop them.
+- A new app that needs something to happen on time in the background adds it the same way.
+
 ## Checks that run for every app
 
 `npm run test:flavors` builds nothing and runs, for each app in `BRANDS`:

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { getPref } from '../../../lib/app-prefs';
+  import { nativeTimers, scheduleTimer, cancelTimer } from '../../../lib/android-native';
   let { def }: { def: unknown } = $props();
   void def;
   interface T { id: number; name: string; total: number; left: number; running: boolean; end: number; done: boolean }
@@ -8,17 +9,28 @@
   let timers = $state<T[]>([]), name = $state('Timer'), mins = $state(5), secs = $state(0), nextId = 1, raf = 0, sound = $state(getPref('timerSound', true)), audio: AudioContext | undefined;
   const KEY = 'dataprep:labtimers';
   const fmt = (s: number) => { const t = Math.max(0, Math.ceil(s)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60); return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(t % 60).padStart(2, '0')}`; };
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(timers.map(t => ({ ...t, running: false })))); } catch { /* storage unavailable */ } }
-  onMount(() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '[]') as T[]; timers = s.map(t => ({ ...t, running: false })); nextId = Math.max(0, ...s.map(t => t.id)) + 1; } catch { /* ignore */ } });
+  // Running timers are kept with their end time (epoch ms), so leaving the screen or the app doesn't stop them
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(timers)); } catch { /* storage unavailable */ } }
+  // On Android the phone rings each timer itself (a scheduled notification), so it rings on time in the background too
+  const ring = (t: T) => scheduleTimer(t.id, t.end, t.name, sound);
+  const unring = (t: T) => cancelTimer(t.id);
+  onMount(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) ?? '[]') as T[], now = Date.now();
+      // a timer that ended while the screen was closed shows as finished (the phone already rang it); the rest carry on
+      timers = s.map(t => (t.running && t.end > 1e12 ? (t.end > now ? { ...t, left: (t.end - now) / 1000 } : { ...t, left: 0, running: false, done: true }) : { ...t, running: false }));
+      nextId = Math.max(0, ...s.map(t => t.id)) + 1; save(); kick();
+    } catch { /* ignore */ }
+  });
   function beep() { if (!sound) return; try { audio ??= new AudioContext(); for (let i = 0; i < 3; i++) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audio.destination); const t = audio.currentTime + i * 0.35; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.start(t); o.stop(t + 0.3); } } catch { /* audio blocked */ } }
-  function loop() { const now = performance.now(); let any = false; for (const t of timers) if (t.running) { t.left = (t.end - now) / 1000; if (t.left <= 0) { t.left = 0; t.running = false; t.done = true; beep(); try { if (Notification.permission === 'granted') new Notification(`${t.name} finished`); } catch { /* notifications unavailable */ } } else any = true; } if (any) raf = requestAnimationFrame(loop); else raf = 0; }
+  function loop() { const now = Date.now(); let any = false; for (const t of timers) if (t.running) { t.left = (t.end - now) / 1000; if (t.left <= 0) { t.left = 0; t.running = false; t.done = true; beep(); save(); try { if (!nativeTimers() && Notification.permission === 'granted') new Notification(`${t.name} finished`); } catch { /* notifications unavailable */ } } else any = true; } if (any) raf = requestAnimationFrame(loop); else raf = 0; }
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
   function add(n = name, total = mins * 60 + secs, go = false) { if (total <= 0) return; timers.push({ id: nextId++, name: n || 'Timer', total, left: total, running: false, end: 0, done: false }); if (go) start(timers[timers.length - 1]); save(); }
-  function start(t: T) { audio ??= (() => { try { return new AudioContext(); } catch { return undefined; } })(); try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* ignore */ } t.done = false; if (t.left <= 0) t.left = t.total; t.end = performance.now() + t.left * 1000; t.running = true; kick(); }
-  const pause = (t: T) => { t.running = false; save(); };
-  const reset = (t: T) => { t.running = false; t.left = t.total; t.done = false; save(); };
-  const remove = (t: T) => { timers = timers.filter(x => x !== t); save(); };
-  const addTime = (t: T, s: number) => { t.total += s; t.left += s; if (t.running) t.end += s * 1000; t.done = false; save(); };
+  function start(t: T) { audio ??= (() => { try { return new AudioContext(); } catch { return undefined; } })(); try { if (!nativeTimers() && typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* ignore */ } t.done = false; if (t.left <= 0) t.left = t.total; t.end = Date.now() + t.left * 1000; t.running = true; ring(t); save(); kick(); }
+  const pause = (t: T) => { t.running = false; unring(t); save(); };
+  const reset = (t: T) => { t.running = false; t.left = t.total; t.done = false; unring(t); save(); };
+  const remove = (t: T) => { unring(t); timers = timers.filter(x => x !== t); save(); };
+  const addTime = (t: T, s: number) => { t.total += s; t.left += s; if (t.running) { t.end += s * 1000; ring(t); } t.done = false; save(); };
   onDestroy(() => cancelAnimationFrame(raf));
 </script>
 <div class="lt">

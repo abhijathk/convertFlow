@@ -6,6 +6,7 @@
   import { keyboardFor, type Keyboard } from '../../lib/toolkit/field-rules';
   import { TOOL_BRIEF, TOOL_NAME, modeBrief } from '../../lib/flavor-briefs';
   import { setPref, getPref } from '../../lib/app-prefs';
+  import { nativeCopySecret } from '../../lib/android-native';
   import { readAppSettings, unitPair, numberFormat, inchFraction, applyAppDefaults, tidyValue, secretResult, secretInput, type AppSettings } from '../../lib/app-settings';
   // Section app shell. Markup, classes, spacing and colours follow ~/Downloads/preview.html (ConvertFlow mobile UI kit).
   import { onMount, tick, untrack } from 'svelte';
@@ -318,7 +319,10 @@
   async function clearClip() { if (!clipAt) return; clipAt = 0; clearTimeout(clipTimer); try { await navigator.clipboard.writeText(''); } catch { /* clipboard unavailable */ } }
   async function copyText(t: string) {
     try {
-      await navigator.clipboard.writeText(t); buzz();
+      // securityFlow on Android: Android copies it marked sensitive and clears it on time, even in the background
+      const native = FLAVOR === 'security' && nativeCopySecret(t, app.clearClip ? app.clearAfter : 0);
+      if (!native) await navigator.clipboard.writeText(t);
+      buzz();
       if (FLAVOR === 'security') {
         if (app.clearClip) { clipAt = Date.now() + app.clearAfter * 1000; clearTimeout(clipTimer); clipTimer = setTimeout(clearClip, app.clearAfter * 1000); notify(`Copied. The clipboard clears in ${afterLabel(app.clearAfter)}.`); }
         else notify('Copied');
