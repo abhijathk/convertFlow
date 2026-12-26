@@ -1,5 +1,7 @@
 package app.brushflow.app
 
+import app.brushflow.editor.hex
+import app.brushflow.editor.colourOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -58,6 +60,9 @@ data class Settings(
     /** The thinned ends of the user's own brushes. */
     val tapers: Map<String, Taper> = emptyMap(),
     val kits: List<ToolPreset> = emptyList(),
+    /** Colours painted with, the last one first, and the palette in use. */
+    val colours: List<String> = emptyList(),
+    val palette: String? = null,
 )
 
 /** The app around the editor: which screen is open, the pictures it keeps, and what goes in and out. */
@@ -108,6 +113,12 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         editor.run {
             editor.engine.command("brushflow.library", buildJsonObject { put("dir", files.library) })
             editor.book.read()
+            editor.startPalette(settings.palette)
+        }
+        editor.lately = settings.colours.mapNotNull(::colourOf)
+        editor.keepColours = { library ->
+            set { copy(colours = editor.lately.map { it.hex }, palette = editor.paletteName) }
+            if (library) keepLibrary()
         }
         editor.rulers.keep = { c -> open?.id?.let { id -> set { copy(rulers = if (c == RulerChoice()) rulers - id else rulers + (id to c)) } } }
         readWorks()
@@ -170,14 +181,16 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         watch?.cancel()
         keepLibrary()
         val w = open ?: return null
-        val p = editor.picture ?: return null
-        if (editor.saved) return null
+        if (editor.picture == null || editor.saved) return null
         val at = editor.changes
         return editor.run {
-            editor.engine.save(files.path(w.id))
             val side = 640
             val bytes = ByteArray(side * side * 4)
-            val size = editor.engine.thumbnail(null, side, bytes)
+            val (p, size) = editor.outermost {
+                editor.engine.save(files.path(w.id))
+                editor.engine.inspect() to editor.engine.thumbnail(null, side, bytes)
+            }
+            if (p == null) return@run
             val now = w.copy(name = p.name.ifBlank { w.name }, width = p.width, height = p.height, layers = p.layers.size, changed = nowMillis())
             files.write(now)
             if (size != null) files.writeThumbnail(w.id, size.first, size.second, bytes)
@@ -249,7 +262,10 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             screen == Screen.Editor && editor.studio != null -> editor.studio = null
             screen == Screen.Editor && editor.ring != null -> editor.ring = null
             screen == Screen.Editor && editor.focus -> editor.focus = false
+            screen == Screen.Editor && editor.layerActions != null -> editor.layerActions = null
+            screen == Screen.Editor && editor.everyFilter -> editor.everyFilter = false
             screen == Screen.Editor && editor.task != null -> editor.cancelTask()
+            screen == Screen.Editor && editor.inside.isNotEmpty() -> editor.leaveContents()
             screen == Screen.Editor -> gallery()
             else -> return false
         }
@@ -324,7 +340,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     init {
         val all = MenuPages.flatMap { p -> p.sections.flatMap { it.items } }
         editor.branch = ::branch
-        editor.menu = { id -> all.firstOrNull { it.id == id }?.let(menu::run) ?: editor.command(id) }
+        editor.menu = { id -> all.firstOrNull { it.id.ifEmpty { it.name } == id }?.let(menu::run) ?: editor.command(id) }
     }
 
     val links = EditorLinks(
@@ -333,6 +349,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         importBrush = { device.pickFile { p -> editor.command(if (p.name.endsWith(".abr", true)) "brush.presets.importAbr" else "brush.presets.importImage", { editor.book.read(); editor.engine.command("brushflow.keepLibrary") }) { put("path", p.path) } } },
         exportBrush = { exportBrush(it) },
         pick = { then -> device.pickFile { then(it.path) } },
+        linked = { files.linked(it) },
         pickPhoto = { then -> device.pickPhoto { then(it.path) } },
         keep = ::keep,
         memory = device::memory,
@@ -340,11 +357,14 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             val c = device.photo(p.path, 900)
             withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else then(c.second, c.third, c.first) }
         } } },
-        photoPalette = { device.pickPhoto { p -> scope.launch(disk) {
-            val c = device.pixels(p.path, 96)?.let(::mainColours)
-            withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else editor.newPalette(c, p.name.substringBeforeLast('.')) }
-        } } },
+        photoPalette = { device.pickPhoto(::paletteFrom) },
+        cameraPalette = { device.takePhoto(::paletteFrom) },
     )
+
+    private fun paletteFrom(p: Picked) = scope.launch(disk) {
+        val c = device.pixels(p.path, 96)?.let(::mainColours)
+        withContext(Dispatchers.Main) { if (c == null) editor.say("This photo can't be read") else editor.newPalette(c, p.name.substringBeforeLast('.')) }
+    }.let {}
 
     private fun exportBrush(name: String) = editor.run {
         val path = files.passing("$name.abr")

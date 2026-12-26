@@ -5,6 +5,7 @@ package app.brushflow.icons
 /** Line icons from Lucide, ISC licence. */
 object Lines {
     val ArrowDownToLine = Icon(Mark("M12 17V3", stroke = Body, width = 2f, round = true), Mark("m6 11 6 6 6-6", stroke = Body, width = 2f, round = true), Mark("M19 21H5", stroke = Body, width = 2f, round = true))
+    val Ellipsis = Icon(Mark("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", stroke = Body, width = 2f, round = true), Mark("M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", stroke = Body, width = 2f, round = true), Mark("M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z", stroke = Body, width = 2f, round = true))
     val ArrowLeft = Icon(Mark("m12 19-7-7 7-7", stroke = Body, width = 2f, round = true), Mark("M19 12H5", stroke = Body, width = 2f, round = true))
     val ArrowRight = Icon(Mark("M5 12h14", stroke = Body, width = 2f, round = true), Mark("m12 5 7 7-7 7", stroke = Body, width = 2f, round = true))
     val AlignJustify = Icon(Mark("M3 5h18", stroke = Body, width = 2f, round = true), Mark("M3 12h18", stroke = Body, width = 2f, round = true), Mark("M3 19h18", stroke = Body, width = 2f, round = true))

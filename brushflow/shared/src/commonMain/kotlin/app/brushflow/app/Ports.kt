@@ -34,6 +34,9 @@ interface Files {
     /** A file for passing something on, emptied at the next start. */
     fun passing(name: String): String
 
+    /** Where a file lives that a picture links to. It stays there. */
+    fun linked(name: String): String
+
     /** An empty folder for passing something on. */
     fun passingFolder(name: String): String
     fun inside(folder: String): List<String>

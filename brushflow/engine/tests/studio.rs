@@ -1,5 +1,5 @@
 //! The object the app draws through, driven the way the app drives it.
-use brushflow_engine::{Damage, Studio, render_page, render_part};
+use brushflow_engine::{Damage, Studio, render_page, render_part, render_seen};
 use photocraft_engine::paint::StrokePoint;
 use serde_json::{Value, json};
 
@@ -197,4 +197,58 @@ fn several_guides_are_one_step_and_a_layout_can_be_tried_first() {
     s.command("view.newGuideLayout", layout).unwrap();
     let placed: Vec<Value> = s.inspect()["guides"]["vertical"].as_array().unwrap().iter().map(|g| g["at"].clone()).collect();
     assert_eq!(tried["vertical"], json!(placed));
+}
+
+/// The first cell of the open picture as the screen gets it.
+fn on_screen(s: &Studio) -> [u8; 4] {
+    let mut page = vec![0; 16 * 16 * 4];
+    let doc = s.shown().unwrap();
+    render_seen(&doc, s.glass().as_deref(), None, 1, 0, 0, 16, photocraft_geom::Rect::new(0, 0, 16, 16), &mut page).unwrap();
+    page[..4].try_into().unwrap()
+}
+
+#[test]
+fn the_screen_shows_colours_as_the_profile_means_them() {
+    let mut s = Studio::new();
+    let run = |s: &mut Studio, id: &str, p: serde_json::Value| s.command(id, p).unwrap_or_else(|e| panic!("{id}: {e}"));
+    run(&mut s, "file.new", json!({"width": 16, "height": 16}));
+    run(&mut s, "edit.fill", json!({"color": "#40c060"}));
+    let plain = on_screen(&s);
+    assert_eq!(plain, [0x40, 0xc0, 0x60, 255]);
+    s.take_damage();
+
+    // The same numbers mean a stronger green in Adobe RGB. Converted, the numbers change and the look stays.
+    run(&mut s, "edit.assignProfile", json!({"profile": "adobeRgb"}));
+    assert_ne!(s.take_damage(), Damage::None);
+    let strong = on_screen(&s);
+    assert!(strong[0] < plain[0], "{strong:?}");
+    run(&mut s, "edit.assignProfile", json!({"profile": "srgb"}));
+    run(&mut s, "edit.convertToProfile", json!({"profile": "adobeRgb"}));
+    let kept = on_screen(&s);
+    assert!((0..3).all(|i| kept[i].abs_diff(plain[i]) <= 2), "{kept:?}");
+    run(&mut s, "edit.convertToProfile", json!({"profile": "srgb"}));
+
+    // Linear light is shown as light, not as its numbers.
+    run(&mut s, "image.mode.bits32", json!({}));
+    let light = on_screen(&s);
+    assert!((0..3).all(|i| light[i].abs_diff(plain[i]) <= 2), "{light:?}");
+}
+
+#[test]
+fn colours_that_cannot_be_printed_are_marked() {
+    let mut s = Studio::new();
+    s.command("file.new", json!({"width": 16, "height": 16})).unwrap();
+    s.command("edit.fill", json!({"color": "#00ff20"})).unwrap();
+    s.take_damage();
+    s.command("view.gamutWarning", json!({"on": true})).unwrap();
+    assert_eq!(s.take_damage(), Damage::All);
+    assert_eq!(s.inspect()["gamutWarning"], true);
+    let marked = on_screen(&s);
+    assert!(marked[0].abs_diff(marked[1]) < 40, "the warning is grey: {marked:?}");
+    s.command("edit.fill", json!({"color": "#808080"})).unwrap();
+    s.command("view.gamutWarning", json!({"on": false})).unwrap();
+    s.command("view.proofColors", json!({"on": true})).unwrap();
+    assert_ne!(on_screen(&s)[3], 0);
+    s.command("view.proofColors", json!({"on": false})).unwrap();
+    assert!(s.glass().is_none());
 }

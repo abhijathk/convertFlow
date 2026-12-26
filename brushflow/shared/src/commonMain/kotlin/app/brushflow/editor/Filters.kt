@@ -76,13 +76,13 @@ abstract class LiveTask(protected val e: Editor, title: String, protected val id
         val none = JsonObject(emptyMap())
         val wide = hadSelection && on != Reachable.Selection
         if (wide) add("select.deselect" to none)
-        if (keep && start?.active?.kind != "Smart") add("filter.convertForSmartFilters" to none)
+        if (keep && start?.active?.smart != true) add("filter.convertForSmartFilters" to none)
         val lock = !alpha && !keep && start?.active?.alphaLocked == false
         fun locked(v: Boolean) = add("layer.setProps" to buildJsonObject { put("locks", buildJsonObject { put("transparency", v) }) })
         if (lock) locked(true)
         add(id to params())
         if (opacity < 100 || mode != "normal") add(
-            if (keep || start?.active?.kind == "Smart") "layer.smartFilter.blendingOptions" to buildJsonObject { put("blend", words(mode)); put("opacity", opacity / 100) }
+            if (keep || start?.active?.smart == true) "layer.smartFilter.blendingOptions" to buildJsonObject { put("blend", words(mode)); put("opacity", opacity / 100) }
             else "edit.fade" to buildJsonObject { put("opacity", opacity.roundToInt()); put("mode", mode) },
         )
         if (lock) locked(false)

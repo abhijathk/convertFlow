@@ -58,7 +58,7 @@ enum class Pane(val label: String, val set: Int = 0) {
     History("History", 2), Actions("Actions", 2), Comps("Comps", 2),
     Patterns("Patterns"), Styles("Styles"), CharacterStyles("Character Styles"), ParagraphStyles("Paragraph Styles"),
     CloneSource("Clone Source"), Properties("Properties"), Histogram("Histogram"), Notes("Notes"), Measures("Measurement Log"),
-    Keys("Modifier Keys"), NextSteps("Contextual Task Bar"), Reference("Reference picture"),
+    Keys("Modifier Keys"), NextSteps("Contextual Task Bar"), Reference("Reference picture"), Smart("Smart object"),
 }
 
 fun Editor.show(p: Pane) {
@@ -127,6 +127,7 @@ private fun ColumnScope.First(e: Editor, links: EditorLinks, now: Pane) = when (
     Pane.Keys -> KeyChoices(e)
     Pane.NextSteps -> NextStepsSettings(e)
     Pane.Reference -> ReferenceView(e, links)
+    Pane.Smart -> SmartSource(e)
 }
 
 @Composable
@@ -145,11 +146,12 @@ private fun ColumnScope.Second(e: Editor, links: EditorLinks, now: Pane) = when 
     Pane.Histogram -> HistogramNumbers(e)
     Pane.Notes -> NoteWork(e)
     Pane.Measures -> MeasureWork(e, links)
+    Pane.Smart -> SmartWork(e)
     else -> Unit
 }
 
 /** The bar below the picture that belongs to a panel. False leaves it to the tool. */
-val Pane.hasBar get() = set > 0
+val Pane.hasBar get() = set > 0 || this == Pane.Smart
 
 @Composable
 fun RowScope.PaneBar(e: Editor) = when (e.pane) {
@@ -159,6 +161,7 @@ fun RowScope.PaneBar(e: Editor) = when (e.pane) {
     Pane.History -> HistoryBar(e)
     Pane.Actions -> ActionBar(e)
     Pane.Comps -> CompBar(e)
+    Pane.Smart -> SmartBar(e)
     else -> Unit
 }
 
@@ -170,6 +173,13 @@ fun <T> Editor.told(vararg keys: Any?, ask: () -> T): T? {
     var r by remember(*keys) { mutableStateOf<T?>(null) }
     LaunchedEffect(asked, *keys) { r = ask(ask) }
     return r
+}
+
+/** Tells of a command whether it can run now, asked again after every change. */
+@Composable
+fun Editor.can(): (id: String) -> Boolean {
+    LaunchedEffect(asked) { readCommands() }
+    return { id -> commands.any { it.id == id && it.enabled } }
 }
 
 @Composable

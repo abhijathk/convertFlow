@@ -1,5 +1,6 @@
 package app.brushflow
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import app.brushflow.app.App
 import app.brushflow.app.AppScreen
@@ -83,6 +84,24 @@ class AppTest {
             until("the picture") { r.app.editor.picture != null }
             assertNotEquals(-1, r.app.editor.engine.colourAt(300, 200))
             assertEquals(-1, r.app.editor.engine.colourAt(5, 5))
+        }
+    }
+
+    @Test
+    fun palettesAndUsedColoursAreThereNextTime() {
+        val folder = Files.createTempDirectory("brushflow").toFile()
+        using(folder) { r ->
+            start(r.app)
+            r.app.editor.newPalette(listOf(Color.Red, Color.Blue), "Mine")
+            drag(Offset(422f, 393f), Offset(622f, 393f))
+            until("the stroke") { r.app.editor.lately.isNotEmpty() && "Mine" in r.app.editor.palettes }
+            r.app.editor.run {}.join()
+            run(300)
+        }
+        using(folder) { r ->
+            until("the palette") { r.app.editor.paletteName == "Mine" }
+            assertEquals(listOf(Color.Red, Color.Blue), r.app.editor.palette)
+            assertEquals(1, r.app.editor.lately.size)
         }
     }
 

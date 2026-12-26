@@ -7,10 +7,11 @@ mod brushes;
 pub mod channels;
 mod fluid;
 mod paths;
+mod screen;
 #[cfg(not(target_arch = "wasm32"))]
 mod jni_api;
 mod studio;
 mod warps;
 mod styles;
 
-pub use studio::{Damage, Studio, render_page, render_part};
+pub use studio::{Damage, Studio, render_page, render_part, render_seen};

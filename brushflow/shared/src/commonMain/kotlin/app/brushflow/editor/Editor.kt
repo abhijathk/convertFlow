@@ -175,6 +175,69 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     var task by mutableStateOf<Task?>(null)
         private set
 
+    /** The window with everything a layer can do, open at this page. */
+    var layerActions by mutableStateOf<LayerTab?>(null)
+
+    /** Layers that a replay leaves out. */
+    var hiddenFromReplay by mutableStateOf<Set<Long>>(emptySet())
+    fun hideFromReplay(layer: Long, on: Boolean) {
+        hiddenFromReplay = if (on) hiddenFromReplay + layer else hiddenFromReplay - layer
+    }
+
+    /** Puts text on the tablet's clipboard. The screen sets it. */
+    internal var copyText: (String) -> Unit = {}
+
+    // --- the contents of a smart object ---
+
+    /** The names of the pictures around the one on screen, the outermost first: more than none while contents are edited. */
+    var inside by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** Opens what a smart object holds, to be edited like any picture. */
+    fun openContents() {
+        val l = picture?.active?.takeIf { it.smart } ?: return say("Pick a smart object first")
+        val from = picture?.name.orEmpty()
+        leaveTask()
+        run {
+            val r = engine.command("layer.smartObjects.editContents", buildJsonObject { put("layer", l.id) })
+            if ((r as? JsonObject)?.get("document") == null) return@run withContext(Dispatchers.Main) { say("These contents can't be edited here") }
+            withContext(Dispatchers.Main) {
+                inside = inside + from
+                pane = null
+            }
+            refresh()
+            withContext(Dispatchers.Main) { fit(); say("Editing ${l.name}. The arrow at the top puts it back.") }
+        }
+    }
+
+    /** Puts edited contents back into their smart object. */
+    fun leaveContents() {
+        if (inside.isEmpty()) return
+        leaveTask()
+        run {
+            if (engine.inspect()?.canUndo == true) engine.command("layer.smartObjects.saveContents")
+            engine.command("file.close")
+            engine.command("document.activate", buildJsonObject { put("document", inside.size - 1) })
+            withContext(Dispatchers.Main) { inside = inside.dropLast(1) }
+            refresh()
+            withContext(Dispatchers.Main) { fit() }
+        }
+    }
+
+    /** Runs [work] with the outermost picture open, edited contents put into it first. Only from the engine's own thread. */
+    suspend fun <T> outermost(work: suspend () -> T): T {
+        val deep = inside.size
+        for (i in deep downTo 1) {
+            if (engine.inspect()?.canUndo == true) engine.command("layer.smartObjects.saveContents", one("coalesce", "contents"))
+            engine.command("document.activate", buildJsonObject { put("document", i - 1) })
+        }
+        try {
+            return work()
+        } finally {
+            if (deep > 0) engine.command("document.activate", buildJsonObject { put("document", deep) })
+        }
+    }
+
     /** All filters on one page, in place of the picture. */
     var everyFilter by mutableStateOf(false)
     var lastFilter by mutableStateOf<String?>(null)
@@ -193,6 +256,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** Puts colours into the palette that are not there yet. */
     fun addToPalette(all: List<Color>) {
         palette = (palette + all).distinct()
+        keepPalette()
     }
 
     fun start(t: Task, show: Boolean = true) {
@@ -311,6 +375,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     fun pick(t: Tool) {
         everyFilter = false
+        layerActions = null
         leaveTask()
         paneBar = false
         if (t != tool) lastTool = tool
@@ -408,7 +473,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         thumbsJob?.cancel()
         thumbsJob = scope.launch(line) {
             delay(150)
-            val made = p.layers.filter { it.kind == "Pixel" || it.kind == "Shape" || it.kind == "Smart" }.mapNotNull { l ->
+            val made = p.layers.filter { it.kind == "Pixel" || it.kind == "Shape" || it.smart }.mapNotNull { l ->
                 val bytes = ByteArray(THUMB * THUMB * 4)
                 engine.thumbnail(l.id, THUMB, bytes)?.takeIf { (w, h) -> (0 until w * h).any { bytes[it * 4 + 3].toInt() != 0 } }?.let { (w, h) -> l.id to imageOf(bytes, w, h) }
             }
@@ -599,15 +664,88 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         settings[k.tool] = k.settings
     }
 
+    /** Every palette by its name. The engine keeps them as groups of swatches. */
+    var palettes by mutableStateOf<Map<String, List<Color>>>(emptyMap())
+        private set
+
+    /** Colours that were painted with, the last one first. */
+    var lately by mutableStateOf<List<Color>>(emptyList())
+
+    /** Remembers the colours for the next time; true when a palette itself changed. */
+    var keepColours: (library: Boolean) -> Unit = {}
+    var colourWay by mutableStateOf(ColourWay.Wheel)
+    var harmony by mutableStateOf("Split")
+
+    private suspend fun askPalettes() {
+        val all = engine.command("swatches.list").jsonObject.getValue("groups").jsonArray.map { it.jsonObject }.associate { g ->
+            g.getValue("name").jsonPrimitive.content to g.getValue("swatches").jsonArray.mapNotNull { colourOf(it.jsonObject.getValue("hex").jsonPrimitive.content) }
+        }
+        withContext(Dispatchers.Main) { palettes = all }
+    }
+
+    /** Takes up the palette of the last time. */
+    internal suspend fun startPalette(name: String?) {
+        askPalettes()
+        withContext(Dispatchers.Main) { name?.let(::usePalette) }
+    }
+
+    /** After a palette was written. */
+    private suspend fun palettesChanged() {
+        askPalettes()
+        withContext(Dispatchers.Main) { keepColours(true) }
+    }
+
+    fun readPalettes() = run { askPalettes() }
+
+    fun usePalette(name: String) {
+        palette = palettes[name] ?: return
+        paletteName = name
+        keepColours(false)
+    }
+
     fun newPalette(from: List<Color>? = null, name: String = "New palette") {
         palette = from ?: colours.toList()
-        paletteName = name
+        paletteName = if (name !in palettes) name else (2..999).map { "$name $it" }.first { it !in palettes }
+        keepPalette()
+    }
+
+    /** Writes the palette in use to the user's library. */
+    fun keepPalette() {
+        val name = paletteName
+        val all = palette
+        run {
+            if (engine.command("swatches.list").jsonObject.getValue("groups").jsonArray.any { it.jsonObject.getValue("name").jsonPrimitive.content == name }) engine.command("swatches.deleteGroup", one("group", name))
+            engine.command("swatches.newGroup", one("name", name))
+            for (c in all) engine.command("swatches.add", buildJsonObject { put("color", c.hex); put("group", name) })
+            palettesChanged()
+        }
+    }
+
+    fun deletePalette(name: String) = run {
+        engine.command("swatches.deleteGroup", one("group", name))
+        palettesChanged()
+    }
+
+    fun renamePalette(name: String, to: String) = run {
+        engine.command("swatches.renameGroup", buildJsonObject { put("group", name); put("name", to) })
+        withContext(Dispatchers.Main) { if (paletteName == name) paletteName = to }
+        palettesChanged()
+    }
+
+    fun importPalettes(path: String) = run {
+        val before = palettes.keys
+        engine.command("swatches.import", one("path", path))
+        palettesChanged()
+        withContext(Dispatchers.Main) { palettes.keys.firstOrNull { it !in before }?.let(::usePalette) }
+    }
+
+    fun dropFromPalette(c: Color) {
+        palette = palette - c
+        keepPalette()
     }
 
     /** Keeps the colour in use in the palette. */
-    fun keepColour() {
-        if (colour !in palette) palette = palette + colour
-    }
+    fun keepColour() = addToPalette(listOf(colour))
 
     /** Every command of the engine, read once. */
     var commands by mutableStateOf<List<app.brushflow.engine.Command>>(emptyList())
@@ -732,7 +870,15 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     val hand = Hand(this)
 
     internal fun strokeChanged(d: Damage) = pages.damage(d)
-    internal suspend fun strokeDone() = refresh()
+    internal suspend fun strokeDone() {
+        refresh()
+        withContext(Dispatchers.Main) {
+            if (inHand.usesColour && lately.firstOrNull() != colour) {
+                lately = (listOf(colour) + (lately - colour)).take(12)
+                keepColours(false)
+            }
+        }
+    }
 
     companion object {
         const val THUMB = 112

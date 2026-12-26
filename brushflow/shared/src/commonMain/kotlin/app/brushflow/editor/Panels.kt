@@ -138,7 +138,7 @@ fun WidePanel(e: Editor, links: EditorLinks) {
         }
         when (e.tab) {
             PanelTab.Layers -> two({ LayerRows(e) }, { LayerSettings(e) })
-            PanelTab.Colour -> two({ ColourPicker(e) }, { Palettes(e, links) })
+            PanelTab.Colour -> two({ ColourPicker(e) }, { ColourMore(e, links) })
             PanelTab.Brushes -> two({ BrushList(e) }, { BrushUses(e, links) })
             PanelTab.Adjust -> two({ AdjustNow(e) }, { AdjustMore(e) })
             PanelTab.Guides ->
@@ -150,81 +150,6 @@ fun WidePanel(e: Editor, links: EditorLinks) {
 }
 
 // --- layers ---
-
-private fun iconOf(l: Layer): Icon = when (l.kind) {
-    "Text", "Type" -> Lines.Type
-    "Adjustment" -> Lines.Spline
-    "Group" -> if (l.expanded) Lines.FolderOpen else Lines.Folder
-    "Fill" -> Lines.PaintBucket
-    "Filter" -> Lines.SlidersHorizontal
-    "Shape" -> Lines.Hexagon
-    "Smart" -> Lines.Box
-    else -> Lines.Paintbrush
-}
-
-private fun detail(l: Layer): String {
-    val how = "${(l.opacity * 100).roundToInt()}%"
-    val what = when (l.kind) {
-        "Text", "Type" -> "Type"
-        "Adjustment", "Group", "Fill", "Filter", "Shape" -> if (l.blend == "Normal" || l.blend == "Pass Through") l.kind else l.blend
-        else -> l.blend
-    }
-    val more = when {
-        l.locked -> "locked"
-        l.clipped -> "clipped"
-        l.alphaLocked -> "alpha lock"
-        l.hasMask -> "mask"
-        else -> null
-    }
-    return if (more != null && l.opacity == 1f) "$what · $more" else "$what · $how"
-}
-
-@Composable
-private fun LayerRows(e: Editor) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    val layers = e.picture?.layers.orEmpty()
-    var hidden = Int.MAX_VALUE
-    for (l in layers) {
-        if (l.depth > hidden) continue
-        hidden = if (l.kind == "Group" && !l.expanded) l.depth else Int.MAX_VALUE
-        LayerRow(e, l)
-    }
-}
-
-@Composable
-private fun LayerRow(e: Editor, l: Layer) {
-    val p = LocalPalette.current
-    val on = l.id == e.picture?.activeLayer
-    var renaming by remember(l.id) { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on || l.selected) p.selectedRow else Color.Transparent)
-            .padding(start = 10.dp + 14.dp * l.depth.coerceAtMost(4), top = 6.dp, bottom = 6.dp),
-        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(p.control).tap("${l.name} picture") {
-                if (l.kind == "Group") e.command("layer.setExpanded") { put("layer", l.id); put("expanded", !l.expanded) }
-                else e.command("layer.select") { put("layer", l.id) }
-            },
-            Alignment.Center,
-        ) {
-            val image = e.thumbnails[l.id]
-            if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else LineIcon(iconOf(l), p.text, 20.dp)
-        }
-        Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).tap(l.name, onLong = { renaming = true }) { e.command("layer.select") { put("layer", l.id) } },
-            Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-        ) {
-            Label(l.name, weight = FontWeight.SemiBold)
-            Label(detail(l), size = 13, colour = p.secondary)
-        }
-        e.masks[l.id]?.let { mask ->
-            val held = on && e.picture?.channels?.target?.kind == "layerMask"
-            Image(mask, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).outline(held, 10.dp).tap("Mask of ${l.name}") { e.maskInHand(l.id, !held) }, contentScale = ContentScale.Crop)
-        }
-        IconButton(if (l.visible) Lines.Eye else Lines.EyeOff, if (l.visible) "Hide ${l.name}" else "Show ${l.name}") { e.props(l.id) { put("visible", !l.visible) } }
-    }
-    if (renaming) RenameLayer(e, l) { renaming = false }
-}
 
 val BlendModes = listOf(
     listOf("Normal", "Dissolve"),
@@ -262,7 +187,10 @@ private fun LayerSettings(e: Editor) {
         Triple("Layer style", false) { e.start(StyleTask(e)) },
         Triple("Add layer", false) { e.command("layer.new.layer") },
     )
-    Grid(all, 2) { (name, on, act), m -> Choice(name, m, on, icon = if (name == "Add layer") Lines.Plus else null, onTap = act) }
+    // Held, two of them open the page with all their kinds.
+    val more = mapOf("Mask" to LayerTab.Masks, "Add layer" to LayerTab.New)
+    Grid(all, 2) { (name, on, act), m -> Choice(name, m, on, icon = if (name == "Add layer") Lines.Plus else null, onLong = more[name]?.let { { e.layerActions = it } }, onTap = act) }
+    if (l.smart) Choice("Smart object", Modifier.fillMaxWidth(), icon = Lines.Box) { e.show(Pane.Smart) }
 }
 
 // --- lists that float ---

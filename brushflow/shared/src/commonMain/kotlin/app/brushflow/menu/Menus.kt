@@ -5,6 +5,7 @@ import app.brushflow.editor.FilterTask
 import app.brushflow.editor.FluidTask
 import app.brushflow.editor.GalleryTask
 import app.brushflow.editor.GridTask
+import app.brushflow.editor.LayerTab
 import app.brushflow.editor.LensTask
 import app.brushflow.editor.RawTask
 import app.brushflow.editor.WideTask
@@ -25,7 +26,13 @@ import app.brushflow.editor.StyleTask
 import app.brushflow.editor.Tool
 import app.brushflow.editor.one
 import app.brushflow.editor.transform
+import app.brushflow.util.nowMillis
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class MenuItem(val name: String, val id: String, val menu: String, val section: String) {
@@ -130,6 +137,22 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("edit.transform.warp") { e.warp() }
         for (c in Cut.entries) put("edit.transform." + c.id.ifEmpty { "convertWarpAnchorPoint" }) { e.warp(c) }
         put("select.selectAndMask") { e.start(RefineTask(e)) }
+        val smart = "layer.smartObjects"
+        put("$smart.editContents") { e.openContents() }
+        put("$smart.replaceContents") { app.pick { path -> e.command("$smart.replaceContents", one("path", path)) } }
+        put("$smart.exportContents") { e.links?.keep?.invoke(e.picture?.active?.smartSource?.get("fileName")?.jsonPrimitive?.content?.replace(".pcraft", ".psd") ?: "Contents.psd", "$smart.exportContents", JsonObject(emptyMap())) }
+        put("$smart.relinkToFile") { link("$smart.relinkToFile") }
+        put("file.placeLinked") { link("file.placeLinked") }
+        put("$smart.convertToLinked") {
+            val name = e.picture?.active?.smartSource?.get("fileName")?.jsonPrimitive?.content ?: "Contents.pcraft"
+            e.links?.linked?.invoke("${nowMillis()} $name")?.let { e.command("$smart.convertToLinked", one("path", it)) }
+        }
+        for ((id, key) in listOf("layer.copyCSS" to "css", "layer.copySvg" to "svg")) put(id) {
+            e.command(id, JsonObject(emptyMap())) { r -> withContext(Dispatchers.Main) { e.copyText(r.jsonObject.getValue(key).jsonPrimitive.content); e.say("Copied") } }
+        }
+        put("layer.quickExportAsPng") { e.links?.keep?.invoke("${e.picture?.active?.name}.png", "layer.quickExportAsPng", JsonObject(emptyMap())) }
+        put("layer.exportAs") { e.links?.keep?.invoke("${e.picture?.active?.name}.psd", "layer.exportAs", JsonObject(emptyMap())) }
+        put("All layer actions") { e.layerActions = LayerTab.New }
         put("filter.filterGallery") { e.start(GalleryTask(e)) }
         put("filter.liquify") { e.start(FluidTask(e)) }
         put("filter.lensCorrection") { e.start(LensTask(e)) }
@@ -193,6 +216,16 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         e.brushTab = tab
         e.brushEditing = true
         e.panelShown = true
+    }
+
+    /** Asks for a file, keeps it where links to it stay good, and hands it to the command [id]. */
+    private fun link(id: String) = app.pick { path ->
+        val to = e.links?.linked?.invoke("${nowMillis()} ${path.substringAfterLast('/')}") ?: path
+        e.run {
+            if (to != path) e.engine.command("brushflow.copyFile", buildJsonObject { put("from", path); put("to", to) })
+            e.engine.command(id, one("path", to))
+            e.strokeDone()
+        }
     }
 
     private fun styled() = (e.picture?.active != null).also { if (!it) e.say("Pick a layer first") }

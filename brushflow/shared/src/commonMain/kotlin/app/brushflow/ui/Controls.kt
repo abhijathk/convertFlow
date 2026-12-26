@@ -147,13 +147,14 @@ fun Choice(
     ground: Color = LocalPalette.current.control,
     side: Dp = 8.dp,
     new: Boolean = false,
+    onLong: (() -> Unit)? = null,
     onTap: () -> Unit,
 ) {
     val p = LocalPalette.current
     val ink = if (on) p.onAccent else p.text
     Row(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (on) p.accent else ground)
-            .tap(enabled = enabled, onTap = onTap).semantics { selected = on }
+            .tap(enabled = enabled, onLong = onLong, onTap = onTap).semantics { selected = on }
             .drawBehind { if (new) drawCircle(if (p.light) p.text else p.accent, 3.5.dp.toPx(), Offset(this.size.width - 8.5.dp.toPx(), 8.5.dp.toPx())) }
             .pale(!enabled).padding(horizontal = side, vertical = 6.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

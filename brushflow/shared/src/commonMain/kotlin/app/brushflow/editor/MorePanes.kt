@@ -418,12 +418,14 @@ internal fun ReferenceView(e: Editor, links: EditorLinks) {
     Acts(2,
         Act("Canvas", on = b.shown && b.photo == null, new = true) { b.photo = null; b.pixels = null; b.shown = true },
         Act("Photo", on = b.shown && b.photo != null, new = true) { links.photo { w, h, px -> b.photo = pictureOf(px, w, h); b.pixels = px; b.shown = true } },
-        Act("Colours", new = true) { (b.pixels ?: e.small?.let { (px, w, h) -> IntArray(w * h) { i -> (255 shl 24) or ((px[i * 4].toInt() and 255) shl 16) or ((px[i * 4 + 1].toInt() and 255) shl 8) or (px[i * 4 + 2].toInt() and 255) } })?.let { e.newPalette(mainColours(it), "Reference") } },
+        Act("Colours", new = true) { (b.pixels ?: e.small?.let { (px, w, h) -> argbOf(px, w * h) })?.let { e.newPalette(mainColours(it), "Reference") } },
         Act("Flip", on = b.flipped, new = true) { b.flipped = !b.flipped },
     )
     Toggle("Keep it over the picture", b.shown) { b.shown = it }
     Hollow("Drag it to where it doesn't hide your work. A tap on it takes the colour there.")
 }
+
+internal fun argbOf(px: ByteArray, count: Int) = IntArray(count) { i -> (255 shl 24) or ((px[i * 4].toInt() and 255) shl 16) or ((px[i * 4 + 1].toInt() and 255) shl 8) or (px[i * 4 + 2].toInt() and 255) }
 
 private fun pictureOf(argb: IntArray, w: Int, h: Int) = imageOf(ByteArray(w * h * 4) { i -> val c = argb[i / 4]; (if (i % 4 == 3) 255 else c shr (16 - i % 4 * 8)).toByte() }, w, h)
 

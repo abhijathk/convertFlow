@@ -88,6 +88,10 @@ data class Picture(
     val guides: Guides = Guides(),
     /** Where the rulers start counting, in picture pixels. */
     val zero: List<Double> = listOf(0.0, 0.0),
+    /** The name of the colour profile inside the picture. */
+    val profile: String? = null,
+    val proofColors: Boolean = false,
+    val gamutWarning: Boolean = false,
 ) {
     /** Strokes go into a mask or a saved selection, where only light and dark count. */
     val masking get() = quickMask || channels.target.kind.let { it != "composite" && it != "color" }
@@ -133,7 +137,23 @@ data class Layer(
     val labelColor: String = "none",
     /** `{"kind", "params"}` of an adjustment layer. */
     val adjustment: JsonObject? = null,
-)
+    val maskEnabled: Boolean? = null,
+    val maskLinked: Boolean? = null,
+    val hasVectorMask: Boolean = false,
+    val vectorMaskEnabled: Boolean? = null,
+    val vectorMaskLinked: Boolean? = null,
+    /** `{"fileName", "kind"}` of a smart object. */
+    val smartSource: JsonObject? = null,
+    val smartFilters: List<SmartFilter> = emptyList(),
+    val smartFiltersEnabled: Boolean? = null,
+    val stackMode: String? = null,
+) {
+    val smart get() = kind == "Smart Object"
+}
+
+/** A filter that lies on a smart object. */
+@Serializable
+data class SmartFilter(val command: String, val params: JsonObject? = null, val visible: Boolean = true, val opacity: Float = 1f, val blend: String = "Normal")
 
 @Serializable
 data class Command(

@@ -204,7 +204,7 @@ internal fun ChannelWork(e: Editor) {
     if (adding) NameWindow("New channel", if (e.picture?.hasSelection == true) "It holds what is selected now." else "It starts empty. Paint on it to select with a brush.", "Alpha ${list.rows("alpha").size + 1}", { adding = false }, "Add") { name ->
         if (e.picture?.hasSelection == true) e.command("select.saveSelection") { put("name", name) } else e.command("channel.new") { put("name", name) }
     }
-    fun can(id: String) = e.commands.firstOrNull { it.id == id }?.enabled == true
+    val can = e.can()
     Acts(2,
         Act("Apply Image") { e.menu("image.applyImage") }, Act("Calculations") { e.menu("image.calculations") },
         Act("Trap", can("image.trap")) { e.menu("image.trap") }, Act("Colour Table", can("image.mode.colorTable")) { e.menu("image.mode.colorTable") },

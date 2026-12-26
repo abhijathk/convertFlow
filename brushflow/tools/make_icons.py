@@ -14,7 +14,7 @@ from pathlib import Path
 OUT = Path(__file__).parent.parent / "shared/src/commonMain/kotlin/app/brushflow/icons"
 
 LINES = """
-arrow-down-to-line arrow-left arrow-right align-justify bird blend bold box brush camera
+arrow-down-to-line ellipsis arrow-left arrow-right align-justify bird blend bold box brush camera
 carets-to-axis-dashed-horizontal case-lower case-upper check chevron-down chevron-left chevron-right chevron-up circle
 clapperboard clipboard cloud copy corner-left-down crop download eighth-notes eraser eye eye-off file-type film fish
 flower folder folder-open heart hexagon history image image-plus italic lasso layers-3 layout-grid leaf link list lock

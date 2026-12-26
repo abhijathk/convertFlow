@@ -56,6 +56,10 @@ class EditorLinks(
     val exportBrush: (String) -> Unit = {},
     /** Asks for a file and gives its path. */
     val pick: ((path: String) -> Unit) -> Unit = {},
+    /** Where a file is kept that a picture links to. */
+    val linked: (name: String) -> String = { it },
+    /** Takes a photo and makes a palette from it. */
+    val cameraPalette: () -> Unit = {},
     val pickPhoto: ((path: String) -> Unit) -> Unit = {},
     /** Runs a command that writes a file of this name, then keeps the file where the user's files are. */
     val keep: (name: String, id: String, params: JsonObject) -> Unit = { _, _, _ -> },
@@ -73,6 +77,8 @@ val LocalUpright = staticCompositionLocalOf { false }
 fun EditorScreen(e: Editor, links: EditorLinks, over: (@Composable (upright: Boolean) -> Unit)? = null) {
     val p = LocalPalette.current
     androidx.compose.runtime.SideEffect { e.links = links }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    androidx.compose.runtime.SideEffect { e.copyText = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) } }
     BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
         when {
             e.studio != null -> CompositionLocalProvider(LocalUpright provides (maxWidth <= maxHeight)) { e.studio?.let { StudioScreen(e, it) } }
@@ -127,7 +133,7 @@ private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Un
                             Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
                         }
                     }
-                    if (e.barShown) Box {
+                    if (e.barShown && e.layerActions == null) Box {
                         OptionsBar(e, Modifier.fillMaxWidth())
                         Handle("Minimise the bottom bar", Lines.ChevronDown, false, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp)) { e.barShown = false }
                     }
@@ -165,7 +171,7 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
                     .padding(start = 22.dp, end = 22.dp, top = if (e.panelShown) 26.dp else 20.dp, bottom = 18.dp),
                 Arrangement.spacedBy(13.dp),
             ) {
-                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(334.dp) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
+                if (e.panelShown) Box(Modifier.fillMaxWidth().then(if (e.task == null) Modifier.height(when (e.tab) { PanelTab.Colour -> 356.dp; PanelTab.Brushes -> 404.dp; else -> 334.dp }) else Modifier.heightIn(max = 334.dp))) { WidePanel(e, links) }
                 if (e.barShown || e.task != null) OptionsBar(e, Modifier.fillMaxWidth(), plain = true)
                 Box(Modifier.height(50.dp).fillMaxWidth())
             }
@@ -184,6 +190,10 @@ private fun Sheet(e: Editor, modifier: Modifier) = Box(modifier.clip(RoundedCorn
     CanvasView(e)
     MarksOver(e)
     QuickRing(e)
+    if (e.layerActions != null) {
+        Box(Modifier.fillMaxSize().tap("Close the layer actions") { e.layerActions = null })
+        LayerActions(e, Modifier.align(Alignment.TopCenter).padding(10.dp).fillMaxWidth())
+    }
     SnapBar(e, Modifier.align(Alignment.TopCenter).padding(top = 18.dp))
 }
 
@@ -194,6 +204,7 @@ private fun Header(e: Editor, links: EditorLinks, short: Boolean) {
     val count = if (layers == 1) "1 layer" else "$layers layers"
     val more = if (picture == null) "" else if (short) "$count · ${if (e.saved) "saved" else "saving"}" else "${picture.width} × ${picture.height} · $count"
     if (e.everyFilter && e.task == null) return TopBar("Every filter", "Tap one, then slide on the picture or paint it on", Lines.ChevronLeft, "Back to the picture", { e.everyFilter = false }) { HeaderButtons(e, links) }
+    if (e.inside.isNotEmpty()) return TopBar(picture?.name.orEmpty(), "Inside ${e.inside.last()}", Lines.ChevronLeft, "Put the contents back", e::leaveContents) { HeaderButtons(e, links) }
     TopBar(picture?.name.orEmpty(), more, Lines.LayoutGrid, "Back to gallery", links.back) { HeaderButtons(e, links) }
 }
 

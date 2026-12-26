@@ -193,9 +193,9 @@ export! {
 
     fn Java_app_brushflow_engine_NativeEngine_renderPage(env, handle: jlong, factor: jint, px: jint, py: jint, side: jint, x0: jint, y0: jint, x1: jint, y1: jint, out: JByteArray<'l>) -> jboolean {
         let Ok(mut bytes) = env.convert_byte_array(&out) else { return 0 };
-        let done = with(handle, |s| Ok((s.shown(), s.eyes()))).and_then(|(doc, eyes)| guarded(|| {
+        let done = with(handle, |s| Ok((s.shown(), s.glass(), s.eyes()))).and_then(|(doc, glass, eyes)| guarded(|| {
             let doc = doc.ok_or("no picture is open")?;
-            studio::render_seen(&doc, eyes.as_ref(), factor as u32, px, py, side as u32, Rect::new(x0, y0, x1, y1), &mut bytes)?;
+            studio::render_seen(&doc, glass.as_deref(), eyes.as_ref(), factor as u32, px, py, side as u32, Rect::new(x0, y0, x1, y1), &mut bytes)?;
             Ok(bytes)
         }));
         done.is_ok_and(|b| put(env, &out, &b)).into()
@@ -212,14 +212,14 @@ export! {
 
     fn Java_app_brushflow_engine_NativeEngine_thumbnail(env, handle: jlong, layer: jlong, side: jint, out: JByteArray<'l>) -> jint {
         let size = sized(env, &out);
-        let done = with(handle, |s| Ok(s.committed())).and_then(|doc| guarded(|| {
+        let done = with(handle, |s| Ok((s.committed(), s.glass()))).and_then(|(doc, glass)| guarded(|| {
             let doc = doc.ok_or("no picture is open")?;
             let mut bytes = vec![0; size];
             let (w, h) = match u64::try_from(layer) {
                 Ok(id) => studio::layer_thumbnail(&doc, id, side as u32, &mut bytes)?,
                 // Below -1 stand the layers' masks.
                 Err(_) if layer < -1 => studio::mask_thumbnail(&doc, (-1 - layer) as u64, side as u32, &mut bytes)?,
-                Err(_) => studio::thumbnail(&doc, side as u32, &mut bytes),
+                Err(_) => studio::thumbnail(&doc, glass.as_deref(), side as u32, &mut bytes),
             };
             Ok((w, h, bytes))
         }));

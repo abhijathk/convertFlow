@@ -67,6 +67,7 @@ class FolderFiles(root: File, private val temporary: File) : Files {
     }
 
     override fun passing(name: String): String = File(temporary, name).path
+    override fun linked(name: String): String = File(File(library).parentFile, "linked").also { it.mkdirs() }.resolve(name).path
     override fun passingFolder(name: String): String = File(temporary, name).also { it.deleteRecursively(); it.mkdirs() }.path
     override fun inside(folder: String) = File(folder).walk().filter { it.isFile }.map { it.path }.sorted().toList()
 

@@ -3,8 +3,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::channels::{Eyes, Kept, Look, Sheer};
+use crate::screen::Glass;
 use photocraft_doc::{Document, LayerId};
 use photocraft_engine::brush_cmds::{LiveStroke, LiveStrokeExt, mixer_live::LiveMixer};
+use photocraft_engine::color_cmds::{ColorExt, embedded_profile};
 use photocraft_engine::paint::StrokePoint;
 use photocraft_engine::retouch_cmds::{LiveDab, LiveRetouch, LiveRetouchExt};
 use photocraft_engine::{Session, command_specs};
@@ -54,6 +56,16 @@ fn flatten(layers: Value, depth: u32, doc: &Document, out: &mut Vec<Value>) {
         if let Some(l) = row["id"].as_u64().and_then(|id| doc.layer(LayerId(id))) {
             row["alphaLocked"] = json!(l.locks.transparency && !doc.is_background(l.id));
             row["locked"] = json!(l.locks.all);
+            if let Some(m) = &l.mask {
+                row["maskEnabled"] = json!(m.enabled);
+                row["maskLinked"] = json!(m.linked);
+            }
+            if let Some(m) = &l.vector_mask {
+                row["vectorMaskLinked"] = json!(m.linked);
+            }
+            if let photocraft_doc::LayerContent::Smart(s) = &l.content {
+                row["stackMode"] = json!(s.stack_mode.map(|m| m.id()));
+            }
             row["hasEffects"] = json!(!l.effects.items.is_empty());
         }
         row["depth"] = json!(depth);
@@ -129,6 +141,7 @@ pub struct Studio {
     /// The document and revision the caller last drew.
     drawn: Option<(u64, u64)>,
     eyes: Option<Eyes>,
+    glass: Option<Arc<Glass>>,
     pad: crate::brushes::Pad,
     puppet: Option<crate::warps::Puppet>,
     sheer: Option<Sheer>,
@@ -154,6 +167,7 @@ impl Studio {
             writer: PcraftWriter::new(),
             drawn: None,
             eyes: None,
+            glass: None,
             pad: crate::brushes::Pad::default(),
             puppet: None,
             sheer: None,
@@ -232,6 +246,12 @@ impl Studio {
             "brushflow.writeText" => {
                 let path = params["path"].as_str().ok_or("need `path`")?;
                 std::fs::write(path, params["text"].as_str().unwrap_or_default()).map_err(text)?;
+                Ok(Value::Null)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.copyFile" => {
+                let place = |key: &str| params[key].as_str().ok_or_else(|| format!("need `{key}`"));
+                std::fs::copy(place("from")?, place("to")?).map_err(text)?;
                 Ok(Value::Null)
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -360,6 +380,10 @@ impl Studio {
         };
         v["guides"] = json!({"vertical": guides(true, &doc.guides.vertical), "horizontal": guides(false, &doc.guides.horizontal)});
         v["zero"] = json!(doc.ruler_origin);
+        v["profile"] = json!(embedded_profile(&doc).map(|p| p.description.clone()));
+        let proof = self.session.color().proof(doc.id);
+        v["proofColors"] = json!(proof.enabled);
+        v["gamutWarning"] = json!(proof.gamut_warning);
         v
     }
 
@@ -565,6 +589,11 @@ impl Studio {
             self.eyes = eyes;
             self.drawn = None;
         }
+        let glass = self.look_through();
+        if glass != self.glass {
+            self.glass = glass;
+            self.drawn = None;
+        }
         let Some(d) = self.session.active() else {
             return if self.drawn.take().is_some() { Damage::All } else { Damage::None };
         };
@@ -581,6 +610,21 @@ impl Studio {
 
     /// The picture to draw: with the stroke so far while one is being drawn. Cheap; rendering it needs no lock on `self`.
     pub fn shown(&self) -> Option<Arc<Document>> {
+        let doc = self.drawn_on()?;
+        // A duotone shows its inks.
+        Some(photocraft_engine::mode_cmds::display_document(&doc).map_or(doc, Arc::new))
+    }
+
+    /// What the screen makes of the colours of [`Self::shown`], or `None` when they go to it unchanged.
+    pub fn glass(&self) -> Option<Arc<Glass>> {
+        self.look_through()
+    }
+
+    fn look_through(&self) -> Option<Arc<Glass>> {
+        Glass::of(&self.session, &self.session.active()?.doc, self.glass.clone())
+    }
+
+    fn drawn_on(&self) -> Option<Arc<Document>> {
         if let Some(doc) = self.stroke.as_ref().and_then(Stroke::doc) {
             return Some(doc.clone());
         }
@@ -611,8 +655,8 @@ impl Studio {
 }
 
 /// [`render_part`] as `eyes` show it.
-pub fn render_seen(doc: &Document, eyes: Option<&Eyes>, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
-    render_part(doc, factor, px, py, side, part, out)?;
+pub fn render_seen(doc: &Document, glass: Option<&Glass>, eyes: Option<&Eyes>, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
+    render_through(doc, glass, factor, px, py, side, part, out)?;
     let Some(eyes) = eyes else { return Ok(()) };
     let (k, n) = (factor as i32, side as i32);
     let part = part.intersect(&Rect::new(0, 0, n, n));
@@ -643,6 +687,12 @@ pub fn render_page(doc: &Document, factor: u32, px: i32, py: i32, side: u32, out
 
 /// The cells `part` of a page again, counted from its corner. The rest of `out` stays as it is.
 pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
+    render_through(doc, None, factor, px, py, side, part, out)
+}
+
+/// [`render_part`] with the colours the screen needs.
+#[allow(clippy::too_many_arguments)]
+pub fn render_through(doc: &Document, glass: Option<&Glass>, factor: u32, px: i32, py: i32, side: u32, part: Rect, out: &mut [u8]) -> Res<()> {
     let (k, n) = (factor as i32, side as i32);
     let part = part.intersect(&Rect::new(0, 0, n, n));
     if out.len() < (side * side * 4) as usize {
@@ -658,7 +708,7 @@ pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, par
     if k > 4 {
         let page = photocraft_compose::viewport::render_page(doc, source, factor, Interrupt::NONE)?;
         for (y, line) in page.px.chunks_exact((page.rect.width() as usize).max(1)).enumerate() {
-            put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, side as usize, out);
+            put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, side as usize, glass, out);
         }
         return Ok(());
     }
@@ -670,7 +720,7 @@ pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, par
         for (i, rows) in drawn.px.chunks(width * k as usize).enumerate() {
             let y = ((top - corner.1) / k) as usize + i;
             if k == 1 {
-                put(rows.iter().copied(), part.x0 as usize, y, side as usize, out);
+                put(rows.iter().copied(), part.x0 as usize, y, side as usize, glass, out);
                 continue;
             }
             let mut sums = vec![[0f32; 4]; width.div_ceil(k as usize)];
@@ -687,7 +737,7 @@ pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, par
                 let a = if s[3] > 0.0 { s[3] } else { 1.0 };
                 [s[0] / a, s[1] / a, s[2] / a, s[3] / area]
             });
-            put(mean, part.x0 as usize, y, side as usize, out);
+            put(mean, part.x0 as usize, y, side as usize, glass, out);
         }
         top = strip.y1;
     }
@@ -697,13 +747,16 @@ pub fn render_part(doc: &Document, factor: u32, px: i32, py: i32, side: u32, par
 /// The colours of `part` into a picture of this width, premultiplied.
 pub(crate) fn put_part(px: &[[f32; 4]], part: Rect, width: usize, out: &mut [u8]) {
     for (y, line) in px.chunks_exact(part.width() as usize).enumerate() {
-        put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, width, out);
+        put(line.iter().copied(), part.x0 as usize, part.y0 as usize + y, width, None, out);
     }
 }
 
 /// One row of colours into a page, premultiplied.
-fn put(line: impl Iterator<Item = [f32; 4]>, x: usize, y: usize, side: usize, out: &mut [u8]) {
+fn put(line: impl Iterator<Item = [f32; 4]>, x: usize, y: usize, side: usize, glass: Option<&Glass>, out: &mut [u8]) {
     let row = &mut out[(y * side + x) * 4..(y + 1) * side * 4];
+    if let Some(glass) = glass {
+        return glass.row(line, row.as_chunks_mut::<4>().0);
+    }
     for ([r, g, b, a], o) in line.zip(row.as_chunks_mut::<4>().0) {
         let a = a.clamp(0.0, 1.0);
         let q = |v: f32| (v.clamp(0.0, 1.0) * a * 255.0 + 0.5) as u8;
@@ -792,8 +845,12 @@ pub fn mask_thumbnail(doc: &Document, layer: u64, side: u32, out: &mut [u8]) -> 
 }
 
 /// The whole picture fitted into `side` × `side`, as premultiplied RGBA. Returns its width and height.
-pub fn thumbnail(doc: &Document, side: u32, out: &mut [u8]) -> (u32, u32) {
+pub fn thumbnail(doc: &Document, glass: Option<&Glass>, side: u32, out: &mut [u8]) -> (u32, u32) {
     let image = photocraft_compose::thumbnail(doc, side);
+    if let Some(glass) = glass {
+        glass.row(image.pixels.as_chunks::<4>().0.iter().map(|c| c.map(|v| f32::from(v) / 255.0)), out.as_chunks_mut::<4>().0);
+        return (image.width, image.height);
+    }
     premultiply(&image.pixels, out);
     (image.width, image.height)
 }
