@@ -208,6 +208,7 @@ name = "brushflow-engine"
 version = "0.1.0"
 dependencies = [
  "jni",
+ "photocraft-algo",
  "photocraft-color",
  "photocraft-compose",
  "photocraft-doc",
@@ -217,6 +218,7 @@ dependencies = [
  "photocraft-io",
  "photocraft-raster",
  "photocraft-vector",
+ "serde",
  "serde_json",
  "tempfile",
 ]

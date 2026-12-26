@@ -137,7 +137,7 @@ class TransformTask(private val e: Editor, how: String, private val start: Corne
     @Composable
     override fun RowScope.Bar(e: Editor) {
         for ((name, w) in listOf("Free" to Way.Free, "Uniform" to Way.Uniform, "Distort" to Way.Distort)) Choice(name, on = way == w, side = 13.dp) { way = w }
-        Choice("Warp", side = 13.dp) { e.finishTask(); e.menu("edit.transform.warp") }
+        Choice("Warp", side = 13.dp) { e.finishTask(); e.warp() }
         ValueSlider("Angle", frame.angle, -180f..180f, Modifier.weight(1f), text = { "${it.roundToInt()}°".replace('-', '−') }) { turnTo(it.roundToInt() + catch(it.roundToInt().toFloat())) }
         Choice("Reset", side = 13.dp) { change(start) }
         Choice("Done", side = 13.dp) { e.finishTask() }
@@ -161,7 +161,18 @@ class TransformTask(private val e: Editor, how: String, private val start: Corne
         }
         Pairs(*picks.toTypedArray())
         Heading("Transform")
-        Grid(listOf(Way.Free, Way.Rotate, Way.Skew, Way.Distort, Way.Perspective), 3) { w, mod -> Choice(w.label, mod, on = way == w, side = 2.dp) { way = w } }
+        Grid(listOf(Way.Free, Way.Rotate, Way.Skew, Way.Distort, Way.Perspective, null), 3) { w, mod ->
+            if (w == null) Choice("Warp", mod, side = 2.dp) { e.finishTask(); e.warp() } else Choice(w.label, mod, on = way == w, side = 2.dp) { way = w }
+        }
+        Bends()
+    }
+
+    @Composable
+    private fun ColumnScope.Bends() {
+        fun go(act: () -> Unit) = { e.finishTask(); act() }
+        Grid(listOf("Again" to { e.leaveTask(); e.menu("edit.transform.again") }, "Puppet Warp" to go { e.puppet() }, "Perspective Warp" to go { e.perspectiveWarp() }), 3) { (n, act), m -> Choice(n, m, side = 2.dp, onTap = act) }
+        Heading("Split the warp")
+        Grid(listOf(Cut.Across, Cut.Down, Cut.Both, Cut.Remove), 2) { c, m -> Choice(c.label, m, side = 4.dp) { e.finishTask(); e.warp(c) } }
     }
 
     @Composable
@@ -203,6 +214,7 @@ class TransformTask(private val e: Editor, how: String, private val start: Corne
             Toggle("Snap", snap) { snap = it }
             Toggle("Keep proportions", keep) { keep = it }
             Toggle("Magnetic angles, every 15°", magnetic) { magnetic = it }
+            Bends()
             return
         }
         Heading("Turn and flip")
@@ -228,18 +240,25 @@ class TransformTask(private val e: Editor, how: String, private val start: Corne
     }
 }
 
-/** Starts moving and shaping the layer in hand, or what is selected of it. */
-fun Editor.transform(how: String) {
-    val p = picture ?: return
-    val l = p.active ?: return say("Pick a layer first")
+/** The frame around the layer in hand, or around what is selected of it. Says why when there is none. */
+internal fun Editor.box(): Corners? {
+    fun no(why: String) = say(why).let { null }
+    val p = picture ?: return null
+    val l = p.active ?: return no("Pick a layer first")
     val s = p.selectionBounds?.map { it.toFloat() }
     val b = l.bounds.map { it.toFloat() }
-    if (b.size < 4 || b[2] <= 0 || b[3] <= 0) return say("This layer is empty")
+    if (b.size < 4 || b[2] <= 0 || b[3] <= 0) return no("This layer is empty")
     val x0 = maxOf(b[0], s?.get(0) ?: b[0])
     val y0 = maxOf(b[1], s?.get(1) ?: b[1])
     val x1 = minOf(b[0] + b[2], s?.let { it[0] + it[2] } ?: (b[0] + b[2]))
     val y1 = minOf(b[1] + b[3], s?.let { it[1] + it[3] } ?: (b[1] + b[3]))
-    if (x1 <= x0 || y1 <= y0) return say("The selection holds nothing of this layer")
+    if (x1 <= x0 || y1 <= y0) return no("The selection holds nothing of this layer")
+    return Corners.box(x0, y0, x1 - x0, y1 - y0)
+}
+
+/** Starts moving and shaping the layer in hand, or what is selected of it. */
+fun Editor.transform(how: String) {
+    val b = box() ?: return
     if (tool != Tool.Move) pick(Tool.Move)
-    start(TransformTask(this, how, Corners.box(x0, y0, x1 - x0, y1 - y0)))
+    start(TransformTask(this, how, b))
 }

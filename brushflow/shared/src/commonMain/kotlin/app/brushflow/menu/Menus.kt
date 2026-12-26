@@ -1,5 +1,9 @@
 package app.brushflow.menu
 
+import app.brushflow.editor.Cut
+import app.brushflow.editor.perspectiveWarp
+import app.brushflow.editor.puppet
+import app.brushflow.editor.warp
 import app.brushflow.editor.CommandTask
 import app.brushflow.editor.Editor
 import app.brushflow.editor.Fx
@@ -115,6 +119,10 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("edit.search", app.search)
         for (t in listOf("edit.freeTransform", "edit.transform.scale", "edit.transform.rotate", "edit.transform.skew", "edit.transform.distort", "edit.transform.perspective"))
             put(t) { e.transform(t.substringAfterLast('.')) }
+        put("edit.transform.warp") { e.warp() }
+        for (c in Cut.entries) put("edit.transform." + c.id.ifEmpty { "convertWarpAnchorPoint" }) { e.warp(c) }
+        put("edit.puppetWarp") { e.puppet() }
+        put("edit.perspectiveWarp") { e.perspectiveWarp() }
         put("view.zoomIn") { e.zoomBy(1.5f) }
         put("view.zoomOut") { e.zoomBy(1 / 1.5f) }
         put("view.fitOnScreen") { e.fit() }

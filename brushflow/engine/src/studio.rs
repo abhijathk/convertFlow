@@ -128,6 +128,7 @@ pub struct Studio {
     drawn: Option<(u64, u64)>,
     eyes: Option<Eyes>,
     pad: crate::brushes::Pad,
+    puppet: Option<crate::warps::Puppet>,
     #[cfg(not(target_arch = "wasm32"))]
     library: Option<crate::brushes::Library>,
 }
@@ -148,6 +149,7 @@ impl Studio {
             drawn: None,
             eyes: None,
             pad: crate::brushes::Pad::default(),
+            puppet: None,
             #[cfg(not(target_arch = "wasm32"))]
             library: None,
         }
@@ -191,6 +193,18 @@ impl Studio {
             "brushflow.fitPath" => crate::paths::fitted(&params),
             "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),
             "brushflow.curvature" => crate::paths::curved(&params),
+            "brushflow.warp" => crate::warps::warp(&params),
+            "brushflow.planes" => crate::warps::planes(&params),
+            "brushflow.puppet.begin" => {
+                self.puppet = Some(crate::warps::Puppet::begin(&self.session)?);
+                Ok(Value::Null)
+            }
+            "brushflow.puppet.solve" => self.puppet.as_mut().ok_or("no puppet warp is open")?.solve(&params),
+            "brushflow.puppet.rest" => self.puppet.as_ref().ok_or("no puppet warp is open")?.rest(&params),
+            "brushflow.puppet.end" => {
+                self.puppet = None;
+                Ok(Value::Null)
+            }
             "brushflow.strokePath" => {
                 // The engine strokes a path with the brush in its hand.
                 let brush = photocraft_engine::brush_cmds::resolve_brush(&self.session, &params["with"], id).map_err(text)?;
