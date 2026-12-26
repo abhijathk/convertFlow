@@ -67,6 +67,18 @@ class FolderFiles(root: File, private val temporary: File) : Files {
     }
 
     override fun passing(name: String): String = File(temporary, name).path
+    override fun clearPassing(): Long {
+        val all = temporary.listFiles().orEmpty()
+        val size = temporary.walk().filter { it.isFile }.sumOf { it.length() }
+        all.forEach { it.deleteRecursively() }
+        return size
+    }
+
+    private val history = File(root, "history.txt")
+    override val logFile: String = history.path
+    override fun log(line: String) = history.appendText(line + "\n")
+    override fun clearLog() { history.delete() }
+
     override fun linked(name: String): String = File(File(library).parentFile, "linked").also { it.mkdirs() }.resolve(name).path
     override fun passingFolder(name: String): String = File(temporary, name).also { it.deleteRecursively(); it.mkdirs() }.path
     override fun inside(folder: String) = File(folder).walk().filter { it.isFile }.map { it.path }.sorted().toList()

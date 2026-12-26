@@ -53,9 +53,9 @@ class ExportTask(private val app: App) : Task("Export As") {
     private var quality by mutableStateOf(90)
     private var transparency by mutableStateOf(true)
     private var small by mutableStateOf(false)
-    private var srgb by mutableStateOf(true)
+    private var srgb by mutableStateOf(app.settings.exportSrgb)
     private var profile by mutableStateOf(true)
-    private var contact by mutableStateOf(false)
+    private var contact by mutableStateOf(app.settings.contact)
 
     private class Made(val how: Pair<String, JsonObject>, val path: String, val bytes: Long)
 
@@ -109,7 +109,7 @@ class ExportTask(private val app: App) : Task("Export As") {
                 if (!stopped) {
                     if (share) withContext(Dispatchers.Main) { app.device.share(listOf(m.path)) }
                     else {
-                        val where = app.device.keep(m.path)
+                        val where = app.store(m.path)
                         withContext(Dispatchers.Main) { app.editor.say("Saved in $where") }
                     }
                 }
@@ -157,7 +157,7 @@ class ExportTask(private val app: App) : Task("Export As") {
     override fun ColumnScope.More(e: Editor) {
         if (!LocalUpright.current) Heading("Other exports")
         Pairs(
-            { Choice("Quick Export as PNG", it) { use("Best quality"); e.finishTask() } },
+            { Choice("Quick Export as ${app.settings.quickFormat.uppercase()}", it) { e.leaveTask(); app.quickExport() } },
             { Choice("Share", it) { export(true) } },
         )
         Commands(

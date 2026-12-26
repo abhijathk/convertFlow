@@ -19,7 +19,8 @@ import kotlinx.serialization.json.put
 /** Saves the picture under another name: in the gallery, or as a file for other apps. */
 class SaveAsTask(private val app: App) : OptionTask(app.editor, "Save As", "Save", "Files go where the tablet keeps its downloads and pictures") {
     private var name by mutableStateOf(app.editor.picture?.name.orEmpty())
-    private var format by mutableStateOf("psd")
+    private val offered = Formats.keys.filter { app.settings.formats.isEmpty() || it in app.settings.formats || it == GALLERY }
+    private var format by mutableStateOf(offered.first())
     private var layers by mutableStateOf(true)
     private var profile by mutableStateOf(true)
     private var copy by mutableStateOf(false)
@@ -37,7 +38,7 @@ class SaveAsTask(private val app: App) : OptionTask(app.editor, "Save As", "Save
         }
         e.run {
             e.engine.export(path, format, how)
-            val where = app.device.keep(path)
+            val where = app.store(path)
             withContext(Dispatchers.Main) {
                 // The picture goes on under the name the user gave it, unless this was only a copy.
                 if (!copy) app.nameOpen(n)
@@ -48,13 +49,13 @@ class SaveAsTask(private val app: App) : OptionTask(app.editor, "Save As", "Save
 
     @Composable
     override fun ColumnScope.Side(e: Editor) {
-        Pairs({ Field(name, "Name", it) { n -> name = n } }, { ChoicePicker("Format", format, Formats.keys.toList(), it, Formats::getValue) { f -> format = f } })
+        Pairs({ Field(name, "Name", it) { n -> name = n } }, { ChoicePicker("Format", format, offered, it, Formats::getValue) { f -> format = f } })
         Toggle("Layers", layers && layered, enabled = layered && format != GALLERY) { layers = it }
         Toggle("Colour profile", profile || format == GALLERY, enabled = format != GALLERY) { profile = it }
         Toggle("As a copy", copy) { copy = it }
     }
 
-    private companion object {
+    companion object {
         const val GALLERY = "gallery"
         val Formats = linkedMapOf(
             "psd" to "PSD", "psb" to "PSB (very large)", GALLERY to "In the gallery", "tiff" to "TIFF", "png" to "PNG", "jpg" to "JPG", "pdf" to "PDF", "webp" to "WebP", "jxl" to "JPEG XL",

@@ -29,6 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.brushflow.editor.EditorScreen
+import app.brushflow.editor.Window
+import app.brushflow.ui.Choice
+import app.brushflow.ui.Grid
 import app.brushflow.menu.MenuScreen
 import app.brushflow.menu.SearchWindow
 import app.brushflow.ui.BrushFlowTheme
@@ -54,7 +57,7 @@ fun AppScreen(app: App) {
             // The design is drawn for 1280 × 800. On a smaller tablet everything shrinks a little instead of falling out of the screen.
             val fit = minOf(1f, minOf(maxWidth, maxHeight) / 760.dp, maxOf(maxWidth, maxHeight) / 1180.dp).coerceAtLeast(.7f)
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) { Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale * s.textSize)) { Box(Modifier.fillMaxSize()) {
             when (app.screen) {
                 Screen.Gallery -> Gallery(app, upright)
                 Screen.New -> NewImage(app, upright)
@@ -78,10 +81,19 @@ fun AppScreen(app: App) {
                     { n -> app.set { copy(lately = (listOf(n) + (lately - n)).take(8)) } },
                 ) { app.over = Over.Nothing }
             }
+            app.big?.let { BigCard(app, it) }
             app.busy?.let { BusyCard(it) }
             } }
         }
     }
+}
+
+/** A new picture is larger than this tablet's memory likes. */
+@Composable
+private fun BigCard(app: App, size: Pair<Int, Int>) = Window("This picture is very large", { app.big = null }) {
+    val p = app.editor.picture
+    Label("At ${p?.width} × ${p?.height} there is little memory left for layers and undo steps. A smaller copy works better here. The original file stays as it is.", size = 15, colour = LocalPalette.current.secondary, lines = 6)
+    Grid(listOf("Keep the size", "Use ${size.first} × ${size.second}"), 2) { n, m -> Choice(n, m, on = n.startsWith("Use")) { if (n.startsWith("Use")) app.shrink(size) else app.big = null } }
 }
 
 @Composable

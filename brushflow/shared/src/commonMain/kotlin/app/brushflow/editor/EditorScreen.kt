@@ -123,33 +123,37 @@ private fun Landscape(e: Editor, links: EditorLinks, over: (@Composable () -> Un
             }
             if (e.everyFilter) {
                 ToolBar(e, upright = true, Modifier.fillMaxHeight())
-                EveryFilter(e, Modifier.padding(start = 98.dp).fillMaxSize())
+                EveryFilter(e, Modifier.padding(start = barWidth(e) + 14.dp).fillMaxSize())
                 return@Box
             }
+            val swapped = e.habits.toolsRight
+            val wide = if (left != null) 236.dp else barWidth(e)
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.width(if (left != null) 236.dp else 84.dp).fillMaxHeight())
+                if (swapped) { if (e.panelShown) SidePanel(e, links, Modifier.width(320.dp).fillMaxHeight()) } else Box(Modifier.width(wide).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Sheet(e, Modifier.fillMaxSize())
                         if (!e.barShown) {
-                            if (e.task == null && e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
-                            Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
+                            if (e.task == null && e.tool.reach == Reach.Stroke && e.habits.edgeSliders) EdgeSliders(e, Modifier.align(if (swapped) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 12.dp))
+                            if (!e.habits.locked) Handle("Show the bottom bar", Lines.ChevronUp, false, Modifier.align(Alignment.BottomCenter)) { e.barShown = true }
                         }
                     }
                     if (e.barShown && e.layerActions == null) Box {
                         OptionsBar(e, Modifier.fillMaxWidth())
-                        Handle("Minimise the bottom bar", Lines.ChevronDown, false, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp)) { e.barShown = false }
+                        if (!e.habits.locked) Handle("Minimise the bottom bar", Lines.ChevronDown, false, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp)) { e.barShown = false }
                     }
                 }
-                if (e.panelShown) SidePanel(e, links, Modifier.width(320.dp).fillMaxHeight())
+                if (swapped) Box(Modifier.width(wide).fillMaxHeight()) else if (e.panelShown) SidePanel(e, links, Modifier.width(320.dp).fillMaxHeight())
             }
-            Handle(
-                if (e.panelShown) "Minimise the right panel" else "Show the right panel",
-                if (e.panelShown) Lines.ChevronRight else Lines.ChevronLeft, true,
-                Modifier.align(Alignment.CenterEnd).offset(x = if (e.panelShown) (-317).dp else 14.dp),
+            val out = if (e.panelShown) (-317).dp else 14.dp
+            if (!e.habits.locked) Handle(
+                if (e.panelShown) "Minimise the side panel" else "Show the side panel",
+                if (e.panelShown != swapped) Lines.ChevronRight else Lines.ChevronLeft, true,
+                Modifier.align(if (swapped) Alignment.CenterStart else Alignment.CenterEnd).offset(x = if (swapped) -out else out),
             ) { e.panelShown = !e.panelShown }
-            if (left == null) ToolBar(e, upright = true, Modifier.fillMaxHeight())
-            else Column(Modifier.width(236.dp).fillMaxHeight().clip(RoundedCornerShape(23.dp)).background(p.panel).padding(horizontal = 12.dp, vertical = 14.dp), Arrangement.spacedBy(2.dp)) { with(left) { Left(e) } }
+            val side = Modifier.align(if (swapped) Alignment.CenterEnd else Alignment.CenterStart)
+            if (left == null) ToolBar(e, upright = true, side.fillMaxHeight())
+            else Column(side.width(236.dp).fillMaxHeight().clip(RoundedCornerShape(23.dp)).background(p.panel).padding(horizontal = 12.dp, vertical = 14.dp), Arrangement.spacedBy(2.dp)) { with(left) { Left(e) } }
         }
     }
 }
@@ -178,7 +182,7 @@ private fun Portrait(e: Editor, links: EditorLinks, over: (@Composable () -> Uni
                 if (e.barShown || e.task != null) OptionsBar(e, Modifier.fillMaxWidth(), plain = true)
                 Box(Modifier.height(50.dp).fillMaxWidth())
             }
-            Handle(
+            if (!e.habits.locked) Handle(
                 if (e.panelShown) "Minimise the panel" else "Show the panel", if (e.panelShown) Lines.ChevronDown else Lines.ChevronUp, false,
                 Modifier.align(Alignment.TopCenter).offset(y = 4.dp), 28.dp,
             ) { e.panelShown = !e.panelShown }

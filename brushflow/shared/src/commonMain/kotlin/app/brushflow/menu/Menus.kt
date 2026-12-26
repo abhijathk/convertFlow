@@ -94,6 +94,12 @@ class AppActions(
     val share: () -> Unit,
     val search: () -> Unit,
     val settings: (page: String) -> Unit,
+    /** Null starts the chosen workspace afresh. */
+    val workspace: (name: String?) -> Unit,
+    val lock: () -> Unit,
+    val quickExport: () -> Unit,
+    /** Menu items the user does not want to see. */
+    val hidden: (key: String) -> Boolean,
     val theme: (String) -> Unit,
     /** Asks for a picture and gives its path. */
     val pick: ((path: String) -> Unit) -> Unit,
@@ -128,7 +134,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("file.saveACopy", app.saveAs)
         put("file.printOneCopy") { e.links?.print?.invoke(JsonObject(emptyMap())) }
         put("file.export.exportAs", app.export)
-        put("file.export.quickExportAsPng", app.export)
+        put("file.export.quickExportAsPng", app.quickExport)
+        put("file.export.exportPreferences") { app.settings("Export") }
         put("file.export.shareJpg", app.share)
         put("New animation", app.newAnimation)
         put("Take a photo", app.takePhoto)
@@ -209,8 +216,12 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
         put("type.panels.character") { e.pick(Tool.HorizontalType) }
         put("type.panels.paragraph") { e.pick(Tool.HorizontalType) }
         for (page in listOf("Pen and touch", "Touch shortcuts", "Quick ring")) put(page) { app.settings(page) }
-        put("edit.preferences.interface") { app.settings("Interface") }
-        put("edit.preferences.general") { app.settings("General") }
+        for (i in MenuPages.flatMap { it.sections }.flatMap { it.items }) if (i.id.startsWith("edit.preferences.")) put(i.id) { app.settings(i.name) }
+        put("edit.keyboardShortcuts") { app.settings("Keyboard Shortcuts") }
+        put("edit.presets.presetManager") { app.settings("Preset Manager") }
+        for (w in listOf("Essentials", "Painting", "Photography")) put("window.workspace.${w.lowercase()}") { app.workspace(w) }
+        put("workspace.reset") { app.workspace(null) }
+        put("workspace.lock", app.lock)
     }
 
     private fun brush(tab: BrushTab) {
@@ -237,6 +248,8 @@ class MenuRunner(private val e: Editor, private val app: AppActions) {
 
     /** Commands that ask for one file. */
     private val file = setOf("file.openAsSmartObject", "file.placeEmbedded", "file.placeLinked", "file.openAs", "plugin.install")
+
+    fun hidden(i: MenuItem) = app.hidden(key(i))
 
     /** False while nothing in this version can do it. */
     fun works(i: MenuItem) = key(i) in own || (i.id.isNotEmpty() && e.commands.any { it.id == i.id })

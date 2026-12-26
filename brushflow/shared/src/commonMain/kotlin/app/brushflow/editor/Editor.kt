@@ -69,17 +69,45 @@ data class ToolSettings(
 /** How a new selection joins the one there is. */
 enum class Join(val label: String, val id: String) { New("New", "replace"), Add("Add", "add"), Subtract("Cut", "subtract"), Intersect("Both", "intersect") }
 
-/** Which touches and helpers the user wants. */
+/** What a finger resting on the picture does. */
+enum class Rest(val label: String) { Ring("Quick ring"), Pick("Eyedropper"), Nothing("Nothing") }
+
+/** Which touches and helpers the user wants, and how the editor's bars lie. */
+@Serializable
 data class Habits(
     val edgeSliders: Boolean = true,
     val twoFingerUndo: Boolean = true,
     val threeFingerRedo: Boolean = true,
     val fourFingerFocus: Boolean = true,
     val swipeClipboard: Boolean = true,
-    val quickRing: Boolean = true,
+    val rest: Rest = Rest.Ring,
+    /** How long a finger rests before that, in seconds. */
+    val restTime: Float = .4f,
     val ringInFocus: Boolean = true,
     /** Resting at the end of a stroke makes a clean shape of it. */
     val holdToSnap: Boolean = true,
+    val pinch: Boolean = true,
+    val twist: Boolean = true,
+    /** The picture can be moved out of sight. */
+    val overscroll: Boolean = true,
+    val toolsRight: Boolean = false,
+    val toolNames: Boolean = true,
+    val narrowTools: Boolean = false,
+    val toolWindow: Boolean = true,
+    /** The name of the tool under a sliding finger. */
+    val nameWhileSliding: Boolean = true,
+    val ticks: Boolean = true,
+    val minimiseOnDraw: Boolean = false,
+    /** The panels stay where they are. */
+    val locked: Boolean = false,
+    val hiddenGroups: Set<Group> = emptySet(),
+    val rulersOnZoom: Boolean = false,
+    val smartGuides: Boolean = true,
+    /** The colour of new guides. */
+    val guideColour: String = "#45b3b6",
+    /** How far the lines of a new drawing grid are apart, in pixels. */
+    val gridSize: Float = 120f,
+    val pasteAsLayer: Boolean = true,
 )
 
 /** One open picture and everything the screen around it shows. */
@@ -453,10 +481,19 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
     /** The answer of the engine to [work], after everything before it, or null when it refuses. */
     suspend fun <T> ask(work: () -> T): T? = withContext(line) { runCatching(work).getOrNull() }
 
+    /** Called when something the user waited long for is done. */
+    var longDone: () -> Unit = {}
+
+    /** What Raw Develop begins with. */
+    var rawStart: Map<String, JsonElement> = emptyMap()
+    var keepRaw: (Map<String, JsonElement>) -> Unit = {}
+
     /** Runs [work] after everything before it and tells the user when the engine refuses. */
     fun run(work: suspend () -> Unit): Job = scope.launch(line) {
+        val began = nowMillis()
         try {
             work()
+            if (nowMillis() - began > 10_000) withContext(Dispatchers.Main) { longDone() }
         } catch (e: EngineError) {
             withContext(Dispatchers.Main) { say(sentence(e.message.orEmpty())) }
         }
@@ -595,7 +632,7 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
         }
         engine.command("tools.setColors", buildJsonObject { put("foreground", colour.hex) })
         // New guides take the design's colour. Those of a file keep theirs.
-        engine.command("prefs.set", buildJsonObject { put("path", "guidesGridAndSlices.guideColor"); put("value", "#45b3b6") })
+        engine.command("prefs.set", buildJsonObject { put("path", "guidesGridAndSlices.guideColor"); put("value", habits.guideColour) })
         engine.takeDamage()
         pages.damage(Damage.All)
         refresh()
@@ -890,7 +927,10 @@ class Editor(val engine: Engine, private val scope: CoroutineScope) {
 
     fun copy() = command("edit.copy", { withContext(Dispatchers.Main) { say("Copied") } })
     fun cut() = command("edit.cut", { withContext(Dispatchers.Main) { say("Cut") } })
-    fun paste() = command("edit.paste")
+    fun paste() = if (habits.pasteAsLayer) command("edit.paste") else run {
+        together(listOf("edit.paste" to JsonObject(emptyMap()), "layer.mergeDown" to JsonObject(emptyMap())))
+        strokeDone()
+    }
 
     fun pickAt(p: Offset) = run {
         val c = engine.command("document.sampleColor", buildJsonObject {

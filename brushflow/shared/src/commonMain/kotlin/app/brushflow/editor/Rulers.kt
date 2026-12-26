@@ -71,7 +71,7 @@ class Rulers(private val e: Editor) {
     /** The next touch on the picture sets where counting starts. */
     var zeroAsked by mutableStateOf(false)
 
-    val shown get() = choice.rulers && !e.focus
+    val shown get() = !e.focus && (choice.rulers || e.habits.rulersOnZoom && e.view.scale > e.view.fitted(e.margin).scale * 1.05f)
 
     fun set(change: RulerChoice.() -> RulerChoice) {
         choice = choice.change()

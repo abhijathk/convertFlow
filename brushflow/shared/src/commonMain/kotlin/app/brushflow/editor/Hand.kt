@@ -81,6 +81,7 @@ class Hand(private val e: Editor) {
         }
         val at = Offset(p.x.toFloat(), p.y.toFloat())
         e.touched = at
+        if (e.habits.minimiseOnDraw && tool.reach == Reach.Stroke && !e.habits.locked) { e.panelShown = false; e.barShown = false }
         steer = if (tool.reach == Reach.Stroke || tool.reach == Reach.Drag || tool == Tool.Lasso || tool == Tool.OutlineFill) e.guide.steer(tool, at, dp) else null
         from = steer?.start ?: at
         when (tool.reach) {

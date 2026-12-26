@@ -208,7 +208,13 @@ class RawTask(e: Editor) : LiveTask(e, "Raw Develop", "filter.cameraRaw") {
         var open by androidx.compose.runtime.remember { mutableStateOf(false) }
         androidx.compose.foundation.layout.Box {
             Choice("Presets", side = 13.dp) { open = true }
-            if (open) ChoiceList(Presets.map { it.first }, "", { open = false }) { n -> load(Presets.first { it.first == n }.second.mapValues { (k, v) -> if (k.startsWith("exposure")) JsonPrimitive(v) else JsonPrimitive(v.roundToInt()) }) }
+            if (open) ChoiceList(Presets.map { it.first } + MINE + KEEP, "", { open = false }) { n ->
+                when (n) {
+                    MINE -> load(e.rawStart)
+                    KEEP -> { e.keepRaw(knobs.own); e.say("Raw Develop now starts with these settings") }
+                    else -> load(preset(n))
+                }
+            }
         }
         Choice("Before and after", on = !preview, side = 13.dp) { preview = !preview; show() }
     }
@@ -219,8 +225,16 @@ class RawTask(e: Editor) : LiveTask(e, "Raw Develop", "filter.cameraRaw") {
         TaskButtons(e, this@RawTask)
     }
 
-    private companion object {
+    init {
+        if (e.rawStart.isNotEmpty()) load(e.rawStart)
+    }
+
+    internal companion object {
         val Starts = mapOf("grainSize" to 25, "grainRoughness" to 50, "vignetteMidpoint" to 50, "vignetteFeather" to 50, "gradeBlending" to 50, "sharpenRadius" to 1, "sharpenDetail" to 25, "noiseLuminanceDetail" to 50, "noiseColorDetail" to 50)
+        const val MINE = "My start"
+        const val KEEP = "Always start with this"
+        fun preset(name: String): Map<String, JsonElement> =
+            Presets.first { it.first == name }.second.mapValues { (k, v) -> if (k.startsWith("exposure")) JsonPrimitive(v) else JsonPrimitive(v.roundToInt()) }
         val Presets = listOf(
             "Clear day" to mapOf("contrast" to 12f, "vibrance" to 22f, "clarity" to 12f, "dehaze" to 6f), "Warm evening" to mapOf("temperature" to 22f, "tint" to 5f, "shadows" to 14f, "vibrance" to 12f),
             "Cool morning" to mapOf("temperature" to -20f, "highlights" to -12f, "contrast" to -6f), "Soft portrait" to mapOf("exposure" to .15f, "contrast" to -10f, "clarity" to -14f, "shadows" to 18f, "vibrance" to 8f),

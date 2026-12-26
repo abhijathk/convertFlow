@@ -63,6 +63,16 @@ data class Viewport(
         return copy(scale = min(room.width / picture.width, room.height / picture.height), turn = 0f, shift = Offset.Zero)
     }
 
+    /** Moved so that no more than the grey border beside the picture shows while it is larger than the screen, and all of it while it is smaller. */
+    fun inSight(): Viewport {
+        val a = turn * PI / 180
+        val w = (abs(cos(a)) * picture.width + abs(sin(a)) * picture.height).toFloat() * scale
+        val h = (abs(sin(a)) * picture.width + abs(cos(a)) * picture.height).toFloat() * scale
+        val x = abs(w - screen.width) / 2 + 24
+        val y = abs(h - screen.height) / 2 + 24
+        return copy(shift = Offset(shift.x.coerceIn(-x, x), shift.y.coerceIn(-y, y)))
+    }
+
     /** Two fingers went from around [from] to around [to], [zoom] times as far apart, turned by [by] degrees. */
     fun pinched(from: Offset, to: Offset, zoom: Float, by: Float): Viewport {
         val limits = min(.02f, fitted(0f).scale / 4)..64f

@@ -91,9 +91,9 @@ private fun Page(runner: MenuRunner, pages: List<MenuPage>, now: MenuPage, colum
             }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
-            for (s in now.sections) Column(verticalArrangement = Arrangement.spacedBy(if (upright) 7.dp else 6.dp)) {
+            for (s in now.sections.filter { s -> s.items.any { !runner.hidden(it) } }) Column(verticalArrangement = Arrangement.spacedBy(if (upright) 7.dp else 6.dp)) {
                 Heading(s.title)
-                Grid(s.items, columns, if (upright) 6.dp else 5.dp) { i, m ->
+                Grid(s.items.filter { !runner.hidden(it) }, columns, if (upright) 6.dp else 5.dp) { i, m ->
                     Choice(i.name, m.alpha(if (runner.works(i) && runner.ready(i)) 1f else .4f), size = 13, side = 6.dp, new = i.new) {
                         close()
                         runner.run(i)

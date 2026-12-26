@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A tablet whose photo picker always gives [photo], and which keeps files in a list. */
-private class FakeDevice(private val photo: File?) : Device {
+internal class FakeDevice(private val photo: File?) : Device {
     val kept = mutableListOf<File>()
     private fun give(then: (Picked) -> Unit) = photo?.let { then(Picked(it.path, it.name)) } ?: Unit
     override fun pickPhoto(then: (Picked) -> Unit) = give(then)
@@ -33,7 +33,7 @@ private class FakeDevice(private val photo: File?) : Device {
     override fun takePhoto(then: (Picked) -> Unit) = give(then)
     override fun pixels(path: String, side: Int): IntArray? = null
     override fun share(paths: List<String>) = Unit
-    override fun keep(path: String): String {
+    override fun keep(path: String, place: String): String {
         val f = File(path)
         kept += f.copyTo(File(f.parentFile, "kept-${f.name}"), true)
         return "Pictures/brushFlow"

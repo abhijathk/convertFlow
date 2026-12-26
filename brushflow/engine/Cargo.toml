@@ -22,6 +22,7 @@ photocraft-raster = { git = "https://github.com/storytold/photocraft", rev = "ee
 photocraft-vector = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
 photocraft-algo = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
 photocraft-color = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
+photocraft-text = { git = "https://github.com/storytold/photocraft", rev = "eea83cb6810cc905df5ffb5528e0d5ebabb3fc97" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

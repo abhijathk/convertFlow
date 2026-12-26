@@ -16,9 +16,11 @@ import app.brushflow.editor.EditorLinks
 import app.brushflow.engine.Engine
 import app.brushflow.engine.EngineJson
 import app.brushflow.menu.AppActions
+import app.brushflow.menu.MenuItem
 import app.brushflow.menu.MenuPages
 import app.brushflow.menu.MenuRunner
 import app.brushflow.util.nowMillis
+import app.brushflow.util.stamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +34,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
+import app.brushflow.editor.Habits
+import app.brushflow.editor.ColourWay
+import app.brushflow.editor.PanelTab
+import app.brushflow.editor.RulerUnit
+import app.brushflow.editor.DrawGuide
+import app.brushflow.editor.one
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -44,14 +54,47 @@ data class Settings(
     val theme: String = "dark",
     /** The grey around the picture as 0xRRGGBB. Null takes the one of the theme. */
     val around: Int? = null,
-    val edgeSliders: Boolean = true,
-    val twoFingerUndo: Boolean = true,
-    val threeFingerRedo: Boolean = true,
-    val fourFingerFocus: Boolean = true,
-    val swipeClipboard: Boolean = true,
-    val quickRing: Boolean = true,
-    val ringInFocus: Boolean = true,
-    val holdToSnap: Boolean = true,
+    val habits: Habits = Habits(),
+    val textSize: Float = 1f,
+    /** Any colour can lie around the picture, not only grey. */
+    val anyAround: Boolean = false,
+    /** The colour panel begins with this way of choosing. */
+    val colourWay: ColourWay = ColourWay.Wheel,
+    /** The app begins with the picture that was open when it closed. */
+    val reopen: Boolean = true,
+    val lastOpen: String? = null,
+    val workspace: String = "Essentials",
+    val lastPanel: Boolean = true,
+    val panel: PanelTab = PanelTab.Layers,
+    val panelShown: Boolean = true,
+    val barShown: Boolean = true,
+    /** A sound when a job of more than ten seconds ends. */
+    val ding: Boolean = false,
+    val warnLow: Boolean = true,
+    val warnLayer: Boolean = true,
+    val quickFormat: String = "png",
+    /** The tablet's folder for finished pictures: Pictures or Download. */
+    val place: String = "Pictures",
+    val exportSrgb: Boolean = true,
+    val askWhere: Boolean = false,
+    val contact: Boolean = false,
+    /** The formats Save As offers. Empty: all of them. */
+    val formats: Set<String> = emptySet(),
+    val bigPicture: String = "smaller",
+    /** Keys by what they do, where they differ from [KeyMap.Start]. */
+    val keys: Map<String, String> = emptyMap(),
+    val keySets: Map<String, Map<String, String>> = emptyMap(),
+    val keySet: String = "",
+    val hiddenMenu: Set<String> = emptySet(),
+    /** Files of plug-ins and fonts that are loaded at every start. */
+    val plugins: List<String> = emptyList(),
+    val fonts: List<String> = emptyList(),
+    /** What Raw Develop begins with. */
+    val raw: Map<String, JsonElement> = emptyMap(),
+    val rulerUnit: RulerUnit = RulerUnit.Px,
+    /** Pixels per inch of a new picture that has no size on paper. */
+    val printDpi: Int = 300,
+    val history: String = "off",
     val pinned: List<String> = emptyList(),
     val lately: List<String> = emptyList(),
     val sizes: List<CanvasSize> = emptyList(),
@@ -89,6 +132,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     var settings by mutableStateOf(runCatching { EngineJson.decodeFromString<Settings>(files.settings) }.getOrDefault(Settings()))
         private set
 
+    fun habit(change: Habits.() -> Habits) = set { copy(habits = habits.change()) }
+
     /** A sentence under the ring while something long runs. */
     var busy by mutableStateOf<Busy?>(null)
 
@@ -96,13 +141,9 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun set(change: Settings.() -> Settings) {
         settings = settings.change()
-        editor.habits = habits()
+        editor.habits = settings.habits
         val text = EngineJson.encodeToString(settings)
         scope.launch(disk) { files.settings = text }
-    }
-
-    private fun habits() = with(settings) {
-        app.brushflow.editor.Habits(edgeSliders, twoFingerUndo, threeFingerRedo, fourFingerFocus, swipeClipboard, quickRing, ringInFocus, holdToSnap)
     }
 
     /** The tablet's screen in pixels, lying down. */
@@ -111,7 +152,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     private val disk = Dispatchers.Default.limitedParallelism(1)
 
     init {
-        editor.habits = habits()
+        editor.habits = settings.habits
         editor.book.tapers = settings.tapers
         editor.book.kits = settings.kits
         editor.book.keep = { set { copy(tapers = editor.book.tapers, kits = editor.book.kits) }; keepLibrary() }
@@ -122,6 +163,17 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         }
         editor.prefs.keep = { own -> set { copy(engine = own) } }
         editor.prefs.start(settings.engine)
+        editor.run {
+            // A file that is gone or broken only leaves its own fonts or plug-in out.
+            for (f in settings.fonts) runCatching { editor.engine.command("brushflow.addFont", one("path", f)) }
+            for (f in settings.plugins) runCatching { editor.engine.command("plugin.install", one("path", f)) }
+        }
+        editor.colourWay = settings.colourWay
+        editor.rawStart = settings.raw
+        editor.keepRaw = { r -> set { copy(raw = r) }; editor.rawStart = r }
+        editor.longDone = { if (settings.ding) device.ding() }
+        fairMemory()
+        startWorkspace()
         editor.lately = settings.colours.mapNotNull(::colourOf)
         editor.keepColours = { library ->
             set { copy(colours = editor.lately.map { it.hex }, palette = editor.paletteName) }
@@ -131,9 +183,27 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         readWorks()
     }
 
+    private var first = true
+
+    /** The panels as the chosen workspace has them, or as they were left. */
+    fun startWorkspace(fresh: Boolean = false) {
+        val last = settings.lastPanel && !fresh
+        editor.tab = if (last) settings.panel else when (settings.workspace) {
+            "Painting" -> PanelTab.Brushes
+            "Photography" -> PanelTab.Adjust
+            else -> PanelTab.Layers
+        }
+        editor.panelShown = !last || settings.panelShown
+        editor.barShown = !last || settings.barShown
+    }
+
     private fun readWorks() = scope.launch(disk) {
         val all = files.works().sortedByDescending { it.changed }
-        withContext(Dispatchers.Main) { works = all }
+        withContext(Dispatchers.Main) {
+            works = all
+            if (first && screen == Screen.Gallery && settings.reopen) all.firstOrNull { it.id == settings.lastOpen }?.let(::openWork)
+            first = false
+        }
         for (w in all) if (w.id !in thumbnails) files.thumbnail(w.id)?.let { withContext(Dispatchers.Main) { thumbnails[w.id] = it } }
     }
 
@@ -154,7 +224,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         scope.launch {
             before?.join()
             open = null
-            editor.rulers.load(w?.let { settings.rulers[it.id] } ?: RulerChoice())
+            editor.rulers.load(w?.let { settings.rulers[it.id] } ?: RulerChoice(unit = settings.rulerUnit, guide = DrawGuide(size = settings.habits.gridSize)))
             screen = Screen.Editor
             start().join()
             val p = editor.picture
@@ -163,8 +233,34 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
                 return@launch
             }
             open = w ?: Work("w${nowMillis()}", p.name.ifBlank { name }, p.width, p.height, p.layers.size)
+            set { copy(lastOpen = open?.id) }
             editor.saved = w != null
+            warned = false
+            logged = editor.changes.toInt()
+            if (settings.history != "off") note("Opened ${p.name}, ${p.width} × ${p.height}")
+            tooBig(p.width, p.height, w == null)
             if (w == null) saveNow()
+        }
+    }
+
+    /** The picture that waits for the user's word on its size, with the size that would fit. */
+    var big by mutableStateOf<Pair<Int, Int>?>(null)
+
+    /** A picture needs room for itself, a layer and a step back. One without is offered smaller while it is new here. */
+    private fun tooBig(w: Int, h: Int, new: Boolean) {
+        val fits = (limitMb.toLong() shl 20) / 12.0
+        val area = w.toDouble() * h
+        if (!new || area <= fits) return
+        val k = kotlin.math.sqrt(fits / area)
+        val size = (w * k).toInt() to (h * k).toInt()
+        if (settings.bigPicture == "ask") big = size else shrink(size)
+    }
+
+    fun shrink(size: Pair<Int, Int>) {
+        big = null
+        editor.command("image.imageSize", { withContext(Dispatchers.Main) { editor.fit(); editor.say("Opened at ${size.first} × ${size.second} to fit this tablet's memory. The original file is unchanged") } }) {
+            put("width", size.first)
+            put("height", size.second)
         }
     }
 
@@ -172,8 +268,43 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     private var watch: Job? = null
 
+    /** Memory for one picture and its undo steps, in MB: what the user chose, or a sixth of the tablet's. */
+    val limitMb: Int get() = settings.engine[MEMORY]?.jsonPrimitive?.content?.toFloatOrNull()?.toInt() ?: fairMb
+    private val fairMb by lazy { ((device.memory()?.second ?: (8L shl 30)) / (6L shl 20)).toInt().coerceIn(512, 8192) }
+    private fun fairMemory() = editor.run {
+        if (MEMORY !in settings.engine) runCatching { editor.engine.command("prefs.set", buildJsonObject { put("path", MEMORY); put("value", fairMb) }) }
+    }.let {}
+    private var warned = false
+    private var logged = 0
+
+    /** Notes what was done, and tells the user when the picture outgrows its memory. */
+    private fun look() {
+        val p = editor.picture ?: return
+        if (settings.history == "steps" && editor.changes > logged) p.history.lastOrNull()?.let { note("${p.name}: $it") }
+        logged = editor.changes.toInt()
+        if (warned || !settings.warnLayer && !settings.warnLow) return
+        editor.run {
+            val used = (editor.engine.command("brushflow.memory") as? JsonPrimitive)?.longOrNull ?: return@run
+            val steps = (editor.engine.command("brushflow.historyBytes") as? JsonPrimitive)?.longOrNull ?: 0
+            val limit = limitMb.toLong() shl 20
+            val all = device.memory()
+            withContext(Dispatchers.Main) {
+                if (settings.warnLayer && used - steps + p.width.toLong() * p.height * 4 > limit) {
+                    warned = true
+                    editor.say("Another full layer needs more memory than this picture may use. Merge layers, or change Settings, Performance")
+                } else if (settings.warnLow && all != null && all.first > all.second * .7) {
+                    warned = true
+                    editor.say("The tablet is running low on memory. Older undo steps go first")
+                }
+            }
+        }
+    }
+
+    private fun note(text: String) = scope.launch(disk) { files.log("${stamp()}  $text") }.let {}
+
     /** Called after each change. Saves once the hand has rested for a moment. */
     fun changed() {
+        look()
         watch?.cancel()
         watch = scope.launch {
             delay(2500)
@@ -239,6 +370,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun gallery() {
         over = Over.Nothing
+        set { copy(lastOpen = null, panel = if (editor.tab == PanelTab.Guides) panel else editor.tab, panelShown = editor.panelShown, barShown = editor.barShown) }
         editor.focus = false
         editor.leaveTask()
         saveNow()
@@ -353,6 +485,10 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
             share = { shareAs("jpg") },
             search = { over = Over.Search },
             settings = ::settings,
+            workspace = { n -> if (n != null) set { copy(workspace = n) }; startWorkspace(true) },
+            lock = { habit { copy(locked = !locked) }; editor.say(if (settings.habits.locked) "The panels stay where they are" else "The panels can be minimised again") },
+            quickExport = ::quickExport,
+            hidden = { it in settings.hiddenMenu },
             theme = { t -> set { copy(theme = t) } },
             pick = { then -> device.pickFile { then(it.path) } },
             filesFrom = ::filesFrom,
@@ -401,7 +537,7 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
     private fun keep(name: String, id: String, params: JsonObject) {
         val path = files.passing(name)
         editor.command(id, JsonObject(params + ("path" to JsonPrimitive(path)))) {
-            val where = device.keep(path)
+            val where = store(path)
             withContext(Dispatchers.Main) { editor.say("Saved $name in $where") }
         }
     }
@@ -417,6 +553,69 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
         }) { put("dir", folder) }
     }
 
+    /** Puts a finished file where the user wants such files and says where that is. */
+    suspend fun store(path: String): String {
+        if (settings.history != "off") note("Saved ${path.substringAfterLast('/')}")
+        if (!settings.askWhere) return device.keep(path, settings.place)
+        withContext(Dispatchers.Main) { device.ask(path) { editor.say("Saved") } }
+        return "the place you choose"
+    }
+
+    /** One tap: the chosen format at full size. */
+    fun quickExport() {
+        if (editor.picture == null) return
+        editor.run {
+            val path = files.passing(fileName(settings.quickFormat))
+            editor.engine.export(path, settings.quickFormat, buildJsonObject { put("quality", 95); put("srgb", settings.exportSrgb); put("contact", settings.contact) })
+            val where = store(path)
+            withContext(Dispatchers.Main) { editor.say("Saved in $where") }
+        }
+    }
+
+    /** The list of what was done, as a file for the user. */
+    fun exportLog() = editor.run {
+        val to = files.passing("brushFlow history.txt")
+        editor.engine.command("brushflow.copyFile", buildJsonObject { put("from", files.logFile); put("to", to) })
+        val where = device.keep(to)
+        withContext(Dispatchers.Main) { editor.say("Saved the log in $where") }
+    }
+
+    /** Keeps a font or plug-in the user picks and loads it now and at every start. */
+    fun add(command: String, kept: Settings.(path: String) -> Settings) = device.pickFile { p ->
+        val to = files.linked(p.name)
+        editor.run {
+            editor.engine.command("brushflow.copyFile", buildJsonObject { put("from", p.path); put("to", to) })
+            editor.engine.command(command, one("path", to))
+            withContext(Dispatchers.Main) {
+                set { kept(to) }
+                editor.say("Added ${p.name}")
+            }
+        }
+    }
+
+    val keys = KeyMap(this)
+
+    /** Runs a menu item once the engine has said what it can do now. */
+    fun runItem(i: MenuItem) = scope.launch {
+        editor.readCommands().join()
+        if (menu.ready(i)) menu.run(i)
+    }.let {}
+
+    /** Everything as it was at first, but no picture, size, brush, colour, font or plug-in is lost. */
+    fun resetSettings() {
+        val own = settings.engine.keys
+        set {
+            Settings(
+                pinned = pinned, lately = lately, sizes = sizes, savedSizes = savedSizes, rulers = rulers, tapers = tapers, kits = kits, colours = colours,
+                palette = palette, plugins = plugins, fonts = fonts, keySets = keySets, print = print, lastOpen = lastOpen,
+            )
+        }
+        editor.prefs.reset(*own.toTypedArray())
+        editor.rawStart = emptyMap()
+        editor.colourWay = settings.colourWay
+        fairMemory()
+    }
+
     fun shareAs(format: String) = editor.run {
         val path = files.passing(fileName(format))
         editor.engine.export(path, format, buildJsonObject { put("quality", 90); put("srgb", true) })
@@ -425,6 +624,8 @@ class App(engine: Engine, val files: Files, val device: Device, private val scop
 
     fun fileName(format: String) = "${editor.picture?.name.orEmpty().filter { it !in "\\/:*?\"<>|" }.trim().ifEmpty { "Picture" }}.$format"
 }
+
+internal const val MEMORY = "performance.memoryUsageMb"
 
 /** On A4 and as large as the paper takes. */
 private val PrintStart = buildJsonObject { put("paper", "a4"); put("scaleToFit", true) }

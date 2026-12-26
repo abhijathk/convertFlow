@@ -106,13 +106,13 @@ fun NewImage(app: App, upright: Boolean) {
     val saved = app.settings.savedSizes
     val recent = app.settings.sizes
     var tab by remember { mutableStateOf("Photo") }
-    fun real(s: CanvasSize) = if (s.width > 0) s else s.copy(width = app.screenSize.first, height = app.screenSize.second)
+    fun real(s: CanvasSize) = (if (s.width > 0) s else s.copy(width = app.screenSize.first, height = app.screenSize.second)).let { if (it.resolution == 300) it.copy(resolution = app.settings.printDpi) else it }
     val shown = when (tab) {
         "Recent" -> recent
         "Saved" -> saved
         else -> Presets.getValue(tab).map(::real)
     }
-    var size by remember { mutableStateOf(Presets.getValue("Photo").first()) }
+    var size by remember { mutableStateOf(real(Presets.getValue("Photo").first())) }
     var name by remember { mutableStateOf("Untitled") }
     var unit by remember { mutableStateOf("Pixels") }
     var mode by remember { mutableStateOf("rgb") }

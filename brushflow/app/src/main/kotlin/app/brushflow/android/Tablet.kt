@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -153,13 +154,46 @@ class Tablet(private val context: Context, private val passing: File) : Device {
         }, null)
     }
 
-    override fun keep(path: String): String {
+    override fun ding() {
+        val sound = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) ?: return
+        sound.play()
+    }
+
+    override fun storage(): Pair<Long, Long> =
+        context.filesDir.usableSpace to listOf(context.filesDir, context.cacheDir).sumOf { d -> d.walk().filter { it.isFile }.sumOf { it.length() } }
+
+    private var asked: Pair<File, () -> Unit>? = null
+
+    override fun ask(path: String, done: () -> Unit) {
+        val f = File(path)
+        asked = f to done
+        try {
+            activity?.place?.launch(mime(f) to f.name)
+        } catch (_: ActivityNotFoundException) {
+            asked = null
+            activity?.say("This tablet has no app for that")
+        }
+    }
+
+    /** The user chose [to] for the file that waits, or nothing. */
+    fun placed(to: Uri?) {
+        val (f, done) = asked ?: return
+        asked = null
+        val main = activity ?: return
+        if (to == null) return
+        thread {
+            val ok = runCatching { (context.contentResolver.openOutputStream(to) ?: throw IOException("no place")).use { o -> f.inputStream().use { it.copyTo(o) } } }
+            main.runOnUiThread { if (ok.isSuccess) done() else main.say("The file couldn't be written there") }
+        }
+    }
+
+    override fun keep(path: String, place: String): String {
         val f = File(path)
         val type = mime(f)
         // The gallery takes what it can show. The rest goes where files go.
         val image = type in listOf("image/png", "image/jpeg", "image/webp", "image/gif")
-        val folder = if (image) "Pictures/brushFlow" else "Download/brushFlow"
-        val table = if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val folder = if (image && place == "Pictures") "Pictures/brushFlow" else "Download/brushFlow"
+        val table = if (folder.startsWith("Pictures")) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val resolver = context.contentResolver
         val row = resolver.insert(table, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)

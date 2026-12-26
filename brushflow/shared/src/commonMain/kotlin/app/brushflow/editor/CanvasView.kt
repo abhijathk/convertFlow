@@ -68,9 +68,13 @@ fun CanvasView(e: Editor, modifier: Modifier = Modifier) {
     SideEffect {
         e.margin = margin
         e.hand.dp = dp
-        e.move.buzz = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        e.move.buzz = { if (e.habits.ticks) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     }
-    val squares = with(androidx.compose.ui.platform.LocalDensity.current) { remember(light, density) { squaresImage(light, 8.dp.roundToPx()) } }
+    val squares = with(androidx.compose.ui.platform.LocalDensity.current) { 
+        val size = e.prefs.word("transparencyAndGamut.gridSize")
+        val look = e.prefs.word("transparencyAndGamut.gridColors")
+        remember(light, density, size, look) { squaresImage(light, look, when (size) { "small" -> 4.dp; "large" -> 16.dp; else -> 8.dp }.roundToPx(), size == "none") }
+    }
     Box(
         modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Picture" }
             .onSizeChanged { e.screen(it.toSize()) }.pointerInput(e) { touches(e) },
@@ -185,8 +189,13 @@ private fun shadowImage(): ImageBitmap {
 }
 
 /** Squares that show through where the picture is clear. */
-private fun squaresImage(light: Boolean, side: Int): ImageBitmap {
-    val (a, b) = if (light) 255 to 226 else 236 to 208
+private fun squaresImage(light: Boolean, look: String, side: Int, plain: Boolean): ImageBitmap {
+    val (a, dark) = when (look) {
+        "medium" -> 153 to 102
+        "dark" -> 102 to 51
+        else -> if (light) 255 to 226 else 236 to 208
+    }
+    val b = if (plain) a else dark
     val n = side * 2
     return imageOf(ByteArray(n * n * 4) { i -> if (i % 4 == 3) -1 else (if ((i / 4 % n < side) == (i / 4 / n < side)) a else b).toByte() }, n, n)
 }
@@ -290,16 +299,17 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
     var rest = first.position
     var since = began
     var snap: Snapped? = null
+    val hold = (e.habits.restTime * 1000).toLong()
     while (true) {
-        val waiting = painting && !many && path < slop && e.ring == null && e.habits.quickRing && (!e.focus || e.habits.ringInFocus)
+        val waiting = painting && !many && path < slop && e.ring == null && e.habits.rest != Rest.Nothing && (!e.focus || e.habits.ringInFocus)
         val resting = painting && !many && snap == null && path >= slop * 2 && e.habits.holdToSnap && (e.inHand == Tool.Brush || e.inHand == Tool.Pencil || e.inHand == Tool.Lasso && e.snapsOutline)
         // On a busy tablet the clock runs out before the moves that are already on their way: give them three frames more.
         val ev = when {
             resting && since > 0 && clock - since >= REST -> null
             resting && since > 0 -> withTimeoutOrNull(REST - (clock - since)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
             !waiting -> awaitPointerEvent()
-            clock - began >= HOLD -> null
-            else -> withTimeoutOrNull(HOLD - (clock - began)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
+            clock - began >= hold -> null
+            else -> withTimeoutOrNull(hold - (clock - began)) { awaitPointerEvent() } ?: withTimeoutOrNull(FRAMES) { awaitPointerEvent() }
         }
         if (ev == null && resting) {
             if (e.inHand == Tool.Lasso) {
@@ -315,7 +325,7 @@ private suspend fun PointerInputScope.touches(e: Editor) = awaitEachGesture {
         if (ev == null) {
             e.hand.cancel()
             e.finger = null
-            e.ring = first.position
+            if (e.habits.rest == Rest.Pick) e.pickAt(e.view.toPicture(first.position)) else e.ring = first.position
             do { val x = awaitPointerEvent(); x.changes.forEach { it.consume() } } while (x.changes.any { it.pressed })
             return@awaitEachGesture
         }
@@ -421,8 +431,9 @@ private fun move(e: Editor, fingers: List<PointerInputChange>) {
         val a = fingers[1].previousPosition - fingers[0].previousPosition
         val b = fingers[1].position - fingers[0].position
         val zoom = if (a.getDistance() > 1f) b.getDistance() / a.getDistance() else 1f
-        e.view = e.view.pinched(from, to, zoom, angle(a, b))
+        e.view = e.view.pinched(from, to, if (e.habits.pinch) zoom else 1f, if (e.habits.twist) angle(a, b) else 0f)
     }
+    if (!e.habits.overscroll) e.view = e.view.inSight()
     e.look()
 }
 
@@ -431,7 +442,6 @@ private fun angle(a: Offset, b: Offset): Float {
     return (atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y) * 180 / PI).toFloat()
 }
 
-private const val HOLD = 500L
 private const val REST = 550L
 private const val FRAMES = 50L
 private const val EARLY = 160L

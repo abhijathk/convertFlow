@@ -34,6 +34,14 @@ interface Files {
     /** A file for passing something on, emptied at the next start. */
     fun passing(name: String): String
 
+    /** Removes all of those files. Gives how many bytes they took. */
+    fun clearPassing(): Long
+
+    /** A line for the history log, and the file it is in. */
+    fun log(line: String)
+    val logFile: String
+    fun clearLog()
+
     /** Where a file lives that a picture links to. It stays there. */
     fun linked(name: String): String
 
@@ -63,6 +71,18 @@ interface Device {
     /** Hands a finished PDF to the tablet's print screen. */
     fun print(path: String, name: String) = share(listOf(path))
 
-    /** Puts a finished file where the user's other files are and says where that is. */
-    fun keep(path: String): String
+    /** Puts a finished file where the user's other files are and says where that is. Pictures go to the folder [place]. */
+    fun keep(path: String, place: String = "Pictures"): String
+
+    /** Lets the user say where a finished file goes. */
+    fun ask(path: String, done: () -> Unit) {
+        keep(path)
+        done()
+    }
+
+    /** A short sound: something is done. */
+    fun ding() = Unit
+
+    /** Free and used storage of the app, in bytes. */
+    fun storage(): Pair<Long, Long>? = null
 }

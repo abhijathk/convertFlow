@@ -43,6 +43,9 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -66,6 +69,8 @@ private const val COLUMNS = 4
 @Composable
 fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
+    val haptic = LocalHapticFeedback.current
+    val habits by rememberUpdatedState(e.habits)
     var open by remember { mutableStateOf<Group?>(null) }
     var under by remember { mutableStateOf<Tool?>(null) }
     val buttons = remember { HashMap<Group, Rect>() }
@@ -102,12 +107,15 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
                 if (e.tool.group == group) open = group else take(t, false)
                 return@awaitEachGesture
             }
+            if (!habits.toolWindow) return@awaitEachGesture
             open = group
             while (true) {
                 val c = awaitPointerEvent().changes.first()
                 c.consume()
                 val at = root(c.position)
-                under = cells.entries.firstOrNull { it.key.group == group && it.value.contains(at) }?.key
+                val now = cells.entries.firstOrNull { it.key.group == group && it.value.contains(at) }?.key
+                if (now != under && now != null && habits.ticks) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                under = now
                 if (!c.pressed) break
             }
             under?.let { take(it) }
@@ -115,7 +123,7 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
     }
     val shape = RoundedCornerShape(23.dp)
     @Composable
-    fun buttons(cell: Modifier) = Group.entries.forEach { g ->
+    fun buttons(cell: Modifier) = Group.entries.filter { it !in e.habits.hiddenGroups }.forEach { g ->
         val on = e.tool.group == g
         val lead = e.lead[g] ?: g.tools.first()
         val ink = if (on) p.onAccent else p.text
@@ -137,19 +145,22 @@ fun ToolBar(e: Editor, upright: Boolean, modifier: Modifier) {
                     ToolIcon(if (lead == g.tools.first()) g.icon else lead.icon, ink, 25.dp, ground = if (on) Ground.Active else Ground.Panel)
                     if (g != Group.More || !upright) Mark(ink)
                 }
-                Label(short(g, lead), size = 12, weight = FontWeight.SemiBold, colour = ink)
+                if (e.habits.toolNames && !(upright && e.habits.narrowTools)) Label(short(g, lead), size = 12, weight = FontWeight.SemiBold, colour = ink)
             }
         }
     }
     Box(modifier) {
         if (upright) Column(
-            Modifier.width(84.dp).fillMaxHeight().clip(shape).background(p.panel).then(touch).padding(horizontal = 8.dp, vertical = 7.dp),
+            Modifier.width(barWidth(e)).fillMaxHeight().clip(shape).background(p.panel).then(touch).padding(horizontal = if (e.habits.narrowTools) 5.dp else 8.dp, vertical = 7.dp),
             Arrangement.spacedBy(1.dp),
         ) { buttons(Modifier.weight(1f).fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth().height(50.dp).then(touch), Arrangement.spacedBy(2.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
         open?.let { g -> HoldWindow(e, g, under, upright, buttons[g], here[0], cells, { open = null; under = null }) { take(it) } }
     }
 }
+
+/** How wide the bar is beside the picture. */
+internal fun barWidth(e: Editor) = if (e.habits.narrowTools) 58.dp else 84.dp
 
 /** The bar's label is one short word; a tool with a longer name keeps its group's. */
 private fun short(g: Group, t: Tool) = if (t == g.tools.first() || t.label.length > 8) g.label else t.label
@@ -181,7 +192,7 @@ private fun HoldWindow(
         val rows = ceil(group.tools.size / COLUMNS.toFloat()).toInt()
         val high = (16 + rows * 52 + (rows - 1) * 4).dp.toPx()
         val wide = (16 + minOf(COLUMNS, group.tools.size) * 56 - 4).dp.toPx()
-        if (upright) IntOffset(94.dp.roundToPx(), (button.center.y - area.top - high / 2).coerceIn(0f, max(0f, area.height - high)).roundToInt())
+        if (upright) IntOffset(if (e.habits.toolsRight) (-wide - 10.dp.toPx()).roundToInt() else (barWidth(e) + 10.dp).roundToPx(), (button.center.y - area.top - high / 2).coerceIn(0f, max(0f, area.height - high)).roundToInt())
         else IntOffset((button.center.x - area.left - wide / 2).coerceIn(0f, max(0f, area.width - wide)).roundToInt(), (-high - 14.dp.toPx()).roundToInt())
     }
     cells.keys.retainAll(group.tools.toSet())
@@ -234,7 +245,7 @@ private fun HoldWindow(
                     }
                 }
             }
-            if (under != null) {
+            if (under != null && e.habits.nameWhileSliding) {
                 val i = group.tools.indexOf(under)
                 Box(
                     Modifier.offset((8 + i % COLUMNS * 56 + 26 - 90).dp, (8 + i / COLUMNS * 56 - 62).dp).width(180.dp),

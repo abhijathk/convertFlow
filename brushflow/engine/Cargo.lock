@@ -217,6 +217,7 @@ dependencies = [
  "photocraft-geom",
  "photocraft-io",
  "photocraft-raster",
+ "photocraft-text",
  "photocraft-vector",
  "serde",
  "serde_json",

@@ -184,7 +184,7 @@ impl Studio {
     /// Run one engine command. A stroke being drawn is dropped first: a command never lands in the middle of one.
     pub fn command(&mut self, id: &str, params: Value) -> Res<Value> {
         // These change nothing in the picture, so a stroke under the finger goes on.
-        if !matches!(id, "brushflow.brush" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
+        if !matches!(id, "brushflow.brush" | "brushflow.memory" | "brushflow.keepLibrary" | "brushflow.fitPath" | "brushflow.shapes" | "brushflow.curvature") {
             self.stroke_cancel();
         }
         match id {
@@ -236,6 +236,18 @@ impl Studio {
                 let state = self.session.active().ok_or(NOTHING_OPEN)?;
                 let alone = DocState::new(Document::clone(&state.doc), None).memory_bytes();
                 Ok(json!(state.memory_bytes().saturating_sub(alone)))
+            }
+            // What the picture and its undo steps take, in bytes.
+            "brushflow.memory" => {
+                let state = self.session.active().ok_or(NOTHING_OPEN)?;
+                Ok(json!(state.memory_bytes()))
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "brushflow.addFont" => {
+                let bytes = std::fs::read(params["path"].as_str().ok_or("need `path`")?).map_err(text)?;
+                let mut text = photocraft_text::shared().lock().map_err(|_| "the fonts are not available")?;
+                let names = text.register_font_data(bytes);
+                if names.is_empty() { Err("this file holds no font".into()) } else { Ok(json!(names)) }
             }
             "brushflow.fitPath" => crate::paths::fitted(&params),
             "brushflow.shapes" => Ok(crate::paths::shapes(&self.session)),

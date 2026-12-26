@@ -138,7 +138,7 @@ class LayerMove(private val e: Editor) {
         var dy = by.y.roundToInt()
         if (b != null) {
             val at = b.translate(dx.toFloat(), dy.toFloat())
-            val lined = snap && !free
+            val lined = snap && !free && e.habits.smartGuides
             fun fit(vertical: Boolean): Fit? {
                 if (!lined) return null
                 val whole = e.rulers.length(vertical).toFloat()
